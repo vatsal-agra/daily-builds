@@ -43,6 +43,9 @@ func (u *Universe) join(nw, ne, sw, se *Node) *Node {
 		u.hits++
 		return n
 	}
+	if u.guard && len(u.table) >= u.limit {
+		panic(errMemory{})
+	}
 	n := &Node{level: nw.level + 1, nw: nw, ne: ne, sw: sw, se: se,
 		pop: satAdd(nw.pop, ne.pop, sw.pop, se.pop)}
 	if n.level >= 2 {

@@ -22,14 +22,27 @@ type Universe struct {
 	root    *Node
 	Gen     uint64
 	hits    uint64
+	limit   int  // max interned nodes during a step
+	guard   bool // enforce limit (only while stepping)
 }
+
+// DefaultNodeLimit caps the canonical node table (~1 GB at the limit).
+const DefaultNodeLimit = 4_000_000
+
+// ErrMemory is returned when a step would need more than the node limit.
+var ErrMemory = errors.New("step needs more memory than the node limit allows; try a smaller jump")
+
+type errMemory struct{}
+
+// SetNodeLimit changes the maximum number of canonical nodes a single step may create.
+func (u *Universe) SetNodeLimit(n int) { u.limit = n }
 
 // New returns an empty universe running the given rule.
 func New(rule Rule) (*Universe, error) {
 	if rule.Birth[0] {
 		return nil, fmt.Errorf("B0 rules are not supported")
 	}
-	u := &Universe{rule: rule, table: make(map[key]*Node)}
+	u := &Universe{rule: rule, table: make(map[key]*Node), limit: DefaultNodeLimit}
 	u.leaf[0] = &Node{level: 0}
 	u.leaf[1] = &Node{level: 0, pop: 1}
 	u.empties = []*Node{u.leaf[0]}
@@ -134,11 +147,26 @@ func (u *Universe) shrink() {
 	}
 }
 
-// stepPow advances exactly 2^k generations.
-func (u *Universe) stepPow(k int) error {
+// stepPow advances exactly 2^k generations. On ErrMemory the universe is left
+// exactly as it was (apart from harmless empty margin).
+func (u *Universe) stepPow(k int) (err error) {
 	if k < 0 || k > MaxLevel-3 {
 		return ErrTooLarge
 	}
+	if len(u.table) > u.limit/4 {
+		u.GC()
+	}
+	u.guard = true
+	defer func() {
+		u.guard = false
+		if r := recover(); r != nil {
+			if _, ok := r.(errMemory); !ok {
+				panic(r)
+			}
+			u.GC()
+			err = ErrMemory
+		}
+	}()
 	for u.root.level < k+3 || !u.inCentreHalf() {
 		if err := u.expand(); err != nil {
 			return err
@@ -159,7 +187,7 @@ func (u *Universe) stepPow(k int) error {
 // so a jump of one billion generations costs ~30 memoized hyper-steps.
 func (u *Universe) Advance(n uint64) error {
 	if n >= uint64(1)<<(MaxLevel-3) {
-		return ErrTooLarge
+		return fmt.Errorf("generation count %d is beyond the supported maximum of 2^%d", n, MaxLevel-4)
 	}
 	for k := 0; n>>uint(k) != 0; k++ {
 		if n>>uint(k)&1 == 1 {
@@ -342,4 +370,35 @@ func floorDiv(a, b int64) int64 {
 		q--
 	}
 	return q
+}
+
+// GC discards every canonical node (and memoized result) not needed to
+// represent the current root, returning the number of nodes freed. The
+// pattern is unchanged; only the speed-up cache is lost.
+func (u *Universe) GC() int {
+	before := len(u.table)
+	keep := make(map[key]*Node, 1024)
+	seen := map[*Node]bool{}
+	var mark func(n *Node)
+	mark = func(n *Node) {
+		if n.level == 0 || seen[n] {
+			return
+		}
+		seen[n] = true
+		keep[key{n.nw, n.ne, n.sw, n.se}] = n
+		for _, c := range [4]*Node{n.nw, n.ne, n.sw, n.se} {
+			mark(c)
+		}
+	}
+	mark(u.root)
+	for _, e := range u.empties {
+		mark(e)
+	}
+	for _, n := range keep {
+		for i := range n.res {
+			n.res[i] = nil
+		}
+	}
+	u.table = keep
+	return before - len(keep)
 }

@@ -1,4 +1,4 @@
-# Hashlife (in progress)
+# Hashlife (in progress — phase 3 done)
 
 Go implementation of Gosper's Hashlife for Life-like cellular automata.
 
@@ -9,3 +9,6 @@ Status — phase 2 complete (4 required features working):
 - R4 stats, ASCII render, built-in pattern library, CLI
 
 See PLAN.md. Try: `go run ./cmd/hashlife run gun -n 2^40 -stats`.
+
+Phase 3: adversarial review complete — see REVIEW.md (6 findings fixed, incl. an RLE
+writer corruption bug and unbounded memory growth; now node-limit + GC).

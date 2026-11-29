@@ -80,10 +80,13 @@ parse:
 			if run > maxRLEDim {
 				return nil, fmt.Errorf("run length too large")
 			}
-		case c == 'b' || c == 'B' || c == '.':
+		case c == 'b' || c == '.':
 			x += runOr1(run, runSet)
+			if x > maxRLEDim {
+				return nil, fmt.Errorf("pattern row too wide")
+			}
 			run, runSet = 0, false
-		case c == 'o' || c == 'O' || c == 'A':
+		case c == 'o':
 			n := runOr1(run, runSet)
 			if len(p.Cells)+int(n) > 50_000_000 || n > 50_000_000 {
 				return nil, fmt.Errorf("pattern too large to load")
@@ -95,6 +98,9 @@ parse:
 			run, runSet = 0, false
 		case c == '$':
 			y += runOr1(run, runSet)
+			if y > maxRLEDim {
+				return nil, fmt.Errorf("pattern too tall")
+			}
 			x = 0
 			run, runSet = 0, false
 		case c == '!':
@@ -175,7 +181,7 @@ func FormatRLE(cells []Point, rule Rule, name string) string {
 	for len(s) > 70 {
 		cut := 70
 		// do not split in the middle of a number
-		for cut > 0 && s[cut] >= '0' && s[cut] <= '9' {
+		for cut > 1 && s[cut-1] >= '0' && s[cut-1] <= '9' {
 			cut--
 		}
 		sb.WriteString(s[:cut] + "\n")
