@@ -21,3 +21,13 @@ runs — fixed in phase 2 before commit of phase 3), `render` with explicit/impl
 
 Not an issue but noted: `Cells()`/`-o` refuse patterns above 10M live cells with an
 explanatory error rather than writing a gigantic file.
+
+## Addendum (found during phase 5 verification)
+
+| # | Severity | Finding | Fix |
+|---|----------|---------|-----|
+| F6 | Medium (test infra) | The naive oracle dropped live cells with zero neighbours, so rules containing `S0` (e.g. `B3/S012345678`) disagreed with Hashlife. Investigated both sides: Hashlife was right, the oracle was wrong. | Oracle now seeds isolated live cells into its count map; S0 rules are now differentially verified. |
+| F7 | Low | Detector's "no repetition" message did not say it was bounded by a search limit. | Message now explains (growing, chaotic or period too long). |
+
+Test expectations I got wrong while writing phase 5 (not product bugs): glider centring offset,
+trailing dead cells omitted by RLE (`bo$` not `bob$`), and 2^58 generations being legitimately valid.

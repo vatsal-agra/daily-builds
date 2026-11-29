@@ -29,6 +29,13 @@ func (n *Naive) Step() {
 			}
 		}
 	}
+	// Live cells with no live neighbours never appear in counts but may
+	// still survive under rules containing S0.
+	for c := range n.Cells {
+		if _, ok := counts[c]; !ok {
+			counts[c] = 0
+		}
+	}
 	next := make(map[Point]struct{}, len(n.Cells))
 	for p, k := range counts {
 		_, alive := n.Cells[p]
