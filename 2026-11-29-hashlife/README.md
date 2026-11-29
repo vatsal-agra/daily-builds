@@ -1,4 +1,4 @@
-# Hashlife (in progress — phase 3 done)
+# Hashlife (in progress — phase 4 done)
 
 Go implementation of Gosper's Hashlife for Life-like cellular automata.
 
@@ -12,3 +12,6 @@ See PLAN.md. Try: `go run ./cmd/hashlife run gun -n 2^40 -stats`.
 
 Phase 3: adversarial review complete — see REVIEW.md (6 findings fixed, incl. an RLE
 writer corruption bug and unbounded memory growth; now node-limit + GC).
+
+Phase 4: stretch features shipped — S1 arbitrary B/S rules, S2 browser viewer (`hashlife serve`),
+S3 period/spaceship detector (`hashlife detect`), S4 node-table GC + memory guard.
