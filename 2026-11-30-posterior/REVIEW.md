@@ -22,8 +22,16 @@ Also checked and found **correct** (no change): MH acceptance ratio under stocha
 support (finite-difference verified), eight-schools posterior vs. published values, R-hat/ESS on
 AR(1) against closed-form ESS, reproducibility under fixed seeds.
 
+## Phase 5 addendum — found while verifying
+| ID | Severity | Finding | Resolution |
+|----|----------|---------|------------|
+| R10 | medium | `enumerate_posterior` leaked a raw `DistError` for infinite-support latents (Poisson). | Converted to a clean `ModelError` (test in `test_stretch.py`). |
+| R11 | design | Single-site MH on the sprinkler network reports P(rain|wet)=0.30 vs exact 0.358: the posterior has 3 states and going (0,1)->(1,0) needs two simultaneous flips through an impossible state, so the chain is nearly reducible. | Not an engine bug — a known limit of single-site kernels. The diagnostics *do* catch it (ESS 58, warning printed) and `demo.sh` asserts that warning fires. Soft-constrained models (`examples/dice.py`) match enumeration. Block moves are listed under "next steps". |
+| R12 | test-quality | Three of my own test expectations were wrong (not the code): Cauchy tail mass beyond the integration grid, the linreg `sigma` target (data's realised noise is 0.76, not the simulating 0.6), E[total] in the enumeration test. | Tests now compare to independently computed truths (OLS fit, analytic integrals). |
+
 ## Known limitations (documented, not bugs)
 - HMC needs a fixed set of continuous latents; discrete latents → use MH or enumeration (clear errors).
+- Single-site MH cannot cross zero-probability valleys between modes (see R11).
 - Pure-Python speed: ~10^4 gradient evaluations/s on small models.
 - Fixed-length (jittered) HMC trajectories rather than NUTS; funnel-shaped posteriors may diverge
   (divergences are counted and warned about).

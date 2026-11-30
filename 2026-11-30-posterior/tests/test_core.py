@@ -307,6 +307,24 @@ class TestHMC(unittest.TestCase):
             qa[i] += h; qb[i] -= h
             self.assertAlmostEqual(g[i], (pot(qa)[0] - pot(qb)[0]) / (2 * h), places=4)
 
+    def test_leapfrog_is_reversible_and_second_order(self):
+        from posterior.hmc import _leapfrog
+        M = P.Model(lambda m: (m.sample("a", P.Normal(0, 1)), m.sample("b", P.Normal(0, 2))))
+        pot = P.hmc.Potential(M, ["a", "b"])
+        minv = [1.0, 2.0]
+        q0, p0 = [0.7, -1.1], [0.4, 0.9]
+        U0, g0 = pot(q0)
+        H = lambda q, p, U: U + 0.5 * sum(m * x * x for m, x in zip(minv, p))
+        errs = []
+        for eps, steps in ((0.2, 10), (0.1, 20)):
+            q1, p1, U1, g1 = _leapfrog(pot, q0, p0, g0, eps, minv, steps)
+            errs.append(abs(H(q1, p1, U1) - H(q0, p0, U0)))
+            # reversibility: negate momentum and integrate back
+            qb, pb, _, _ = _leapfrog(pot, q1, [-x for x in p1], g1, eps, minv, steps)
+            self.assertAlmostEqual(qb[0], q0[0], places=9); self.assertAlmostEqual(qb[1], q0[1], places=9)
+            self.assertAlmostEqual(-pb[0], p0[0], places=9); self.assertAlmostEqual(-pb[1], p0[1], places=9)
+        self.assertLess(errs[1], errs[0] / 3.0)   # halving eps cuts the energy error ~4x (second order)
+
     def test_rejects_discrete_and_changing_structure(self):
         with self.assertRaises(P.ModelError):
             P.run_hmc(P.Model(lambda m: m.sample("k", P.Bernoulli(.5))), 10, warmup=5)
