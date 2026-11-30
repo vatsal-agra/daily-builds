@@ -8,7 +8,8 @@ import math
 import os
 import sys
 
-from . import api, diagnostics
+from . import api, diagnostics, importance, report
+from .enumerate import enumerate_posterior
 from .dists import DistError
 from .runtime import Model, ModelError
 
@@ -70,6 +71,69 @@ def cmd_run(args):
     return 0
 
 
+def _sample_from_args(args, model):
+    _positive("chains", args.chains)
+    _positive("samples", args.samples)
+    _positive("warmup", args.warmup, True)
+    kw = {}
+    if args.method == "mh":
+        kw["kernel"] = args.kernel
+    return api.sample(model, args.method, chains=args.chains, samples=args.samples,
+                      warmup=args.warmup, seed=args.seed, **kw)
+
+
+def cmd_enum(args):
+    model = load_model(args.model)
+    e = enumerate_posterior(model, max_executions=args.max_executions)
+    print(f"exact enumeration: {len(e.executions)} executions, log evidence = {e.log_evidence:.6f}")
+    for name in e.names():
+        m = e.marginal(name)
+        body = "  ".join(f"{k}: {v:.4f}" for k, v in m.items())
+        print(f"  {name:<12} mean={e.mean(name):.4f}   {body}")
+    return 0
+
+
+def cmd_evidence(args):
+    results = []
+    for path in args.models:
+        r = importance.importance_sample(load_model(path), n=args.n, seed=args.seed)
+        results.append((path, r))
+        print(f"{os.path.basename(path):<24} log evidence = {r.log_evidence:10.4f} ± {r.log_evidence_se:.4f}   "
+              f"(importance ESS {r.ess:.0f} of {args.n})")
+        if r.ess < 50:
+            print("  WARNING: very few effective samples; the estimate is unreliable (prior far from posterior)")
+    if len(results) == 2:
+        lbf, se = importance.log_bayes_factor(results[0][1], results[1][1])
+        print(f"log Bayes factor ({os.path.basename(results[0][0])} vs {os.path.basename(results[1][0])}) = "
+              f"{lbf:.3f} ± {se:.3f}  ->  BF = {math.exp(min(lbf, 700)):.3g}")
+    return 0
+
+
+def cmd_predict(args):
+    model = load_model(args.model)
+    chains = _sample_from_args(args, model)
+    rep, observed = importance.posterior_predictive(model, chains, n=args.draws, seed=args.seed)
+    for label, stat in (("mean", lambda ys: sum(ys) / len(ys)),
+                        ("max", max), ("min", min)):
+        t_obs, t_rep, p = importance.predictive_check(rep, observed, stat)
+        lo, hi = diagnostics.quantile(t_rep, 0.05), diagnostics.quantile(t_rep, 0.95)
+        flag = "  <-- poorly captured" if p < 0.025 or p > 0.975 else ""
+        print(f"{label:<5} observed={t_obs:9.4f}   replicated 90% = [{lo:.4f}, {hi:.4f}]   p = {p:.3f}{flag}")
+    return 0
+
+
+def cmd_report(args):
+    model = load_model(args.model)
+    chains = _sample_from_args(args, model)
+    page = report.render(chains, title=f"Posterior report — {os.path.basename(args.model)}",
+                         model_name=os.path.abspath(args.model) if args.abs else os.path.basename(args.model),
+                         meta={"warmup": args.warmup, "seed": args.seed})
+    with open(args.out, "w", encoding="utf-8") as f:
+        f.write(page)
+    print(f"wrote {args.out} ({len(page) // 1024} KiB)")
+    return 0
+
+
 def build_parser():
     p = argparse.ArgumentParser(prog="posterior", description="Probabilistic programming + MCMC lab")
     p.add_argument("--debug", action="store_true", help="show tracebacks")
@@ -85,6 +149,35 @@ def build_parser():
     r.add_argument("--thin", type=int, default=1)
     r.add_argument("--csv", help="write draws to CSV")
     r.set_defaults(fn=cmd_run)
+
+    def add_sampling(sp):
+        sp.add_argument("--method", choices=["hmc", "mh"], default="hmc")
+        sp.add_argument("--chains", type=int, default=4)
+        sp.add_argument("--samples", type=int, default=1000)
+        sp.add_argument("--warmup", type=int, default=1000)
+        sp.add_argument("--seed", type=int, default=0)
+        sp.add_argument("--kernel", choices=["walk", "prior"], default="walk")
+
+    e = sub.add_parser("enum", help="exact posterior of a finite discrete model by enumeration")
+    e.add_argument("model")
+    e.add_argument("--max-executions", type=int, default=200_000)
+    e.set_defaults(fn=cmd_enum)
+    v = sub.add_parser("evidence", help="estimate log marginal likelihood (1 model) or a Bayes factor (2 models)")
+    v.add_argument("models", nargs="+")
+    v.add_argument("-n", type=int, default=50_000)
+    v.add_argument("--seed", type=int, default=0)
+    v.set_defaults(fn=cmd_evidence)
+    pr = sub.add_parser("predict", help="posterior predictive check")
+    pr.add_argument("model")
+    add_sampling(pr)
+    pr.add_argument("--draws", type=int, default=500)
+    pr.set_defaults(fn=cmd_predict)
+    rp = sub.add_parser("report", help="write a self-contained HTML report")
+    rp.add_argument("model")
+    add_sampling(rp)
+    rp.add_argument("--out", default="report.html")
+    rp.add_argument("--abs", action="store_true", help="show absolute model path in the report")
+    rp.set_defaults(fn=cmd_report)
     return p
 
 
