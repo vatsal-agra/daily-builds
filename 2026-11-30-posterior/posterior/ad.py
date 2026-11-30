@@ -75,8 +75,19 @@ class Var:
     def __gt__(self, o): return self.v > value(o)
     def __ge__(self, o): return self.v >= value(o)
 
-    def __float__(self):
-        return self.v
+    def __abs__(self):
+        return abs_(self)
+
+    # NOTE: deliberately no __float__: ``math.exp(var)`` must raise TypeError instead of silently
+    # dropping the gradient.  Use posterior.ad.exp / log / ... inside models.
+
+    def __eq__(self, o):
+        return self.v == value(o)
+
+    def __ne__(self, o):
+        return self.v != value(o)
+
+    __hash__ = object.__hash__
 
     def __repr__(self):
         return f"Var({self.v!r})"

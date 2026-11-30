@@ -31,9 +31,15 @@ class Potential:
         qs = [ad.Var(v) for v in q]
         ctx = GradContext(self.order, qs)
         try:
-            model_out = self.model._run(ctx)
+            self.model._run(ctx)
         except (DistError, ArithmeticError, ValueError):
             return math.inf, None
+        except TypeError as e:
+            if "Var" in str(e):
+                raise ModelError("a model used a plain-float function (e.g. math.exp) on a latent value; "
+                                 "that would silently drop gradients. Use posterior.ad.exp/log/... instead "
+                                 f"({e})") from e
+            raise
         if ctx.seen != len(self.order):
             raise ModelError("the set of latent variables changed between runs; "
                              "HMC requires a fixed set of latent sites (use run_mh for stochastic structure)")
@@ -118,6 +124,9 @@ def _find_eps(pot, q, U, g, minv, rng, eps):
         if direction is None:
             direction = d
         elif d != direction:
+            # crossed the 0.8 line: going up we overshot (step back); going down we are now acceptable
+            if direction == 1:
+                eps /= 2.0
             break
         eps = eps * 2.0 if d == 1 else eps / 2.0
     return max(eps, 1e-8)
@@ -214,10 +223,9 @@ def run_hmc(model: Model, n_samples: int, warmup: int = 1000, seed: int = 0,
                 eps = da.final() if da.m > 1 else da.eps
         else:
             stats.append(accept_prob)
-            vals = _constrain_all(model, order, q, tr)
+            vals, det = _constrain_all(model, order, q)
             rows.append(vals)
-            trace_i, _ = model.replay(rng, vals)
-            dets.append(dict(trace_i.deterministics) if trace_i is not None else {})
+            dets.append(det)
             lps.append(-U)
     if warmup == 0:
         eps = da.eps
@@ -226,9 +234,10 @@ def run_hmc(model: Model, n_samples: int, warmup: int = 1000, seed: int = 0,
                      "warmup": warmup, "grad_evals": total_steps})
 
 
-def _constrain_all(model, order, q, tr0):
+def _constrain_all(model, order, q):
     """Constrained values at unconstrained q.  Dist parameters can depend on earlier latents, so
     re-run the model with a float GradContext to get each site's actual dist."""
     ctx = GradContext(order, list(q))
     model._run(ctx)
-    return {n: float(ad.value(ctx.trace.sites[n].value)) for n in order}
+    return ({n: float(ad.value(ctx.trace.sites[n].value)) for n in order},
+            dict(ctx.trace.deterministics))

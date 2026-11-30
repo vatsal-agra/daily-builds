@@ -60,23 +60,28 @@ def ess(chains):
     m = len(parts)
     if n < 4:
         return math.nan
-    acovs = [autocovariance(p) for p in parts]
     means = [sum(p) / n for p in parts]
-    W = sum(a[0] * n / (n - 1) for a in acovs) / m
+    cen = [[x - mu for x in p] for p, mu in zip(parts, means)]
+    cache = {}
+
+    def mean_acov(k):
+        if k not in cache:
+            cache[k] = sum(sum(d[i] * d[i + k] for i in range(n - k)) / n for d in cen) / m
+        return cache[k]
+    W = mean_acov(0) * n / (n - 1)
     B = n * statistics.variance(means) if m > 1 else 0.0
     var_plus = (n - 1) / n * W + B / n
-    if var_plus == 0:
-        return float(m * n)
-    maxlag = len(acovs[0])
-    rho = []
-    for k in range(maxlag):
-        mean_ac = sum(a[k] for a in acovs) / m
-        rho.append(1.0 - (W - mean_ac * n / (n - 1)) / var_plus)
-    # Geyer: sum pairs while positive, then make monotone
+    if var_plus < 1e-300 or (max(max(p) - min(p) for p in parts) == 0):
+        return math.nan          # constant series: ESS undefined (stuck chain or fixed quantity)
+    maxlag = min(n - 1, 1000)
+
+    def rho_at(k):
+        return 1.0 - (W - mean_acov(k) * n / (n - 1)) / var_plus
+    # Geyer: sum pairs while positive, then make monotone (autocovariances computed lazily)
     tau, prev = -1.0, math.inf
     k = 0
     while k + 1 < maxlag:
-        pair = rho[k] + rho[k + 1]
+        pair = rho_at(k) + rho_at(k + 1)
         if pair < 0:
             break
         pair = min(pair, prev)
@@ -144,9 +149,13 @@ def warnings(chains, rows=None):
     for r in rows:
         if not math.isnan(r["rhat"]) and r["rhat"] > 1.05:
             out.append(f"R-hat {r['rhat']:.3f} > 1.05 for {r['name']}: chains have not converged")
-        if not math.isnan(r["ess"]) and r["ess"] < 100 * len(chains) / max(len(chains), 1) and r["ess"] < 100:
+        if math.isnan(r["ess"]) and r["sd"] == 0:
+            out.append(f"{r['name']} never changed across all draws (stuck chain or constant quantity)")
+        elif not math.isnan(r["ess"]) and r["ess"] < 100:
             out.append(f"low ESS ({r['ess']:.0f}) for {r['name']}")
     for c in chains:
+        if c.accept_rate < 0.05:
+            out.append(f"chain seed {c.seed}: acceptance rate {c.accept_rate:.3f}: the chain barely moved")
         d = c.info.get("divergences")
         if d:
             out.append(f"chain seed {c.seed}: {d} divergent transitions (posterior geometry is hard; "

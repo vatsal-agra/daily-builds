@@ -72,6 +72,7 @@ def cmd_run(args):
 
 def build_parser():
     p = argparse.ArgumentParser(prog="posterior", description="Probabilistic programming + MCMC lab")
+    p.add_argument("--debug", action="store_true", help="show tracebacks")
     sub = p.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run", help="sample the posterior of a model file")
     r.add_argument("model")
@@ -93,6 +94,15 @@ def main(argv=None):
         return args.fn(args)
     except (ModelError, DistError) as e:
         print(f"error: {e}", file=sys.stderr)
+        return 2
+    except OSError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    except Exception as e:  # an exception raised by the user's model code
+        if getattr(args, "debug", False):
+            raise
+        print(f"error: model raised {type(e).__name__}: {e}  (re-run with --debug for a traceback)",
+              file=sys.stderr)
         return 2
     except KeyboardInterrupt:
         return 130

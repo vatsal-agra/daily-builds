@@ -50,12 +50,13 @@ class Dist:
         if k == "real":
             return x
         if k == "positive":
-            return math.log(x)
+            return math.log(max(x, 1e-300))
         if k == "unit":
+            x = min(max(x, 1e-16), 1.0 - 1e-16)   # boundary values would map to +-inf
             return math.log(x) - math.log1p(-x)
         if k == "interval":
             a, b = (value(t) for t in self.bounds())
-            y = (x - a) / (b - a)
+            y = min(max((x - a) / (b - a), 1e-16), 1.0 - 1e-16)
             return math.log(y) - math.log1p(-y)
         raise DistError(f"{self.name} is discrete: no unconstrained transform")
 
@@ -363,23 +364,27 @@ class Binomial(Dist):
         p = value(self.p)
         if self.n <= 64:
             return sum(1 for _ in range(self.n) if rng.random() < p)
-        # BTPE is overkill here: inversion by sequential search from the mode region
-        u = rng.random()
-        q = 1.0 - p
-        if p == 0.0:
-            return 0
-        if p == 1.0:
-            return self.n
-        pmf = math.exp(self.n * math.log(q))
-        cum = pmf
-        k = 0
-        while u > cum and k < self.n:
-            pmf *= (self.n - k) / (k + 1) * (p / q)
-            k += 1
-            cum += pmf
-        return k
+        return _binomial_split(rng, self.n, p)
 
     def enumerate_support(self): return list(range(self.n + 1))
+
+
+def _binomial_split(rng, n, p):
+    """Exact Binomial(n, p) draw by Beta order-statistic splitting (Knuth); no underflow for large n."""
+    k = 0
+    while n > 32:
+        if p <= 0.0:
+            return k
+        if p >= 1.0:
+            return k + n
+        a = 1 + n // 2
+        b = n + 1 - a
+        x = rng.betavariate(a, b)
+        if x >= p:
+            n, p = a - 1, p / x
+        else:
+            k, n, p = k + a, b - 1, (p - x) / (1.0 - x)
+    return k + sum(1 for _ in range(n) if rng.random() < p)
 
 
 class Poisson(Dist):
@@ -443,7 +448,7 @@ class Categorical(Dist):
         vals = [value(p) for p in probs]
         if not vals or any(v < 0 or math.isnan(v) for v in vals) or sum(vals) <= 0:
             raise DistError(f"Categorical: probs must be non-negative with positive sum, got {vals!r}")
-        tot = sum(vals)
+        tot = sum(probs)          # may be an ad.Var: keeps the normalisation differentiable
         self.probs = [p / tot for p in probs]
 
     def params(self): return tuple(self.probs)
