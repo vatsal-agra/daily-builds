@@ -162,8 +162,8 @@ func existingShardFiles(base string) []string {
 }
 
 func split(data []byte, k, m int, mode byte) (Header, [][]byte, error) {
-	if k < 1 || m < 1 || k+m > 256 {
-		return Header{}, nil, fmt.Errorf("invalid parameters k=%d m=%d (need k>=1, m>=1, k+m<=256)", k, m)
+	if k < 1 || m < 1 || k+m > 256 || (mode == ModeColumn && k+m > 255) {
+		return Header{}, nil, fmt.Errorf("invalid parameters k=%d m=%d (need k>=1, m>=1, k+m<=256; column mode k+m<=255)", k, m)
 	}
 	if mode != ModeCauchy && mode != ModeColumn {
 		return Header{}, nil, fmt.Errorf("unknown mode %d", mode)
@@ -357,8 +357,11 @@ func escapeGlob(s string) string {
 }
 
 // rebuild returns the full set of k+m payloads using every trustworthy shard.
-func rebuild(rep *Report) ([][]byte, error) {
+func rebuild(rep *Report) (all [][]byte, silent []int, err error) {
 	k, m := rep.Header.K, rep.Header.M
+	if rep.Header.Mode == ModeColumn {
+		return columnDecode(rep)
+	}
 	shards := make([][]byte, k+m)
 	for i, s := range rep.Shards {
 		if s.Status == OK {
@@ -367,12 +370,12 @@ func rebuild(rep *Report) ([][]byte, error) {
 	}
 	c, err := shard.New(k, m)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := c.Reconstruct(shards); err != nil {
-		return nil, fmt.Errorf("unrecoverable: only %d of %d needed shards are intact: %w", rep.Good(), k, err)
+		return nil, nil, fmt.Errorf("unrecoverable: only %d of %d needed shards are intact: %w", rep.Good(), k, err)
 	}
-	return shards, nil
+	return shards, nil, nil
 }
 
 func join(rep *Report, shards [][]byte) ([]byte, error) {
@@ -396,7 +399,7 @@ func Decode(base, outPath string) (*Report, error) {
 	if err != nil {
 		return nil, err
 	}
-	shards, err := rebuild(rep)
+	shards, _, err := rebuild(rep)
 	if err != nil {
 		return rep, err
 	}
@@ -412,6 +415,7 @@ type RepairResult struct {
 	Report  *Report
 	Rewrote []int
 	Foreign []int // rewritten slots that held a shard of a different file
+	Silent  []int // shards whose checksum passed but whose content the algebra proved wrong (column mode)
 	Strays  []string
 }
 
@@ -422,25 +426,35 @@ func Repair(base string) (*RepairResult, error) {
 		return nil, err
 	}
 	res := &RepairResult{Report: rep, Strays: rep.Strays}
-	if rep.Healthy() {
+	if rep.Healthy() && rep.Header.Mode == ModeCauchy {
 		if msg := Audit(rep); msg != "" {
-			return res, fmt.Errorf("set looks intact but is inconsistent: %s", msg)
+			return res, fmt.Errorf("set looks intact but is inconsistent: %s (cauchy mode cannot tell which shard is wrong; use -mode column)", msg)
 		}
 		return res, nil
 	}
-	shards, err := rebuild(rep)
+	shards, silent, err := rebuild(rep)
 	if err != nil {
 		return res, err
 	}
 	if _, err := join(rep, shards); err != nil { // verify before touching disk
 		return res, err
 	}
+	res.Silent = silent
+	rewrite := map[int]bool{}
 	for i, s := range rep.Shards {
-		if s.Status == OK {
-			continue
+		if s.Status != OK {
+			rewrite[i] = true
 		}
 		if s.Status == Foreign {
 			res.Foreign = append(res.Foreign, i)
+		}
+	}
+	for _, i := range silent {
+		rewrite[i] = true
+	}
+	for i := range rep.Shards {
+		if !rewrite[i] {
+			continue
 		}
 		h := rep.Header
 		h.Index = i
@@ -455,10 +469,27 @@ func Repair(base string) (*RepairResult, error) {
 
 func crc32Of(b []byte) uint32 { return crc32.ChecksumIEEE(b) }
 
-// Audit performs the deep check that CRCs alone cannot: for a set with every shard present it
-// re-derives parity from the data shards and checks the joined file against the stored SHA-256.
-// It returns a description of the problem, or "" when the set is sound.
+// Audit performs the deep check that CRCs alone cannot. It returns a description of the problem,
+// or "" when the set is sound.
+//
+// Cauchy mode (every shard present): re-derive parity from data and compare, then check SHA-256.
+// Column mode (any recoverable set): run the RS decoder over every byte column and report
+// shards that pass their checksum yet are algebraically wrong.
 func Audit(rep *Report) string {
+	k, m := rep.Header.K, rep.Header.M
+	if rep.Header.Mode == ModeColumn {
+		if !rep.Recoverable() {
+			return ""
+		}
+		_, silent, err := columnDecode(rep)
+		if err != nil {
+			return err.Error()
+		}
+		if len(silent) > 0 {
+			return fmt.Sprintf("shard(s) %v pass their checksum but are algebraically wrong (silent corruption); `repair` fixes them", silent)
+		}
+		return ""
+	}
 	if !rep.Healthy() {
 		return ""
 	}
@@ -466,7 +497,6 @@ func Audit(rep *Report) string {
 	for i, s := range rep.Shards {
 		shards[i] = s.Data
 	}
-	k, m := rep.Header.K, rep.Header.M
 	c, err := shard.New(k, m)
 	if err != nil {
 		return err.Error()
@@ -482,4 +512,33 @@ func Audit(rep *Report) string {
 		return err.Error()
 	}
 	return ""
+}
+
+// SilentCorrupt damages n random payload bytes of shard idx and then re-stamps the payload CRC,
+// emulating bit rot that a checksum cannot detect. It exists for tests and demos.
+func SilentCorrupt(base string, idx, n int, r interface{ Intn(int) int }) error {
+	p := ShardPath(base, idx)
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return err
+	}
+	h, err := parseHeader(b)
+	if err != nil {
+		return fmt.Errorf("%s: %w", p, err)
+	}
+	if len(b) != HeaderSize+h.ShardSize {
+		return fmt.Errorf("%s: payload has wrong length", p)
+	}
+	seen := map[int]bool{}
+	for len(seen) < n && len(seen) < h.ShardSize {
+		o := r.Intn(h.ShardSize)
+		if seen[o] {
+			continue
+		}
+		seen[o] = true
+		b[HeaderSize+o] ^= byte(1 + r.Intn(255))
+	}
+	h.PayloadCRC = crc32Of(b[HeaderSize:])
+	copy(b, h.marshal())
+	return os.WriteFile(p, b, 0o644)
 }

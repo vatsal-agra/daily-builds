@@ -17,11 +17,11 @@ import (
 const usage = `mend — Reed-Solomon erasure-coded file shards
 
 usage:
-  mend encode [-k 10] [-m 4] [-o outdir] [-f] FILE     split FILE into k data + m parity shards
+  mend encode [-k 10] [-m 4] [-mode cauchy|column] [-o outdir] [-f] FILE     split FILE into k data + m parity shards
   mend verify BASE                                 check every shard; exit 1 if anything is damaged
   mend repair BASE                                 rewrite missing/corrupt shards from survivors
   mend decode [-o OUT] [-f] BASE                     rebuild the original file (SHA-256 verified)
-  mend damage [-delete 1,2] [-flip 3] [-n 5] [-truncate 4] [-seed 1] BASE
+  mend damage [-delete 1,2] [-flip 3] [-silent 5] [-n 5] [-truncate 4] [-seed 1] BASE
                                                    corrupt shards on purpose (for testing/demo)
   mend demo                                        end-to-end self-demonstration in a temp dir
 
@@ -105,6 +105,7 @@ func cmdEncode(args []string, out io.Writer) error {
 	m := fs.Int("m", 4, "parity shards")
 	od := fs.String("o", "", "output directory (default: alongside the file)")
 	force := fs.Bool("f", false, "replace an existing shard set")
+	mode := fs.String("mode", "cauchy", "cauchy (fast, CRC locates damage) or column (RS per byte column; also fixes silent corruption)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -124,12 +125,25 @@ func cmdEncode(args []string, out io.Writer) error {
 		dir = filepath.Dir(src)
 	}
 	base := filepath.Join(dir, filepath.Base(src))
-	paths, err := container.Encode(src, base, *k, *m, container.ModeCauchy, *force)
+	var md byte
+	switch *mode {
+	case "cauchy":
+		md = container.ModeCauchy
+	case "column":
+		md = container.ModeColumn
+	default:
+		return fmt.Errorf("unknown -mode %q (want cauchy or column)", *mode)
+	}
+	paths, err := container.Encode(src, base, *k, *m, md, *force)
 	if err != nil {
 		return err
 	}
 	fmt.Fprintf(out, "encoded %s (%d bytes) into %d shards (%d data + %d parity); any %d of them rebuild it\n", src, st.Size(), len(paths), *k, *m, *k)
-	fmt.Fprintf(out, "survives loss or corruption of any %d shards\nBASE: %s\n", *m, base)
+	fmt.Fprintf(out, "survives loss or corruption of any %d shards\n", *m)
+	if md == container.ModeColumn {
+		fmt.Fprintf(out, "column mode: also locates and fixes up to %d silently-corrupt shard(s) when nothing else is lost\n", *m/2)
+	}
+	fmt.Fprintf(out, "BASE: %s\n", base)
 	return nil
 }
 
@@ -151,10 +165,15 @@ func printReport(out io.Writer, rep *container.Report) {
 		fmt.Fprintf(out, "  stray file ignored: %s\n", p)
 	}
 	good := rep.Good()
+	if !rep.Healthy() && rep.Recoverable() {
+		if msg := container.Audit(rep); msg != "" {
+			fmt.Fprintf(out, "WARNING: %s\n", msg)
+		}
+	}
 	switch {
 	case rep.Healthy():
 		if msg := container.Audit(rep); msg != "" {
-			fmt.Fprintf(out, "INCONSISTENT: all checksums pass, yet %s\n", msg)
+			fmt.Fprintf(out, "INCONSISTENT: %s\n", msg)
 			return
 		}
 		fmt.Fprintf(out, "HEALTHY: all %d shards intact, parity consistent, SHA-256 verified\n", len(rep.Shards))
@@ -210,6 +229,9 @@ func cmdRepair(args []string, out io.Writer) error {
 		fmt.Fprintln(out, "nothing to repair")
 		return nil
 	}
+	if len(res.Silent) > 0 {
+		fmt.Fprintf(out, "algebra located silent corruption in shard(s) %v (their checksums were valid)\n", res.Silent)
+	}
 	if len(res.Foreign) > 0 {
 		fmt.Fprintf(out, "warning: shard(s) %v belonged to a different file and were replaced\n", res.Foreign)
 	}
@@ -263,6 +285,7 @@ func cmdDamage(args []string, out io.Writer) error {
 	fs := newFlags("damage", out)
 	del := fs.String("delete", "", "comma-separated shard indices to delete")
 	flip := fs.String("flip", "", "comma-separated shard indices to corrupt by flipping bytes")
+	silent := fs.String("silent", "", "comma-separated shard indices to corrupt AND re-stamp with a valid checksum (bit rot a CRC cannot see)")
 	trunc := fs.String("truncate", "", "comma-separated shard indices to truncate")
 	n := fs.Int("n", 5, "bytes to flip per -flip shard")
 	seed := fs.Int64("seed", 1, "random seed")
@@ -289,8 +312,18 @@ func cmdDamage(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	if len(dl)+len(fl)+len(tr) == 0 {
-		return fmt.Errorf("nothing to do: pass -delete, -flip or -truncate")
+	sl, err := parseInts(*silent)
+	if err != nil {
+		return err
+	}
+	if len(dl)+len(fl)+len(tr)+len(sl) == 0 {
+		return fmt.Errorf("nothing to do: pass -delete, -flip, -silent or -truncate")
+	}
+	for _, i := range sl {
+		if err := container.SilentCorrupt(base, i, *n, r); err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "silently corrupted %d byte(s) of shard %d (checksums re-stamped)\n", *n, i)
 	}
 	for _, i := range dl {
 		if err := os.Remove(container.ShardPath(base, i)); err != nil {

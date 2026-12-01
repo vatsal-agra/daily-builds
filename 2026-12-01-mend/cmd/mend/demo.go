@@ -68,7 +68,21 @@ func cmdDemo(out io.Writer) error {
 	if !bytes.Equal(got, orig) || sha256.Sum256(got) != sha256.Sum256(orig) {
 		return fmt.Errorf("recovered file differs from the original")
 	}
-	fmt.Fprintln(out, "\nDEMO OK: recovered file is byte-identical to the original")
+	fmt.Fprintln(out, "\n=== column mode: Reed-Solomon across shards finds corruption a checksum cannot see ===")
+	cdir := filepath.Join(dir, "col")
+	cbase := filepath.Join(cdir, "payload.bin")
+	for _, s := range [][]string{
+		{"encode", "-mode", "column", "-k", "6", "-m", "4", "-o", cdir, src},
+		{"damage", "-silent", "2,7", "-n", "40", cbase},
+		{"verify", cbase},
+		{"repair", cbase},
+		{"verify", cbase},
+	} {
+		if err := step(s[0], s...); err != nil {
+			return err
+		}
+	}
+	fmt.Fprintln(out, "\nDEMO OK: recovered file is byte-identical to the original; silent corruption located and fixed")
 	return nil
 }
 
