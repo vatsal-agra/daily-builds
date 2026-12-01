@@ -33,7 +33,7 @@ func cmdDemo(out io.Writer) error {
 		return nil
 	}
 	steps := [][]string{
-		{"encode", "-k", "8", "-m", "4", "-o", filepath.Join(dir, "shards"), src},
+		{"encode", "-k", "8", "-m", "4", "-f", "-o", filepath.Join(dir, "shards"), src},
 		{"damage", "-delete", "1,9", "-flip", "3", "-truncate", "6", "-n", "20", base},
 		{"verify", base},
 		{"repair", base},
@@ -51,7 +51,7 @@ func cmdDemo(out io.Writer) error {
 		return fmt.Errorf("decode unexpectedly succeeded")
 	}
 	// bring it back to 4 losses: re-encode
-	if err := step("encode", "encode", "-k", "8", "-m", "4", "-o", filepath.Join(dir, "shards"), src); err != nil {
+	if err := step("encode", "encode", "-k", "8", "-m", "4", "-f", "-o", filepath.Join(dir, "shards"), src); err != nil {
 		return err
 	}
 	if err := step("damage", "damage", "-delete", "0,5", "-flip", "10,11", "-n", "3", base); err != nil {

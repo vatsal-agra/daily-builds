@@ -80,7 +80,8 @@ func parseHeader(b []byte) (Header, error) {
 	h.FileSize = int64(binary.BigEndian.Uint64(b[16:]))
 	copy(h.SHA256[:], b[24:56])
 	h.PayloadCRC = binary.BigEndian.Uint32(b[56:])
-	if h.K < 1 || h.M < 1 || h.K+h.M > 256 || h.Index >= h.K+h.M || h.ShardSize < 1 || h.FileSize < 0 {
+	if h.K < 1 || h.M < 1 || h.K+h.M > 256 || h.Index >= h.K+h.M || h.ShardSize < 1 || h.FileSize < 0 ||
+		h.FileSize > int64(h.K)*int64(h.ShardSize) {
 		return h, errors.New("implausible header fields")
 	}
 	return h, nil
@@ -111,7 +112,14 @@ func writeAtomic(path string, parts ...[]byte) error {
 
 // Encode splits the file at src into k data + m parity shards written next to outBase
 // (shard names are outBase + ".NNN.mend"). It returns the shard paths.
-func Encode(src, outBase string, k, m int, mode byte) ([]string, error) {
+//
+// If shards for outBase already exist it refuses unless force is set; with force the old set
+// (including stale shards of a larger previous set) is removed first.
+func Encode(src, outBase string, k, m int, mode byte, force bool) ([]string, error) {
+	existing := existingShardFiles(outBase)
+	if len(existing) > 0 && !force {
+		return nil, fmt.Errorf("%d shard file(s) already exist for %q (use -f to replace them)", len(existing), outBase)
+	}
 	data, err := os.ReadFile(src)
 	if err != nil {
 		return nil, err
@@ -122,6 +130,11 @@ func Encode(src, outBase string, k, m int, mode byte) ([]string, error) {
 	}
 	if err := os.MkdirAll(filepath.Dir(outBase), 0o755); err != nil {
 		return nil, err
+	}
+	for _, f := range existing {
+		if err := os.Remove(f); err != nil {
+			return nil, err
+		}
 	}
 	var paths []string
 	for i, p := range payloads {
@@ -137,7 +150,21 @@ func Encode(src, outBase string, k, m int, mode byte) ([]string, error) {
 	return paths, nil
 }
 
+func existingShardFiles(base string) []string {
+	files, _ := filepath.Glob(escapeGlob(base) + ".*.mend")
+	var r []string
+	for _, f := range files {
+		if m := nameRe.FindStringSubmatch(f); m != nil && f == base+m[0] {
+			r = append(r, f)
+		}
+	}
+	return r
+}
+
 func split(data []byte, k, m int, mode byte) (Header, [][]byte, error) {
+	if k < 1 || m < 1 || k+m > 256 {
+		return Header{}, nil, fmt.Errorf("invalid parameters k=%d m=%d (need k>=1, m>=1, k+m<=256)", k, m)
+	}
 	if mode != ModeCauchy && mode != ModeColumn {
 		return Header{}, nil, fmt.Errorf("unknown mode %d", mode)
 	}
@@ -276,6 +303,12 @@ func Scan(base string) (*Report, error) {
 			best = kk
 		}
 	}
+	for _, kk := range order {
+		if kk != best && votes[kk] == votes[best] {
+			return nil, fmt.Errorf("ambiguous: %q holds two different shard sets (k=%d m=%d, %d shards; k=%d m=%d, %d shards); move one set elsewhere",
+				base, best.k, best.m, votes[best], kk.k, kk.m, votes[kk])
+		}
+	}
 	rep := &Report{Base: base, Header: Header{Mode: best.mode, K: best.k, M: best.m, ShardSize: best.ss, FileSize: best.fs, SHA256: best.sum}}
 	n := best.k + best.m
 	rep.Shards = make([]ShardInfo, n)
@@ -378,6 +411,7 @@ func Decode(base, outPath string) (*Report, error) {
 type RepairResult struct {
 	Report  *Report
 	Rewrote []int
+	Foreign []int // rewritten slots that held a shard of a different file
 	Strays  []string
 }
 
@@ -389,6 +423,9 @@ func Repair(base string) (*RepairResult, error) {
 	}
 	res := &RepairResult{Report: rep, Strays: rep.Strays}
 	if rep.Healthy() {
+		if msg := Audit(rep); msg != "" {
+			return res, fmt.Errorf("set looks intact but is inconsistent: %s", msg)
+		}
 		return res, nil
 	}
 	shards, err := rebuild(rep)
@@ -402,6 +439,9 @@ func Repair(base string) (*RepairResult, error) {
 		if s.Status == OK {
 			continue
 		}
+		if s.Status == Foreign {
+			res.Foreign = append(res.Foreign, i)
+		}
 		h := rep.Header
 		h.Index = i
 		h.PayloadCRC = crc32Of(shards[i])
@@ -414,3 +454,32 @@ func Repair(base string) (*RepairResult, error) {
 }
 
 func crc32Of(b []byte) uint32 { return crc32.ChecksumIEEE(b) }
+
+// Audit performs the deep check that CRCs alone cannot: for a set with every shard present it
+// re-derives parity from the data shards and checks the joined file against the stored SHA-256.
+// It returns a description of the problem, or "" when the set is sound.
+func Audit(rep *Report) string {
+	if !rep.Healthy() {
+		return ""
+	}
+	shards := make([][]byte, len(rep.Shards))
+	for i, s := range rep.Shards {
+		shards[i] = s.Data
+	}
+	k, m := rep.Header.K, rep.Header.M
+	c, err := shard.New(k, m)
+	if err != nil {
+		return err.Error()
+	}
+	ok, err := c.Verify(shards)
+	if err != nil {
+		return err.Error()
+	}
+	if !ok {
+		return "the parity shards do not match the data shards"
+	}
+	if _, err := join(rep, shards); err != nil {
+		return err.Error()
+	}
+	return ""
+}

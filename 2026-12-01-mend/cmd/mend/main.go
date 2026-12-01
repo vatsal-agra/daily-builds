@@ -17,10 +17,10 @@ import (
 const usage = `mend — Reed-Solomon erasure-coded file shards
 
 usage:
-  mend encode [-k 10] [-m 4] [-o outdir] FILE      split FILE into k data + m parity shards
+  mend encode [-k 10] [-m 4] [-o outdir] [-f] FILE     split FILE into k data + m parity shards
   mend verify BASE                                 check every shard; exit 1 if anything is damaged
   mend repair BASE                                 rewrite missing/corrupt shards from survivors
-  mend decode [-o OUT] BASE                        rebuild the original file (SHA-256 verified)
+  mend decode [-o OUT] [-f] BASE                     rebuild the original file (SHA-256 verified)
   mend damage [-delete 1,2] [-flip 3] [-n 5] [-truncate 4] [-seed 1] BASE
                                                    corrupt shards on purpose (for testing/demo)
   mend demo                                        end-to-end self-demonstration in a temp dir
@@ -66,17 +66,45 @@ func run(args []string, out, errw io.Writer) int {
 	return code
 }
 
-func newFlags(name string, out io.Writer) *flag.FlagSet {
+type flags struct {
+	*flag.FlagSet
+	pos []string
+}
+
+func newFlags(name string, out io.Writer) *flags {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	return fs
+	return &flags{FlagSet: fs}
 }
+
+// Parse accepts flags before, between and after positional arguments ("--" ends flags).
+func (f *flags) Parse(args []string) error {
+	for {
+		if err := f.FlagSet.Parse(args); err != nil {
+			return err
+		}
+		rest := f.FlagSet.Args()
+		if len(rest) == 0 {
+			return nil
+		}
+		if len(args) > len(rest) && args[len(args)-len(rest)-1] == "--" {
+			f.pos = append(f.pos, rest...)
+			return nil
+		}
+		f.pos = append(f.pos, rest[0])
+		args = rest[1:]
+	}
+}
+
+func (f *flags) NArg() int        { return len(f.pos) }
+func (f *flags) Arg(i int) string { return f.pos[i] }
 
 func cmdEncode(args []string, out io.Writer) error {
 	fs := newFlags("encode", out)
 	k := fs.Int("k", 10, "data shards")
 	m := fs.Int("m", 4, "parity shards")
 	od := fs.String("o", "", "output directory (default: alongside the file)")
+	force := fs.Bool("f", false, "replace an existing shard set")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -96,7 +124,7 @@ func cmdEncode(args []string, out io.Writer) error {
 		dir = filepath.Dir(src)
 	}
 	base := filepath.Join(dir, filepath.Base(src))
-	paths, err := container.Encode(src, base, *k, *m, container.ModeCauchy)
+	paths, err := container.Encode(src, base, *k, *m, container.ModeCauchy, *force)
 	if err != nil {
 		return err
 	}
@@ -113,9 +141,9 @@ func printReport(out io.Writer, rep *container.Report) {
 		if s.Index >= h.K {
 			role = "parity"
 		}
-		line := fmt.Sprintf("  #%03d %s %-8s", s.Index, role, s.Status)
+		line := fmt.Sprintf("  #%03d %s %s", s.Index, role, s.Status)
 		if s.Detail != "" {
-			line += " " + s.Detail
+			line = fmt.Sprintf("  #%03d %s %-7s %s", s.Index, role, s.Status, s.Detail)
 		}
 		fmt.Fprintln(out, line)
 	}
@@ -125,7 +153,11 @@ func printReport(out io.Writer, rep *container.Report) {
 	good := rep.Good()
 	switch {
 	case rep.Healthy():
-		fmt.Fprintf(out, "HEALTHY: all %d shards intact\n", len(rep.Shards))
+		if msg := container.Audit(rep); msg != "" {
+			fmt.Fprintf(out, "INCONSISTENT: all checksums pass, yet %s\n", msg)
+			return
+		}
+		fmt.Fprintf(out, "HEALTHY: all %d shards intact, parity consistent, SHA-256 verified\n", len(rep.Shards))
 	case rep.Recoverable():
 		fmt.Fprintf(out, "DEGRADED: %d/%d shards intact, %d spare; repairable\n", good, len(rep.Shards), good-h.K)
 	default:
@@ -147,6 +179,9 @@ func cmdVerify(args []string, out io.Writer) (int, error) {
 	}
 	printReport(out, rep)
 	if rep.Healthy() {
+		if container.Audit(rep) != "" {
+			return 1, nil
+		}
 		return 0, nil
 	}
 	if rep.Recoverable() {
@@ -165,6 +200,7 @@ func cmdRepair(args []string, out io.Writer) error {
 	}
 	res, err := container.Repair(fs.Arg(0))
 	if res != nil && res.Report != nil {
+		fmt.Fprintln(out, "before repair:")
 		printReport(out, res.Report)
 	}
 	if err != nil {
@@ -174,6 +210,9 @@ func cmdRepair(args []string, out io.Writer) error {
 		fmt.Fprintln(out, "nothing to repair")
 		return nil
 	}
+	if len(res.Foreign) > 0 {
+		fmt.Fprintf(out, "warning: shard(s) %v belonged to a different file and were replaced\n", res.Foreign)
+	}
 	fmt.Fprintf(out, "repaired shards %v; set is healthy again\n", res.Rewrote)
 	return nil
 }
@@ -181,6 +220,7 @@ func cmdRepair(args []string, out io.Writer) error {
 func cmdDecode(args []string, out io.Writer) error {
 	fs := newFlags("decode", out)
 	o := fs.String("o", "", "output file (default: BASE.recovered)")
+	force := fs.Bool("f", false, "overwrite the output file if it exists")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -191,6 +231,9 @@ func cmdDecode(args []string, out io.Writer) error {
 	dst := *o
 	if dst == "" {
 		dst = base + ".recovered"
+	}
+	if _, err := os.Lstat(dst); err == nil && !*force {
+		return fmt.Errorf("%s already exists (use -f to overwrite)", dst)
 	}
 	rep, err := container.Decode(base, dst)
 	if err != nil {
