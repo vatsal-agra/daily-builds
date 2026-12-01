@@ -108,3 +108,46 @@ func TestInvalidParams(t *testing.T) {
 		t.Fatal("bad msg length accepted")
 	}
 }
+
+// Known-answer test: the ISO/IEC 18004 (QR code) example "01234567" version 1-M block uses the same
+// field (0x11d) and generator roots alpha^0.. as this codec.
+func TestQRKnownAnswer(t *testing.T) {
+	data := []byte{32, 65, 205, 69, 41, 220, 46, 128, 236}
+	want := []byte{42, 159, 74, 221, 244, 169, 239, 150, 138, 70, 237, 85, 224, 96, 74, 219, 61}
+	c, err := New(len(data)+len(want), len(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cw, _ := c.Encode(data)
+	if !bytes.Equal(cw[len(data):], want) {
+		t.Fatalf("parity %v, want %v", cw[len(data):], want)
+	}
+	// and decode a damaged copy: 8 errors = t for 17 parity symbols
+	bad := append([]byte(nil), cw...)
+	for _, p := range []int{0, 3, 7, 9, 12, 15, 20, 25} {
+		bad[p] ^= 0xa5
+	}
+	res, err := c.Decode(bad, nil)
+	if err != nil || !bytes.Equal(res.Codeword, cw) || res.Errors != 8 {
+		t.Fatalf("decode %v errors=%v", err, res)
+	}
+}
+
+func TestDecodeDoesNotMutateInputAndReportsPositions(t *testing.T) {
+	c, _ := New(20, 12)
+	cw, _ := c.Encode([]byte("hello world!"))
+	bad := append([]byte(nil), cw...)
+	bad[2] ^= 1
+	bad[15] = 0
+	keep := append([]byte(nil), bad...)
+	res, err := c.Decode(bad, []int{15, 15})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(bad, keep) {
+		t.Fatal("input mutated")
+	}
+	if len(res.Positions) != 2 || res.Positions[0] != 2 || res.Positions[1] != 15 || res.Errors != 1 || res.Erasures != 1 {
+		t.Fatalf("%+v", res)
+	}
+}

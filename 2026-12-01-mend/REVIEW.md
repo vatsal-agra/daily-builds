@@ -29,3 +29,4 @@ Re-run after fixes: see Phase 3 verification at the end of this file.
   delete / bit-flip / truncation / header damage then decode + repair + re-audit; over-capacity refusal leaves no partial
   output; forced re-encode removes stale shards; forged-CRC detection; foreign + ambiguous sets; header validation) all pass.
 - R10 remains open until the Phase 4 column mode ships.
+- Phase 5 verification: `./verify.sh` (27 checks: vet, race-enabled unit tests, black-box CLI run of every feature, demo, mutation check) — green.
