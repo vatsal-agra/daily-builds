@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
-	"math"
 	"os"
 )
 
@@ -14,6 +13,7 @@ func usage() {
 usage:
   femto solve  <scene.json> [-o result.json] [-html report.html] [-q]
   femto mesh   <scene.json>
+  femto converge <scene.json> -probe x,y [-h 0.4,0.2,0.1,0.05]
   femto help
 `)
 }
@@ -27,6 +27,8 @@ func main() {
 	switch os.Args[1] {
 	case "solve":
 		err = cmdSolve(os.Args[2:])
+	case "converge":
+		err = cmdConverge(os.Args[2:])
 	case "mesh":
 		err = cmdMesh(os.Args[2:])
 	case "help", "-h", "--help":
@@ -211,7 +213,3 @@ func (sol *Solution) Fields() map[string]any {
 	}
 	return f
 }
-
-func writeReport(sol *Solution, path string) error { return fmt.Errorf("report not implemented yet") }
-
-var _ = math.Pi

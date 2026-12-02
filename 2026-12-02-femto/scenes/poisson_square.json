@@ -1,0 +1,3 @@
+{"name":"Poisson on the unit square (T=0 walls, unit source)","domain":{"rect":[0,0,1,1]},"h":0.05,"physics":"heat",
+ "material":{"k":1},"source":1,
+ "fixed":[{"region":{"xmin":0,"xmax":0},"value":0},{"region":{"xmin":1,"xmax":1},"value":0},{"region":{"ymin":0,"ymax":0},"value":0},{"region":{"ymin":1,"ymax":1},"value":0}]}

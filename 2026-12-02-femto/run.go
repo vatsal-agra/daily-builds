@@ -88,6 +88,7 @@ func RunScene(s *Scene) (*Solution, error) {
 	if s.Adapt != nil {
 		return adaptLoop(sol)
 	}
+	sol.FirstMesh = m
 	return sol, nil
 }
 

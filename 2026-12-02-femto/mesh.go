@@ -63,41 +63,68 @@ func delaunay(pts []Pt) [][3]int {
 	all = append(all, Pt{mid.X - big, mid.Y - big}, Pt{mid.X + big, mid.Y - big}, Pt{mid.X, mid.Y + big})
 	tris := []tri{makeTri(all, n, n+1, n+2)}
 	type edge [2]int
+	eps := 1e-14 * span * span
 	for i := 0; i < n; i++ {
 		p := all[i]
-		cnt := map[edge]int{}
-		live := tris[:0]
-		var bad []tri
-		for _, t := range tris {
+		isBad := make([]bool, len(tris))
+		for k, t := range tris {
 			dx, dy := p.X-t.cx, p.Y-t.cy
 			if dx*dx+dy*dy < t.r2*(1+1e-12) {
-				bad = append(bad, t)
-			} else {
+				isBad[k] = true
+			}
+		}
+		var ring []edge
+		for {
+			// directed boundary edges of the cavity (reverse edge not owned by another bad triangle)
+			owned := map[edge]bool{}
+			for k, t := range tris {
+				if isBad[k] {
+					for c := 0; c < 3; c++ {
+						owned[edge{t.v[c], t.v[(c+1)%3]}] = true
+					}
+				}
+			}
+			ring = ring[:0]
+			for e := range owned {
+				if !owned[edge{e[1], e[0]}] {
+					ring = append(ring, e)
+				}
+			}
+			sort.Slice(ring, func(x, y int) bool {
+				if ring[x][0] != ring[y][0] {
+					return ring[x][0] < ring[y][0]
+				}
+				return ring[x][1] < ring[y][1]
+			})
+			// the cavity must be star-shaped around p: p strictly left of every boundary edge.
+			grew := false
+			for _, e := range ring {
+				if cross(all[e[0]], all[e[1]], p) > eps {
+					continue
+				}
+				for k, t := range tris {
+					if isBad[k] {
+						continue
+					}
+					for c := 0; c < 3; c++ {
+						if t.v[c] == e[1] && t.v[(c+1)%3] == e[0] {
+							isBad[k] = true
+							grew = true
+						}
+					}
+				}
+			}
+			if !grew {
+				break
+			}
+		}
+		live := tris[:0]
+		for k, t := range tris {
+			if !isBad[k] {
 				live = append(live, t)
 			}
 		}
-		for _, t := range bad {
-			for k := 0; k < 3; k++ {
-				a, b := t.v[k], t.v[(k+1)%3]
-				if a > b {
-					a, b = b, a
-				}
-				cnt[edge{a, b}]++
-			}
-		}
 		tris = live
-		var ring []edge
-		for e, c := range cnt {
-			if c == 1 {
-				ring = append(ring, e)
-			}
-		}
-		sort.Slice(ring, func(a, b int) bool {
-			if ring[a][0] != ring[b][0] {
-				return ring[a][0] < ring[b][0]
-			}
-			return ring[a][1] < ring[b][1]
-		})
 		for _, e := range ring {
 			tris = append(tris, makeTri(all, e[0], e[1], i))
 		}
@@ -194,73 +221,34 @@ func GenerateMesh(d *Domain, size SizeFn) (*Mesh, error) {
 		return nil, fmt.Errorf("boundary alone needs %d nodes (limit %d): increase h", nb, MaxNodes)
 	}
 
-	// Interior points: greedy Poisson-disk sampling on a fine lattice.
+	// Interior points: greedy Poisson-disk sampling over adaptively generated candidate lattices.
 	lo, hi := dd.BBox()
+	cands, err := candidates(dd, size, lo, hi)
+	if err != nil {
+		return nil, err
+	}
 	hmin := math.Inf(1)
 	for _, p := range pts {
 		hmin = math.Min(hmin, size(p))
 	}
-	for k := 0; k < 25; k++ { // probe the field on a coarse grid for its minimum
-		for l := 0; l < 25; l++ {
-			p := Pt{lo.X + (hi.X-lo.X)*float64(k)/24, lo.Y + (hi.Y-lo.Y)*float64(l)/24}
-			hmin = math.Min(hmin, size(p))
-		}
-	}
-	step := hmin * 0.45
-	if (hi.X-lo.X)/step*(hi.Y-lo.Y)/step > 4e6 {
-		return nil, errors.New("size field too fine for the domain extent (candidate lattice > 4M points)")
-	}
-	type cell struct{ i, j int }
-	grid := map[cell][]Pt{}
-	cs := hmin
-	key := func(p Pt) cell { return cell{int(math.Floor(p.X / cs)), int(math.Floor(p.Y / cs))} }
-	for _, p := range pts {
-		c := key(p)
-		grid[c] = append(grid[c], p)
-	}
-	var cands []Pt
-	row := 0
-	for y := lo.Y + step/2; y < hi.Y; y += step * math.Sqrt(3) / 2 {
-		off := 0.0
-		if row%2 == 1 {
-			off = step / 2
-		}
-		for x := lo.X + step/2 + off; x < hi.X; x += step {
-			p := Pt{x, y}
-			if dd.Inside(p) {
-				cands = append(cands, p)
-			}
-		}
-		row++
+	kd := &kdTree{}
+	order := rand.New(rand.NewSource(7)).Perm(len(pts))
+	for _, i := range order {
+		kd.insert(pts[i])
 	}
 	rng := rand.New(rand.NewSource(7))
 	rng.Shuffle(len(cands), func(i, j int) { cands[i], cands[j] = cands[j], cands[i] })
-	ninterior := 0
 	for _, p := range cands {
 		s := size(p)
+		hmin = math.Min(hmin, s)
 		if dd.BoundaryDist(p) < 0.62*s {
 			continue
 		}
-		rad := 0.9 * s
-		ok := true
-		rc := int(math.Ceil(rad / cs))
-		c0 := key(p)
-		for di := -rc; di <= rc && ok; di++ {
-			for dj := -rc; dj <= rc && ok; dj++ {
-				for _, q := range grid[cell{c0.i + di, c0.j + dj}] {
-					if dist(p, q) < rad {
-						ok = false
-						break
-					}
-				}
-			}
-		}
-		if !ok {
+		if kd.anyWithin(p, 0.75*s) {
 			continue
 		}
 		pts = append(pts, p)
-		grid[c0] = append(grid[c0], p)
-		ninterior++
+		kd.insert(p)
 		if len(pts) > MaxNodes {
 			return nil, fmt.Errorf("mesh would exceed %d nodes: increase h", MaxNodes)
 		}
@@ -317,7 +305,7 @@ func GenerateMesh(d *Domain, size SizeFn) (*Mesh, error) {
 	m := &Mesh{Nodes: pts, Tris: keep}
 	m.compact()
 	m.buildBoundary()
-	m.smooth(6)
+	m.smooth(15)
 	if err := m.Validate(d.Area()); err != nil {
 		return nil, err
 	}
@@ -571,4 +559,127 @@ func (m *Mesh) MeanNodal(f []float64) float64 {
 		den += a
 	}
 	return num / den
+}
+
+// candidates generates hex-lattice candidate points inside d whose spacing follows the
+// size field, using a quadtree so that fine regions do not force a fine global lattice.
+func candidates(d *Domain, size SizeFn, lo, hi Pt) ([]Pt, error) {
+	const maxCand = 6000000
+	var out []Pt
+	side := math.Max(hi.X-lo.X, hi.Y-lo.Y)
+	var rec func(x0, y0, w float64) error
+	rec = func(x0, y0, w float64) error {
+		c := Pt{x0 + w/2, y0 + w/2}
+		if !d.Inside(c) && d.BoundaryDist(c) > 0.75*w {
+			return nil
+		}
+		s := math.Inf(1)
+		for _, fx := range []float64{0, 0.5, 1} {
+			for _, fy := range []float64{0, 0.5, 1} {
+				s = math.Min(s, size(Pt{x0 + fx*w, y0 + fy*w}))
+			}
+		}
+		if w > 3*s {
+			h := w / 2
+			for _, dx := range []float64{0, h} {
+				for _, dy := range []float64{0, h} {
+					if err := rec(x0+dx, y0+dy, h); err != nil {
+						return err
+					}
+				}
+			}
+			return nil
+		}
+		step := 0.45 * s
+		row := 0
+		for y := y0 + step/2; y < y0+w; y += step * math.Sqrt(3) / 2 {
+			off := 0.0
+			if row%2 == 1 {
+				off = step / 2
+			}
+			for x := x0 + step/2 + off; x < x0+w; x += step {
+				if p := (Pt{x, y}); d.Inside(p) {
+					out = append(out, p)
+					if len(out) > maxCand {
+						return errors.New("size field too fine for the domain extent (more than 6M candidate points)")
+					}
+				}
+			}
+			row++
+		}
+		return nil
+	}
+	if err := rec(lo.X, lo.Y, side); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// kdTree is an insertion-only 2-d tree (balanced in expectation for random insertion order).
+type kdTree struct {
+	pts         []Pt
+	left, right []int32
+	axis        []uint8
+}
+
+func (t *kdTree) insert(p Pt) {
+	idx := int32(len(t.pts))
+	t.pts = append(t.pts, p)
+	t.left = append(t.left, -1)
+	t.right = append(t.right, -1)
+	t.axis = append(t.axis, 0)
+	if idx == 0 {
+		return
+	}
+	cur := int32(0)
+	for {
+		ax := t.axis[cur]
+		var goLeft bool
+		if ax == 0 {
+			goLeft = p.X < t.pts[cur].X
+		} else {
+			goLeft = p.Y < t.pts[cur].Y
+		}
+		next := &t.right[cur]
+		if goLeft {
+			next = &t.left[cur]
+		}
+		if *next < 0 {
+			*next = idx
+			t.axis[idx] = 1 - ax
+			return
+		}
+		cur = *next
+	}
+}
+
+func (t *kdTree) anyWithin(p Pt, r float64) bool {
+	if len(t.pts) == 0 {
+		return false
+	}
+	var rec func(n int32) bool
+	rec = func(n int32) bool {
+		q := t.pts[n]
+		if dist(p, q) < r {
+			return true
+		}
+		var d float64
+		if t.axis[n] == 0 {
+			d = p.X - q.X
+		} else {
+			d = p.Y - q.Y
+		}
+		first, second := t.left[n], t.right[n]
+		if d >= 0 {
+			first, second = second, first
+		}
+		if first >= 0 && rec(first) {
+			return true
+		}
+		if second >= 0 && math.Abs(d) < r && rec(second) {
+			return true
+		}
+		return false
+	}
+	return rec(0)
 }

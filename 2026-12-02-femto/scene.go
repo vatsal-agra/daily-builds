@@ -329,16 +329,17 @@ func (s *Scene) Validate() error {
 
 // Solution bundles everything a report or summary needs.
 type Solution struct {
-	Scene    *Scene
-	Domain   *Domain
-	Mesh     *Mesh
-	Heat     *HeatResult
-	Elastic  *ElasticResult
-	Trans    *TransientResult
-	Elastic0 *ElasticProblem
-	Passes   []Pass // adaptive history (one entry for a non-adaptive run)
-	Tol      float64
-	Warnings []string
+	Scene     *Scene
+	Domain    *Domain
+	Mesh      *Mesh
+	Heat      *HeatResult
+	Elastic   *ElasticResult
+	Trans     *TransientResult
+	Elastic0  *ElasticProblem
+	Passes    []Pass // adaptive history (one entry for a non-adaptive run)
+	Tol       float64
+	Warnings  []string
+	FirstMesh *Mesh // initial mesh when adaptive refinement ran
 }
 
 // Pass records one adaptive refinement step.

@@ -214,7 +214,7 @@
   }
  ],
  "adapt": {
-  "tol": 0.03,
+  "tol": 0.004,
   "max_iter": 6,
   "max_nodes": 12000
  }

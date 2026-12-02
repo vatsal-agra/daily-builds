@@ -30,3 +30,12 @@ physics (energy balance, equilibrium, scale invariance). Every issue below was f
 * Delaunay triangulator is O(n·T): hard cap of 30 000 nodes.
 * No nested holes; no curved-edge geometry (circles are inscribed polygons).
 * Jacobi-PCG iteration count grows ~√n; fine at this size.
+
+## Phase 4 addendum (found while building the stretch features)
+| ID | Severity | Finding | Fix |
+|----|----------|---------|-----|
+| R-20 | critical | A second Bowyer–Watson failure mode: near-cocircular points made the insertion cavity non-star-shaped and an adaptive mesh lost 2e-4 of the area (caught by the area assertion, not silently). | Cavity repair: any boundary edge with `p` not strictly on its left absorbs the neighbouring triangle until the cavity is star-shaped. |
+| R-21 | high | The mesher produced only ~64 % of the requested element density (Poisson-disk radius 0.9h), so adaptive size fields under-delivered and refinement stalled. | Disk radius calibrated to 0.75h (uniform h now gives within 10 % of the ideal count). |
+| R-22 | high | Candidate lattice built at the finest local size over the whole domain → "size field too fine" on the Kirsch plate, and a uniform spatial hash was O(cells) per query. | Quadtree candidate generator + insertion-only k-d tree. |
+| R-23 | low | Kirsch test read σx at one symmetry-plane node (268 vs ≈300 at its neighbours: recovery noise at a node shared by few elements). | Test averages the crown nodes; limitation noted. |
+| R-24 | low | Bracket refinement is slow (12.5 % → 7.8 %): its re-entrant corner is a genuine stress singularity. | Not a bug; adaptive test asserts a ≥25 % reduction and growth only. |
