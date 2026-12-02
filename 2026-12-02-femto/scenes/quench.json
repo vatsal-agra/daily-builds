@@ -1,0 +1,41 @@
+{
+ "name": "Quenched plate cooling (transient)",
+ "domain": {
+  "rect": [
+   0,
+   0,
+   2,
+   1
+  ]
+ },
+ "h": 0.05,
+ "physics": "transient",
+ "material": {
+  "k": 16,
+  "rho_c": 3600000.0
+ },
+ "source": 0,
+ "fixed": [
+  {
+   "region": {
+    "xmin": 0,
+    "xmax": 0
+   },
+   "value": 20
+  },
+  {
+   "region": {
+    "xmin": 2,
+    "xmax": 2
+   },
+   "value": 20
+  }
+ ],
+ "transient": {
+  "initial": 600,
+  "dt": 900,
+  "steps": 120,
+  "snapshots": 6,
+  "lumped": true
+ }
+}

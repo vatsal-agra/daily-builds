@@ -1,0 +1,81 @@
+{
+ "name": "L-bracket under pressure with a bolt hole",
+ "domain": {
+  "outer": [
+   [
+    0,
+    0
+   ],
+   [
+    6,
+    0
+   ],
+   [
+    6,
+    2
+   ],
+   [
+    2,
+    2
+   ],
+   [
+    2,
+    6
+   ],
+   [
+    0,
+    6
+   ]
+  ],
+  "holes": [
+   {
+    "circle": [
+     1,
+     4.2,
+     0.5
+    ]
+   }
+  ]
+ },
+ "h": 0.2,
+ "physics": "elastic",
+ "material": {
+  "E": 70000,
+  "nu": 0.33,
+  "thickness": 2,
+  "plane": "stress"
+ },
+ "fixed": [
+  {
+   "region": {
+    "ymax": 0
+   },
+   "ux": 0,
+   "uy": 0
+  }
+ ],
+ "loads": [
+  {
+   "region": {
+    "xmin": 6,
+    "xmax": 6
+   },
+   "pressure": -40
+  },
+  {
+   "region": {
+    "ymin": 6,
+    "ymax": 6
+   },
+   "traction": [
+    0,
+    -20
+   ]
+  }
+ ],
+ "adapt": {
+  "tol": 0.05,
+  "max_iter": 4,
+  "max_nodes": 9000
+ }
+}

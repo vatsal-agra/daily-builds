@@ -1,0 +1,38 @@
+{
+ "name": "Cantilever beam, tip shear",
+ "domain": {
+  "rect": [
+   0,
+   0,
+   8,
+   1
+  ]
+ },
+ "h": 0.125,
+ "physics": "elastic",
+ "material": {
+  "E": 1000,
+  "nu": 0.3,
+  "thickness": 1
+ },
+ "fixed": [
+  {
+   "region": {
+    "xmax": 0
+   },
+   "ux": 0,
+   "uy": 0
+  }
+ ],
+ "loads": [
+  {
+   "region": {
+    "xmin": 8
+   },
+   "traction": [
+    0,
+    -1
+   ]
+  }
+ ]
+}

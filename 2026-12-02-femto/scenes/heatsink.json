@@ -1,0 +1,85 @@
+{
+ "name": "Heat sink fin plate with chip hot-spot",
+ "domain": {
+  "rect": [
+   0,
+   0,
+   4,
+   2
+  ],
+  "holes": [
+   {
+    "circle": [
+     2,
+     1,
+     0.4
+    ]
+   }
+  ]
+ },
+ "h": 0.1,
+ "physics": "heat",
+ "material": {
+  "k": 200
+ },
+ "source": 0,
+ "fixed": [
+  {
+   "region": {
+    "circle": [
+     2,
+     1,
+     0.41
+    ]
+   },
+   "value": 80
+  }
+ ],
+ "loads": [
+  {
+   "region": {
+    "xmin": 0,
+    "xmax": 0
+   },
+   "convection": {
+    "h": 25,
+    "T": 20
+   }
+  },
+  {
+   "region": {
+    "xmin": 4,
+    "xmax": 4
+   },
+   "convection": {
+    "h": 25,
+    "T": 20
+   }
+  },
+  {
+   "region": {
+    "ymin": 0,
+    "ymax": 0
+   },
+   "convection": {
+    "h": 25,
+    "T": 20
+   }
+  },
+  {
+   "region": {
+    "ymin": 2,
+    "ymax": 2
+   },
+   "convection": {
+    "h": 25,
+    "T": 20
+   }
+  }
+ ],
+ "adapt": {
+  "tol": 0.02,
+  "max_iter": 4,
+  "max_nodes": 9000
+ }
+}
