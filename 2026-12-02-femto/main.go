@@ -166,10 +166,16 @@ func (sol *Solution) SummaryText() string {
 		for _, v := range r.FixedHeat {
 			out += v
 		}
-		s += fmt.Sprintf("heat generated+flux in %.6g, out via fixed nodes %.6g, convective loss %.6g, imbalance %.2e\n", r.SourceIn, out, r.ConvOut, r.SourceIn-out-r.ConvOut)
 		if sol.Trans != nil {
-			s += fmt.Sprintf("transient: %d steps, %d frames, %d total CG iterations\n", sol.Trans.Steps, len(sol.Trans.Frames), sol.Trans.CGIter)
+			f0, f1 := sol.Trans.Frames[0], sol.Trans.Frames[len(sol.Trans.Frames)-1]
+			s += fmt.Sprintf("transient: %d steps to t=%.6g, %d frames, %d total CG iterations\n", sol.Trans.Steps, f1.Time, len(sol.Trans.Frames), sol.Trans.CGIter)
+			s += fmt.Sprintf("mean temperature %.6g → %.6g\n", sol.Mesh.MeanNodal(f0.T), sol.Mesh.MeanNodal(f1.T))
+		} else {
+			s += fmt.Sprintf("heat generated+flux in %.6g, out via fixed nodes %.6g, convective loss %.6g, imbalance %.2e\n", r.SourceIn, out, r.ConvOut, r.SourceIn-out-r.ConvOut)
 		}
+	}
+	for _, w := range sol.Warnings {
+		s += "warning: " + w + "\n"
 	}
 	if len(sol.Passes) > 1 {
 		s += "adaptive passes:\n"

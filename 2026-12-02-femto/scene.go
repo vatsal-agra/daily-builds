@@ -13,23 +13,23 @@ import (
 // ---- JSON schema ------------------------------------------------------------
 
 type HoleSpec struct {
-	Circle  *[3]float64  `json:"circle,omitempty"` // cx, cy, r
-	Polygon [][2]float64 `json:"polygon,omitempty"`
+	Circle  []float64   `json:"circle,omitempty"` // cx, cy, r
+	Polygon [][]float64 `json:"polygon,omitempty"`
 }
 
 type DomainSpec struct {
-	Rect  *[4]float64  `json:"rect,omitempty"` // x0,y0,x1,y1
-	Outer [][2]float64 `json:"outer,omitempty"`
-	Holes []HoleSpec   `json:"holes,omitempty"`
+	Rect  []float64   `json:"rect,omitempty"` // x0,y0,x1,y1
+	Outer [][]float64 `json:"outer,omitempty"`
+	Holes []HoleSpec  `json:"holes,omitempty"`
 }
 
 // Region selects nodes by box and/or disc. Unset bounds are unbounded.
 type Region struct {
-	Xmin   *float64    `json:"xmin,omitempty"`
-	Xmax   *float64    `json:"xmax,omitempty"`
-	Ymin   *float64    `json:"ymin,omitempty"`
-	Ymax   *float64    `json:"ymax,omitempty"`
-	Circle *[3]float64 `json:"circle,omitempty"` // within distance r of (cx,cy)
+	Xmin   *float64  `json:"xmin,omitempty"`
+	Xmax   *float64  `json:"xmax,omitempty"`
+	Ymin   *float64  `json:"ymin,omitempty"`
+	Ymax   *float64  `json:"ymax,omitempty"`
+	Circle []float64 `json:"circle,omitempty"` // within distance r of (cx,cy)
 }
 
 func (r Region) Contains(p Pt, tol float64) bool {
@@ -45,14 +45,14 @@ func (r Region) Contains(p Pt, tol float64) bool {
 	if r.Ymax != nil && p.Y > *r.Ymax+tol {
 		return false
 	}
-	if r.Circle != nil && dist(p, Pt{r.Circle[0], r.Circle[1]}) > r.Circle[2]+tol {
+	if len(r.Circle) == 3 && dist(p, Pt{r.Circle[0], r.Circle[1]}) > r.Circle[2]+tol {
 		return false
 	}
 	return true
 }
 
 func (r Region) empty() bool {
-	return r.Xmin == nil && r.Xmax == nil && r.Ymin == nil && r.Ymax == nil && r.Circle == nil
+	return r.Xmin == nil && r.Xmax == nil && r.Ymin == nil && r.Ymax == nil && len(r.Circle) == 0
 }
 
 type Material struct {
@@ -77,11 +77,11 @@ type ConvSpec struct {
 }
 
 type LoadSpec struct {
-	Region     Region      `json:"region"`
-	Flux       *float64    `json:"flux,omitempty"`       // heat: inward flux (W/m)
-	Convection *ConvSpec   `json:"convection,omitempty"` // heat: Robin
-	Traction   *[2]float64 `json:"traction,omitempty"`   // elastic: force per length (N/m per unit thickness)
-	Pressure   *float64    `json:"pressure,omitempty"`   // elastic: pressure on the boundary (compressive if >0)
+	Region     Region    `json:"region"`
+	Flux       *float64  `json:"flux,omitempty"`       // heat: inward flux (W/m)
+	Convection *ConvSpec `json:"convection,omitempty"` // heat: Robin
+	Traction   []float64 `json:"traction,omitempty"`   // elastic: force per length (N/m per unit thickness)
+	Pressure   *float64  `json:"pressure,omitempty"`   // elastic: pressure on the boundary (compressive if >0)
 }
 
 type TransientSpec struct {
@@ -106,7 +106,7 @@ type Scene struct {
 	Physics   string         `json:"physics"` // "heat" | "elastic" | "transient"
 	Material  Material       `json:"material"`
 	Source    float64        `json:"source,omitempty"`
-	Body      *[2]float64    `json:"body,omitempty"`
+	Body      []float64      `json:"body,omitempty"`
 	Fixed     []FixedSpec    `json:"fixed,omitempty"`
 	Loads     []LoadSpec     `json:"loads,omitempty"`
 	Transient *TransientSpec `json:"transient,omitempty"`
@@ -152,12 +152,15 @@ func (s *Scene) BuildDomain() (*Domain, error) {
 		return nil, errors.New("domain: give either rect or outer, not both")
 	case s.Domain.Rect != nil:
 		r := s.Domain.Rect
-		if !finite(r[:]...) || !(r[2] > r[0]) || !(r[3] > r[1]) {
+		if len(r) != 4 || !finite(r...) || !(r[2] > r[0]) || !(r[3] > r[1]) {
 			return nil, errors.New("domain.rect must be [x0,y0,x1,y1] with x1>x0 and y1>y0")
 		}
 		d.Outer = []Pt{{r[0], r[1]}, {r[2], r[1]}, {r[2], r[3]}, {r[0], r[3]}}
 	case len(s.Domain.Outer) > 0:
-		for _, p := range s.Domain.Outer {
+		for i, p := range s.Domain.Outer {
+			if len(p) != 2 || !finite(p...) {
+				return nil, fmt.Errorf("domain.outer[%d] must be a finite [x,y] pair", i)
+			}
 			d.Outer = append(d.Outer, Pt{p[0], p[1]})
 		}
 	default:
@@ -169,14 +172,17 @@ func (s *Scene) BuildDomain() (*Domain, error) {
 			return nil, fmt.Errorf("hole %d: give circle or polygon, not both", i)
 		case h.Circle != nil:
 			c := h.Circle
-			if !finite(c[:]...) || !(c[2] > 0) {
+			if len(c) != 3 || !finite(c...) || !(c[2] > 0) {
 				return nil, fmt.Errorf("hole %d: circle needs finite [cx,cy,r] with r>0", i)
 			}
 			n := int(math.Max(24, math.Ceil(2*math.Pi*c[2]/(s.H*0.8))))
 			d.Holes = append(d.Holes, CirclePoly(c[0], c[1], c[2], n))
 		case len(h.Polygon) > 0:
 			var r []Pt
-			for _, p := range h.Polygon {
+			for j, p := range h.Polygon {
+				if len(p) != 2 || !finite(p...) {
+					return nil, fmt.Errorf("hole %d: polygon[%d] must be a finite [x,y] pair", i, j)
+				}
 				r = append(r, Pt{p[0], p[1]})
 			}
 			d.Holes = append(d.Holes, r)
@@ -197,7 +203,50 @@ func (s *Scene) Validate() error {
 	default:
 		return fmt.Errorf("physics must be heat, elastic or transient, got %q", s.Physics)
 	}
+	if s.Body != nil && (len(s.Body) != 2 || !finite(s.Body...)) {
+		return errors.New("body must be a finite [gx,gy] pair")
+	}
+	if !finite(s.Source) {
+		return errors.New("source must be finite")
+	}
+	for i, hs := range s.Domain.Holes {
+		if hs.Circle != nil && len(hs.Circle) != 3 {
+			return fmt.Errorf("holes[%d].circle must be [cx,cy,r]", i)
+		}
+	}
+	for i, f := range s.Fixed {
+		if len(f.Region.Circle) != 0 && len(f.Region.Circle) != 3 {
+			return fmt.Errorf("fixed[%d].region.circle must be [cx,cy,r]", i)
+		}
+	}
+	for i, l := range s.Loads {
+		if len(l.Region.Circle) != 0 && len(l.Region.Circle) != 3 {
+			return fmt.Errorf("loads[%d].region.circle must be [cx,cy,r]", i)
+		}
+		if l.Traction != nil && (len(l.Traction) != 2 || !finite(l.Traction...)) {
+			return fmt.Errorf("loads[%d].traction must be a finite [tx,ty] pair", i)
+		}
+		if l.Pressure != nil && !finite(*l.Pressure) {
+			return fmt.Errorf("loads[%d].pressure must be finite", i)
+		}
+		if l.Flux != nil && !finite(*l.Flux) {
+			return fmt.Errorf("loads[%d].flux must be finite", i)
+		}
+		if l.Convection != nil && (!finite(l.Convection.H, l.Convection.T) || l.Convection.H < 0) {
+			return fmt.Errorf("loads[%d].convection needs finite h>=0 and T", i)
+		}
+	}
+	for i, f := range s.Fixed {
+		for _, v := range []*float64{f.Value, f.UX, f.UY} {
+			if v != nil && !finite(*v) {
+				return fmt.Errorf("fixed[%d]: values must be finite", i)
+			}
+		}
+	}
 	m := s.Material
+	if !finite(m.K, m.RhoC, m.E, m.Nu, m.Thickness) {
+		return errors.New("material values must be finite")
+	}
 	if s.Physics == "elastic" {
 		if m.K != 0 || m.RhoC != 0 {
 			return errors.New("material: k/rho_c are thermal properties, not valid for elastic scenes")
@@ -219,6 +268,10 @@ func (s *Scene) Validate() error {
 		}
 		if s.Adapt != nil {
 			return errors.New("adaptive refinement is supported for steady heat and elastic scenes only")
+		}
+		t := s.Transient
+		if !finite(t.Initial, t.Dt) || !(t.Dt > 0) || t.Steps < 1 || t.Steps > 1000000 || t.Snapshots < 0 {
+			return errors.New("transient needs finite initial, dt > 0, 1 <= steps <= 1e6, snapshots >= 0")
 		}
 	} else if s.Transient != nil {
 		return errors.New("transient block given but physics is not transient")
@@ -285,7 +338,7 @@ type Solution struct {
 	Elastic0 *ElasticProblem
 	Passes   []Pass // adaptive history (one entry for a non-adaptive run)
 	Tol      float64
-	Region   string
+	Warnings []string
 }
 
 // Pass records one adaptive refinement step.
@@ -365,8 +418,8 @@ func (s *Scene) BuildElastic(m *Mesh, d *Domain) (*ElasticProblem, error) {
 		th = 1
 	}
 	p := &ElasticProblem{Mesh: m, E: mt.E, Nu: mt.Nu, Thickness: th, PlaneStrain: mt.Plane == "strain", Fixed: map[int]float64{}}
-	if s.Body != nil {
-		p.Body = *s.Body
+	if len(s.Body) == 2 {
+		p.Body = [2]float64{s.Body[0], s.Body[1]}
 	}
 	for i, f := range s.Fixed {
 		ns := nodesIn(m, f.Region, tol)

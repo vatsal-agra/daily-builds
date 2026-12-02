@@ -86,10 +86,20 @@ func delaunay(pts []Pt) [][3]int {
 			}
 		}
 		tris = live
+		var ring []edge
 		for e, c := range cnt {
 			if c == 1 {
-				tris = append(tris, makeTri(all, e[0], e[1], i))
+				ring = append(ring, e)
 			}
+		}
+		sort.Slice(ring, func(a, b int) bool {
+			if ring[a][0] != ring[b][0] {
+				return ring[a][0] < ring[b][0]
+			}
+			return ring[a][1] < ring[b][1]
+		})
+		for _, e := range ring {
+			tris = append(tris, makeTri(all, e[0], e[1], i))
 		}
 	}
 	var out [][3]int
@@ -149,6 +159,20 @@ func GenerateMesh(d *Domain, size SizeFn) (*Mesh, error) {
 		holes[i] = orient(h, false)
 	}
 	dd := &Domain{Outer: outer, Holes: holes}
+	// feature checks relative to the requested size
+	if gap, at := dd.minGap(); gap < 0.2*size(at) {
+		return nil, fmt.Errorf("boundaries come within %.3g of each other near (%.4g, %.4g), thinner than 0.2·h: refine h or move/shrink the hole", gap, at.X, at.Y)
+	}
+	for _, r := range append([][]Pt{outer}, holes...) {
+		for i := range r {
+			if l := dist(r[i], r[(i+1)%len(r)]); l < 1e-3*size(r[i]) {
+				return nil, fmt.Errorf("boundary segment of length %.3g near (%.4g, %.4g) is far smaller than h=%.3g", l, r[i].X, r[i].Y, size(r[i]))
+			}
+		}
+	}
+	if err := checkCoarse(dd, size); err != nil {
+		return nil, err
+	}
 	size = gradeToBoundary(dd, size)
 
 	var pts []Pt
@@ -383,10 +407,15 @@ func (m *Mesh) smooth(iters int) {
 			}
 			c = c.Scale(1 / float64(len(nbr[i])))
 			old := m.Nodes[i]
-			m.Nodes[i] = old.Add(c.Sub(old).Scale(0.7))
-			for _, ti := range inc[i] {
+			before := make([]float64, len(inc[i]))
+			for k, ti := range inc[i] {
 				t := m.Tris[ti]
-				if triArea(m.Nodes[t[0]], m.Nodes[t[1]], m.Nodes[t[2]]) <= 1e-14 {
+				before[k] = triArea(m.Nodes[t[0]], m.Nodes[t[1]], m.Nodes[t[2]])
+			}
+			m.Nodes[i] = old.Add(c.Sub(old).Scale(0.7))
+			for k, ti := range inc[i] {
+				t := m.Tris[ti]
+				if triArea(m.Nodes[t[0]], m.Nodes[t[1]], m.Nodes[t[2]]) < 0.05*before[k] {
 					m.Nodes[i] = old
 					break
 				}
@@ -520,4 +549,26 @@ func gradeToBoundary(d *Domain, size SizeFn) SizeFn {
 		}
 		return s
 	}
+}
+
+// checkCoarse refuses element sizes so large the domain would be a handful of triangles.
+func checkCoarse(d *Domain, size SizeFn) error {
+	lo, hi := d.BBox()
+	mid := Pt{(lo.X + hi.X) / 2, (lo.Y + hi.Y) / 2}
+	narrow := math.Min(hi.X-lo.X, hi.Y-lo.Y)
+	if s := size(mid); s > narrow {
+		return fmt.Errorf("element size %.3g exceeds the domain's smaller extent %.3g: use a smaller h", s, narrow)
+	}
+	return nil
+}
+
+// MeanNodal is the area-weighted mean of a P1 nodal field over the mesh.
+func (m *Mesh) MeanNodal(f []float64) float64 {
+	num, den := 0.0, 0.0
+	for e, t := range m.Tris {
+		a, _, _ := m.elemGeom(e)
+		num += a * (f[t[0]] + f[t[1]] + f[t[2]]) / 3
+		den += a
+	}
+	return num / den
 }

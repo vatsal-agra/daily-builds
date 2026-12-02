@@ -128,8 +128,16 @@ func (d *Domain) Validate() error {
 				return fmt.Errorf("%s has a non-finite coordinate", name)
 			}
 		}
-		if math.Abs(signedArea(r)) < 1e-14 {
+		lo, hi := ringBox(r)
+		ext := math.Max(hi.X-lo.X, hi.Y-lo.Y)
+		if math.Abs(signedArea(r)) <= 1e-12*ext*ext {
 			return fmt.Errorf("%s is degenerate (zero area)", name)
+		}
+		for i := range r {
+			j := (i + 1) % len(r)
+			if dist(r[i], r[j]) <= 1e-12*ext {
+				return fmt.Errorf("%s has a repeated point at index %d (%g, %g)", name, i, r[i].X, r[i].Y)
+			}
 		}
 	}
 	for ri, r := range rings {
@@ -157,7 +165,19 @@ func (d *Domain) Validate() error {
 	for i, h := range d.Holes {
 		for _, p := range h {
 			if !inRing(p, d.Outer) {
-				return fmt.Errorf("hole %d lies outside the outer boundary", i)
+				return fmt.Errorf("hole %d lies outside (or touches) the outer boundary", i)
+			}
+		}
+	}
+	for i, h := range d.Holes {
+		for j, o := range d.Holes {
+			if i == j {
+				continue
+			}
+			for _, p := range o {
+				if inRing(p, h) {
+					return fmt.Errorf("hole %d lies inside hole %d (nested holes are not supported)", j, i)
+				}
 			}
 		}
 	}
@@ -184,4 +204,36 @@ func CirclePoly(cx, cy, r float64, n int) []Pt {
 		pts[i] = Pt{cx + r*math.Cos(a), cy + r*math.Sin(a)}
 	}
 	return pts
+}
+
+func ringBox(r []Pt) (lo, hi Pt) {
+	lo = Pt{math.Inf(1), math.Inf(1)}
+	hi = Pt{math.Inf(-1), math.Inf(-1)}
+	for _, p := range r {
+		lo.X, lo.Y = math.Min(lo.X, p.X), math.Min(lo.Y, p.Y)
+		hi.X, hi.Y = math.Max(hi.X, p.X), math.Max(hi.Y, p.Y)
+	}
+	return
+}
+
+// minGap reports the smallest distance between distinct rings, a proxy for the thinnest ligament.
+func (d *Domain) minGap() (gap float64, at Pt) {
+	rings := [][]Pt{d.Outer}
+	rings = append(rings, d.Holes...)
+	gap = math.Inf(1)
+	for i, r := range rings {
+		for j, o := range rings {
+			if i == j {
+				continue
+			}
+			for _, p := range r {
+				for k := range o {
+					if v := segDist(p, o[k], o[(k+1)%len(o)]); v < gap {
+						gap, at = v, p
+					}
+				}
+			}
+		}
+	}
+	return
 }
