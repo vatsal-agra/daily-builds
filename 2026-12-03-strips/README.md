@@ -1,6 +1,6 @@
 # Strips — a from-scratch PDDL planner
 
-Status: **Phase 4 complete** (stretch + polish).
+Status: **Phase 5 complete** (31 checks via `go test -race` + `verify.sh` all green).
 
 ```
 go build -o strips .
