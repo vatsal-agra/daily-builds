@@ -22,6 +22,11 @@ func ParsePlan(src string) ([]PlanStep, error) {
 			line = line[:j]
 		}
 		line = strings.TrimSpace(strings.ToLower(line))
+		if strings.HasSuffix(line, "]") { // temporal-style "[duration]" suffix
+			if j := strings.LastIndex(line, "["); j > 0 {
+				line = strings.TrimSpace(line[:j])
+			}
+		}
 		if line == "" {
 			continue
 		}
@@ -121,7 +126,7 @@ func Validate(d *Domain, p *Problem, steps []PlanStep) *ValidationReport {
 					what = "is true but must be false"
 				}
 				shown := Lit{Pred: l.Pred, Args: args}
-				return fail(i, "step %d (%s): precondition %s %s", i+1, stepName(st), shown, what)
+				return fail(i, "step %d %s: precondition %s %s", i+1, stepName(st), shown, what)
 			}
 		}
 		for _, l := range act.Eff {

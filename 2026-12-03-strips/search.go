@@ -22,6 +22,7 @@ type Config struct {
 	Heurs     []string
 	Weight    int
 	MaxExpand int
+	MaxNodes  int // memory guard: stop when this many states are stored (0 = default 3,000,000)
 	Timeout   time.Duration
 }
 
@@ -48,6 +49,7 @@ type searcher struct {
 	index map[string]int
 	res   *Result
 	start time.Time
+	ticks int
 }
 
 type item struct{ node, f, h, seq int }
@@ -88,7 +90,16 @@ func (s *searcher) limit() string {
 	if s.cfg.MaxExpand > 0 && s.res.Expanded >= s.cfg.MaxExpand {
 		return "limit"
 	}
-	if s.cfg.Timeout > 0 && s.res.Expanded&255 == 0 && time.Since(s.start) > s.cfg.Timeout {
+	limitN := s.cfg.MaxNodes
+	if limitN == 0 {
+		limitN = 3_000_000
+	}
+	if len(s.nodes) > limitN {
+		s.res.Note = fmt.Sprintf("stopped at %d stored states (memory guard; raise with -maxnodes)", len(s.nodes))
+		return "limit"
+	}
+	s.ticks++
+	if s.cfg.Timeout > 0 && s.ticks&255 == 0 && time.Since(s.start) > s.cfg.Timeout {
 		return "timeout"
 	}
 	return ""
@@ -266,7 +277,7 @@ func (s *searcher) astar() {
 			k := ns.Key()
 			if j, ok := s.index[k]; ok {
 				o := s.nodes[j]
-				if g < o.G {
+				if g < o.G && o.H[0] < Inf {
 					o.G, o.Parent, o.Op = g, it.node, oi
 					push(j)
 				}
@@ -289,87 +300,140 @@ func (s *searcher) astar() {
 	s.res.Note = "open list exhausted: proved unsolvable"
 }
 
-// gbfs is greedy best-first with one queue per heuristic plus a preferred-operator queue,
-// alternated round-robin (LAMA/FD style multi-queue).
+// gbfs is lazy greedy best-first search (Fast Downward style): successors are queued with their
+// parent's heuristic value and only evaluated when popped. One queue per heuristic plus one
+// preferred-operator queue per heuristic, alternated by priority; a queue that produces a new
+// best heuristic value is boosted by 1000 turns.
 func (s *searcher) gbfs() {
-	nq := len(s.hs) * 2
-	qs := make([]*openList, nq)
-	for i := range qs {
-		qs[i] = &openList{}
+	nh := len(s.hs)
+	nq := nh * 2
+	qs := make([][]lazyItem, nq)
+	prio := make([]int, nq)
+	best := make([]int, nh)
+	for i := range best {
+		best[i] = Inf
 	}
 	seq := 0
-	push := func(i int, preferred bool) {
-		n := s.nodes[i]
-		for hi := range s.hs {
-			heap.Push(qs[hi*2], item{i, n.H[hi], n.H[hi], seq})
-			if preferred {
-				heap.Push(qs[hi*2+1], item{i, n.H[hi], n.H[hi], seq})
-			}
-		}
-		seq++
-	}
-	push(0, false)
 	var buf []int
-	turn := 0
-	for {
-		var it item
-		found := false
-		for tries := 0; tries < nq; tries++ {
-			q := qs[turn%nq]
-			turn++
-			for q.Len() > 0 {
-				c := heap.Pop(q).(item)
-				if s.nodes[c.node].closed {
-					continue
-				}
-				it, found = c, true
-				break
-			}
-			if found {
-				break
-			}
-		}
-		if !found {
-			break
-		}
-		if st := s.limit(); st != "" {
-			s.res.Status = st
-			return
-		}
-		n := s.nodes[it.node]
-		n.closed = true
-		if s.m.IsGoal(n.State) {
-			s.finish(it.node)
-			return
-		}
-		s.res.Expanded++
+	expand := func(idx int) {
+		n := s.nodes[idx]
 		buf = s.m.Applicable(n.State, buf)
-		ops := append([]int{}, buf...)
 		ps := map[int]bool{}
 		for _, p := range n.pref {
 			ps[p] = true
 		}
-		for _, oi := range ops {
-			ns := s.m.Apply(n.State, oi)
-			k := ns.Key()
-			if _, ok := s.index[k]; ok {
-				continue
+		for _, oi := range buf {
+			for hi := 0; hi < nh; hi++ {
+				lazyPush(&qs[hi*2], lazyItem{idx, oi, n.H[hi], seq})
+				if ps[oi] {
+					lazyPush(&qs[hi*2+1], lazyItem{idx, oi, n.H[hi], seq})
+				}
 			}
-			s.res.Generated++
-			c := s.newNode(ns, it.node, oi, n.G+s.m.T.Ops[oi].Cost)
-			alive, _ := s.eval(c)
-			s.nodes = append(s.nodes, c)
-			s.index[k] = len(s.nodes) - 1
-			if !alive {
-				c.closed = true
-				continue
-			}
-			push(len(s.nodes)-1, ps[oi])
+			seq++
 		}
 	}
+	note := func(n *Node) {
+		for hi, v := range n.H {
+			if v < best[hi] {
+				best[hi] = v
+				for q := 1; q < nq; q += 2 {
+					prio[q] -= 1000
+				}
+			}
+		}
+	}
+	root := s.nodes[0]
+	note(root)
+	expand(0)
+	s.res.Expanded++
+	for {
+		pick := -1
+		for q := 0; q < nq; q++ {
+			if len(qs[q]) > 0 && (pick < 0 || prio[q] < prio[pick]) {
+				pick = q
+			}
+		}
+		if pick < 0 {
+			break
+		}
+		prio[pick]++
+		it := lazyPop(&qs[pick])
+		if st := s.limit(); st != "" {
+			s.res.Status = st
+			return
+		}
+		par := s.nodes[it.parent]
+		ns := s.m.Apply(par.State, it.op)
+		k := ns.Key()
+		if _, seen := s.index[k]; seen {
+			continue
+		}
+		s.res.Generated++
+		c := s.newNode(ns, it.parent, it.op, par.G+s.m.T.Ops[it.op].Cost)
+		alive, _ := s.eval(c)
+		s.nodes = append(s.nodes, c)
+		idx := len(s.nodes) - 1
+		s.index[k] = idx
+		if !alive {
+			continue
+		}
+		if s.m.IsGoal(ns) {
+			s.finish(idx)
+			return
+		}
+		s.res.Expanded++
+		note(c)
+		expand(idx)
+	}
 	s.res.Status = "unsolvable"
-	s.res.Note = "open lists exhausted (with dead-end pruning by an inadmissible heuristic: not a proof)"
 	s.res.Note = "state space exhausted (only provably dead states were pruned): no plan exists"
+}
+
+type lazyItem struct{ parent, op, h, seq int }
+
+func lazyLess(a, b lazyItem) bool {
+	if a.h != b.h {
+		return a.h < b.h
+	}
+	return a.seq < b.seq
+}
+
+func lazyPush(q *[]lazyItem, it lazyItem) {
+	*q = append(*q, it)
+	h := *q
+	i := len(h) - 1
+	for i > 0 {
+		p := (i - 1) / 2
+		if !lazyLess(h[i], h[p]) {
+			break
+		}
+		h[i], h[p] = h[p], h[i]
+		i = p
+	}
+}
+
+func lazyPop(q *[]lazyItem) lazyItem {
+	h := *q
+	top := h[0]
+	n := len(h) - 1
+	h[0] = h[n]
+	h = h[:n]
+	for i := 0; ; {
+		l, r, m := 2*i+1, 2*i+2, i
+		if l < n && lazyLess(h[l], h[m]) {
+			m = l
+		}
+		if r < n && lazyLess(h[r], h[m]) {
+			m = r
+		}
+		if m == i {
+			break
+		}
+		h[i], h[m] = h[m], h[i]
+		i = m
+	}
+	*q = h
+	return top
 }
 
 // ehc is enforced hill-climbing: from the current state, breadth-first search for a strictly better

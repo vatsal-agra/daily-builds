@@ -1,6 +1,6 @@
 # Strips — a from-scratch PDDL planner
 
-Status: **Phase 2 complete** (core build). See PLAN.md.
+Status: **Phase 3 complete** (adversarial review: see REVIEW.md, 10 issues found and fixed).
 
 ```
 go build -o strips .
@@ -10,6 +10,5 @@ go build -o strips .
 ./strips bench domains/logistics.pddl domains/logistics-p1.pddl
 ```
 
-Done so far: PDDL parser, grounder (static elimination, relaxed reachability, negative-precondition compilation),
-search (BFS, A*, WA*, GBFS multi-queue with preferred operators, EHC), heuristics (blind, goal-count, hmax, hadd, hFF,
-landmark count), independent lifted plan validator, problem generators.
+Done so far: PDDL parser, grounder, search (BFS, A*, WA*, lazy GBFS with preferred operators, EHC), heuristics
+(blind, goal-count, hmax, hadd, hFF, landmark count), independent lifted plan validator, generators.

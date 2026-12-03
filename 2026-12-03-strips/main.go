@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"runtime/pprof"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -12,7 +13,7 @@ import (
 const usage = `strips — a from-scratch PDDL planner
 
 usage:
-  strips solve    DOMAIN PROBLEM [-s ALGO] [-h HEUR[,HEUR]] [-w N] [-max N] [-timeout D] [-o PLAN] [-opt]
+  strips solve    DOMAIN PROBLEM [-s ALGO] [-h HEUR[,HEUR]] [-w N] [-max N] [-maxnodes N] [-timeout D] [-o PLAN] [-opt]
   strips validate DOMAIN PROBLEM PLAN
   strips ground   DOMAIN PROBLEM [-v] [-lm]
   strips bench    DOMAIN PROBLEM [-max N] [-timeout D]
@@ -53,10 +54,10 @@ func load(dp, pp string) (*Domain, *Problem) {
 }
 
 type solveFlags struct {
-	algo, heur, out string
-	w, max          int
-	timeout         time.Duration
-	opt             bool
+	algo, heur, out  string
+	w, max, maxNodes int
+	timeout          time.Duration
+	opt              bool
 }
 
 func addSolveFlags(fs *flag.FlagSet) *solveFlags {
@@ -65,6 +66,7 @@ func addSolveFlags(fs *flag.FlagSet) *solveFlags {
 	fs.StringVar(&f.heur, "h", "hff,lmcount", "heuristic(s), comma separated")
 	fs.IntVar(&f.w, "w", 3, "weight for wastar")
 	fs.IntVar(&f.max, "max", 0, "max expansions (0 = unlimited)")
+	fs.IntVar(&f.maxNodes, "maxnodes", 0, "max stored states (default 3,000,000)")
 	fs.DurationVar(&f.timeout, "timeout", 60*time.Second, "time limit")
 	fs.StringVar(&f.out, "o", "", "output file")
 	fs.BoolVar(&f.opt, "opt", false, "cost-optimal search (astar + hmax)")
@@ -75,7 +77,7 @@ func (f *solveFlags) config() Config {
 	if f.opt {
 		f.algo, f.heur = "astar", "hmax"
 	}
-	return Config{Algo: f.algo, Heurs: strings.Split(f.heur, ","), Weight: f.w, MaxExpand: f.max, Timeout: f.timeout}
+	return Config{Algo: f.algo, Heurs: strings.Split(f.heur, ","), Weight: f.w, MaxExpand: f.max, MaxNodes: f.maxNodes, Timeout: f.timeout}
 }
 
 func parseFlags(fs *flag.FlagSet, args []string, npos int) []string {
@@ -125,6 +127,12 @@ func main() {
 		os.Exit(1)
 	}
 	cmd, args := os.Args[1], os.Args[2:]
+	if pf := os.Getenv("STRIPS_CPUPROFILE"); pf != "" {
+		if f, err := os.Create(pf); err == nil {
+			pprof.StartCPUProfile(f)
+			defer pprof.StopCPUProfile()
+		}
+	}
 	switch cmd {
 	case "solve", "report":
 		fs := flag.NewFlagSet(cmd, flag.ExitOnError)
@@ -136,7 +144,9 @@ func main() {
 		if err != nil {
 			die("%v", err)
 		}
-		os.Exit(finishSolve(cmd, d, p, t, m, res, sf))
+		rc := finishSolve(cmd, d, p, t, m, res, sf)
+		pprof.StopCPUProfile()
+		os.Exit(rc)
 	case "validate":
 		fs := flag.NewFlagSet(cmd, flag.ExitOnError)
 		pos := parseFlags(fs, args, 3)
@@ -264,6 +274,9 @@ func finishSolve(cmd string, d *Domain, p *Problem, t *Task, m *Model, res *Resu
 		return 2
 	}
 	fmt.Printf("STOPPED (%s) before finding a plan\n", res.Status)
+	if res.Note != "" {
+		fmt.Printf("; note: %s\n", res.Note)
+	}
 	return 3
 }
 
