@@ -1,0 +1,8 @@
+(define (problem transport-1) (:domain transport)
+  (:objects a b c d e - location truck - vehicle pkg - package)
+  (:init (at truck a) (at pkg a) (= (total-cost) 0)
+         (road a b) (road b a) (road b c) (road c b) (road c e) (road e c)
+         (road a d) (road d a) (road d e) (road e d)
+         (closed d))
+  (:goal (at pkg e))
+  (:metric minimize (total-cost)))

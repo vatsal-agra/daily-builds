@@ -1,0 +1,5 @@
+(define (problem doors-1) (:domain doors)
+  (:objects c1 c2 c3 c4 c5 - cell kr kb - key)
+  (:init (at c1) (adj c1 c2) (adj c2 c1) (adj c2 c3) (adj c3 c2) (adj c3 c4) (adj c4 c3) (adj c4 c5) (adj c5 c4)
+         (locked c3) (locked c5) (key-at kr c2) (key-at kb c4) (opens kr c3) (opens kb c5))
+  (:goal (and (at c5) (not (alarm)))))
