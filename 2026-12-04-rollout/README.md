@@ -10,3 +10,8 @@ search engine, an Elo arena and a browser UI.
 - [ ] Phase 4 — stretch + polish (web UI, RAVE, parallel, alpha-beta)
 - [ ] Phase 5 — verification
 - [ ] Phase 6 — ship
+
+## Phase 2 notes
+Required features 1-4 implemented and covered by `go test`:
+engines (perft-verified), UCT MCTS, MCTS-Solver (every proof cross-checked against exhaustive
+alpha-beta), arena with Wilson CI and Bradley-Terry Elo. Try: `go run . demo`.
