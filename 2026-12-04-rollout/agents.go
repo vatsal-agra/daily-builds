@@ -50,9 +50,9 @@ func (a abAgent) Choose(g Game, seed uint64) (int, *Analysis, error) {
 	if len(g.Moves()) == 0 {
 		return 0, nil, ErrNoMoves
 	}
-	ab := &AlphaBeta{Depth: a.depth}
-	m, v := ab.BestMove(g)
-	return m, &Analysis{Move: m, Value: (v + 1) / 2, Iterations: ab.Nodes}, nil
+	ab := &AlphaBeta{Depth: a.depth, Budget: abNodeBudget}
+	m, v, d := ab.IterativeBest(g)
+	return m, &Analysis{Move: m, Value: (v + 1) / 2, Iterations: ab.Nodes, Depth: d}, nil
 }
 
 // Limits keep the public web server from being asked for unbounded work.
@@ -61,6 +61,7 @@ const (
 	MaxAgentTime  = 15 * time.Second
 	MaxWorkers    = 16
 	MaxABDepth    = 12
+	abNodeBudget  = 3_000_000
 )
 
 // ParseAgent parses specs such as:

@@ -7,8 +7,10 @@ import "math"
 // preferred); non-terminal leaves use the game's Heuristic if present, else 0.
 // With depth >= game length it is an exact solver and serves as the test oracle.
 type AlphaBeta struct {
-	Depth int
-	Nodes int
+	Depth  int
+	Nodes  int
+	Budget int // node budget for IterativeBest (0 = unlimited)
+	cut    bool
 }
 
 // Value returns the minimax value of g for the player to move, in [-1, 1].
@@ -18,6 +20,10 @@ func (ab *AlphaBeta) Value(g Game) float64 {
 
 func (ab *AlphaBeta) search(g Game, depth int, alpha, beta float64) float64 {
 	ab.Nodes++
+	if ab.Budget > 0 && ab.Nodes > ab.Budget {
+		ab.cut = true
+		return 0
+	}
 	if over, w := g.Result(); over {
 		switch {
 		case w < 0:
@@ -81,4 +87,27 @@ func (ab *AlphaBeta) BestMove(g Game) (int, float64) {
 		}
 	}
 	return bestM, bestV
+}
+
+// IterativeBest deepens one ply at a time until Depth or the node budget is
+// exhausted, and returns the result of the deepest iteration that completed.
+func (ab *AlphaBeta) IterativeBest(g Game) (move int, value float64, depth int) {
+	full := ab.Depth
+	defer func() { ab.Depth = full }()
+	for d := 1; d <= full; d++ {
+		ab.Depth = d
+		ab.cut = false
+		m, v := ab.BestMove(g)
+		if ab.cut {
+			break
+		}
+		move, value, depth = m, v, d
+		if math.Abs(v) >= 1 { // proven result, deeper search cannot change it
+			break
+		}
+	}
+	if depth == 0 { // budget too small for even depth 1: fall back to first move
+		move = g.Moves()[0]
+	}
+	return
 }

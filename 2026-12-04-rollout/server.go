@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"embed"
 	"encoding/json"
 	"fmt"
@@ -14,6 +15,9 @@ import (
 var webFS embed.FS
 
 const maxHistory = 300
+
+// aiSlots bounds concurrent searches so the server cannot be saturated.
+var aiSlots = make(chan struct{}, 2)
 
 type stateReq struct {
 	Game  string `json:"game"`
@@ -87,12 +91,18 @@ func readReq(w http.ResponseWriter, r *http.Request) (*stateReq, Game, bool) {
 		fail(w, 413, fmt.Errorf("request too large"))
 		return nil, nil, false
 	}
-	if err := json.Unmarshal(body, &req); err != nil {
+	dec := json.NewDecoder(bytes.NewReader(body))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil {
 		fail(w, 400, fmt.Errorf("bad JSON: %v", err))
 		return nil, nil, false
 	}
 	if len(req.Moves) > maxHistory {
 		fail(w, 400, fmt.Errorf("too many moves"))
+		return nil, nil, false
+	}
+	if req.Game == "" {
+		fail(w, 400, fmt.Errorf("missing \"game\""))
 		return nil, nil, false
 	}
 	g, err := Replay(req.Game, req.Moves)
@@ -141,6 +151,14 @@ func NewMux() http.Handler {
 		}
 		if over, _ := g.Result(); over {
 			fail(w, 409, fmt.Errorf("the game is already over"))
+			return
+		}
+		select {
+		case aiSlots <- struct{}{}:
+			defer func() { <-aiSlots }()
+		default:
+			w.Header().Set("Retry-After", "2")
+			fail(w, 503, fmt.Errorf("the AI is busy with other requests; retry shortly"))
 			return
 		}
 		seed := req.Seed

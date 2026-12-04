@@ -57,8 +57,8 @@ func RunArena(cfg ArenaConfig) (*ArenaResult, error) {
 	if len(cfg.Specs) < 2 {
 		return nil, fmt.Errorf("arena needs at least 2 agents")
 	}
-	if cfg.Games < 2 {
-		return nil, fmt.Errorf("need at least 2 games per pairing (one per colour)")
+	if cfg.Games < 2 || cfg.Games%2 != 0 {
+		return nil, fmt.Errorf("games per pairing must be an even number >= 2 so both colours are balanced (got %d)", cfg.Games)
 	}
 	if _, err := NewGameByName(cfg.Game); err != nil {
 		return nil, err
@@ -291,10 +291,16 @@ func FitElo(n int, pairs []PairResult) []float64 {
 
 func (r *ArenaResult) Table() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%-4s %-26s %6s %5s %5s %5s %7s  %-15s %6s\n", "rank", "agent", "games", "W", "D", "L", "score", "95% CI", "Elo")
+	w := 5
+	for _, s := range r.Standings {
+		if len(s.Spec) > w {
+			w = len(s.Spec)
+		}
+	}
+	fmt.Fprintf(&b, "%-4s %-*s %6s %5s %5s %5s %7s  %-15s %6s\n", "rank", w, "agent", "games", "W", "D", "L", "score", "95% CI", "Elo")
 	for i, s := range r.Standings {
-		fmt.Fprintf(&b, "%-4d %-26s %6d %5d %5d %5d %6.1f%%  [%5.1f%%,%5.1f%%] %6.0f\n",
-			i+1, s.Spec, s.Games, s.W, s.D, s.L, s.Score*100, s.CILo*100, s.CIHi*100, s.Elo)
+		fmt.Fprintf(&b, "%-4d %-*s %6d %5d %5d %5d %6.1f%%  [%5.1f%%,%5.1f%%] %6.0f\n",
+			i+1, w, s.Spec, s.Games, s.W, s.D, s.L, s.Score*100, s.CILo*100, s.CIHi*100, s.Elo)
 	}
 	return b.String()
 }

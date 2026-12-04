@@ -170,6 +170,9 @@ func cmdPlay(args []string) error {
 	agent := fs.String("agent", "uct:2000", "agent")
 	human := fs.Int("human", 0, "which side you play (0 moves first)")
 	fs.Parse(args)
+	if *human != 0 && *human != 1 {
+		return fmt.Errorf("-human must be 0 (move first) or 1 (move second)")
+	}
 	g, err := NewGameByName(*game)
 	if err != nil {
 		return err
@@ -200,6 +203,11 @@ func cmdPlay(args []string) error {
 			continue
 		}
 		legal := g.Moves()
+		if o, ok := g.(*Othello); ok && len(legal) == 1 && legal[0] == o.n*o.n {
+			fmt.Println("You have no legal move: pass.")
+			g.Play(legal[0])
+			continue
+		}
 		var names []string
 		for _, m := range legal {
 			names = append(names, g.MoveLabel(m))

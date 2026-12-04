@@ -6,7 +6,7 @@ search engine, an Elo arena and a browser UI.
 ## Status
 - [x] Phase 1 — plan (`PLAN.md`)
 - [x] Phase 2 — core build: game engines, UCT, MCTS-Solver, arena
-- [ ] Phase 3 — adversarial review
+- [x] Phase 3 — adversarial review (`REVIEW.md`)
 - [ ] Phase 4 — stretch + polish (web UI, RAVE, parallel, alpha-beta)
 - [ ] Phase 5 — verification
 - [ ] Phase 6 — ship

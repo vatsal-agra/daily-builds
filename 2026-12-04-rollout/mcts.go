@@ -41,7 +41,8 @@ type MCTSConfig struct {
 	Seed    uint64
 }
 
-const hardIterCap = 20_000_000
+// hardIterCap bounds total tree size (~100+ bytes per node) for any single search.
+const hardIterCap = 3_000_000
 
 type node struct {
 	move     int
@@ -341,6 +342,9 @@ func Search(g Game, cfg MCTSConfig) (*Analysis, error) {
 	}
 	if cfg.Workers < 1 {
 		cfg.Workers = 1
+	}
+	if cfg.Iters > 0 && cfg.Workers > cfg.Iters {
+		cfg.Workers = cfg.Iters
 	}
 	if cfg.Iters == 0 && cfg.Time == 0 {
 		cfg.Iters = 1000
