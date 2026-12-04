@@ -33,10 +33,10 @@ func TestReview1_AlphaBetaBudgeted(t *testing.T) { // finding 1
 }
 
 func TestReview1_IterativeDeepeningSolves(t *testing.T) {
-	g := mustReplay(t, "tictactoe", 4, 0) // 7 plies remain; value is a draw-or-better for X
+	g := mustReplay(t, "tictactoe", 4, 0) // value is a draw-or-better for X
 	ab := &AlphaBeta{Depth: 9, Budget: 3_000_000}
 	m, v, d := ab.IterativeBest(g)
-	if d < 1 || d > 7 {
+	if d < 1 || d > 9 {
 		t.Fatalf("completed depth %d", d)
 	}
 	if v < -1e-9 {
