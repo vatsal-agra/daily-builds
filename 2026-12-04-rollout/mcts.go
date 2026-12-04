@@ -318,9 +318,16 @@ func (s *searcher) run(iterBudget int, deadline time.Time) workerResult {
 		s.iterate()
 	}
 	var wr workerResult
-	wr.iters, wr.depth, wr.rootProof = s.iters, s.maxD, s.root.proven
+	wr.iters, wr.depth = s.iters, s.maxD
+	if s.cfg.Solver { // terminal flags are always set, but only the solver may report proofs
+		wr.rootProof = s.root.proven
+	}
 	for _, c := range s.root.children {
-		wr.children = append(wr.children, childResult{c.move, c.visits, c.wins, relTo(c, s.root.toMove)})
+		var pf int8
+		if s.cfg.Solver {
+			pf = relTo(c, s.root.toMove)
+		}
+		wr.children = append(wr.children, childResult{c.move, c.visits, c.wins, pf})
 	}
 	return wr
 }
