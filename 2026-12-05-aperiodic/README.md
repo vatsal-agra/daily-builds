@@ -1,5 +1,5 @@
 # Aperiodic
-*(work in progress — Phase 2 done: the four required features run end-to-end; see PLAN.md)*
+*(work in progress — Phase 3 done: adversarial review in REVIEW.md, all findings fixed; see PLAN.md)*
 
 Exact aperiodic-tiling lab in Go (stdlib only).
 

@@ -61,7 +61,15 @@ func Dual(n int, gamma []float64, R float64) (*Tiling, error) {
 	if n == 5 {
 		ring = "Z5"
 	}
-	t := NewTiling(fmt.Sprintf("dual-n%d", n), ring, n)
+	name := fmt.Sprintf("dual-n%d", n)
+	sum := 0.0
+	for _, g := range gamma {
+		sum += g
+	}
+	if n%2 == 1 && n != 3 && math.Abs(sum-math.Round(sum)) > 1e-9 {
+		name += "-generalized (Σγ not an integer: not a regular Penrose-type tiling)"
+	}
+	t := NewTiling(name, ring, n)
 	rx := 2*R/float64(n) + 3
 	k := make([]int, n)
 	for j := 0; j < n; j++ {

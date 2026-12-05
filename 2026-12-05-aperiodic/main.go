@@ -195,6 +195,9 @@ func cmdCheck(args []string) error {
 		tot += n
 	}
 	sort.Slice(list, func(i, j int) bool { return list[i].n > list[j].n })
+	if tot == 0 {
+		return fmt.Errorf("patch has no interior vertices (too small for a census)")
+	}
 	fmt.Printf("vertex-star census: %d distinct types among %d interior vertices\n", len(list), tot)
 	for _, e := range list {
 		fmt.Printf("  %6.2f%%  %s\n", 100*float64(e.n)/float64(tot), e.k)
@@ -286,7 +289,10 @@ func cmdPeriod(args []string) error {
 	if r <= 0 {
 		r = x1 / 2
 	}
-	best, bx, by := PeriodicityProbe(t, r, x1/3)
+	best, bx, by, err := PeriodicityProbe(t, r, x1/3)
+	if err != nil {
+		return err
+	}
 	fmt.Printf("%s: best translation overlap %.4f at t=(%.4f, %.4f), |t|=%.3f\n", t.Name, best, bx, by, math.Hypot(bx, by))
 	if best > 0.999 {
 		fmt.Println("  → the patch is periodic along that translation")

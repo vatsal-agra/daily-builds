@@ -17,6 +17,7 @@ type Report struct {
 	Problems               []string // empty ⇒ valid
 	SamplesChecked         int
 	DirectedEdgeDuplicates int
+	Components, Euler      int // connected components and V−E+F (1 for a hole-free connected patch)
 }
 
 func (r *Report) OK() bool { return len(r.Problems) == 0 }
@@ -110,10 +111,46 @@ func Validate(t *Tiling, seed int64) *Report {
 			}
 		}
 	}
+	undirectedEdges := 0
 	for e := range used {
 		if used[dedge{e[1], e[0]}] == 0 {
 			r.BoundaryEdges++
+			undirectedEdges++
+		} else if e[0] < e[1] {
+			undirectedEdges++
 		}
+	}
+	// topology: one connected component and no holes (Euler characteristic V−E+F = 1)
+	par := make([]int, len(t.Verts))
+	for i := range par {
+		par[i] = i
+	}
+	var find func(int) int
+	find = func(x int) int {
+		for par[x] != x {
+			par[x] = par[par[x]]
+			x = par[x]
+		}
+		return x
+	}
+	usedV := map[int]bool{}
+	for _, tl := range t.Tiles {
+		for i := 0; i < 4; i++ {
+			usedV[tl.V[i]] = true
+			par[find(tl.V[i])] = find(tl.V[(i+1)%4])
+		}
+	}
+	roots := map[int]bool{}
+	for v := range usedV {
+		roots[find(v)] = true
+	}
+	r.Components = len(roots)
+	r.Euler = len(usedV) - undirectedEdges + len(t.Tiles)
+	if r.Components != 1 {
+		r.addf("tiling has %d connected components", r.Components)
+	}
+	if r.Components == 1 && r.Euler != 1 {
+		r.addf("tiling has holes: Euler characteristic V−E+F = %d (want 1)", r.Euler)
 	}
 	inc := t.incidence()
 	inter := t.interiorFlags()
@@ -304,7 +341,7 @@ func Ribbons(t *Tiling) RibbonInfo {
 			p, q := t.Verts[e[0]], t.Verts[e[1]]
 			ang := math.Atan2(q.Y-p.Y, q.X-p.X)
 			ang = math.Mod(ang+2*math.Pi, math.Pi)
-			d := int(math.Round(ang/math.Pi*1000)) % 1000 // permille of 180°
+			d := int(math.Round(ang/math.Pi*1e6)) % 1000000 // millionths of 180°
 			if _, ok := dirOf[info.TileRibbons[ti][k]]; !ok {
 				dirOf[info.TileRibbons[ti][k]] = d
 			}
@@ -333,7 +370,7 @@ func Ribbons(t *Tiling) RibbonInfo {
 	info.RibbonDir = make([]int, info.Count)
 	for r, d := range dirOf {
 		// merge near-equal permille values (rounding wrap at 1000 → 0)
-		dd := d % 1000
+		dd := d % 1000000
 		info.RibbonDir[r] = dd
 		dirs[dd]++
 	}
@@ -346,7 +383,7 @@ func Ribbons(t *Tiling) RibbonInfo {
 // PeriodicityProbe returns the best fraction of vertices (inside the inner disk of radius rIn around
 // the origin) that are mapped onto another vertex by a translation t drawn from vertex differences
 // with 0.5 ≤ |t| ≤ tMax. 1.0 means the patch is periodic along t.
-func PeriodicityProbe(t *Tiling, rIn, tMax float64) (best float64, bx, by float64) {
+func PeriodicityProbe(t *Tiling, rIn, tMax float64) (best float64, bx, by float64, err error) {
 	key := func(x, y float64) [2]int64 { return [2]int64{int64(math.Round(x * 1e5)), int64(math.Round(y * 1e5))} }
 	set := map[[2]int64]bool{}
 	var pts [][2]float64
@@ -365,8 +402,8 @@ func PeriodicityProbe(t *Tiling, rIn, tMax float64) (best float64, bx, by float6
 			pts = append(pts, [2]float64{v.X, v.Y})
 		}
 	}
-	if len(pts) == 0 {
-		return 0, 0, 0
+	if len(pts) < 30 {
+		return 0, 0, 0, fmt.Errorf("only %d vertices inside the probe disk (need ≥30): use a larger patch or radius", len(pts))
 	}
 	// candidate translations: differences from the vertex closest to the origin
 	o := pts[0]
@@ -393,5 +430,8 @@ func PeriodicityProbe(t *Tiling, rIn, tMax float64) (best float64, bx, by float6
 			best, bx, by = f, x, y
 		}
 	}
-	return
+	if len(seen) == 0 {
+		return 0, 0, 0, fmt.Errorf("no candidate translations within range: patch too small")
+	}
+	return best, bx, by, nil
 }

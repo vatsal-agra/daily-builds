@@ -94,12 +94,16 @@ func SVG(t *Tiling, mode string, title string) (string, error) {
 	}
 	x0, y0, x1, y1 := t.Bounds()
 	pad := 0.6
-	w, h := x1-x0+2*pad, y1-y0+2*pad
+	ki := kindIndex(t)
+	top := 0.0
+	if mode == ColorKind {
+		top = 0.6*float64(len(ki)) + 0.1
+	}
+	w, h := x1-x0+2*pad, y1-y0+2*pad+top
 	var sb strings.Builder
 	fmt.Fprintf(&sb, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %.3f %.3f" width="900" role="img" aria-label="%s">`, w, h, xmlEsc(title))
 	sb.WriteString("<style>" + svgStyle + "</style>")
 	fmt.Fprintf(&sb, `<rect width="100%%" height="100%%" fill="var(--bg)"/>`)
-	ki := kindIndex(t)
 	var ri RibbonInfo
 	var hl map[int]int
 	if mode == ColorRibbon {
@@ -107,7 +111,7 @@ func SVG(t *Tiling, mode string, title string) (string, error) {
 		hl = ribbonHighlights(t, ri)
 	}
 	// y is flipped so the picture is mathematically oriented
-	tx := func(x, y float64) (float64, float64) { return x - x0 + pad, y1 - y + pad }
+	tx := func(x, y float64) (float64, float64) { return x - x0 + pad, y1 - y + pad + top }
 	sw := 0.04
 	sb.WriteString(fmt.Sprintf(`<g stroke="var(--edge)" stroke-width="%.3f" stroke-linejoin="round">`, sw))
 	for ti, tl := range t.Tiles {
@@ -160,6 +164,19 @@ func SVG(t *Tiling, mode string, title string) (string, error) {
 				x, y := tx(t.Verts[v].X, t.Verts[v].Y)
 				fmt.Fprintf(&sb, `<circle cx="%.3f" cy="%.3f" r="0.11" fill="var(--o%d)" stroke="var(--edge)" stroke-width="0.02"/>`, x, y, (cls[t.StarSignature(v, inc[v])]*3)%10)
 			}
+		}
+	}
+	// legend
+	if mode == ColorKind {
+		lx, ly := 0.3, 0.5
+		var ks []int
+		for k := range ki {
+			ks = append(ks, k)
+		}
+		sort.Slice(ks, func(i, j int) bool { return ki[ks[i]] < ki[ks[j]] })
+		for i, k := range ks {
+			fmt.Fprintf(&sb, `<rect x="%.2f" y="%.2f" width="0.4" height="0.4" fill="%s" stroke="var(--edge)" stroke-width="0.03"/><text x="%.2f" y="%.2f" font-family="system-ui,sans-serif" font-size="0.42" fill="var(--ink)">%s</text>`,
+				lx, ly+float64(i)*0.6-0.4, kindPalette[ki[k]%len(kindPalette)], lx+0.55, ly+float64(i)*0.6, xmlEsc(KindName(k)))
 		}
 	}
 	sb.WriteString("</svg>")
