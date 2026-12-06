@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sixfive — 6502 machine</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo">65</span><div><h1>Sixfive</h1><p>MOS 6502 · assembler · debugger</p></div></div>
+  <div class="spacer"></div>
+  <label>Program <select id="prog"></select></label>
+  <label>Speed <select id="speed">
+    <option value="0.25">0.25 MHz</option><option value="1" selected>1 MHz</option>
+    <option value="2">2 MHz</option><option value="5">5 MHz</option><option value="20">20 MHz</option></select></label>
+</header>
+<main>
+  <section class="left">
+    <div class="screenwrap"><canvas id="screen" width="32" height="32" tabindex="0" aria-label="32 by 32 display"></canvas>
+      <div id="overlay" class="overlay">Click, then use WASD / arrows</div></div>
+    <div class="controls">
+      <button id="run" class="primary">▶ Run</button>
+      <button id="step" title="F10">Step</button>
+      <button id="over" title="F11">Over</button>
+      <button id="reset">Reset</button>
+    </div>
+    <div class="regs" id="regs"></div>
+    <div id="status" class="status">ready</div>
+  </section>
+  <section class="right">
+    <nav class="tabs" role="tablist">
+      <button data-tab="source" class="active">Source</button>
+      <button data-tab="disasm">Disassembly</button>
+      <button data-tab="memory">Memory</button>
+      <button data-tab="symbols">Symbols</button>
+    </nav>
+    <div id="tab-source" class="tab active">
+      <div class="editor"><pre id="gutter" aria-hidden="true"></pre><textarea id="src" spellcheck="false" wrap="off"></textarea></div>
+      <div class="bar"><button id="asm" class="primary">Assemble &amp; load</button><span id="asmmsg"></span></div>
+      <pre id="errors" class="errors" hidden></pre>
+    </div>
+    <div id="tab-disasm" class="tab"><div class="hint">Click a line to toggle a breakpoint. Disassembly follows PC.</div><pre id="dis" class="mono"></pre></div>
+    <div id="tab-memory" class="tab">
+      <div class="bar"><label>Address $<input id="memaddr" value="0200" size="5" spellcheck="false"></label>
+        <button data-page="zp">Zero page</button><button data-page="stack">Stack</button><button data-page="screen">Screen</button><button data-page="code">Code</button></div>
+      <pre id="mem" class="mono"></pre></div>
+    <div id="tab-symbols" class="tab"><pre id="sym" class="mono"></pre></div>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
