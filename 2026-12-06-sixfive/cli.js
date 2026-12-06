@@ -15,12 +15,21 @@ usage:
   node cli.js test                                                           run the assembly self-test (programs/selftest.asm)`;
 
 const num = (s) => { const v = Number(String(s).replace(/^\$/, '0x')); if (!Number.isFinite(v)) throw new Error(`not a number: ${s}`); return v; };
-function parseArgs(argv) {
+const OPTIONS = {
+  asm: ['o', 'listing', 'symbols', 'hex'],
+  dis: ['org', 'source'],
+  run: ['cycles', 'seed', 'screen', 'keys', 'key-interval', 'dump'],
+  trace: ['cycles', 'seed', 'break'],
+  prof: ['cycles', 'seed'],
+  test: [],
+};
+function parseArgs(argv, allowed) {
   const pos = [], opt = {}, multi = {};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a.startsWith('--') || a === '-o') {
       const k = a.replace(/^-+/, '');
+      if (allowed && !allowed.includes(k)) throw new Error(`unknown option ${a} for this command (allowed: ${allowed.map((x) => (x === 'o' ? '-o' : '--' + x)).join(' ') || 'none'})`);
       const next = argv[i + 1];
       if (['listing', 'symbols', 'hex', 'source', 'screen'].includes(k)) opt[k] = true;
       else { if (next === undefined) throw new Error(`option ${a} needs a value`); (multi[k] ||= []).push(next); opt[k] = next; i++; }
@@ -37,7 +46,7 @@ const hex = (n, w = 4) => n.toString(16).toUpperCase().padStart(w, '0');
 
 export function main(argv, out = (s) => process.stdout.write(s + '\n')) {
   const cmd = argv[0];
-  const { pos, opt, multi } = parseArgs(argv.slice(1));
+  const { pos, opt, multi } = parseArgs(argv.slice(1), OPTIONS[cmd]);
   switch (cmd) {
     case 'asm': {
       const res = assemble(readSource(pos[0]));
@@ -66,13 +75,24 @@ export function main(argv, out = (s) => process.stdout.write(s + '\n')) {
       const m = new Machine({ seed: opt.seed ? num(opt.seed) : 1 });
       m.loadSource(readSource(pos[0]));
       const maxC = opt.cycles ? num(opt.cycles) : 10_000_000;
-      if (opt.keys) { m.key(opt.keys.charCodeAt(0)); }
-      const used = m.run(maxC);
+      const interval = opt['key-interval'] ? num(opt['key-interval']) : 200_000;
+      const keys = opt.keys ? [...opt.keys] : [];
+      let used = 0, failure = null;
+      try {
+        // type one key every `interval` cycles (the program consumes $FF when it reads it)
+        for (let slice = 0; used < maxC && !m.cpu.halted; slice++) {
+          if (slice < keys.length) m.key(keys[slice].charCodeAt(0));
+          const n = Math.min(interval, maxC - used);
+          const ran = m.run(n); used += ran;
+          if (m.cpu.halted) break;
+        }
+      } catch (e) { failure = e; }
       const c = m.cpu;
-      out(`stopped after ${used} cycles (${m.brkHit ? 'BRK' : c.halted ? 'halted' : 'cycle limit'}) PC=$${hex(c.pc)} A=$${hex(c.a, 2)} X=$${hex(c.x, 2)} Y=$${hex(c.y, 2)} SP=$${hex(c.sp, 2)} P=${flagStr(c.p)}`);
+      const why = failure ? failure.message : m.brkHit ? 'BRK' : c.halted ? 'halted' : 'cycle limit';
+      out(`stopped after ${used} cycles (${why}) PC=$${hex(c.pc)} A=$${hex(c.a, 2)} X=$${hex(c.x, 2)} Y=$${hex(c.y, 2)} SP=$${hex(c.sp, 2)} P=${flagStr(c.p)}`);
       if (opt.screen) out(m.screenText());
-      if (opt.dump) { const [a, n] = opt.dump.split(':'); const s = num(a), len = num(n ?? 16); out(`$${hex(s)}: ` + [...m.mem.slice(s, s + len)].map((b) => hex(b, 2)).join(' ')); }
-      return 0;
+      if (opt.dump) { const [a, n] = opt.dump.split(':'); const st = num(a), len = num(n ?? 16); out(`$${hex(st)}: ` + [...m.mem.slice(st, st + len)].map((b) => hex(b, 2)).join(' ')); }
+      return failure ? 1 : 0;
     }
     case 'trace': case 'prof': {
       const m = new Machine({ seed: opt.seed ? num(opt.seed) : 1 });

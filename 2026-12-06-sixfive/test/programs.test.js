@@ -105,12 +105,12 @@ test('snake.asm: initial state, movement, steering, eating, growth, wall death, 
   let foods2 = 0; for (let i = 0; i < 1024; i++) if (m.mem[SCREEN_BASE + i] === 2) foods2++;
   assert.equal(foods2, 1, 'exactly one new food');
   // left turn then drive into own body is fatal; first test wall: keep going down until game over
-  assert.ok(stepUntil(() => m.cpu.pc === S.gameover + 0 || m.cpu.pc === S['gameover@wait'], 20_000_000), 'dies on wall');
-  assert.ok(stepUntil(() => m.cpu.pc === S['gameover@wait']));
+  assert.ok(stepUntil(() => m.cpu.pc === S.gameover + 0 || m.cpu.pc === S['finish@wait'], 20_000_000), 'dies on wall');
+  assert.ok(stepUntil(() => m.cpu.pc === S['finish@wait']));
   assert.equal(px(17, 29) === 2 || px(17, 30) === 2, true, 'snake painted red');
   // wait for key then restart
   for (let i = 0; i < 1000; i++) m.cpu.step();
-  assert.equal(m.cpu.pc >= S['gameover@wait'] && m.cpu.pc <= S['gameover@wait'] + 5, true, 'still waiting');
+  assert.equal(m.cpu.pc >= S['finish@wait'] && m.cpu.pc <= S['finish@wait'] + 5, true, 'still waiting');
   m.key(32);
   stepUntil(atMainLoopTop);
   assert.equal([px(14, 16), px(15, 16), px(16, 16)].join(), '5,5,13'); assert.equal(m.mem[S.SCORE], 0);
@@ -131,6 +131,6 @@ test('snake.asm: running into itself is fatal', () => {
   m.key('s'.charCodeAt(0)); tick(); m.key('a'.charCodeAt(0)); tick(); m.key('w'.charCodeAt(0)); tick();
   // head now moves up into the body segment => game over
   let died = false;
-  for (let i = 0; i < 400000 && !died; i++) { m.cpu.step(); if (m.cpu.pc === S['gameover@wait']) died = true; }
+  for (let i = 0; i < 400000 && !died; i++) { m.cpu.step(); if (m.cpu.pc === S['finish@wait']) died = true; }
   assert.ok(died, 'self collision detected');
 });

@@ -29,7 +29,7 @@ export class Machine {
     this.dirtyScreen = false;
     const self = this;
     this.cpu = new CPU({
-      read(a) { const v = a === ADDR_RANDOM ? self.rand() : self.mem[a]; if (self.onRead) self.onRead(a, v); return v; },
+      read(a) { const v = a === ADDR_RANDOM ? self.rand() : self.mem[a]; if (self.onRead && !self.cpu.fetching) self.onRead(a, v); return v; },
       write(a, v) { self.mem[a] = v; if (a >= SCREEN_BASE && a < SCREEN_END) self.dirtyScreen = true; if (self.onWrite) self.onWrite(a, v); },
     });
     this.symbols = {};

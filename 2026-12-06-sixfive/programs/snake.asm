@@ -25,6 +25,7 @@
 .equ HEADC  = 13
 .equ FOOD   = 2
 .equ SCOREC = 7
+.equ WINSCORE = 200     ; ring buffers hold 256 segments, so the game ends well before they could overflow
 
 .org $0600
 start:
@@ -237,7 +238,10 @@ move:
         LDA #SCOREC
         STA COL
         JSR plot
-@nobar: JSR placefood
+@nobar: LDA SCORE
+        CMP #WINSCORE
+        BCS win
+        JSR placefood
         RTS
 
 ; ---------------------------------------------------------------- food
@@ -264,13 +268,17 @@ placefood:
         RTS
 
 ; ---------------------------------------------------------------- game over
+win:    LDA #5              ; green snake = victory
+        BNE finish
 gameover:
+        LDA #FOOD           ; red snake = defeat
+finish: STA TMP
         LDX TAIL
 @p:     LDA XS,X
         STA PX
         LDA YS,X
         STA PY
-        LDA #FOOD
+        LDA TMP
         STA COL
         JSR plot
         CPX HEAD

@@ -18,6 +18,7 @@ export class CPU {
     this.nmiPending = false;
     this.irqLine = false;
     this.lastOp = null;
+    this.fetching = false;
   }
   reset() {
     this.a = this.x = this.y = 0; this.sp = 0xFD; this.p = FLAG.U | FLAG.I;
@@ -33,17 +34,19 @@ export class CPU {
   nz(v) { this.set(FLAG.Z, (v & 0xFF) === 0); this.set(FLAG.N, (v & 0x80) !== 0); return v & 0xFF; }
   push(v) { this.write(0x100 + this.sp, v); this.sp = (this.sp - 1) & 0xFF; }
   pull() { this.sp = (this.sp + 1) & 0xFF; return this.read(0x100 + this.sp); }
-  fetch() { const v = this.read(this.pc); this.pc = (this.pc + 1) & 0xFFFF; return v; }
+  // `fetching` lets the bus tell instruction/operand fetches apart from data reads (read-watchpoints)
+  fetch() { this.fetching = true; const v = this.read(this.pc); this.fetching = false; this.pc = (this.pc + 1) & 0xFFFF; return v; }
   fetch16() { const lo = this.fetch(); return lo | (this.fetch() << 8); }
 
   nmi() { this.nmiPending = true; }
 
-  interrupt(vector, brk) {
+  /** Push PC and P, set I, jump through `vector`. BRK passes charge=false: its 7 cycles are its table cost. */
+  interrupt(vector, brk, charge = true) {
     this.push(this.pc >> 8); this.push(this.pc & 0xFF);
     this.push((this.p | FLAG.U | (brk ? FLAG.B : 0)) & 0xFF);
     this.set(FLAG.I, true);
     this.pc = this.read16(vector);
-    this.cycles += 7;
+    if (charge) this.cycles += 7;
   }
 
   /** Resolve an effective address. Returns address (or -1 for imp/acc); sets this.crossed. */
@@ -121,10 +124,9 @@ export class CPU {
     const d = DECODE[opc];
     if (!d) { this.pc = pc0; this.halted = true; throw new IllegalOpcode(opc, pc0); }
     this.lastOp = d; this.lastPC = pc0;
-    this.cycles += d.cycles;
     const mode = d.mode;
     const addr = this.ea(mode);
-    if (d.cross && this.crossed) this.cycles += 1;
+    this.cycles += d.cycles + (d.cross && this.crossed ? 1 : 0);
     const rd = () => this.read(addr);
     const branch = (cond) => {
       if (cond) { this.cycles += 1; if ((this.pc & 0xFF00) !== (addr & 0xFF00)) this.cycles += 1; this.pc = addr; }
@@ -151,7 +153,7 @@ export class CPU {
       case 'BVS': branch(this.get(FLAG.V)); break;
       case 'BVC': branch(!this.get(FLAG.V)); break;
       case 'BIT': { const m = rd(); this.set(FLAG.Z, (this.a & m) === 0); this.set(FLAG.N, (m & 0x80) !== 0); this.set(FLAG.V, (m & 0x40) !== 0); break; }
-      case 'BRK': this.pc = (this.pc + 1) & 0xFFFF; this.cycles -= 7; this.interrupt(VEC.IRQ, true); break;
+      case 'BRK': this.pc = (this.pc + 1) & 0xFFFF; /* skip padding byte */ this.interrupt(VEC.IRQ, true, false); break;
       case 'CLC': this.set(FLAG.C, false); break;
       case 'CLD': this.set(FLAG.D, false); break;
       case 'CLI': this.set(FLAG.I, false); break;

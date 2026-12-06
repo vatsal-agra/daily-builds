@@ -57,7 +57,7 @@ test('decimal SBC is correct for every valid BCD pair', () => {
 test('decimal mode on invalid BCD follows documented NMOS behaviour (Bruce Clark vectors)', () => {
   // A=$0F + $01, D=1, C=0 -> $16 ; A=$99 + $01 -> $00 with C ; A=$00 - $01 -> $99 with C clear
   let r = runBytes([0x69, 0x01], 1, { a: 0x0F, p: 0x20 | D }); assert.equal(r.cpu.a, 0x16);
-  r = runBytes([0x69, 0x01], 1, { a: 0x99, p: 0x20 | D }); assert.equal(r.cpu.a, 0x00); assert.ok(r.cpu.p & C); assert.ok(!(r.cpu.p & Z) === false || true);
+  r = runBytes([0x69, 0x01], 1, { a: 0x99, p: 0x20 | D }); assert.equal(r.cpu.a, 0x00); assert.ok(r.cpu.p & C);
   r = runBytes([0xE9, 0x01], 1, { a: 0x00, p: 0x20 | D | C }); assert.equal(r.cpu.a, 0x99); assert.ok(!(r.cpu.p & C));
   // NMOS quirk: Z reflects the binary sum, so $99+$01 leaves Z clear although A==0
   r = runBytes([0x69, 0x01], 1, { a: 0x99, p: 0x20 | D }); assert.ok(!(r.cpu.p & Z));
@@ -161,23 +161,36 @@ b: LDY #$03
 test('BRK pushes PC+2 and P|B, sets I, vectors via $FFFE; RTI returns after the padding byte', () => {
   const m = runAsm(`.org $0600
 start: LDA #$05
- BRK
- .byte $EA          ; padding/signature byte
- LDX #$09
+ BRK                ; at $0602
+ .byte $EA          ; padding/signature byte at $0603
+ LDX #$09           ; $0604: execution resumes here after RTI
  STX $10
- JMP end
-handler: PHA
- LDA #$77
+ JMP done
+handler: PLA        ; stacked P
  STA $11
- PLA
+ PLA                ; return address low
+ STA $12
+ PLA                ; return address high
+ STA $13
+ LDA $11            ; rebuild the frame so RTI can return
+ PHA
+ LDA $13
+ PHA
+ LDA $12
+ PHA
+ LDA $11
+ PHA
+ LDA #$77
+ STA $14
  RTI
-end: STX $12
- .org $FFFE
- .word handler
-`.replace('JMP end', 'JMP end\n') , { cycles: 100000 });
-  // BRK jumps to handler (IRQ vector non-zero so the machine does not stop); RTI resumes at $0604
-  m.cpu.halted = false;
-  assert.equal(m.mem[0x11], 0x77);
+done: JMP done
+.org $FFFE
+.word handler`, { cycles: 2000 });
+  // handler stored the stacked P and return address
+  assert.equal(m.mem[0x11] & 0x30, 0x30, 'stacked P has B and U set');
+  assert.equal(m.mem[0x12] | (m.mem[0x13] << 8), 0x0604, 'return address is BRK address + 2');
+  assert.equal(m.mem[0x14], 0x77, 'handler body ran');
+  assert.equal(m.mem[0x10], 0x09, 'RTI resumed after the padding byte');
 });
 
 test('interrupts: NMI always taken, IRQ masked by I; B clear on hardware interrupts', () => {
@@ -203,11 +216,14 @@ irqh: LDA #$22
   assert.equal(m.mem[0x10], 0x11); assert.ok(!(m.cpu.p & I), 'RTI restored I=0');
   m.cpu.irqLine = true; m.cpu.step();
   assert.equal(m.cpu.pc, m.mem[0xFFFE] | (m.mem[0xFFFF] << 8));
-  m.cpu.irqLine = true; m.cpu.step(); m.cpu.step(); m.cpu.step();
+  assert.equal(m.mem[0x1FB] & 0x10, 0, 'B flag clear on stacked P for IRQ');
+  m.cpu.irqLine = false; m.cpu.step(); m.cpu.step(); m.cpu.step();
   assert.equal(m.mem[0x11], 0x22);
-  // I set -> IRQ ignored
-  const pcBefore = m.cpu.pc; m.cpu.set(I, true); m.cpu.irqLine = true; m.cpu.step();
-  assert.notEqual(m.cpu.pc, m.mem[0xFFFE] | (m.mem[0xFFFF] << 8)); assert.ok(m.cpu.pc !== pcBefore || true);
+  // with I set an asserted IRQ line is ignored: the next instruction executes normally
+  m.cpu.set(I, true); m.cpu.irqLine = true;
+  const pc = m.cpu.pc; const x = m.cpu.x;
+  m.cpu.step();
+  assert.equal(m.cpu.pc, pc + 1, 'INX executed, no interrupt taken'); assert.equal(m.cpu.x, (x + 1) & 0xFF);
 });
 
 test('shifts and rotates (accumulator and memory) set C/N/Z correctly', () => {

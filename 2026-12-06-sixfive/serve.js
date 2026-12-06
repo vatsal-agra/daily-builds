@@ -9,7 +9,9 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.asm': 'text/plain; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml' };
 export function createServer() {
   return http.createServer((req, res) => {
-    let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    let p;
+    try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); }
+    catch { res.writeHead(400); res.end('bad request'); return; }
     if (p === '/') { res.writeHead(302, { location: '/web/index.html' + new URL(req.url, 'http://x').hash }); res.end(); return; }
     const file = path.normalize(path.join(root, p));
     const ok = ['web', 'src', 'programs'].some((d) => file.startsWith(path.join(root, d) + path.sep));

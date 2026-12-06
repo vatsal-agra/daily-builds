@@ -13,8 +13,9 @@ export class Debugger {
     this.opCounts = {};      // mnemonic -> {count, cycles}
     this.addrCycles = new Map(); // pc -> cycles
     this._hit = null;
+    this.skipBpAt = -1;      // PC we last stopped at: exempt once so resuming steps off it
     machine.onWrite = (a, v) => { const w = this.watchpoints.get(a); if (w && w.includes('w') && !this._hit) this._hit = `write $${hex(v, 2)} to $${hex(a)}`; };
-    machine.onRead = (a) => { const w = this.watchpoints.get(a); if (w && w.includes('r') && !this._hit && !this._fetching) this._hit = `read of $${hex(a)}`; };
+    machine.onRead = (a) => { const w = this.watchpoints.get(a); if (w && w.includes('r') && !this._hit) this._hit = `read of $${hex(a)}`; };
   }
   addBreakpoint(a) { if (!Number.isInteger(a) || a < 0 || a > 0xFFFF) throw new Error(`bad breakpoint address ${a}`); this.breakpoints.add(a); }
   removeBreakpoint(a) { this.breakpoints.delete(a); }
@@ -44,17 +45,16 @@ export class Debugger {
       if (!this.stepOnce()) return false;
       if (c.pc === target && c.sp >= depth) return true;
       if (this._hit) { this.stopReason = this._hit; return false; }
-      if (this.breakpoints.has(c.pc)) { this.stopReason = `breakpoint at $${hex(c.pc)}`; return false; }
+      if (this.breakpoints.has(c.pc)) { this.stopReason = `breakpoint at $${hex(c.pc)}`; this.skipBpAt = c.pc; return false; }
     }
     this.stopReason = 'step-over limit'; return false;
   }
   /** Run until breakpoint/watch/BRK/cycle limit. */
   run(maxCycles) {
     const c = this.m.cpu, start = c.cycles;
-    let first = true;
     while (c.cycles - start < maxCycles) {
-      if (!first && this.breakpoints.has(c.pc)) { this.stopReason = `breakpoint at $${hex(c.pc)}`; return this.stopReason; }
-      first = false;
+      if (this.breakpoints.has(c.pc) && c.pc !== this.skipBpAt) { this.stopReason = `breakpoint at $${hex(c.pc)}`; this.skipBpAt = c.pc; return this.stopReason; }
+      this.skipBpAt = -1;
       try { if (!this.stepOnce()) return this.stopReason; } catch (e) { this.stopReason = e.message; return this.stopReason; }
       if (this._hit) { this.stopReason = `watchpoint: ${this._hit}`; return this.stopReason; }
     }
@@ -63,11 +63,10 @@ export class Debugger {
   /** Produce a trace (one line per instruction) until a stop condition or maxLines. */
   trace(maxCycles, maxLines = 1000) {
     const c = this.m.cpu, start = c.cycles, lines = [];
-    let first = true;
     this.stopReason = 'cycle limit';
     while (c.cycles - start < maxCycles) {
-      if (!first && this.breakpoints.has(c.pc)) { this.stopReason = `breakpoint at $${hex(c.pc)}`; break; }
-      first = false;
+      if (this.breakpoints.has(c.pc) && c.pc !== this.skipBpAt) { this.stopReason = `breakpoint at $${hex(c.pc)}`; this.skipBpAt = c.pc; break; }
+      this.skipBpAt = -1;
       if (lines.length >= maxLines) { this.stopReason = `trace truncated at ${maxLines} lines`; break; }
       const d = disasmOne((a) => this.m.mem[a], c.pc);
       const pre = this.state();

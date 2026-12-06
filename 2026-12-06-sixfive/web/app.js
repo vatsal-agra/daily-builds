@@ -113,11 +113,15 @@ function load(autorun = false) {
     machine = new Machine({ seed: (Math.random() * 0xFFFFFFFF) >>> 0 });
     machine.stopOnBrk = true;
     machine.load(res);
+    const oldBps = dbg ? [...dbg.breakpoints] : [];
     dbg = new Debugger(machine);
+    for (const b of oldBps) dbg.addBreakpoint(b);   // breakpoints survive reset / re-assemble
     symbols = res.symbols; revSyms = {};
     for (const [k, v] of Object.entries(symbols)) if (!k.includes('@') && !(k in revSyms) && v > 0xFF) revSyms[v] = k;
     lastErrLines = new Set(); $('errors').hidden = true;
     $('asmmsg').textContent = `${res.size} bytes · ${res.segments.length} segment(s)`;
+    const hint = /^\s*;\s*speed:\s*([\d.]+)/m.exec(src);   // optional `; speed: N` MHz pragma in the source
+    if (hint && [...$('speed').options].some((o) => Number(o.value) === Number(hint[1]))) $('speed').value = String(Number(hint[1]));
     renderSymbols(); gutter(); refresh();
     setStatus(`loaded — entry $${hex(machine.cpu.pc)}`, 'good');
     if (autorun) toggleRun(true);
@@ -163,6 +167,7 @@ function doStep(over) {
   try { over ? dbg.stepOver() : dbg.stepOnce(); } catch (e) { setStatus(e.message, 'bad'); }
   if (machine.brkHit) setStatus('BRK reached');
   else setStatus(`PC=$${hex(machine.cpu.pc)}`);
+  dbg.skipBpAt = machine.cpu.pc;   // stepping onto a breakpoint should not make Run stop on it again
   refresh();
 }
 

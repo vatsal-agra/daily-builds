@@ -1,3 +1,4 @@
+; speed: 20
 ; Plasma: three triangle waves summed per pixel, mapped through a colour ramp. Redraws forever.
 .equ T = $10
 .equ PXV = $11
