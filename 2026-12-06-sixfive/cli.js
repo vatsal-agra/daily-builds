@@ -4,6 +4,7 @@ import { assemble, formatListing, AsmError } from './src/assembler.js';
 import { disasmRange, formatLine, toSource } from './src/disasm.js';
 import { Machine, SCREEN_BASE } from './src/machine.js';
 import { Debugger } from './src/debugger.js';
+import { analyzeCycles, measureCycles } from './src/timing.js';
 
 const USAGE = `sixfive — a 6502 toolchain
 usage:
@@ -12,6 +13,7 @@ usage:
   node cli.js run <file.asm> [--cycles N] [--seed N] [--screen] [--keys wasd] [--dump 0x0200:16]
   node cli.js trace <file.asm> [--cycles N] [--break ADDR|label]...          instruction trace / breakpoints
   node cli.js prof <file.asm> [--cycles N]                                   profile by opcode and address
+  node cli.js time <file.asm> <label> [--seed N]                            static min/max cycle bound vs measured cost of a subroutine
   node cli.js test                                                           run the assembly self-test (programs/selftest.asm)`;
 
 const num = (s) => { const v = Number(String(s).replace(/^\$/, '0x')); if (!Number.isFinite(v)) throw new Error(`not a number: ${s}`); return v; };
@@ -21,6 +23,7 @@ const OPTIONS = {
   run: ['cycles', 'seed', 'screen', 'keys', 'key-interval', 'dump'],
   trace: ['cycles', 'seed', 'break'],
   prof: ['cycles', 'seed'],
+  time: ['seed'],
   test: [],
 };
 function parseArgs(argv, allowed) {
@@ -110,13 +113,28 @@ export function main(argv, out = (s) => process.stdout.write(s + '\n')) {
       }
       return 0;
     }
+    case 'time': {
+      if (!pos[1]) throw new Error('usage: time <file.asm> <label>');
+      const m = new Machine({ seed: opt.seed ? num(opt.seed) : 1 });
+      const res = m.loadSource(readSource(pos[0]));
+      const entry = res.symbols[pos[1]];
+      if (entry === undefined) throw new Error(`no such label: ${pos[1]}`);
+      const st = analyzeCycles((a) => m.mem[a], entry);
+      out(st.bounded ? `static:   ${st.min}..${st.max} cycles (incl. RTS)` : `static:   unbounded (${st.reason})`);
+      const meas = measureCycles(m, entry);
+      out(`measured: ${meas} cycles`);
+      if (st.bounded && (meas < st.min || meas > st.max)) { out('MISMATCH: measured cost outside the static bounds'); return 1; }
+      return 0;
+    }
     case 'test': {
       const m = new Machine();
       const r = m.loadSource(fs.readFileSync(new URL('./programs/selftest.asm', import.meta.url), 'utf8'));
-      m.run(50_000_000);
-      const failed = m.mem[r.symbols.fail_count];
-      const ran = m.mem[r.symbols.test_count];
-      out(`selftest: ${ran} checks, ${failed} failed (stopped at $${hex(m.cpu.pc)})`);
+      const stop = r.symbols.finished;
+      let n = 0;
+      while (m.cpu.pc !== stop && n++ < 5_000_000) m.step();
+      if (m.cpu.pc !== stop) { out(`selftest: did not finish (stuck at $${hex(m.cpu.pc)})`); return 1; }
+      const ran = m.mem[0xF0], failed = m.mem[0xF1];
+      out(`selftest: ${ran} checks, ${failed} failed` + (failed ? ` (failing check numbers: ${[...m.mem.slice(0x300, 0x300 + failed)].join(', ')})` : ''));
       return failed === 0 && ran > 0 ? 0 : 1;
     }
     default: out(USAGE); return cmd ? 2 : 0;

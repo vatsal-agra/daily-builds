@@ -212,5 +212,5 @@ canvas.addEventListener('click', () => { canvas.focus(); $('overlay').classList.
 const start = location.hash.slice(1);
 if (PROGRAMS.some(([id]) => id === start)) $('prog').value = start;
 await selectProgram($('prog').value);
-window.__sixfive = { get machine() { return machine; }, load, toggleRun };
+window.__sixfive = { get machine() { return machine; }, get dbg() { return dbg; }, load, toggleRun };
 requestAnimationFrame(frame);
