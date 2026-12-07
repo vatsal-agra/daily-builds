@@ -1,2 +1,16 @@
 # Minkowski
-Lattice reduction & cryptanalysis lab (Python, stdlib only). **Status: Phase 1 (plan) done** — see PLAN.md.
+Lattice reduction & cryptanalysis lab (Python 3, stdlib only). See PLAN.md.
+
+**Status: Phase 2 (core build) done.** Working end-to-end:
+- exact integral LLL + independent certificate checker + HNF (`reduce`, `hnf`)
+- exact SVP/CVP enumeration, Babai, BKZ (`svp`, `cvp`, `reduce --bkz`)
+- knapsack attack on Merkle–Hellman (`knapsack`)
+- Coppersmith small roots: stereotyped RSA message, partial-factor (`coppersmith`)
+- bonus already in: minimal-polynomial finder (`minpoly`)
+
+```
+python3 -m minkowski reduce -m "1 1 1;-1 0 2;3 5 6"
+python3 -m minkowski knapsack -n 40
+python3 -m minkowski coppersmith partial-factor
+python3 -m minkowski minpoly "sqrt(2)+sqrt(3)"
+```
