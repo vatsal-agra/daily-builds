@@ -15,4 +15,6 @@ python3 -m minkowski coppersmith partial-factor
 python3 -m minkowski minpoly "sqrt(2)+sqrt(3)"
 ```
 
+**Phase 5 done:** 38 unit tests + 16-check `demo.sh` green (found and fixed bug #16 in REVIEW.md).
+
 **Phase 4 done:** stretch features minpoly, BKZ-β and the self-contained HTML report (`python3 -m minkowski report`, light/dark/phone-checked in headless Chromium) shipped; CLI input validation polished.

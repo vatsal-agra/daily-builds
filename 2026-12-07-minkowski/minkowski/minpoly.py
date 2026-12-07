@@ -246,7 +246,9 @@ def find_minpoly(expr, max_degree=8, digits=60, min_degree=1):
         rows = []
         for i in range(d + 1):
             row = [1 if j == i else 0 for j in range(d + 1)]
-            row.append(int((pw[i] * scale).to_integral_value()))
+            with localcontext() as ctx:       # default 28-digit context would silently round here
+                ctx.prec = digits + 40
+                row.append(int((pw[i] * scale).to_integral_value()))
             rows.append(row)
         R, _, _ = lll(rows, Fraction(99, 100), want_transform=False)
         # height a random relation would need: ~ 10^(digits/(d+1)); demand much smaller

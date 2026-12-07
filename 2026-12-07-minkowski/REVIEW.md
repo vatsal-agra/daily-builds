@@ -30,3 +30,8 @@ Considered and rejected as non-issues: `cs.small_roots` accepting X larger than 
 `python3 /tmp/.../probe.py` re-run after fixes: zero tracebacks, every row above prints
 a clean error or the corrected behaviour (see tests/test_review_regressions.py, which
 encodes each item as a permanent test).
+
+## Found later, by Phase 5 verification
+| # | Severity | Finding | Fix |
+|---|----------|---------|-----|
+| 16 | high | `find_minpoly` built its lattice rows with `pw[i] * scale` **outside** a precision context, so Python's default 28-digit `decimal` context silently rounded every entry. Degree ≤ 4 cases worked by luck; the degree-8 `sqrt(3)+sqrt(5)+sqrt(7)` test returned None at any digit count. | Row construction now runs under `prec = digits + 40`; the degree-8 case is a permanent test. |
