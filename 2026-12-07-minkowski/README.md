@@ -14,3 +14,5 @@ python3 -m minkowski knapsack -n 40
 python3 -m minkowski coppersmith partial-factor
 python3 -m minkowski minpoly "sqrt(2)+sqrt(3)"
 ```
+
+**Phase 4 done:** stretch features minpoly, BKZ-β and the self-contained HTML report (`python3 -m minkowski report`, light/dark/phone-checked in headless Chromium) shipped; CLI input validation polished.
