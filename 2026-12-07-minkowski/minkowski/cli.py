@@ -8,8 +8,8 @@ from fractions import Fraction
 
 from . import __version__
 from .lll import lll, certify
-from .linalg import hnf, norm2
-from .enum import svp, cvp, bkz
+from .linalg import hnf, check_hnf, norm2
+from .enum import svp, cvp, bkz, EnumLimit
 from . import knapsack as ks
 from . import coppersmith as cs
 from .numtheory import random_prime
@@ -62,15 +62,25 @@ def _show(M):
 
 def cmd_reduce(a):
     B = _matrix_arg(a)
-    delta = Fraction(a.delta)
+    try:
+        delta = Fraction(a.delta)
+    except (ValueError, ZeroDivisionError):
+        raise CliError("--delta must be a rational number such as 3/4 or 0.99")
+    if not Fraction(1, 4) < delta <= 1:
+        raise CliError("--delta must be in (1/4, 1]")
     t = time.time()
     try:
         R, U, st = lll(B, delta)
     except ValueError as e:
         raise CliError(str(e))
     if a.bkz:
-        R, bst = bkz(R, a.bkz, delta)
+        if a.bkz < 2:
+            raise CliError("--bkz block size must be >= 2")
+        R, bst = bkz(R, a.bkz, delta, max_nodes=a.max_nodes)
         U = None
+        if bst["nodes_limited"]:
+            print("note: enumeration hit --max-nodes in some blocks; result is reduced but not fully BKZ-stable",
+                  file=sys.stderr)
     out = {"reduced": R, "swaps": st["swaps"], "seconds": round(time.time() - t, 4)}
     if U is not None:
         bad = certify(B, R, U, delta)
@@ -91,16 +101,21 @@ def cmd_reduce(a):
 def cmd_hnf(a):
     B = _matrix_arg(a)
     H, U = hnf(B)
-    print("HNF:\n" + _show(H))
-    return 0
+    bad = check_hnf(B, H, U)
+    rank = sum(1 for r in H if any(r))
+    print("HNF (rank %d):\n%s" % (rank, _show(H)))
+    print("certificate: " + ("OK (U*M=H, det U=+-1, echelon, reduced)" if not bad else "FAILED: %s" % bad))
+    return 0 if not bad else 1
 
 
 def cmd_svp(a):
     B = _matrix_arg(a)
     try:
-        v, co, n2 = svp(B)
+        v, co, n2 = svp(B, max_nodes=a.max_nodes)
     except ValueError as e:
         raise CliError(str(e))
+    except EnumLimit:
+        raise CliError("enumeration exceeded --max-nodes=%d; raise it or use a smaller dimension" % a.max_nodes)
     print("shortest vector %s  |v|^2=%d  coefficients=%s" % (v, n2, co))
     return 0
 
@@ -113,7 +128,12 @@ def cmd_cvp(a):
         raise CliError("target must be integers")
     if len(t) != len(B[0]):
         raise CliError("target has %d coordinates, lattice lives in %d dimensions" % (len(t), len(B[0])))
-    v, co, d2 = cvp(B, t)
+    try:
+        v, co, d2 = cvp(B, t, max_nodes=a.max_nodes)
+    except ValueError as e:
+        raise CliError(str(e))
+    except EnumLimit:
+        raise CliError("enumeration exceeded --max-nodes=%d; raise it or use a smaller dimension" % a.max_nodes)
     print("closest vector %s  |t-v|^2=%d  coefficients=%s" % (v, d2, co))
     return 0
 
@@ -134,6 +154,8 @@ def cmd_knapsack(a):
             return 1
         print("subset indices: %s" % [i for i, b in enumerate(bits) if b])
         return 0
+    if not 1 <= a.n <= 200:
+        raise CliError("-n must be between 1 and 200")
     rng = random.Random(a.seed)
     pub, priv = ks.mh_keygen(a.n, rng)
     msg = [rng.getrandbits(1) for _ in range(a.n)]
@@ -147,6 +169,8 @@ def cmd_knapsack(a):
 
 
 def cmd_coppersmith(a):
+    if a.bits < 64 or a.bits > 2048:
+        raise CliError("--bits must be between 64 and 2048")
     rng = random.Random(a.seed)
     p = random_prime(a.bits // 2, rng)
     q = random_prime(a.bits // 2, rng)
@@ -154,6 +178,10 @@ def cmd_coppersmith(a):
     t = time.time()
     if a.mode == "partial-factor":
         k = a.unknown or (a.bits // 2) * 2 // 5
+        bound = N.bit_length() // 4
+        if k < 1 or k > bound:
+            raise CliError("--unknown must be 1..%d: Coppersmith recovers p only when fewer than N^(1/4) = 2^%d "
+                           "values remain (half of p's bits known)" % (bound, bound))
         got = cs.recover_factor_from_high_bits(N, p >> k, k)
         print("N (%d bits) = p*q, top %d bits of p known, %d unknown" % (N.bit_length(), p.bit_length() - k, k))
         print("recovered p: %s" % ("YES, matches" if got == p else "no (%s)" % got))
@@ -162,6 +190,11 @@ def cmd_coppersmith(a):
     msg = rng.getrandbits(a.bits - 8)
     k = a.unknown or (a.bits // 9)
     e = a.e
+    if not 1 <= e <= cs.MAX_DEGREE:
+        raise CliError("-e must be between 1 and %d (lattice dimension grows with e)" % cs.MAX_DEGREE)
+    bound = N.bit_length() // e
+    if k < 1 or k > bound:
+        raise CliError("--unknown must be 1..%d: the unknown part must stay below N^(1/e) = 2^%d" % (bound, bound))
     c = pow(msg, e, N)
     got = cs.recover_stereotyped(N, e, c, msg >> k, k)
     print("RSA e=%d, %d-bit N; message has %d unknown low bits (< N^(1/e)=2^%d)" % (e, N.bit_length(), k, N.bit_length() // e))
@@ -175,12 +208,15 @@ def cmd_minpoly(a):
         r = find_minpoly(a.expr, a.max_degree, a.digits)
     except ExprError as e:
         raise CliError("bad expression: %s" % e)
+    except ValueError as e:
+        raise CliError(str(e))
     if r is None:
         print("no integer polynomial of degree <= %d with small coefficients found at %d digits "
               "(transcendental, or higher degree / more digits needed)" % (a.max_degree, a.digits))
         return 1
     print("minimal polynomial (degree %d): %s = 0" % (r["degree"], r["poly"]))
-    print("coefficients (low->high): %s    residual at 2x precision: %.2e" % (r["coeffs"], r["residual"]))
+    print("coefficients (low->high): %s" % r["coeffs"])
+    print("verified at 2x precision: |P(alpha)| = %.2e  (numerical evidence, not a proof)" % r["residual"])
     return 0
 
 
@@ -202,11 +238,14 @@ def main(argv=None):
 
     p = sub.add_parser("reduce", help="LLL (optionally BKZ) reduce a basis, with certificate"); mat(p)
     p.add_argument("--delta", default="3/4"); p.add_argument("--bkz", type=int, default=0)
+    p.add_argument("--max-nodes", type=int, default=2000000)
     p.add_argument("--json", action="store_true"); p.set_defaults(fn=cmd_reduce)
     p = sub.add_parser("hnf", help="Hermite normal form"); mat(p); p.set_defaults(fn=cmd_hnf)
-    p = sub.add_parser("svp", help="exact shortest vector"); mat(p); p.set_defaults(fn=cmd_svp)
+    p = sub.add_parser("svp", help="exact shortest vector"); mat(p)
+    p.add_argument("--max-nodes", type=int, default=2000000); p.set_defaults(fn=cmd_svp)
     p = sub.add_parser("cvp", help="exact closest vector"); mat(p)
-    p.add_argument("--target", "-t", required=True); p.set_defaults(fn=cmd_cvp)
+    p.add_argument("--target", "-t", required=True)
+    p.add_argument("--max-nodes", type=int, default=2000000); p.set_defaults(fn=cmd_cvp)
     p = sub.add_parser("knapsack", help="break Merkle-Hellman or solve a subset-sum")
     p.add_argument("-n", type=int, default=40); p.add_argument("--seed", type=int, default=1)
     p.add_argument("--numbers"); p.add_argument("--target"); p.add_argument("--bkz", type=int, default=0)

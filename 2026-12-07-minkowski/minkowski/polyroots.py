@@ -56,6 +56,8 @@ def _breakpoints(p, lo, hi):
 def integer_roots(p, lo, hi):
     """All integer x in [lo, hi] with p(x) == 0 (p must not be the zero polynomial)."""
     p = trim(p)
+    if lo > hi:
+        return []
     if len(p) == 1:
         if p[0] == 0:
             raise ValueError("zero polynomial")

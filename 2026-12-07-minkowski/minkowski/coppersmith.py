@@ -37,6 +37,10 @@ def make_monic(f, N):
         f.pop()
     if len(f) < 2:
         raise ValueError("polynomial must have degree >= 1 modulo N")
+    g = gcd(f[-1], N)
+    if g != 1:
+        raise ValueError("the leading coefficient shares the factor %d with N: N is already factored (%d * %d)"
+                         % (g, g, N // g))
     inv = modinv(f[-1], N)
     return [c * inv % N for c in f]
 
@@ -59,8 +63,10 @@ def build_lattice(f, N, X, m, t):
     return rows
 
 
-def small_roots(f, N, X, beta=1.0, m=None, t=None, max_m=12, delta=Fraction(99, 100),
-                min_divisor_check=True):
+MAX_DEGREE = 12
+
+
+def small_roots(f, N, X, beta=1.0, m=None, t=None, max_m=12, delta=Fraction(99, 100), max_dim=48):
     """Return sorted list of x0 in [-X, X] with gcd(f(x0), N) >= N^beta-ish divisor.
 
     For beta == 1 a root satisfies f(x0) = 0 mod N (verified exactly).  For beta < 1 a
@@ -69,11 +75,17 @@ def small_roots(f, N, X, beta=1.0, m=None, t=None, max_m=12, delta=Fraction(99, 
     """
     f = make_monic(f, N)
     d = len(f) - 1
+    if d > MAX_DEGREE:
+        raise ValueError("degree %d is too large for a practical lattice (limit %d)" % (d, MAX_DEGREE))
     if X < 1:
         raise ValueError("X must be >= 1")
+    if not 0 < beta <= 1:
+        raise ValueError("beta must be in (0, 1]")
     tries = [m] if m else range(1, max_m + 1)
     for mm in tries:
         tt = t if t is not None else (int(d * mm * (1 / beta - 1)) if beta < 1 else 0)
+        if d * mm + tt > max_dim:
+            break
         rows = build_lattice(f, N, X, mm, tt)
         R, _, _ = lll(rows, delta, want_transform=False)
         found = set()
@@ -99,11 +111,16 @@ def _accept(f, N, x0, beta):
     if beta >= 1:
         return val % N == 0
     g = gcd(val, N)
-    return 1 < g < N and g >= N ** beta - 1 or (1 < g < N and g.bit_length() >= int(beta * N.bit_length()))
+    # a proper divisor of N that is at least ~N^beta (compared in bit length to avoid float powers)
+    return 1 < g < N and g.bit_length() >= int(beta * N.bit_length())
 
 
 def recover_stereotyped(N, e, c, known_prefix, unknown_bits, **kw):
     """RSA with a known high part: message = known_prefix * 2^k + x, x < 2^k, c = msg^e mod N."""
+    if e < 1 or e > MAX_DEGREE:
+        raise ValueError("public exponent %d is outside the supported range 1..%d" % (e, MAX_DEGREE))
+    if unknown_bits < 1:
+        raise ValueError("unknown_bits must be >= 1")
     shift = 1 << unknown_bits
     base = known_prefix * shift
     f = poly_pow([base, 1], e)
@@ -114,6 +131,8 @@ def recover_stereotyped(N, e, c, known_prefix, unknown_bits, **kw):
 
 def recover_factor_from_high_bits(N, p_high, unknown_bits, **kw):
     """N = p*q with p's top bits known: p = p_high * 2^k + x.  Returns p or None."""
+    if unknown_bits < 1:
+        raise ValueError("unknown_bits must be >= 1")
     shift = 1 << unknown_bits
     base = p_high * shift
     roots = small_roots([base, 1], N, shift - 1, beta=0.5, **kw)

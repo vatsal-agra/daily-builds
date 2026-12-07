@@ -1,7 +1,7 @@
 # Minkowski
 Lattice reduction & cryptanalysis lab (Python 3, stdlib only). See PLAN.md.
 
-**Status: Phase 2 (core build) done.** Working end-to-end:
+**Status: Phase 3 (adversarial review) done — see REVIEW.md (15 findings, all fixed, each a regression test).** Phase 2 delivered: Working end-to-end:
 - exact integral LLL + independent certificate checker + HNF (`reduce`, `hnf`)
 - exact SVP/CVP enumeration, Babai, BKZ (`svp`, `cvp`, `reduce --bkz`)
 - knapsack attack on Merkle–Hellman (`knapsack`)

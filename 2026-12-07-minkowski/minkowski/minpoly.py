@@ -230,6 +230,10 @@ def _poly_str(c):
 
 def find_minpoly(expr, max_degree=8, digits=60, min_degree=1):
     """Return dict(coeffs low->high, degree, poly, residual, digits) or None."""
+    if digits < 20:
+        raise ValueError("need at least 20 digits for a meaningful relation search")
+    if max_degree < 1:
+        raise ValueError("max_degree must be >= 1")
     alpha = evaluate(expr, digits)
     alpha_hi = evaluate(expr, 2 * digits)
     scale = 10 ** digits
@@ -263,7 +267,9 @@ def find_minpoly(expr, max_degree=8, digits=60, min_degree=1):
                 c = [-x for x in c]
             with localcontext() as ctx:
                 ctx.prec = 2 * digits + 20
-                res = sum(Decimal(co) * alpha_hi ** i for i, co in enumerate(c))
+                res = Decimal(0)
+                for co in reversed(c):          # Horner: no 0**0 pitfalls
+                    res = res * alpha_hi + co
             if abs(res) < Decimal(10) ** (-(digits + digits // 2)):
                 return {"expr": expr, "coeffs": c, "degree": len(c) - 1, "poly": _poly_str(c),
                         "residual": abs(res), "digits": digits}

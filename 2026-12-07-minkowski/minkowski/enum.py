@@ -140,6 +140,8 @@ def svp(B, max_nodes=0, reduce=True):
 
 def cvp(B, t, max_nodes=0, reduce=True):
     """Exact closest lattice vector to t. Returns (vector, coeffs_in_B, squared_distance)."""
+    if len(t) != len(B[0]):
+        raise ValueError("target has %d coordinates but the lattice lives in %d dimensions" % (len(t), len(B[0])))
     R, U, _ = lll(B, Fraction(99, 100)) if reduce else (B, None, None)
     mu, bsq = gram_schmidt(R)
     n = len(R)

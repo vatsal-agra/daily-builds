@@ -102,3 +102,31 @@ def hnf(M):
                 U[i] = [a - q * b for a, b in zip(U[i], U[r])]
         r += 1
     return A, U
+
+
+def check_hnf(M, H, U):
+    """Independent validation of an HNF result; returns a list of problems (empty = valid)."""
+    bad = []
+    if matmul(U, M) != [list(r) for r in H]:
+        bad.append("U*M != H")
+    if abs(det(U)) != 1:
+        bad.append("U is not unimodular")
+    last_pivot_col = -1
+    pivots = []
+    for i, row in enumerate(H):
+        nz = next((j for j, v in enumerate(row) if v), None)
+        if nz is None:
+            if any(any(r) for r in H[i + 1:]):
+                bad.append("zero row %d above a non-zero row" % i)
+            continue
+        if nz <= last_pivot_col:
+            bad.append("row %d pivot is not strictly right of the previous pivot" % i)
+        last_pivot_col = nz
+        if row[nz] <= 0:
+            bad.append("pivot of row %d is not positive" % i)
+        pivots.append((i, nz))
+    for i, j in pivots:
+        for r in range(i):
+            if not (0 <= H[r][j] < H[i][j]):
+                bad.append("entry (%d,%d) is not reduced modulo the pivot" % (r, j))
+    return bad
