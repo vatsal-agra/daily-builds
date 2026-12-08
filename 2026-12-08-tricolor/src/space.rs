@@ -24,12 +24,6 @@ impl FreeSpace {
     fn insert(&mut self, w: &mut [u64], addr: usize, total: usize) {
         debug_assert!(total >= 2);
         w[addr] = FREE | (total as u64 - 1);
-        if total > 1 {
-            // scrub payload so stale pointers cannot be mistaken for live ones by a buggy collector
-            for x in &mut w[addr + 1..addr + total] {
-                *x = 0;
-            }
-        }
         self.by_addr.insert(addr, total);
         self.by_size.insert((total, addr));
         self.free_words += total;
@@ -43,6 +37,10 @@ impl FreeSpace {
     /// Release `[addr, addr+total)` back to the pool, merging with free neighbours.
     /// Returns the end address of the (possibly merged) free block.
     pub fn free(&mut self, w: &mut [u64], addr: usize, total: usize) -> usize {
+        // scrub only the released range: stale pointers must not survive in free memory
+        for x in &mut w[addr..addr + total] {
+            *x = 0;
+        }
         let (mut a, mut t) = (addr, total);
         if let Some((&pa, &pt)) = self.by_addr.range(..addr).next_back() {
             if pa + pt == addr {
@@ -53,8 +51,8 @@ impl FreeSpace {
         }
         if self.by_addr.contains_key(&(addr + total)) {
             t += self.remove(addr + total);
+            w[addr + total] = 0; // absorbed block's header is now interior
         }
-        // Writing a fresh FREE header at the merged start also kills stale headers inside.
         self.insert(w, a, t);
         a + t
     }

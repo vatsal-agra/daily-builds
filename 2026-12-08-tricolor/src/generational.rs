@@ -214,7 +214,7 @@ impl Generational {
 
 impl Collector for Generational {
     fn name(&self) -> String {
-        "gen".into()
+        if self.fault_skip_remset { "gen-noremset".into() } else { "gen".into() }
     }
     fn alloc(&mut self, nf: usize) -> Result<Value, Oom> {
         let need = obj_words(nf);
@@ -275,6 +275,7 @@ impl Collector for Generational {
     fn verify(&self) -> Result<(), String> {
         let n = Region { name: "nursery", lo: 1, hi: self.nb, free: None };
         let o = Region { name: "old", lo: self.old.lo, hi: self.old.hi, free: Some(&self.old) };
+        let remset: std::collections::HashSet<usize> = self.remset.iter().copied().collect();
         let (_, starts) = verify_regions(&self.w, &self.regs, &[n, o], false, &|_, _| false)?;
         // remembered-set invariant: every old->nursery pointer's source is remembered
         let mut p = self.old.lo;
@@ -293,7 +294,7 @@ impl Collector for Generational {
                 if has && !rem {
                     return Err(format!("old object {} points into nursery but is not remembered", p));
                 }
-                if rem && !self.remset.contains(&p) {
+                if rem && !remset.contains(&p) {
                     return Err(format!("old object {} flagged REMEMBERED but absent from remset", p));
                 }
             }

@@ -1,6 +1,6 @@
 # Tricolor — a garbage-collector laboratory (Rust, zero dependencies)
 
-**Status: Phase 2 (core build) complete.** Not yet reviewed/polished — see PLAN.md for the full roadmap.
+**Status: Phase 3 (adversarial review) complete** — 10 findings fixed, see REVIEW.md. Stretch features and polish in progress (PLAN.md).
 
 Five collectors run the same mutator programs on simulated word-addressed memory and are checked
 against a no-GC oracle:

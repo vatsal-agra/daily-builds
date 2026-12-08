@@ -1,0 +1,12 @@
+# An old object is made the only owner of a young object. Without a write barrier / remembered set
+# the next minor GC never sees the young object and the nursery reset destroys it.
+new r0 1
+gc
+new r1 1
+seti r1[0] 99
+set r0[0] r1
+null r1
+repeat 400 {
+  new r2 3
+}
+get r3 r0[0]

@@ -1,0 +1,27 @@
+# Classic lost-object scenario: a black object is handed the only pointer to a white object while
+# the original (still-unscanned) holder is erased. Run: tricolor demo
+new r0 1
+new r3 1
+seti r3[0] 42
+set r0[0] r3
+null r3
+new r7 2
+null r2
+repeat 300 {
+  new r1 2
+  set r1[0] r2
+  mov r2 r1
+}
+set r7[0] r2
+null r1
+null r2
+gc
+new r6 1
+get r5 r0[0]
+set r7[1] r5
+seti r0[0] 0
+null r5
+repeat 400 {
+  null r6
+}
+get r4 r7[1]

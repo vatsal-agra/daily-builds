@@ -10,6 +10,8 @@ pub struct MarkSweep {
     pub space: FreeSpace,
     pub stats: Stats,
     pub stress: bool,
+    /// fault injection: sweep forgets to reset survivors' mark bit
+    pub fault_keep_marks: bool,
     stack: Vec<usize>,
 }
 
@@ -17,7 +19,7 @@ impl MarkSweep {
     pub fn new(words: usize) -> MarkSweep {
         let mut w = vec![0u64; words + 1];
         let space = FreeSpace::new(&mut w, 1, words + 1);
-        MarkSweep { w, regs: vec![NULL; NREGS], space, stats: Stats::default(), stress: false, stack: vec![] }
+        MarkSweep { w, regs: vec![NULL; NREGS], space, stats: Stats::default(), stress: false, fault_keep_marks: false, stack: vec![] }
     }
     fn sweep(&mut self) -> u64 {
         let mut p = self.space.lo;
@@ -30,7 +32,9 @@ impl MarkSweep {
             if h_is_free(h) {
                 p += sz;
             } else if h_color(h) == BLACK {
-                self.w[p] = h_set_color(h, WHITE);
+                if !self.fault_keep_marks {
+                    self.w[p] = h_set_color(h, WHITE);
+                }
                 p += sz;
             } else {
                 p = self.space.free(&mut self.w, p, sz);
@@ -54,7 +58,7 @@ impl MarkSweep {
 
 impl Collector for MarkSweep {
     fn name(&self) -> String {
-        "ms".into()
+        if self.fault_keep_marks { "ms-keepmarks".into() } else { "ms".into() }
     }
     fn alloc(&mut self, nf: usize) -> Result<Value, Oom> {
         if self.stress {

@@ -56,7 +56,7 @@ pub fn parse(src: &str) -> Result<Vec<Op>, String> {
             }
             "int" => {
                 need(&toks, 3, &e)?;
-                cur.push(Op::Int { d: reg(toks[1], &e)?, k: toks[2].parse().map_err(|_| e("bad integer"))? });
+                cur.push(Op::Int { d: reg(toks[1], &e)?, k: int(toks[2], &e)? });
             }
             "null" => {
                 need(&toks, 2, &e)?;
@@ -74,7 +74,7 @@ pub fn parse(src: &str) -> Result<Vec<Op>, String> {
             "seti" => {
                 need(&toks, 3, &e)?;
                 let (o, i) = slot(toks[1], &e)?;
-                cur.push(Op::SetInt { o, i, k: toks[2].parse().map_err(|_| e("bad integer"))? });
+                cur.push(Op::SetInt { o, i, k: int(toks[2], &e)? });
             }
             "get" => {
                 need(&toks, 3, &e)?;
@@ -94,6 +94,15 @@ pub fn parse(src: &str) -> Result<Vec<Op>, String> {
     Ok(cur)
 }
 
+pub const INT_MIN: i64 = -(1 << 62);
+pub const INT_MAX: i64 = (1 << 62) - 1;
+fn int(t: &str, e: &dyn Fn(&str) -> String) -> Result<i64, String> {
+    let k: i64 = t.parse().map_err(|_| e(&format!("bad integer `{}`", t)))?;
+    if !(INT_MIN..=INT_MAX).contains(&k) {
+        return Err(e(&format!("integer {} outside the 63-bit tagged range [{}, {}]", k, INT_MIN, INT_MAX)));
+    }
+    Ok(k)
+}
 fn need(t: &[&str], n: usize, e: &dyn Fn(&str) -> String) -> Result<(), String> {
     if t.len() != n {
         Err(e(&format!("`{}` takes {} operand(s), got {}", t[0], n - 1, t.len() - 1)))
@@ -146,12 +155,14 @@ pub enum RunError {
     Oom { at_op: u64 },
     Verify { at_op: u64, msg: String },
     Mismatch { at_op: u64, msg: String },
+    Budget { limit: u64 },
 }
 impl std::fmt::Display for RunError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             RunError::Oom { at_op } => write!(f, "out of memory at op {}", at_op),
             RunError::Verify { at_op, msg } => write!(f, "heap verification failed at op {}: {}", at_op, msg),
+            RunError::Budget { limit } => write!(f, "op budget of {} exceeded (runaway loop? raise --max-ops)", limit),
             RunError::Mismatch { at_op, msg } => write!(f, "state diverged from oracle at op {}: {}", at_op, msg),
         }
     }
@@ -171,11 +182,17 @@ pub struct Machine<'a> {
     pub opts: RunOpts,
     pub ops: u64,
     pub skipped: u64,
+    pub iters: u64,
+    pub max_ops: u64,
+    /// record a `heap_map(sample_buckets)` every N ops (0 = off)
+    pub sample_every: u64,
+    pub sample_buckets: usize,
+    pub samples: Vec<Vec<u8>>,
 }
 
 impl<'a> Machine<'a> {
     pub fn new(c: &'a mut dyn Collector) -> Machine<'a> {
-        Machine { c, oracle: None, opts: RunOpts::default(), ops: 0, skipped: 0 }
+        Machine { c, oracle: None, opts: RunOpts::default(), ops: 0, skipped: 0, iters: 0, max_ops: u64::MAX, sample_every: 0, sample_buckets: 64, samples: vec![] }
     }
     pub fn run(&mut self, prog: &[Op]) -> Result<(), RunError> {
         for op in prog {
@@ -186,6 +203,10 @@ impl<'a> Machine<'a> {
     fn exec(&mut self, op: &Op) -> Result<(), RunError> {
         if let Op::Repeat(n, body) = op {
             for _ in 0..*n {
+                self.iters += 1;
+                if self.ops + self.iters > self.max_ops {
+                    return Err(RunError::Budget { limit: self.max_ops });
+                }
                 for b in body {
                     self.exec(b)?;
                 }
@@ -193,6 +214,9 @@ impl<'a> Machine<'a> {
             return Ok(());
         }
         self.ops += 1;
+        if self.ops + self.iters > self.max_ops {
+            return Err(RunError::Budget { limit: self.max_ops });
+        }
         let at = self.ops;
         if let Some(o) = self.oracle.as_deref_mut() {
             if apply(o, op).is_err() {
@@ -202,6 +226,9 @@ impl<'a> Machine<'a> {
         let skipped = apply(self.c, op).map_err(|_| RunError::Oom { at_op: at })?;
         self.skipped += skipped as u64;
         self.c.step();
+        if self.sample_every > 0 && at % self.sample_every == 0 {
+            self.samples.push(self.c.heap_map(self.sample_buckets));
+        }
         if self.opts.verify_every > 0 && at % self.opts.verify_every == 0 {
             self.c.verify().map_err(|msg| RunError::Verify { at_op: at, msg })?;
         }

@@ -124,7 +124,28 @@ pub fn random_program(seed: u64, len: usize, nregs: usize) -> Vec<Op> {
     let nregs = nregs.clamp(1, 8) as u64;
     let mut ops = Vec::with_capacity(len);
     let reg = |r: &mut Rng| r.below(nregs) as usize;
-    for _ in 0..len {
+    while ops.len() < len {
+        // Structured idioms make long chains and "hide the pointer" moves — the exact mutator
+        // behaviour that breaks collectors with missing barriers.
+        let idiom = r.below(100);
+        if idiom < 6 {
+            // cons: new node linked onto an existing structure
+            let (a, b) = (reg(&mut r), reg(&mut r));
+            ops.push(Op::New { d: a, n: 2 + r.below(3) as usize });
+            ops.push(Op::Set { o: a, i: 0, s: b });
+            ops.push(Op::Mov { d: b, s: a });
+            continue;
+        }
+        if idiom < 12 {
+            // move a pointer: load from o[i], store into o2[j], then erase the original
+            let (x, o, o2, t) = (reg(&mut r), reg(&mut r), reg(&mut r), reg(&mut r));
+            let (i, j) = (r.below(80) as usize, r.below(80) as usize);
+            ops.push(Op::Get { d: x, o, i });
+            ops.push(Op::Set { o: o2, i: j, s: x });
+            ops.push(Op::Null { d: t });
+            ops.push(Op::Set { o, i, s: t });
+            continue;
+        }
         let roll = r.below(100);
         let op = match roll {
             0..=24 => {
