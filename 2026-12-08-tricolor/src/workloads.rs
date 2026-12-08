@@ -65,7 +65,6 @@ pub fn lists(n: u64) -> Vec<Op> {
             Null { d: 4 },
         ],
     ));
-    p.push(Gc);
     p
 }
 
@@ -96,7 +95,6 @@ pub fn trees(n: u64) -> Vec<Op> {
     graft.push(Op::Get { d: 7, o: 0, i: 0 });
     graft.push(Op::Set { o: 7, i: 1, s: 2 });
     p.push(Op::Repeat(n / 4 + 1, graft));
-    p.push(Op::Gc);
     p
 }
 
@@ -115,7 +113,7 @@ pub fn ring(n: u64) -> Vec<Op> {
             pass.push(Null { d: 2 }); // break chains so garbage stays bounded
         }
     }
-    vec![New { d: 0, n: 64 }, Repeat((n / 4).max(1), pass), Gc]
+    vec![New { d: 0, n: 64 }, Repeat((n / 4).max(1), pass)]
 }
 
 /// Random mutator program over `nregs` registers. Every op is well-defined for every state.

@@ -133,14 +133,14 @@ pub fn html(title: &str, groups: &[(String, Vec<BenchRow>)]) -> String {
     h.push_str(CSS);
     let _ = write!(
         h,
-        "<body><main><header><h1>{}</h1><p class=sub>Five collectors, one mutator machine, one oracle. Pause <em>work</em> = words marked / copied / swept — \
+        "<body><main><header><h1>{}</h1><p class=sub>Six collectors, one mutator machine, one oracle. Pause <em>work</em> = words marked / copied / swept — \
          a machine-independent proxy for pause length; wall-clock µs is shown alongside.</p></header>",
         esc(title)
     );
     for (wl, rows) in groups {
         let _ = write!(h, "<section><h2>{}</h2>", esc(wl));
         // table
-        h.push_str("<div class=scroll><table><thead><tr><th>collector<th>Mops/s<th>GC time<th>cycles<th>pauses<th>max pause (work)<th>p99 (work)<th>max pause (µs)<th>peak heap<th>barrier hits<th>result</tr></thead><tbody>");
+        h.push_str("<div class=scroll><table><thead><tr><th>collector<th>Mops/s<th>GC time<th>cycles<th>pauses<th>max work<th>p99 work<th>max µs<th>peak<th>barrier hits<th>result</tr></thead><tbody>");
         for r in rows {
             let _ = write!(
                 h,
@@ -201,12 +201,14 @@ fn max_pause_chart(rows: &[BenchRow]) -> String {
 
 fn timeline(rows: &[BenchRow]) -> String {
     let (w, h) = (720.0, 150.0);
+    let top = 10.0;
     let max_alloc = rows.iter().flat_map(|r| r.stats.pauses.iter().map(|p| p.at_alloc)).max().unwrap_or(1).max(1) as f64;
     let max_work = rows.iter().map(|r| r.stats.max_pause_work()).max().unwrap_or(2).max(2) as f64;
     let mut s = format!(
-        "<h3>Pause timeline (each mark = one pause; x = allocations so far, y = work, log)</h3><svg viewBox=\"0 0 {} {}\" role=img aria-label=\"pause timeline\">",
-        w + 20.0,
-        h + 24.0
+        "<h3>Pause timeline (each mark = one pause; x = allocations so far, y = work, log)</h3><svg viewBox=\"-14 -{} {} {}\" role=img aria-label=\"pause timeline\">",
+        top,
+        w + 34.0,
+        h + 24.0 + top
     );
     for g in 0..=3 {
         let y = h - h * g as f64 / 3.0;
@@ -217,7 +219,7 @@ fn timeline(rows: &[BenchRow]) -> String {
         for p in r.stats.pauses.iter().step_by(stride) {
             let x = 30.0 + p.at_alloc as f64 / max_alloc * (w - 40.0);
             let y = h - (p.work.max(1) as f64).ln() / max_work.ln() * h;
-            let _ = write!(s, "<circle cx={:.1} cy={:.1} r=2 fill=\"{}\" fill-opacity=.7/>", x, y.clamp(2.0, h), color(&r.collector));
+            let _ = write!(s, "<circle cx={:.1} cy={:.1} r=2 fill=\"{}\" fill-opacity=\"0.7\"/>", x, y.clamp(2.0, h), color(&r.collector));
         }
     }
     s.push_str("</svg><div class=legend>");
@@ -277,7 +279,7 @@ main{max-width:860px;margin:0 auto;padding:28px 16px 60px}h1{font-size:28px;marg
 .sub{color:var(--mut);margin:0 0 24px}section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 18px 8px;margin:0 0 22px}
 h2{margin:0 0 12px;font-size:20px;text-transform:capitalize}h3{font-size:13px;color:var(--mut);font-weight:600;margin:20px 0 6px;text-transform:uppercase;letter-spacing:.05em}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:13px}
-th,td{padding:6px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:600;font-size:12px}
+th,td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:600;font-size:12px}
 td.ok{color:var(--ok)}td.bad{color:var(--bad);font-weight:600}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}
 svg{width:100%;height:auto;display:block}.lbl,.val,.ax{fill:var(--fg);font:12px ui-monospace,monospace}.val,.ax{fill:var(--mut)}.grid{stroke:var(--line)}
 .legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:var(--mut);margin:6px 0 4px}.legend .dot{margin-right:5px}
