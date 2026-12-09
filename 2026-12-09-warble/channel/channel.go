@@ -36,12 +36,44 @@ type Config struct {
 	BurstMs   float64 // duration of each burst
 	BurstDB   float64 // burst power relative to signal power (dB)
 	HumDB     float64 // 50 Hz hum + harmonics power relative to signal (dB); 0 = none
+	Tones     []Tone  // steady interfering tones
+	DC        float64 // DC offset added after everything else
+	WobbleDB  float64 // slow amplitude modulation depth ±dB (AGC / moving speaker)
+	WobbleHz  float64 // rate of the amplitude modulation
 	Seed      int64
 
 	// InBandFraction is the fraction of the Nyquist band occupied by the
 	// signal; white noise power is scaled so the SNR inside that band equals
 	// SNRdB. Warble's default band is 128 of 512 bins = 0.25.
 	InBandFraction float64
+}
+
+// Tone is a steady sinusoidal interferer (whistle, fan, monitor whine).
+type Tone struct {
+	Hz float64
+	DB float64 // power relative to signal
+}
+
+// ParseTones parses "hz:db,hz:db".
+func ParseTones(s string) ([]Tone, error) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return nil, nil
+	}
+	var out []Tone
+	for _, part := range strings.Split(s, ",") {
+		hd := strings.Split(strings.TrimSpace(part), ":")
+		if len(hd) != 2 {
+			return nil, fmt.Errorf("tone %q: want hz:db", part)
+		}
+		h, err1 := strconv.ParseFloat(hd[0], 64)
+		d, err2 := strconv.ParseFloat(hd[1], 64)
+		if err1 != nil || err2 != nil || h <= 0 || math.IsNaN(h) || math.IsInf(h, 0) || math.IsNaN(d) || math.IsInf(d, 0) {
+			return nil, fmt.Errorf("tone %q: invalid number", part)
+		}
+		out = append(out, Tone{h, d})
+	}
+	return out, nil
 }
 
 // Stats reports what was applied.
@@ -173,6 +205,24 @@ func Apply(x []float64, c Config) ([]float64, Stats, error) {
 		for i := range out {
 			t := float64(i) / rate
 			out[i] += amp * (0.8*math.Sin(2*math.Pi*50*t+ph) + 0.45*math.Sin(2*math.Pi*150*t) + 0.3*math.Sin(2*math.Pi*250*t))
+		}
+	}
+	for ti, t := range c.Tones {
+		amp := math.Sqrt(2 * sp * math.Pow(10, t.DB/10))
+		ph := float64(ti) * 1.7
+		for i := range out {
+			out[i] += amp * math.Sin(2*math.Pi*t.Hz*float64(i)/rate+ph)
+		}
+	}
+	if c.WobbleDB != 0 && c.WobbleHz > 0 {
+		for i := range out {
+			db := c.WobbleDB * math.Sin(2*math.Pi*c.WobbleHz*float64(i)/rate)
+			out[i] *= math.Pow(10, db/20)
+		}
+	}
+	if c.DC != 0 {
+		for i := range out {
+			out[i] += c.DC
 		}
 	}
 	if c.ClipLevel > 0 {

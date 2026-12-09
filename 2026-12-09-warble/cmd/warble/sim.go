@@ -13,9 +13,13 @@ func cmdSim(args []string, stdout, stderr io.Writer) error {
 	fs := newFlags("sim", stderr, "[flags] <in.wav> <out.wav>")
 	snr := fs.Float64("snr", math.Inf(1), "in-band SNR in dB (default: no noise)")
 	echoes := fs.String("echo", "", "multipath taps as delayMs:gain,... e.g. 1.2:0.4,3.1:-0.25")
+	tones := fs.String("tone", "", "interfering tones as hz:dB,... (dB relative to signal)")
+	dc := fs.Float64("dc", 0, "DC offset to add")
+	wobble := fs.Float64("wobble-db", 0, "slow amplitude modulation depth ±dB")
+	wobbleHz := fs.Float64("wobble-hz", 0.5, "amplitude modulation rate (Hz)")
 	room := fs.String("room", "", "preset echo set: none|room|hall|harsh (overrides -echo)")
 	ppm := fs.Float64("ppm", 0, "receiver sample-clock error in ppm")
-	gain := fs.Float64("gain", 1, "linear gain")
+	gain := fs.Float64("gain", 1, "linear gain (negative inverts polarity)")
 	clip := fs.Float64("clip", 0, "clip level after gain (0 = off)")
 	lead := fs.Float64("lead", 0, "seconds of silence to prepend")
 	tail := fs.Float64("tail", 0, "seconds of silence to append")
@@ -36,6 +40,10 @@ func cmdSim(args []string, stdout, stderr io.Writer) error {
 	if err != nil {
 		return usageErr("%v", err)
 	}
+	tn, err := channel.ParseTones(*tones)
+	if err != nil {
+		return usageErr("%v", err)
+	}
 	if *room != "" {
 		e, ok := channel.Rooms[*room]
 		if !ok {
@@ -43,8 +51,8 @@ func cmdSim(args []string, stdout, stderr io.Writer) error {
 		}
 		ech = e
 	}
-	if math.IsNaN(*snr) || math.IsNaN(*ppm) || math.IsNaN(*gain) || *gain <= 0 || *clip < 0 || *lead < 0 || *tail < 0 || *lead > 600 || *tail > 600 {
-		return usageErr("invalid numeric flag (gain > 0, clip/lead/tail ≥ 0)")
+	if math.IsNaN(*snr) || math.IsNaN(*ppm) || math.IsNaN(*gain) || *gain == 0 || math.IsInf(*gain, 0) || *clip < 0 || *lead < 0 || *tail < 0 || *lead > 600 || *tail > 600 {
+		return usageErr("invalid numeric flag (gain ≠ 0, clip/lead/tail ≥ 0)")
 	}
 	if math.Abs(*ppm) > 10000 {
 		return usageErr("-ppm must be within ±10000")
@@ -60,7 +68,7 @@ func cmdSim(args []string, stdout, stderr io.Writer) error {
 		return err
 	}
 	cfg := channel.Config{Rate: a.Rate, Noise: !math.IsInf(*snr, 1), SNRdB: *snr, Echoes: ech, PPM: *ppm, Gain: *gain,
-		ClipLevel: *clip, LeadSec: *lead, TailSec: *tail, Bursts: *bursts, BurstMs: *burstMs, BurstDB: *burstDB, HumDB: *hum, Seed: *seed}
+		ClipLevel: *clip, LeadSec: *lead, TailSec: *tail, Bursts: *bursts, BurstMs: *burstMs, BurstDB: *burstDB, HumDB: *hum, Tones: tn, DC: *dc, WobbleDB: *wobble, WobbleHz: *wobbleHz, Seed: *seed}
 	y, st, err := channel.Apply(a.Samples, cfg)
 	if err != nil {
 		return err

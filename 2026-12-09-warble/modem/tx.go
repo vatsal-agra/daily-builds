@@ -17,6 +17,7 @@ const (
 	DefaultFramePayload = 4096
 	headerSalt          = 0x4844
 	headerSeed          = 0x5D
+	fadeLen             = 32
 )
 
 // TxOptions configures transmission.
@@ -47,7 +48,7 @@ func PayloadSymbols(m *ofdm.Modem, p Profile, n int) int {
 
 // FrameSamples is the total length of a frame carrying n payload bytes.
 func FrameSamples(m *ofdm.Modem, p Profile, n int) int {
-	return (3 + HeaderSymbols(m) + PayloadSymbols(m, p, n)) * m.SymLen()
+	return (3+HeaderSymbols(m)+PayloadSymbols(m, p, n))*m.SymLen() + 2*fadeLen
 }
 
 func ceilDiv(a, b int) int { return (a + b - 1) / b }
@@ -66,7 +67,7 @@ func codeBlock(data []byte, rate fec.Rate, seed byte, salt uint64, bitsPerSym in
 	return fec.Interleave(padded, salt)
 }
 
-func payloadSeed(seq uint16) byte { return byte(0x11 + seq*37) }
+func payloadSeed(seq uint16) byte   { return byte(0x11 + seq*37) }
 func payloadSalt(seq uint16) uint64 { return 0x5041 + uint64(seq)*0x10001 }
 
 // modulate turns coded bits into consecutive data symbols starting at
@@ -104,13 +105,21 @@ func EncodeFrame(m *ofdm.Modem, h Header, payload []byte) ([]float64, error) {
 	out = modulate(m, hb, ofdm.BPSK, 0, out)
 	pb := codeBlock(payload, p.Rate, payloadSeed(h.Seq), payloadSalt(h.Seq), len(m.Data)*p.Mod.BPS)
 	out = modulate(m, pb, p.Mod, HeaderSymbols(m), out)
-	// 32-sample raised-cosine fades so playback doesn't click
-	const ramp = 32
-	for i := 0; i < ramp && i < len(out); i++ {
-		w := 0.5 - 0.5*math.Cos(math.Pi*float64(i)/ramp)
-		out[i] *= w
-		out[len(out)-1-i] *= w
+	// Raised-cosine fades so playback doesn't click. They are applied to
+	// cyclic extensions added before the first CP and after the last body,
+	// so no sample the receiver demodulates is attenuated.
+	n := m.P.N
+	first := out[:m.SymLen()] // preamble: CP + body
+	pre := append([]float64(nil), first[m.P.CP+n-m.P.CP-fadeLen:m.P.CP+n-m.P.CP]...)
+	last := out[len(out)-n:] // body of the final symbol
+	post := append([]float64(nil), last[:fadeLen]...)
+	for i := 0; i < fadeLen; i++ {
+		w := 0.5 - 0.5*math.Cos(math.Pi*float64(i)/fadeLen)
+		pre[i] *= w
+		post[fadeLen-1-i] *= w
 	}
+	out = append(pre, out...)
+	out = append(out, post...)
 	return out, nil
 }
 

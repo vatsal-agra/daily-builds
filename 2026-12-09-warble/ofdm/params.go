@@ -25,15 +25,15 @@ var Default = Params{Rate: 48000, N: 1024, CP: 256, First: 24, Last: 151, PilotE
 
 // Modem holds the derived carrier maps and known reference symbols.
 type Modem struct {
-	P            Params
-	Carriers     []int // all active bins
-	Pilots       []int // pilot bins
-	Data         []int // data bins
-	PreambleF    []complex128 // per bin (len N), Schmidl–Cox: even bins only
-	PreambleT    []float64    // preamble body (N samples, no CP)
-	TrainF       []complex128 // per bin (len N)
-	scale        float64
-	rcorr        [][]complex128
+	P         Params
+	Carriers  []int        // all active bins
+	Pilots    []int        // pilot bins
+	Data      []int        // data bins
+	PreambleF []complex128 // per bin (len N), Schmidl–Cox: even bins only
+	PreambleT []float64    // preamble body (N samples, no CP)
+	TrainF    []complex128 // per bin (len N)
+	scale     float64
+	rcorr     [][]complex128
 }
 
 // SymLen is N+CP.
@@ -83,6 +83,7 @@ func New(p Params) *Modem {
 		m.TrainF[k] = QPSK.Map([]byte{g.bit(), g.bit()})
 	}
 	m.PreambleT = m.body(m.PreambleF)
+	m.corrMatrix() // build eagerly: a Modem is then safe for concurrent use
 	return m
 }
 

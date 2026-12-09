@@ -68,6 +68,9 @@ func cmdSend(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	if nm == "" && src != "-" {
 		nm = filepath.Base(src)
 	}
+	if len(nm) > 32 {
+		fmt.Fprintf(stderr, "warning: name %q is longer than 32 bytes and will be truncated\n", nm)
+	}
 	o := modem.DefaultTx(p)
 	o.FramePayload, o.LeadIn, o.Gap = *frame, *lead, *gap
 	samples, err := modem.Encode(m, nm, data, o)

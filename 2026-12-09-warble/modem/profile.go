@@ -17,19 +17,22 @@ type Profile struct {
 	Name string
 	Mod  ofdm.Modulation
 	Rate fec.Rate
-	// MinSNR is the measured in-band SNR (dB) at which this profile decodes
-	// 4 KiB frames reliably on the multipath+drift test channel. It is
-	// derived from `warble sweep` (see REVIEW.md / README) and drives
-	// `probe` and `--profile auto`.
+	// MinSNR is the lowest in-band SNR (dB, 1 dB grid) from which upward a
+	// sweep decoded every one of 20 random 1 KiB frames through the "room"
+	// multipath preset with a 100 ppm clock error (TestCalibrate /
+	// `warble sweep`, see REVIEW.md). It drives `--profile auto`.
 	MinSNR float64
 }
 
+// Profiles, slowest/most robust first. Measurement showed QPSK r3/4 needs
+// more SNR than 16-QAM r1/2 on multipath while carrying less, so the
+// "standard" rung is QPSK r2/3 (see REVIEW.md, finding 12).
 var Profiles = []Profile{
 	{0, "ultra", ofdm.BPSK, fec.Rate12, 3},
 	{1, "robust", ofdm.QPSK, fec.Rate12, 6},
-	{2, "standard", ofdm.QPSK, fec.Rate34, 9},
-	{3, "fast", ofdm.QAM16, fec.Rate12, 12},
-	{4, "turbo", ofdm.QAM16, fec.Rate34, 16},
+	{2, "standard", ofdm.QPSK, fec.Rate23, 9},
+	{3, "fast", ofdm.QAM16, fec.Rate12, 11},
+	{4, "turbo", ofdm.QAM16, fec.Rate34, 17},
 }
 
 // ProfileByName finds a profile by name (case-insensitive).

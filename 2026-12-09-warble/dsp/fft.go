@@ -5,6 +5,7 @@ package dsp
 import (
 	"math"
 	"math/bits"
+	"sync"
 )
 
 // FFT computes the in-place forward DFT of x (len must be a power of two):
@@ -23,9 +24,14 @@ func IFFT(x []complex128) {
 // IsPow2 reports whether n is a positive power of two.
 func IsPow2(n int) bool { return n > 0 && n&(n-1) == 0 }
 
-var twiddleCache = map[int][]complex128{}
+var (
+	twMu         sync.Mutex
+	twiddleCache = map[int][]complex128{}
+)
 
 func twiddles(n int) []complex128 {
+	twMu.Lock()
+	defer twMu.Unlock()
 	if t, ok := twiddleCache[n]; ok {
 		return t
 	}

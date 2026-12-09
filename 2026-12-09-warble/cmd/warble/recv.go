@@ -87,10 +87,8 @@ func cmdRecv(args []string, stdout, stderr io.Writer) error {
 		if !t.Complete {
 			gaps := path + ".gaps"
 			var sb strings.Builder
-			for _, s := range t.Missing() {
-				lo := s * frameSpan(t)
-				hi := min(lo+frameSpan(t), t.Total)
-				fmt.Fprintf(&sb, "frame %d: bytes %d..%d missing (zero-filled)\n", s, lo, hi-1)
+			for i, r := range t.MissingRanges() {
+				fmt.Fprintf(&sb, "frame %d: bytes %d..%d missing (zero-filled)\n", t.Missing()[i], r[0], r[1]-1)
 			}
 			if err := os.WriteFile(gaps, []byte(sb.String()), 0o644); err != nil {
 				return err
@@ -102,15 +100,6 @@ func cmdRecv(args []string, stdout, stderr io.Writer) error {
 		return fmt.Errorf("no complete file decoded")
 	}
 	return nil
-}
-
-// frameSpan is the per-frame payload size of a transfer (all frames except
-// possibly the last carry the same amount).
-func frameSpan(t *modem.Transfer) int {
-	if t.Count <= 1 {
-		return t.Total
-	}
-	return (t.Total + t.Count - 1) / t.Count
 }
 
 // SanitizeName turns an untrusted embedded name into a safe base file name.
@@ -157,7 +146,7 @@ func outputPath(dir string, t *modem.Transfer, force bool) (string, error) {
 func printFrames(w io.Writer, res *modem.Result) {
 	fmt.Fprintf(w, "%.2f s of audio at %d Hz, %d frame(s) detected\n", res.Seconds, res.InputRate, len(res.Frames))
 	for i, fr := range res.Frames {
-		t := float64(fr.Pos) / 48000
+		t := float64(fr.Pos) / float64(ofdm.Default.Rate)
 		if !fr.HeaderOK {
 			fmt.Fprintf(w, "  #%d @%.2fs  sync %.2f  SNR %.1f dB  header FAILED (%s)\n", i, t, fr.Detection.Corr, fr.SNRdB, fr.Err)
 			continue
@@ -167,9 +156,9 @@ func printFrames(w io.Writer, res *modem.Result) {
 		if !fr.PayloadOK {
 			st = "FAILED (" + fr.Err + ")"
 		}
-		fmt.Fprintf(w, "  #%d @%.2fs  %q frame %d/%d  %s  %d B  sync %.2f  SNR %.1f dB  EVM-SNR %.1f dB  raw BER %.2e  drift %.1f smp  bursts %d  %s\n",
+		fmt.Fprintf(w, "  #%d @%.2fs  %q frame %d/%d  %s  %d B  sync %.2f  SNR %.1f dB  EVM-SNR %.1f dB  raw BER %.2e  drift %.1f smp  bursts %d  jammed %d  %s\n",
 			i, t, fr.Header.Name, fr.Header.Seq+1, fr.Header.Count, p.Name, fr.Header.Len, fr.Detection.Corr,
-			fr.SNRdB, fr.EVMSNRdB, fr.PreFECBER, fr.DriftSamp, fr.BadSymbols, st)
+			fr.SNRdB, fr.EVMSNRdB, fr.PreFECBER, fr.DriftSamp, fr.BadSymbols, fr.Jammed, st)
 	}
 }
 
@@ -188,6 +177,7 @@ type jsonFrame struct {
 	PreFECBER  float64 `json:"pre_fec_ber"`
 	DriftSamp  float64 `json:"drift_samples"`
 	BadSymbols int     `json:"burst_symbols"`
+	Jammed     int     `json:"jammed_carriers"`
 	Error      string  `json:"error,omitempty"`
 }
 
@@ -208,8 +198,8 @@ func writeJSON(w io.Writer, res *modem.Result) error {
 		Transfers []jsonTransfer `json:"transfers"`
 	}{Seconds: res.Seconds, Rate: res.InputRate, Frames: []jsonFrame{}, Transfers: []jsonTransfer{}}
 	for _, fr := range res.Frames {
-		jf := jsonFrame{TimeSec: float64(fr.Pos) / 48000, Sync: fr.Detection.Corr, HeaderOK: fr.HeaderOK, PayloadOK: fr.PayloadOK,
-			SNRdB: fr.SNRdB, EVMSNRdB: fr.EVMSNRdB, PreFECBER: fr.PreFECBER, DriftSamp: fr.DriftSamp, BadSymbols: fr.BadSymbols, Error: fr.Err}
+		jf := jsonFrame{TimeSec: float64(fr.Pos) / float64(ofdm.Default.Rate), Sync: fr.Detection.Corr, HeaderOK: fr.HeaderOK, PayloadOK: fr.PayloadOK,
+			SNRdB: fr.SNRdB, EVMSNRdB: fr.EVMSNRdB, PreFECBER: fr.PreFECBER, DriftSamp: fr.DriftSamp, BadSymbols: fr.BadSymbols, Jammed: fr.Jammed, Error: fr.Err}
 		if fr.HeaderOK {
 			p, _ := modem.ProfileByID(fr.Header.Profile)
 			jf.Name, jf.Seq, jf.Count, jf.Profile, jf.Bytes = fr.Header.Name, int(fr.Header.Seq), int(fr.Header.Count), p.Name, int(fr.Header.Len)

@@ -18,14 +18,17 @@ type FrameResult struct {
 	Header     Header
 	HeaderOK   bool
 	PayloadOK  bool
-	Payload    []byte
+	Payload    []byte // decoded payload (only trustworthy when PayloadOK)
 	Err        string
-	SNRdB      float64 // mean per-carrier SNR from the training symbols
-	EVMSNRdB   float64 // decision-directed SNR of equalised payload points
-	PreFECBER  float64 // raw channel bit error rate (valid when PayloadOK)
-	Shifts     int     // FFT-window re-alignments (clock drift tracking)
-	DriftSamp  float64 // max accumulated timing drift tracked (samples)
-	BadSymbols int     // symbols flagged by pilot residuals (bursts)
+	SNRdB      float64      // mean per-carrier SNR from the training symbols
+	EVMSNRdB   float64      // decision-directed SNR of equalised payload points
+	PreFECBER  float64      // raw channel bit error rate (valid when PayloadOK)
+	Shifts     int          // FFT-window re-alignments (clock drift tracking)
+	DriftSamp  float64      // max accumulated timing drift tracked (samples)
+	BadSymbols int          // symbols flagged by pilot residuals (bursts)
+	Jammed     int          // carriers erased as narrowband-jammed
+	TrainUsed  int          // 0 = both training symbols, 1/2 = the other was burst-rejected
+	Refined    int          // header symbols reused as extra training
 	CarrierSNR []float64    // per active carrier, linear
 	Channel    []complex128 // per active carrier
 	Points     []complex128 // subsample of equalised payload points
@@ -40,7 +43,22 @@ type Transfer struct {
 	Profile  Profile
 	Data     []byte
 	Have     []bool // per frame
+	Span     int    // payload bytes per (non-final) frame; 0 if unknown
 	Complete bool
+}
+
+// MissingRanges lists [start, end) byte ranges of missing frames.
+func (t *Transfer) MissingRanges() [][2]int {
+	var out [][2]int
+	for _, s := range t.Missing() {
+		lo := s * t.Span
+		hi := lo + t.Span
+		if s == t.Count-1 || hi > t.Total {
+			hi = t.Total
+		}
+		out = append(out, [2]int{lo, hi})
+	}
+	return out
 }
 
 // Missing lists the sequence numbers of frames not received.
@@ -86,7 +104,7 @@ func Decode(m *ofdm.Modem, samples []float64, rate int) (*Result, error) {
 		if !ok {
 			break
 		}
-		fr := decodeAt(m, r, d)
+		fr := decodeAt(m, bp, d)
 		res.Frames = append(res.Frames, fr)
 		if fr.HeaderOK {
 			p, _ := ProfileByID(fr.Header.Profile)
@@ -101,6 +119,7 @@ func Decode(m *ofdm.Modem, samples []float64, rate int) (*Result, error) {
 
 func symbolsLLR(f *ofdm.FrameRx, n int, mod ofdm.Modulation, keepPts bool) (llr []float64, pts []complex128, bad int) {
 	llr = make([]float64, 0, n*len(f.H))
+	jam := f.DataJammed()
 	for s := 0; s < n; s++ {
 		so := f.Next()
 		if so.Inflate > 1 {
@@ -108,7 +127,7 @@ func symbolsLLR(f *ofdm.FrameRx, n int, mod ofdm.Modulation, keepPts bool) (llr 
 		}
 		for i, z := range so.Z {
 			llr = mod.LLRs(llr, z, so.VarDim[i])
-			if keepPts {
+			if keepPts && !jam[i] {
 				pts = append(pts, z)
 			}
 		}
@@ -137,6 +156,7 @@ func decodeAt(m *ofdm.Modem, r []float64, d ofdm.Detection) FrameResult {
 	fr := FrameResult{Pos: d.Pos, Detection: d}
 	f := m.StartFrame(r, d.Pos)
 	fr.SNRdB = f.MeanSNRdB()
+	fr.Jammed = f.JammedCount
 	for _, k := range m.Carriers {
 		fr.CarrierSNR = append(fr.CarrierSNR, f.SNR[k])
 		fr.Channel = append(fr.Channel, f.H[k])
@@ -152,6 +172,24 @@ func decodeAt(m *ofdm.Modem, r []float64, d ofdm.Detection) FrameResult {
 		return fr
 	}
 	fr.HeaderOK = true
+	// The header is now known exactly: use its symbols as extra training.
+	hbits := codeBlock(hb, fec.Rate12, headerSeed, headerSalt, len(m.Data))
+	known := make([][]complex128, hs)
+	for s := range known {
+		known[s] = make([]complex128, len(m.Data))
+		for i := range known[s] {
+			known[s][i] = ofdm.BPSK.Map(hbits[s*len(m.Data)+i:])
+		}
+	}
+	f.Refine(known)
+	fr.SNRdB = f.MeanSNRdB()
+	fr.Jammed = f.JammedCount
+	fr.TrainUsed, fr.Refined = f.TrainUsed, f.Refined
+	fr.CarrierSNR, fr.Channel = fr.CarrierSNR[:0], fr.Channel[:0]
+	for _, k := range m.Carriers {
+		fr.CarrierSNR = append(fr.CarrierSNR, f.SNR[k])
+		fr.Channel = append(fr.Channel, f.H[k])
+	}
 	p, _ := ProfileByID(fr.Header.Profile)
 	n := int(fr.Header.Len)
 	ps := PayloadSymbols(m, p, n)
@@ -182,12 +220,12 @@ func decodeAt(m *ofdm.Modem, r []float64, d ofdm.Detection) FrameResult {
 		fr.Err = err.Error()
 		return fr
 	}
+	fr.Payload = payload // kept even on CRC failure (for BER measurement); PayloadOK gates use
 	if crc32.ChecksumIEEE(payload) != fr.Header.PayloadCRC {
 		fr.Err = "payload CRC mismatch"
 		return fr
 	}
 	fr.PayloadOK = true
-	fr.Payload = payload
 	// raw (pre-FEC) channel BER: re-encode and compare hard decisions
 	tx := codeBlock(payload, p.Rate, payloadSeed(fr.Header.Seq), payloadSalt(fr.Header.Seq), len(m.Data)*p.Mod.BPS)
 	errs := 0
@@ -222,8 +260,16 @@ func assemble(frames []FrameResult) []*Transfer {
 			byID[h.FileID] = t
 			order = append(order, h.FileID)
 		}
-		if int(h.Count) != t.Count || int(h.Total) != t.Total {
+		if int(h.Count) != t.Count || int(h.Total) != t.Total || h.Name != t.Name {
 			continue // conflicting metadata (FileID collision) — ignore frame
+		}
+		switch {
+		case h.Seq > 0:
+			t.Span = int(h.Offset) / int(h.Seq)
+		case h.Count > 1:
+			t.Span = int(h.Len)
+		default:
+			t.Span = int(h.Total)
 		}
 		copy(t.Data[h.Offset:], fr.Payload)
 		t.Have[h.Seq] = true

@@ -2,6 +2,8 @@ package ofdm
 
 import (
 	"math"
+	"math/cmplx"
+	"sort"
 
 	"warble/dsp"
 )
@@ -10,10 +12,10 @@ import (
 // linear-phase windowed-sinc FIR applied by FFT overlap-add. The output is
 // delay-compensated so sample i of the output aligns with sample i of r.
 func (m *Modem) Bandpass(r []float64) []float64 {
-	const taps = 255
+	const taps = 511 // transition ≈ 520 Hz wide, kept fully outside the active band
 	df := float64(m.P.Rate) / float64(m.P.N)
-	lo := (float64(m.P.First) - 3) * df / float64(m.P.Rate)
-	hi := (float64(m.P.Last) + 3) * df / float64(m.P.Rate)
+	lo := (float64(m.P.First) - 8) * df / float64(m.P.Rate)
+	hi := (float64(m.P.Last) + 8) * df / float64(m.P.Rate)
 	h := make([]float64, taps)
 	c := (taps - 1) / 2
 	for i := range h {
@@ -95,42 +97,127 @@ func (m *Modem) SCMetric(r []float64) []float64 {
 // Detection is one candidate frame start.
 type Detection struct {
 	Pos    int     // first sample of the preamble body (after its CP)
-	SC     float64 // Schmidl–Cox plateau metric
-	Corr   float64 // normalised matched-filter correlation at Pos
-	Region [2]int  // span where the metric exceeded the threshold
+	SC     float64 // Schmidl–Cox metric at the candidate (0 if found by correlation only)
+	Corr   float64 // peak normalised matched-filter correlation |ρ|
+	Region [2]int  // span of samples this candidate covers (for resuming the search)
 }
 
-// Thresholds for detection.
+// Detection thresholds.
 const (
-	SCThreshold   = 0.2
-	CorrThreshold = 0.2
-	TimingBackoff = 8
+	SCThreshold   = 0.2 // Schmidl–Cox metric to open a candidate region
+	CorrThreshold = 0.2 // |ρ| needed to accept an S&C candidate
+	NCCThreshold  = 0.3 // |ρ| needed for a correlation-only candidate
+	TimingBackoff = 8   // first path is placed this many samples into the window
+	maxRegion     = 4   // S&C regions longer than this many symbols are tonal interference
+	nccNoiseSigma = 0.0625
 )
 
-// Detector finds preambles in a bandpassed recording.
+// Detector finds preambles in a bandpassed recording. It combines two
+// independent detectors: the Schmidl–Cox half-symbol autocorrelation (robust
+// to frequency-selective channels) and a full-length normalised
+// cross-correlation against the known preamble (robust to steady tones,
+// which make the S&C metric saturate or cancel). Candidates from both are
+// merged; each is then timed by fitting the cyclic-prefix window to the
+// estimated power-delay profile.
 type Detector struct {
-	m  *Modem
-	bp []float64
-	M  []float64
+	m     *Modem
+	bp    []float64
+	M     []float64 // Schmidl–Cox metric
+	NCC   []float64 // normalised cross-correlation (signed)
+	cands []Detection
 }
 
-// NewDetector precomputes the timing metric for a bandpassed signal.
+// NewDetector precomputes both metrics and the candidate list.
 func (m *Modem) NewDetector(bp []float64) *Detector {
-	return &Detector{m: m, bp: bp, M: m.SCMetric(bp)}
+	d := &Detector{m: m, bp: bp, M: m.SCMetric(bp), NCC: m.normXCorr(bp)}
+	d.build()
+	return d
 }
 
-// Next returns the first detection whose metric region starts at or after
-// index from. ok is false when no further preamble exists.
-func (d *Detector) Next(from int) (Detection, bool) {
-	if from < 0 {
-		from = 0
+// normXCorr computes ρ(d) = Σ bp[d+i]·pre[i] / sqrt(Σ bp[d+i]² · Σ pre²)
+// for every d in [0, len(bp)-N] using FFT overlap-save.
+func (m *Modem) normXCorr(bp []float64) []float64 {
+	pre := m.PreambleT
+	n := len(pre)
+	cnt := len(bp) - n + 1
+	if cnt <= 0 {
+		return nil
 	}
-	cp := d.m.P.CP
-	for i := from; i < len(d.M); i++ {
+	const nfft = 8192
+	step := nfft - n + 1
+	P := make([]complex128, nfft)
+	for i, v := range pre {
+		P[i] = complex(v, 0)
+	}
+	dsp.FFT(P)
+	for i := range P {
+		P[i] = cmplx.Conj(P[i])
+	}
+	raw := make([]float64, cnt)
+	buf := make([]complex128, nfft)
+	for start := 0; start < cnt; start += step {
+		for i := range buf {
+			j := start + i
+			if j < len(bp) {
+				buf[i] = complex(bp[j], 0)
+			} else {
+				buf[i] = 0
+			}
+		}
+		dsp.FFT(buf)
+		for i := range buf {
+			buf[i] *= P[i]
+		}
+		dsp.IFFT(buf)
+		for i := 0; i < step && start+i < cnt; i++ {
+			raw[start+i] = real(buf[i])
+		}
+	}
+	ep := 0.0
+	for _, v := range pre {
+		ep += v * v
+	}
+	e := 0.0
+	for i := 0; i < n; i++ {
+		e += bp[i] * bp[i]
+	}
+	for d := 0; d < cnt; d++ {
+		if d > 0 {
+			if d%4096 == 0 {
+				e = 0
+				for i := 0; i < n; i++ {
+					e += bp[d+i] * bp[d+i]
+				}
+			} else {
+				e += bp[d+n-1]*bp[d+n-1] - bp[d-1]*bp[d-1]
+			}
+		}
+		if e > 1e-12 {
+			raw[d] /= math.Sqrt(e * ep)
+		} else {
+			raw[d] = 0
+		}
+	}
+	return raw
+}
+
+func (d *Detector) build() {
+	cp, sl := d.m.P.CP, d.m.SymLen()
+	var cands []Detection
+	add := func(centre int, sc float64, thr float64, region [2]int) {
+		pos, corr := d.refine(centre-cp-128, centre+cp+128)
+		if corr >= thr {
+			if region[1] < pos {
+				region = [2]int{pos, pos}
+			}
+			cands = append(cands, Detection{Pos: pos, SC: sc, Corr: corr, Region: region})
+		}
+	}
+	// (a) Schmidl–Cox regions
+	for i := 0; i < len(d.M); i++ {
 		if d.M[i] < SCThreshold {
 			continue
 		}
-		// region: extend while metric stays above threshold, allowing gaps < CP
 		a, b, gap := i, i, 0
 		for j := i; j < len(d.M) && gap < cp; j++ {
 			if d.M[j] >= SCThreshold {
@@ -138,6 +225,10 @@ func (d *Detector) Next(from int) (Detection, bool) {
 			} else {
 				gap++
 			}
+		}
+		i = b
+		if b-a > maxRegion*sl {
+			continue // a steady tone, not a preamble: leave it to (b)
 		}
 		peak := 0.0
 		for j := a; j <= b; j++ {
@@ -150,66 +241,113 @@ func (d *Detector) Next(from int) (Detection, bool) {
 				cnt++
 			}
 		}
-		centre := int(sum / cnt)
-		pos, corr := d.refine(centre-cp-128, centre+cp+128)
-		if corr >= CorrThreshold {
-			return Detection{Pos: pos, SC: peak, Corr: corr, Region: [2]int{a, b}}, true
+		add(int(sum/cnt), peak, CorrThreshold, [2]int{a, b})
+	}
+	// (b) correlation peaks (non-maximum suppression over ±N/2)
+	half := d.m.P.N / 2
+	for i := 0; i < len(d.NCC); i++ {
+		v := math.Abs(d.NCC[i])
+		if v < NCCThreshold {
+			continue
 		}
-		i = b // false alarm: skip this region
+		best, bi := v, i
+		for j := i + 1; j < len(d.NCC) && j <= bi+half; j++ {
+			if a := math.Abs(d.NCC[j]); a > best {
+				best, bi = a, j
+			}
+		}
+		add(bi, 0, NCCThreshold, [2]int{bi, bi})
+		i = bi + half
+	}
+	sort.Slice(cands, func(i, j int) bool { return cands[i].Pos < cands[j].Pos })
+	// merge duplicates (same preamble found by both detectors)
+	var out []Detection
+	for _, c := range cands {
+		if n := len(out); n > 0 && c.Pos-out[n-1].Pos <= cp {
+			if c.Corr > out[n-1].Corr {
+				c.Region[0] = min(c.Region[0], out[n-1].Region[0])
+				c.Region[1] = max(c.Region[1], out[n-1].Region[1])
+				c.SC = math.Max(c.SC, out[n-1].SC)
+				out[n-1] = c
+			} else {
+				out[n-1].Region[1] = max(c.Region[1], out[n-1].Region[1])
+				out[n-1].SC = math.Max(c.SC, out[n-1].SC)
+			}
+			continue
+		}
+		out = append(out, c)
+	}
+	d.cands = out
+}
+
+// Candidates returns every detection in order.
+func (d *Detector) Candidates() []Detection { return d.cands }
+
+// Next returns the first candidate whose position is at or after from.
+func (d *Detector) Next(from int) (Detection, bool) {
+	for _, c := range d.cands {
+		if c.Pos >= from {
+			return c, true
+		}
 	}
 	return Detection{}, false
 }
 
-// refine runs a normalised matched filter against the known preamble body
-// over [lo, hi], then picks the earliest strong path (first-arrival timing,
-// so later echoes fall inside the cyclic prefix) and backs off slightly.
+// refine times a candidate. Within [lo, hi] it finds the correlation peak,
+// treats |ρ|² samples above a threshold as an estimate of the power-delay
+// profile, and picks the latest window start whose cyclic prefix still
+// captures ≥ 97% of that energy. Echoes then land inside the CP, and a weak
+// direct path ahead of a strong echo is not cut off. Polarity is ignored.
 func (d *Detector) refine(lo, hi int) (int, float64) {
-	pre := d.m.PreambleT
-	n := len(pre)
 	if lo < 0 {
 		lo = 0
 	}
-	if hi > len(d.bp)-n {
-		hi = len(d.bp) - n
+	if hi > len(d.NCC)-1 {
+		hi = len(d.NCC) - 1
 	}
 	if hi < lo {
 		return 0, 0
 	}
-	ep := 0.0
-	for _, v := range pre {
-		ep += v * v
-	}
-	corr := make([]float64, hi-lo+1)
 	best, bi := 0.0, -1
-	for k := range corr {
-		s, e := 0.0, 0.0
-		base := lo + k
-		for i := 0; i < n; i++ {
-			x := d.bp[base+i]
-			s += x * pre[i]
-			e += x * x
-		}
-		if e > 1e-12 {
-			corr[k] = s / math.Sqrt(e*ep)
-		}
-		if corr[k] > best {
-			best, bi = corr[k], k
+	for k := lo; k <= hi; k++ {
+		if a := math.Abs(d.NCC[k]); a > best {
+			best, bi = a, k
 		}
 	}
 	if bi < 0 {
 		return 0, 0
 	}
-	// earliest path within CP/2 before the peak reaching 50% of it
-	first := bi
-	for k := bi - d.m.P.CP/2; k < bi; k++ {
-		if k >= 0 && corr[k] >= 0.5*best {
-			first = k
-			// climb to local maximum
-			for first+1 <= bi && corr[first+1] >= corr[first] {
-				first++
+	cp := d.m.P.CP
+	thr := math.Max(0.3*best, 4*nccNoiseSigma)
+	type tap struct {
+		d int
+		p float64
+	}
+	var taps []tap
+	for k := max(bi-cp, 0); k <= min(bi+cp, len(d.NCC)-1); k++ {
+		if a := math.Abs(d.NCC[k]); a >= thr {
+			taps = append(taps, tap{k, a * a})
+		}
+	}
+	energy := func(pos int) float64 {
+		e := 0.0
+		for _, t := range taps {
+			if t.d >= pos+TimingBackoff && t.d <= pos+cp-16 {
+				e += t.p
 			}
+		}
+		return e
+	}
+	emax := 0.0
+	for pos := bi - cp; pos <= bi; pos++ {
+		emax = math.Max(emax, energy(pos))
+	}
+	pos := bi - TimingBackoff
+	for p := bi; p >= bi-cp; p-- {
+		if energy(p) >= 0.97*emax {
+			pos = p
 			break
 		}
 	}
-	return lo + first - TimingBackoff, best
+	return pos, best
 }

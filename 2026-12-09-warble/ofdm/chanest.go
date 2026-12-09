@@ -46,16 +46,50 @@ func (m *Modem) corrMatrix() [][]complex128 {
 	return r
 }
 
-// SmoothChannel applies the LMMSE smoother to raw estimates (one per active
-// carrier) given the inverse SNR γ of those estimates.
-func (m *Modem) SmoothChannel(hls []complex128, gamma float64) []complex128 {
+// lmmse smooths raw estimates (one per active carrier) with per-carrier
+// noise: γ_k = var(H_ls,k)/P_H. Jammed carriers get an enormous γ, which
+// removes them from the fit and interpolates them from their neighbours.
+func (m *Modem) lmmse(hls []complex128, noise []float64, jam []bool, cvar []float64) []complex128 {
+	n := len(hls)
+	pw, nv, cnt := 0.0, 0.0, 0.0
+	for i, k := range m.Carriers {
+		if jam[k] {
+			continue
+		}
+		pw += real(hls[i])*real(hls[i]) + imag(hls[i])*imag(hls[i])
+		nv += cvar[i] * noise[k] / (m.scale * m.scale)
+		cnt++
+	}
+	if cnt == 0 {
+		return append([]complex128(nil), hls...)
+	}
+	ph := (pw - nv) / cnt
+	if ph <= 0 {
+		ph = pw / cnt
+	}
+	if ph <= 0 {
+		return append([]complex128(nil), hls...)
+	}
+	gam := make([]float64, n)
+	for i, k := range m.Carriers {
+		if jam[k] {
+			gam[i] = 1e6
+		} else {
+			gam[i] = math.Max(cvar[i]*noise[k]/(m.scale*m.scale)/ph, 1e-6)
+		}
+	}
+	return m.SmoothChannel(hls, gam)
+}
+
+// SmoothChannel applies Ĥ = R (R + diag(γ))⁻¹ H_ls.
+func (m *Modem) SmoothChannel(hls []complex128, gamma []float64) []complex128 {
 	r := m.corrMatrix()
 	n := len(hls)
 	a := make([][]complex128, n)
 	for i := range a {
 		a[i] = make([]complex128, n+1)
 		copy(a[i], r[i])
-		a[i][i] += complex(gamma, 0)
+		a[i][i] += complex(gamma[i], 0)
 		a[i][n] = hls[i]
 	}
 	u, ok := solve(a)

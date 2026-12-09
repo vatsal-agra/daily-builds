@@ -1,6 +1,6 @@
 # Warble — acoustic OFDM data modem
 
-Status: **Phase 2 (core build) complete.** All required features work end to end.
+Status: **Phase 3 (adversarial review) complete.** 23 findings fixed with regression tests, see [REVIEW.md](REVIEW.md).
 
 Warble turns any file into a WAV of audible warbling (1.1–7.1 kHz) and turns a
 recording of it back into the byte-exact file. It survives echoes, noise,
