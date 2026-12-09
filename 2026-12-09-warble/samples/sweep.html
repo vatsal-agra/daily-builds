@@ -1,0 +1,497 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Warble performance sweep</title><style>
+:root{color-scheme:light;--bg:#f6f5f2;--surface:#ffffff;--ink:#191919;--ink2:#5e5e5e;--line:#e4e2dc;--grid:#ecebe6;
+--accent:#257de0;--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--bad:#d03b3b;--good:#0b8a3e;--tip:#191919;--tipink:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#121212;--surface:#1c1c1c;--ink:#efefef;--ink2:#a3a3a3;--line:#303030;--grid:#2a2a2a;
+--accent:#338ced;--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--bad:#eb6263;--good:#2fbf5f;--tip:#efefef;--tipink:#121212}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#121212;--surface:#1c1c1c;--ink:#efefef;--ink2:#a3a3a3;--line:#303030;--grid:#2a2a2a;
+--accent:#338ced;--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--bad:#eb6263;--good:#2fbf5f;--tip:#efefef;--tipink:#121212}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1080px;margin:0 auto;padding:28px 16px 64px}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:20px}
+h1{font-size:26px;margin:0;letter-spacing:-.02em}
+h1 small{display:block;font-size:14px;font-weight:400;color:var(--ink2);letter-spacing:0;margin-top:4px}
+h2{font-size:17px;margin:0 0 4px}
+.sub{color:var(--ink2);font-size:13px;margin:0 0 12px}
+button.theme{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;margin:16px 0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.tile b{display:block;font-size:24px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.tile span{color:var(--ink2);font-size:12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:760px){.grid2{grid-template-columns:1fr}}
+svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{fill:var(--ink2);font-size:11px;font-family:inherit}
+.ax{stroke:var(--line)}.gr{stroke:var(--grid)}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;border:1px solid var(--line)}
+.ok{color:var(--good)}.fail{color:var(--bad)}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:5px 8px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--ink2);font-weight:500}
+details{margin-top:10px}summary{cursor:pointer;color:var(--ink2);font-size:13px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;margin:4px 0 8px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.tablewrap{overflow-x:auto}
+#tip{position:fixed;pointer-events:none;background:var(--tip);color:var(--tipink);font-size:12px;padding:5px 8px;border-radius:6px;opacity:0;transition:opacity .08s;white-space:pre;z-index:9}
+footer{color:var(--ink2);font-size:12px;margin-top:28px}
+</style></head><body><main><header><h1>Warble performance sweep<small>5 profiles · 0–20 dB · room multipath, +100 ppm clock error</small></h1><button class="theme" type="button">Theme</button></header><div class="tiles"><div class="tile"><b>3 dB</b><span>ultra · 2.1 kbit/s — error-free from</span></div><div class="tile"><b>6 dB</b><span>robust · 4.2 kbit/s — error-free from</span></div><div class="tile"><b>9 dB</b><span>standard · 5.6 kbit/s — error-free from</span></div><div class="tile"><b>11 dB</b><span>fast · 8.4 kbit/s — error-free from</span></div><div class="tile"><b>16 dB</b><span>turbo · 12.6 kbit/s — error-free from</span></div></div><div class="card"><p class="sub" style="margin:0">Every point transmits 10 random 1024-byte frames through the channel simulator (room multipath, +100 ppm clock error) and decodes them with the full receiver. Nothing is modelled analytically. BER counts every bit of a frame whose header was lost.</p></div><div class="grid2"><div class="card"><h2>Frame error rate</h2><p class="sub">Share of frames failing CRC or never detected.</p><div class="legend"><span><i style="background:var(--s1)"></i>ultra</span><span><i style="background:var(--s2)"></i>robust</span><span><i style="background:var(--s3)"></i>standard</span><span><i style="background:var(--s4)"></i>fast</span><span><i style="background:var(--s5)"></i>turbo</span></div><svg viewBox="0 0 520 300" role="img" aria-label="FER (%) vs in-band SNR (dB)"><line class="gr" x1="52.0" x2="506.0" y1="262.0" y2="262.0"/><text x="46.0" y="262.0" text-anchor="end" dominant-baseline="middle">0</text><line class="gr" x1="52.0" x2="506.0" y1="211.6" y2="211.6"/><text x="46.0" y="211.6" text-anchor="end" dominant-baseline="middle">20</text><line class="gr" x1="52.0" x2="506.0" y1="161.2" y2="161.2"/><text x="46.0" y="161.2" text-anchor="end" dominant-baseline="middle">40</text><line class="gr" x1="52.0" x2="506.0" y1="110.8" y2="110.8"/><text x="46.0" y="110.8" text-anchor="end" dominant-baseline="middle">60</text><line class="gr" x1="52.0" x2="506.0" y1="60.4" y2="60.4"/><text x="46.0" y="60.4" text-anchor="end" dominant-baseline="middle">80</text><line class="gr" x1="52.0" x2="506.0" y1="10.0" y2="10.0"/><text x="46.0" y="10.0" text-anchor="end" dominant-baseline="middle">100</text><text x="52.0" y="278.0" text-anchor="middle">0</text><text x="108.8" y="278.0" text-anchor="middle">2.5</text><text x="165.5" y="278.0" text-anchor="middle">5</text><text x="222.2" y="278.0" text-anchor="middle">7.5</text><text x="279.0" y="278.0" text-anchor="middle">10</text><text x="335.8" y="278.0" text-anchor="middle">12.5</text><text x="392.5" y="278.0" text-anchor="middle">15</text><text x="449.2" y="278.0" text-anchor="middle">17.5</text><text x="506.0" y="278.0" text-anchor="middle">20</text><line class="ax" x1="52.0" x2="506.0" y1="262.0" y2="262.0"/><text x="279.0" y="296.0" text-anchor="middle">in-band SNR (dB)</text><text x="12" y="136.0" text-anchor="middle" transform="rotate(-90 12 136.0)">FER (%)</text><path d="M52.0 10.0 L74.7 110.8 L97.4 161.2 L120.1 262.0 L142.8 262.0 L165.5 262.0 L188.2 262.0 L210.9 262.0 L233.6 262.0 L256.3 262.0 L279.0 262.0 L301.7 262.0 L324.4 262.0 L347.1 262.0 L369.8 262.0 L392.5 262.0 L415.2 262.0 L437.9 262.0 L460.6 262.0 L483.3 262.0 L506.0 262.0 " fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="52.0" cy="10.0" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/><circle cx="52.0" cy="10.0" r="9" fill="transparent" data-tip="ultra @ 0.0 dB
+FER 100% (0/10 ok)
+BER 8.01e-01
+measured SNR -2.5 dB"/><circle cx="74.7" cy="110.8" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/><circle cx="74.7" cy="110.8" r="9" fill="transparent" data-tip="ultra @ 1.0 dB
+FER 60% (4/10 ok)
+BER 3.00e-01
+measured SNR -1.3 dB"/><circle cx="97.4" cy="161.2" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/><circle cx="97.4" cy="161.2" r="9" fill="transparent" data-tip="ultra @ 2.0 dB
+FER 40% (6/10 ok)
+BER 2.00e-01
+measured SNR 0.2 dB"/><circle cx="120.1" cy="262.0" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/><circle cx="120.1" cy="262.0" r="9" fill="transparent" data-tip="ultra @ 3.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 1.4 dB"/><circle cx="142.8" cy="262.0" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/><circle cx="142.8" cy="262.0" r="9" fill="transparent" data-tip="ultra @ 4.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 2.6 dB"/><circle cx="165.5" cy="262.0" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/><circle cx="165.5" cy="262.0" r="9" fill="transparent" data-tip="ultra @ 5.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 3.7 dB"/><circle cx="188.2" cy="262.0" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/><circle cx="188.2" cy="262.0" r="9" fill="transparent" data-tip="ultra @ 6.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 4.9 dB"/><circle cx="210.9" cy="262.0" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/><circle cx="210.9" cy="262.0" r="9" fill="transparent" data-tip="ultra @ 7.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 5.8 dB"/><circle cx="233.6" cy="262.0" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/><circle cx="233.6" cy="262.0" r="9" fill="transparent" data-tip="ultra @ 8.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 6.8 dB"/><circle cx="256.3" cy="262.0" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/><circle cx="256.3" cy="262.0" r="9" fill="transparent" data-tip="ultra @ 9.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 8.1 dB"/><circle cx="279.0" cy="262.0" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/><circle cx="279.0" cy="262.0" r="9" fill="transparent" data-tip="ultra @ 10.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 9.0 dB"/><circle cx="301.7" cy="262.0" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/><circle cx="301.7" cy="262.0" r="9" fill="transparent" data-tip="ultra @ 11.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 10.0 dB"/><circle cx="324.4" cy="262.0" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/><circle cx="324.4" cy="262.0" r="9" fill="transparent" data-tip="ultra @ 12.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 11.1 dB"/><circle cx="347.1" cy="262.0" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/><circle cx="347.1" cy="262.0" r="9" fill="transparent" data-tip="ultra @ 13.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 12.1 dB"/><circle cx="369.8" cy="262.0" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/><circle cx="369.8" cy="262.0" r="9" fill="transparent" data-tip="ultra @ 14.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 13.1 dB"/><circle cx="392.5" cy="262.0" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/><circle cx="392.5" cy="262.0" r="9" fill="transparent" data-tip="ultra @ 15.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 14.0 dB"/><circle cx="415.2" cy="262.0" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/><circle cx="415.2" cy="262.0" r="9" fill="transparent" data-tip="ultra @ 16.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 14.8 dB"/><circle cx="437.9" cy="262.0" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/><circle cx="437.9" cy="262.0" r="9" fill="transparent" data-tip="ultra @ 17.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 15.9 dB"/><circle cx="460.6" cy="262.0" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/><circle cx="460.6" cy="262.0" r="9" fill="transparent" data-tip="ultra @ 18.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 16.6 dB"/><circle cx="483.3" cy="262.0" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/><circle cx="483.3" cy="262.0" r="9" fill="transparent" data-tip="ultra @ 19.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 17.5 dB"/><circle cx="506.0" cy="262.0" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/><circle cx="506.0" cy="262.0" r="9" fill="transparent" data-tip="ultra @ 20.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 18.6 dB"/><path d="M52.0 10.0 L74.7 10.0 L97.4 10.0 L120.1 10.0 L142.8 85.6 L165.5 236.8 L188.2 262.0 L210.9 262.0 L233.6 262.0 L256.3 262.0 L279.0 262.0 L301.7 262.0 L324.4 262.0 L347.1 262.0 L369.8 262.0 L392.5 262.0 L415.2 262.0 L437.9 262.0 L460.6 262.0 L483.3 262.0 L506.0 262.0 " fill="none" stroke="var(--s2)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="52.0" cy="10.0" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><circle cx="52.0" cy="10.0" r="9" fill="transparent" data-tip="robust @ 0.0 dB
+FER 100% (0/10 ok)
+BER 1.00e+00
+measured SNR 0.0 dB"/><circle cx="74.7" cy="10.0" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><circle cx="74.7" cy="10.0" r="9" fill="transparent" data-tip="robust @ 1.0 dB
+FER 100% (0/10 ok)
+BER 4.08e-01
+measured SNR -1.5 dB"/><circle cx="97.4" cy="10.0" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><circle cx="97.4" cy="10.0" r="9" fill="transparent" data-tip="robust @ 2.0 dB
+FER 100% (0/10 ok)
+BER 2.34e-01
+measured SNR 0.2 dB"/><circle cx="120.1" cy="10.0" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><circle cx="120.1" cy="10.0" r="9" fill="transparent" data-tip="robust @ 3.0 dB
+FER 100% (0/10 ok)
+BER 5.02e-03
+measured SNR 1.7 dB"/><circle cx="142.8" cy="85.6" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><circle cx="142.8" cy="85.6" r="9" fill="transparent" data-tip="robust @ 4.0 dB
+FER 70% (3/10 ok)
+BER 6.47e-04
+measured SNR 2.6 dB"/><circle cx="165.5" cy="236.8" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><circle cx="165.5" cy="236.8" r="9" fill="transparent" data-tip="robust @ 5.0 dB
+FER 10% (9/10 ok)
+BER 7.32e-05
+measured SNR 3.9 dB"/><circle cx="188.2" cy="262.0" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><circle cx="188.2" cy="262.0" r="9" fill="transparent" data-tip="robust @ 6.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 4.9 dB"/><circle cx="210.9" cy="262.0" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><circle cx="210.9" cy="262.0" r="9" fill="transparent" data-tip="robust @ 7.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 5.9 dB"/><circle cx="233.6" cy="262.0" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><circle cx="233.6" cy="262.0" r="9" fill="transparent" data-tip="robust @ 8.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 6.9 dB"/><circle cx="256.3" cy="262.0" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><circle cx="256.3" cy="262.0" r="9" fill="transparent" data-tip="robust @ 9.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 8.1 dB"/><circle cx="279.0" cy="262.0" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><circle cx="279.0" cy="262.0" r="9" fill="transparent" data-tip="robust @ 10.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 9.0 dB"/><circle cx="301.7" cy="262.0" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><circle cx="301.7" cy="262.0" r="9" fill="transparent" data-tip="robust @ 11.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 10.2 dB"/><circle cx="324.4" cy="262.0" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><circle cx="324.4" cy="262.0" r="9" fill="transparent" data-tip="robust @ 12.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 11.1 dB"/><circle cx="347.1" cy="262.0" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><circle cx="347.1" cy="262.0" r="9" fill="transparent" data-tip="robust @ 13.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 12.1 dB"/><circle cx="369.8" cy="262.0" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><circle cx="369.8" cy="262.0" r="9" fill="transparent" data-tip="robust @ 14.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 13.1 dB"/><circle cx="392.5" cy="262.0" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><circle cx="392.5" cy="262.0" r="9" fill="transparent" data-tip="robust @ 15.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 14.0 dB"/><circle cx="415.2" cy="262.0" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><circle cx="415.2" cy="262.0" r="9" fill="transparent" data-tip="robust @ 16.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 14.9 dB"/><circle cx="437.9" cy="262.0" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><circle cx="437.9" cy="262.0" r="9" fill="transparent" data-tip="robust @ 17.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 15.8 dB"/><circle cx="460.6" cy="262.0" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><circle cx="460.6" cy="262.0" r="9" fill="transparent" data-tip="robust @ 18.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 16.6 dB"/><circle cx="483.3" cy="262.0" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><circle cx="483.3" cy="262.0" r="9" fill="transparent" data-tip="robust @ 19.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 17.7 dB"/><circle cx="506.0" cy="262.0" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><circle cx="506.0" cy="262.0" r="9" fill="transparent" data-tip="robust @ 20.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 18.4 dB"/><path d="M52.0 10.0 L74.7 10.0 L97.4 10.0 L120.1 10.0 L142.8 10.0 L165.5 10.0 L188.2 35.2 L210.9 186.4 L233.6 211.6 L256.3 262.0 L279.0 262.0 L301.7 262.0 L324.4 262.0 L347.1 262.0 L369.8 262.0 L392.5 262.0 L415.2 262.0 L437.9 262.0 L460.6 262.0 L483.3 262.0 L506.0 262.0 " fill="none" stroke="var(--s3)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="52.0" cy="10.0" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/><circle cx="52.0" cy="10.0" r="9" fill="transparent" data-tip="standard @ 0.0 dB
+FER 100% (0/10 ok)
+BER 8.93e-01
+measured SNR -2.6 dB"/><circle cx="74.7" cy="10.0" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/><circle cx="74.7" cy="10.0" r="9" fill="transparent" data-tip="standard @ 1.0 dB
+FER 100% (0/10 ok)
+BER 7.13e-01
+measured SNR -0.9 dB"/><circle cx="97.4" cy="10.0" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/><circle cx="97.4" cy="10.0" r="9" fill="transparent" data-tip="standard @ 2.0 dB
+FER 100% (0/10 ok)
+BER 4.05e-01
+measured SNR -0.3 dB"/><circle cx="120.1" cy="10.0" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/><circle cx="120.1" cy="10.0" r="9" fill="transparent" data-tip="standard @ 3.0 dB
+FER 100% (0/10 ok)
+BER 2.08e-01
+measured SNR 1.3 dB"/><circle cx="142.8" cy="10.0" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/><circle cx="142.8" cy="10.0" r="9" fill="transparent" data-tip="standard @ 4.0 dB
+FER 100% (0/10 ok)
+BER 7.35e-02
+measured SNR 2.3 dB"/><circle cx="165.5" cy="10.0" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/><circle cx="165.5" cy="10.0" r="9" fill="transparent" data-tip="standard @ 5.0 dB
+FER 100% (0/10 ok)
+BER 1.33e-02
+measured SNR 3.7 dB"/><circle cx="188.2" cy="35.2" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/><circle cx="188.2" cy="35.2" r="9" fill="transparent" data-tip="standard @ 6.0 dB
+FER 90% (1/10 ok)
+BER 1.84e-03
+measured SNR 5.0 dB"/><circle cx="210.9" cy="186.4" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/><circle cx="210.9" cy="186.4" r="9" fill="transparent" data-tip="standard @ 7.0 dB
+FER 30% (7/10 ok)
+BER 2.56e-04
+measured SNR 6.2 dB"/><circle cx="233.6" cy="211.6" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/><circle cx="233.6" cy="211.6" r="9" fill="transparent" data-tip="standard @ 8.0 dB
+FER 20% (8/10 ok)
+BER 1.71e-04
+measured SNR 6.9 dB"/><circle cx="256.3" cy="262.0" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/><circle cx="256.3" cy="262.0" r="9" fill="transparent" data-tip="standard @ 9.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 7.9 dB"/><circle cx="279.0" cy="262.0" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/><circle cx="279.0" cy="262.0" r="9" fill="transparent" data-tip="standard @ 10.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 9.0 dB"/><circle cx="301.7" cy="262.0" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/><circle cx="301.7" cy="262.0" r="9" fill="transparent" data-tip="standard @ 11.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 10.3 dB"/><circle cx="324.4" cy="262.0" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/><circle cx="324.4" cy="262.0" r="9" fill="transparent" data-tip="standard @ 12.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 11.1 dB"/><circle cx="347.1" cy="262.0" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/><circle cx="347.1" cy="262.0" r="9" fill="transparent" data-tip="standard @ 13.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 12.1 dB"/><circle cx="369.8" cy="262.0" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/><circle cx="369.8" cy="262.0" r="9" fill="transparent" data-tip="standard @ 14.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 13.2 dB"/><circle cx="392.5" cy="262.0" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/><circle cx="392.5" cy="262.0" r="9" fill="transparent" data-tip="standard @ 15.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 14.0 dB"/><circle cx="415.2" cy="262.0" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/><circle cx="415.2" cy="262.0" r="9" fill="transparent" data-tip="standard @ 16.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 15.0 dB"/><circle cx="437.9" cy="262.0" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/><circle cx="437.9" cy="262.0" r="9" fill="transparent" data-tip="standard @ 17.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 16.0 dB"/><circle cx="460.6" cy="262.0" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/><circle cx="460.6" cy="262.0" r="9" fill="transparent" data-tip="standard @ 18.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 16.8 dB"/><circle cx="483.3" cy="262.0" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/><circle cx="483.3" cy="262.0" r="9" fill="transparent" data-tip="standard @ 19.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 17.6 dB"/><circle cx="506.0" cy="262.0" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/><circle cx="506.0" cy="262.0" r="9" fill="transparent" data-tip="standard @ 20.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 18.5 dB"/><path d="M52.0 10.0 L74.7 10.0 L97.4 10.0 L120.1 10.0 L142.8 10.0 L165.5 10.0 L188.2 10.0 L210.9 10.0 L233.6 10.0 L256.3 10.0 L279.0 161.2 L301.7 262.0 L324.4 262.0 L347.1 262.0 L369.8 262.0 L392.5 262.0 L415.2 262.0 L437.9 262.0 L460.6 262.0 L483.3 262.0 L506.0 262.0 " fill="none" stroke="var(--s4)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="52.0" cy="10.0" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"/><circle cx="52.0" cy="10.0" r="9" fill="transparent" data-tip="fast @ 0.0 dB
+FER 100% (0/10 ok)
+BER 1.00e+00
+measured SNR 0.0 dB"/><circle cx="74.7" cy="10.0" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"/><circle cx="74.7" cy="10.0" r="9" fill="transparent" data-tip="fast @ 1.0 dB
+FER 100% (0/10 ok)
+BER 6.93e-01
+measured SNR -1.5 dB"/><circle cx="97.4" cy="10.0" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"/><circle cx="97.4" cy="10.0" r="9" fill="transparent" data-tip="fast @ 2.0 dB
+FER 100% (0/10 ok)
+BER 5.32e-01
+measured SNR 0.2 dB"/><circle cx="120.1" cy="10.0" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"/><circle cx="120.1" cy="10.0" r="9" fill="transparent" data-tip="fast @ 3.0 dB
+FER 100% (0/10 ok)
+BER 4.53e-01
+measured SNR 1.6 dB"/><circle cx="142.8" cy="10.0" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"/><circle cx="142.8" cy="10.0" r="9" fill="transparent" data-tip="fast @ 4.0 dB
+FER 100% (0/10 ok)
+BER 3.83e-01
+measured SNR 2.8 dB"/><circle cx="165.5" cy="10.0" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"/><circle cx="165.5" cy="10.0" r="9" fill="transparent" data-tip="fast @ 5.0 dB
+FER 100% (0/10 ok)
+BER 3.03e-01
+measured SNR 3.8 dB"/><circle cx="188.2" cy="10.0" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"/><circle cx="188.2" cy="10.0" r="9" fill="transparent" data-tip="fast @ 6.0 dB
+FER 100% (0/10 ok)
+BER 1.72e-01
+measured SNR 4.7 dB"/><circle cx="210.9" cy="10.0" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"/><circle cx="210.9" cy="10.0" r="9" fill="transparent" data-tip="fast @ 7.0 dB
+FER 100% (0/10 ok)
+BER 5.72e-02
+measured SNR 6.0 dB"/><circle cx="233.6" cy="10.0" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"/><circle cx="233.6" cy="10.0" r="9" fill="transparent" data-tip="fast @ 8.0 dB
+FER 100% (0/10 ok)
+BER 1.37e-02
+measured SNR 7.0 dB"/><circle cx="256.3" cy="10.0" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"/><circle cx="256.3" cy="10.0" r="9" fill="transparent" data-tip="fast @ 9.0 dB
+FER 100% (0/10 ok)
+BER 3.48e-03
+measured SNR 8.1 dB"/><circle cx="279.0" cy="161.2" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"/><circle cx="279.0" cy="161.2" r="9" fill="transparent" data-tip="fast @ 10.0 dB
+FER 40% (6/10 ok)
+BER 3.42e-04
+measured SNR 9.4 dB"/><circle cx="301.7" cy="262.0" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"/><circle cx="301.7" cy="262.0" r="9" fill="transparent" data-tip="fast @ 11.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 10.1 dB"/><circle cx="324.4" cy="262.0" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"/><circle cx="324.4" cy="262.0" r="9" fill="transparent" data-tip="fast @ 12.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 11.2 dB"/><circle cx="347.1" cy="262.0" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"/><circle cx="347.1" cy="262.0" r="9" fill="transparent" data-tip="fast @ 13.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 12.2 dB"/><circle cx="369.8" cy="262.0" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"/><circle cx="369.8" cy="262.0" r="9" fill="transparent" data-tip="fast @ 14.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 13.0 dB"/><circle cx="392.5" cy="262.0" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"/><circle cx="392.5" cy="262.0" r="9" fill="transparent" data-tip="fast @ 15.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 14.2 dB"/><circle cx="415.2" cy="262.0" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"/><circle cx="415.2" cy="262.0" r="9" fill="transparent" data-tip="fast @ 16.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 15.0 dB"/><circle cx="437.9" cy="262.0" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"/><circle cx="437.9" cy="262.0" r="9" fill="transparent" data-tip="fast @ 17.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 16.0 dB"/><circle cx="460.6" cy="262.0" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"/><circle cx="460.6" cy="262.0" r="9" fill="transparent" data-tip="fast @ 18.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 16.8 dB"/><circle cx="483.3" cy="262.0" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"/><circle cx="483.3" cy="262.0" r="9" fill="transparent" data-tip="fast @ 19.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 17.7 dB"/><circle cx="506.0" cy="262.0" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"/><circle cx="506.0" cy="262.0" r="9" fill="transparent" data-tip="fast @ 20.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 18.5 dB"/><path d="M52.0 10.0 L74.7 10.0 L97.4 10.0 L120.1 10.0 L142.8 10.0 L165.5 10.0 L188.2 10.0 L210.9 10.0 L233.6 10.0 L256.3 10.0 L279.0 10.0 L301.7 10.0 L324.4 10.0 L347.1 10.0 L369.8 35.2 L392.5 161.2 L415.2 262.0 L437.9 262.0 L460.6 262.0 L483.3 262.0 L506.0 262.0 " fill="none" stroke="var(--s5)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="52.0" cy="10.0" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="52.0" cy="10.0" r="9" fill="transparent" data-tip="turbo @ 0.0 dB
+FER 100% (0/10 ok)
+BER 9.50e-01
+measured SNR -2.5 dB"/><circle cx="74.7" cy="10.0" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="74.7" cy="10.0" r="9" fill="transparent" data-tip="turbo @ 1.0 dB
+FER 100% (0/10 ok)
+BER 7.49e-01
+measured SNR -1.0 dB"/><circle cx="97.4" cy="10.0" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="97.4" cy="10.0" r="9" fill="transparent" data-tip="turbo @ 2.0 dB
+FER 100% (0/10 ok)
+BER 4.95e-01
+measured SNR 0.0 dB"/><circle cx="120.1" cy="10.0" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="120.1" cy="10.0" r="9" fill="transparent" data-tip="turbo @ 3.0 dB
+FER 100% (0/10 ok)
+BER 4.93e-01
+measured SNR 1.7 dB"/><circle cx="142.8" cy="10.0" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="142.8" cy="10.0" r="9" fill="transparent" data-tip="turbo @ 4.0 dB
+FER 100% (0/10 ok)
+BER 4.91e-01
+measured SNR 2.8 dB"/><circle cx="165.5" cy="10.0" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="165.5" cy="10.0" r="9" fill="transparent" data-tip="turbo @ 5.0 dB
+FER 100% (0/10 ok)
+BER 4.85e-01
+measured SNR 3.8 dB"/><circle cx="188.2" cy="10.0" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="188.2" cy="10.0" r="9" fill="transparent" data-tip="turbo @ 6.0 dB
+FER 100% (0/10 ok)
+BER 4.68e-01
+measured SNR 4.8 dB"/><circle cx="210.9" cy="10.0" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="210.9" cy="10.0" r="9" fill="transparent" data-tip="turbo @ 7.0 dB
+FER 100% (0/10 ok)
+BER 4.40e-01
+measured SNR 6.0 dB"/><circle cx="233.6" cy="10.0" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="233.6" cy="10.0" r="9" fill="transparent" data-tip="turbo @ 8.0 dB
+FER 100% (0/10 ok)
+BER 3.78e-01
+measured SNR 7.2 dB"/><circle cx="256.3" cy="10.0" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="256.3" cy="10.0" r="9" fill="transparent" data-tip="turbo @ 9.0 dB
+FER 100% (0/10 ok)
+BER 2.96e-01
+measured SNR 8.4 dB"/><circle cx="279.0" cy="10.0" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="279.0" cy="10.0" r="9" fill="transparent" data-tip="turbo @ 10.0 dB
+FER 100% (0/10 ok)
+BER 1.89e-01
+measured SNR 9.2 dB"/><circle cx="301.7" cy="10.0" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="301.7" cy="10.0" r="9" fill="transparent" data-tip="turbo @ 11.0 dB
+FER 100% (0/10 ok)
+BER 8.46e-02
+measured SNR 10.2 dB"/><circle cx="324.4" cy="10.0" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="324.4" cy="10.0" r="9" fill="transparent" data-tip="turbo @ 12.0 dB
+FER 100% (0/10 ok)
+BER 3.14e-02
+measured SNR 11.2 dB"/><circle cx="347.1" cy="10.0" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="347.1" cy="10.0" r="9" fill="transparent" data-tip="turbo @ 13.0 dB
+FER 100% (0/10 ok)
+BER 7.84e-03
+measured SNR 12.1 dB"/><circle cx="369.8" cy="35.2" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="369.8" cy="35.2" r="9" fill="transparent" data-tip="turbo @ 14.0 dB
+FER 90% (1/10 ok)
+BER 1.84e-03
+measured SNR 13.1 dB"/><circle cx="392.5" cy="161.2" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="392.5" cy="161.2" r="9" fill="transparent" data-tip="turbo @ 15.0 dB
+FER 40% (6/10 ok)
+BER 8.79e-04
+measured SNR 14.0 dB"/><circle cx="415.2" cy="262.0" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="415.2" cy="262.0" r="9" fill="transparent" data-tip="turbo @ 16.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 15.1 dB"/><circle cx="437.9" cy="262.0" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="437.9" cy="262.0" r="9" fill="transparent" data-tip="turbo @ 17.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 16.0 dB"/><circle cx="460.6" cy="262.0" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="460.6" cy="262.0" r="9" fill="transparent" data-tip="turbo @ 18.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 16.8 dB"/><circle cx="483.3" cy="262.0" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="483.3" cy="262.0" r="9" fill="transparent" data-tip="turbo @ 19.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 17.8 dB"/><circle cx="506.0" cy="262.0" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="506.0" cy="262.0" r="9" fill="transparent" data-tip="turbo @ 20.0 dB
+FER 0% (10/10 ok)
+BER 0.00e+00
+measured SNR 18.5 dB"/></svg></div><div class="card"><h2>Bit error rate after FEC</h2><p class="sub">Log scale; points at zero errors are omitted.</p><div class="legend"><span><i style="background:var(--s1)"></i>ultra</span><span><i style="background:var(--s2)"></i>robust</span><span><i style="background:var(--s3)"></i>standard</span><span><i style="background:var(--s4)"></i>fast</span><span><i style="background:var(--s5)"></i>turbo</span></div><svg viewBox="0 0 520 300" role="img" aria-label="BER vs in-band SNR (dB)"><line class="gr" x1="52.0" x2="506.0" y1="262.0" y2="262.0"/><text x="46.0" y="262.0" text-anchor="end" dominant-baseline="middle">1e-5</text><line class="gr" x1="52.0" x2="506.0" y1="211.6" y2="211.6"/><text x="46.0" y="211.6" text-anchor="end" dominant-baseline="middle">1e-4</text><line class="gr" x1="52.0" x2="506.0" y1="161.2" y2="161.2"/><text x="46.0" y="161.2" text-anchor="end" dominant-baseline="middle">1e-3</text><line class="gr" x1="52.0" x2="506.0" y1="110.8" y2="110.8"/><text x="46.0" y="110.8" text-anchor="end" dominant-baseline="middle">1e-2</text><line class="gr" x1="52.0" x2="506.0" y1="60.4" y2="60.4"/><text x="46.0" y="60.4" text-anchor="end" dominant-baseline="middle">1e-1</text><line class="gr" x1="52.0" x2="506.0" y1="10.0" y2="10.0"/><text x="46.0" y="10.0" text-anchor="end" dominant-baseline="middle">1e0</text><text x="52.0" y="278.0" text-anchor="middle">0</text><text x="108.8" y="278.0" text-anchor="middle">2.5</text><text x="165.5" y="278.0" text-anchor="middle">5</text><text x="222.2" y="278.0" text-anchor="middle">7.5</text><text x="279.0" y="278.0" text-anchor="middle">10</text><text x="335.8" y="278.0" text-anchor="middle">12.5</text><text x="392.5" y="278.0" text-anchor="middle">15</text><text x="449.2" y="278.0" text-anchor="middle">17.5</text><text x="506.0" y="278.0" text-anchor="middle">20</text><line class="ax" x1="52.0" x2="506.0" y1="262.0" y2="262.0"/><text x="279.0" y="296.0" text-anchor="middle">in-band SNR (dB)</text><text x="12" y="136.0" text-anchor="middle" transform="rotate(-90 12 136.0)">BER</text><path d="M52.0 14.9 L74.7 36.3 L97.4 45.2 " fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="52.0" cy="14.9" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/><circle cx="52.0" cy="14.9" r="9" fill="transparent" data-tip="ultra @ 0.0 dB
+FER 100% (0/10 ok)
+BER 8.01e-01
+measured SNR -2.5 dB"/><circle cx="74.7" cy="36.3" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/><circle cx="74.7" cy="36.3" r="9" fill="transparent" data-tip="ultra @ 1.0 dB
+FER 60% (4/10 ok)
+BER 3.00e-01
+measured SNR -1.3 dB"/><circle cx="97.4" cy="45.2" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/><circle cx="97.4" cy="45.2" r="9" fill="transparent" data-tip="ultra @ 2.0 dB
+FER 40% (6/10 ok)
+BER 2.00e-01
+measured SNR 0.2 dB"/><path d="M52.0 10.0 L74.7 29.6 L97.4 41.8 L120.1 125.9 L142.8 170.7 L165.5 218.4 " fill="none" stroke="var(--s2)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="52.0" cy="10.0" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><circle cx="52.0" cy="10.0" r="9" fill="transparent" data-tip="robust @ 0.0 dB
+FER 100% (0/10 ok)
+BER 1.00e+00
+measured SNR 0.0 dB"/><circle cx="74.7" cy="29.6" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><circle cx="74.7" cy="29.6" r="9" fill="transparent" data-tip="robust @ 1.0 dB
+FER 100% (0/10 ok)
+BER 4.08e-01
+measured SNR -1.5 dB"/><circle cx="97.4" cy="41.8" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><circle cx="97.4" cy="41.8" r="9" fill="transparent" data-tip="robust @ 2.0 dB
+FER 100% (0/10 ok)
+BER 2.34e-01
+measured SNR 0.2 dB"/><circle cx="120.1" cy="125.9" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><circle cx="120.1" cy="125.9" r="9" fill="transparent" data-tip="robust @ 3.0 dB
+FER 100% (0/10 ok)
+BER 5.02e-03
+measured SNR 1.7 dB"/><circle cx="142.8" cy="170.7" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><circle cx="142.8" cy="170.7" r="9" fill="transparent" data-tip="robust @ 4.0 dB
+FER 70% (3/10 ok)
+BER 6.47e-04
+measured SNR 2.6 dB"/><circle cx="165.5" cy="218.4" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/><circle cx="165.5" cy="218.4" r="9" fill="transparent" data-tip="robust @ 5.0 dB
+FER 10% (9/10 ok)
+BER 7.32e-05
+measured SNR 3.9 dB"/><path d="M52.0 12.5 L74.7 17.4 L97.4 29.8 L120.1 44.4 L142.8 67.1 L165.5 104.6 L188.2 147.8 L210.9 191.0 L233.6 199.9 " fill="none" stroke="var(--s3)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="52.0" cy="12.5" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/><circle cx="52.0" cy="12.5" r="9" fill="transparent" data-tip="standard @ 0.0 dB
+FER 100% (0/10 ok)
+BER 8.93e-01
+measured SNR -2.6 dB"/><circle cx="74.7" cy="17.4" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/><circle cx="74.7" cy="17.4" r="9" fill="transparent" data-tip="standard @ 1.0 dB
+FER 100% (0/10 ok)
+BER 7.13e-01
+measured SNR -0.9 dB"/><circle cx="97.4" cy="29.8" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/><circle cx="97.4" cy="29.8" r="9" fill="transparent" data-tip="standard @ 2.0 dB
+FER 100% (0/10 ok)
+BER 4.05e-01
+measured SNR -0.3 dB"/><circle cx="120.1" cy="44.4" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/><circle cx="120.1" cy="44.4" r="9" fill="transparent" data-tip="standard @ 3.0 dB
+FER 100% (0/10 ok)
+BER 2.08e-01
+measured SNR 1.3 dB"/><circle cx="142.8" cy="67.1" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/><circle cx="142.8" cy="67.1" r="9" fill="transparent" data-tip="standard @ 4.0 dB
+FER 100% (0/10 ok)
+BER 7.35e-02
+measured SNR 2.3 dB"/><circle cx="165.5" cy="104.6" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/><circle cx="165.5" cy="104.6" r="9" fill="transparent" data-tip="standard @ 5.0 dB
+FER 100% (0/10 ok)
+BER 1.33e-02
+measured SNR 3.7 dB"/><circle cx="188.2" cy="147.8" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/><circle cx="188.2" cy="147.8" r="9" fill="transparent" data-tip="standard @ 6.0 dB
+FER 90% (1/10 ok)
+BER 1.84e-03
+measured SNR 5.0 dB"/><circle cx="210.9" cy="191.0" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/><circle cx="210.9" cy="191.0" r="9" fill="transparent" data-tip="standard @ 7.0 dB
+FER 30% (7/10 ok)
+BER 2.56e-04
+measured SNR 6.2 dB"/><circle cx="233.6" cy="199.9" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"/><circle cx="233.6" cy="199.9" r="9" fill="transparent" data-tip="standard @ 8.0 dB
+FER 20% (8/10 ok)
+BER 1.71e-04
+measured SNR 6.9 dB"/><path d="M52.0 10.0 L74.7 18.0 L97.4 23.8 L120.1 27.3 L142.8 31.0 L165.5 36.1 L188.2 48.6 L210.9 72.6 L233.6 103.8 L256.3 133.9 L279.0 184.7 " fill="none" stroke="var(--s4)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="52.0" cy="10.0" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"/><circle cx="52.0" cy="10.0" r="9" fill="transparent" data-tip="fast @ 0.0 dB
+FER 100% (0/10 ok)
+BER 1.00e+00
+measured SNR 0.0 dB"/><circle cx="74.7" cy="18.0" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"/><circle cx="74.7" cy="18.0" r="9" fill="transparent" data-tip="fast @ 1.0 dB
+FER 100% (0/10 ok)
+BER 6.93e-01
+measured SNR -1.5 dB"/><circle cx="97.4" cy="23.8" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"/><circle cx="97.4" cy="23.8" r="9" fill="transparent" data-tip="fast @ 2.0 dB
+FER 100% (0/10 ok)
+BER 5.32e-01
+measured SNR 0.2 dB"/><circle cx="120.1" cy="27.3" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"/><circle cx="120.1" cy="27.3" r="9" fill="transparent" data-tip="fast @ 3.0 dB
+FER 100% (0/10 ok)
+BER 4.53e-01
+measured SNR 1.6 dB"/><circle cx="142.8" cy="31.0" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"/><circle cx="142.8" cy="31.0" r="9" fill="transparent" data-tip="fast @ 4.0 dB
+FER 100% (0/10 ok)
+BER 3.83e-01
+measured SNR 2.8 dB"/><circle cx="165.5" cy="36.1" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"/><circle cx="165.5" cy="36.1" r="9" fill="transparent" data-tip="fast @ 5.0 dB
+FER 100% (0/10 ok)
+BER 3.03e-01
+measured SNR 3.8 dB"/><circle cx="188.2" cy="48.6" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"/><circle cx="188.2" cy="48.6" r="9" fill="transparent" data-tip="fast @ 6.0 dB
+FER 100% (0/10 ok)
+BER 1.72e-01
+measured SNR 4.7 dB"/><circle cx="210.9" cy="72.6" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"/><circle cx="210.9" cy="72.6" r="9" fill="transparent" data-tip="fast @ 7.0 dB
+FER 100% (0/10 ok)
+BER 5.72e-02
+measured SNR 6.0 dB"/><circle cx="233.6" cy="103.8" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"/><circle cx="233.6" cy="103.8" r="9" fill="transparent" data-tip="fast @ 8.0 dB
+FER 100% (0/10 ok)
+BER 1.37e-02
+measured SNR 7.0 dB"/><circle cx="256.3" cy="133.9" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"/><circle cx="256.3" cy="133.9" r="9" fill="transparent" data-tip="fast @ 9.0 dB
+FER 100% (0/10 ok)
+BER 3.48e-03
+measured SNR 8.1 dB"/><circle cx="279.0" cy="184.7" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"/><circle cx="279.0" cy="184.7" r="9" fill="transparent" data-tip="fast @ 10.0 dB
+FER 40% (6/10 ok)
+BER 3.42e-04
+measured SNR 9.4 dB"/><path d="M52.0 11.1 L74.7 16.3 L97.4 25.4 L120.1 25.5 L142.8 25.6 L165.5 25.8 L188.2 26.6 L210.9 28.0 L233.6 31.3 L256.3 36.6 L279.0 46.4 L301.7 64.1 L324.4 85.8 L347.1 116.1 L369.8 147.8 L392.5 164.0 " fill="none" stroke="var(--s5)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="52.0" cy="11.1" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="52.0" cy="11.1" r="9" fill="transparent" data-tip="turbo @ 0.0 dB
+FER 100% (0/10 ok)
+BER 9.50e-01
+measured SNR -2.5 dB"/><circle cx="74.7" cy="16.3" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="74.7" cy="16.3" r="9" fill="transparent" data-tip="turbo @ 1.0 dB
+FER 100% (0/10 ok)
+BER 7.49e-01
+measured SNR -1.0 dB"/><circle cx="97.4" cy="25.4" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="97.4" cy="25.4" r="9" fill="transparent" data-tip="turbo @ 2.0 dB
+FER 100% (0/10 ok)
+BER 4.95e-01
+measured SNR 0.0 dB"/><circle cx="120.1" cy="25.5" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="120.1" cy="25.5" r="9" fill="transparent" data-tip="turbo @ 3.0 dB
+FER 100% (0/10 ok)
+BER 4.93e-01
+measured SNR 1.7 dB"/><circle cx="142.8" cy="25.6" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="142.8" cy="25.6" r="9" fill="transparent" data-tip="turbo @ 4.0 dB
+FER 100% (0/10 ok)
+BER 4.91e-01
+measured SNR 2.8 dB"/><circle cx="165.5" cy="25.8" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="165.5" cy="25.8" r="9" fill="transparent" data-tip="turbo @ 5.0 dB
+FER 100% (0/10 ok)
+BER 4.85e-01
+measured SNR 3.8 dB"/><circle cx="188.2" cy="26.6" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="188.2" cy="26.6" r="9" fill="transparent" data-tip="turbo @ 6.0 dB
+FER 100% (0/10 ok)
+BER 4.68e-01
+measured SNR 4.8 dB"/><circle cx="210.9" cy="28.0" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="210.9" cy="28.0" r="9" fill="transparent" data-tip="turbo @ 7.0 dB
+FER 100% (0/10 ok)
+BER 4.40e-01
+measured SNR 6.0 dB"/><circle cx="233.6" cy="31.3" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="233.6" cy="31.3" r="9" fill="transparent" data-tip="turbo @ 8.0 dB
+FER 100% (0/10 ok)
+BER 3.78e-01
+measured SNR 7.2 dB"/><circle cx="256.3" cy="36.6" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="256.3" cy="36.6" r="9" fill="transparent" data-tip="turbo @ 9.0 dB
+FER 100% (0/10 ok)
+BER 2.96e-01
+measured SNR 8.4 dB"/><circle cx="279.0" cy="46.4" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="279.0" cy="46.4" r="9" fill="transparent" data-tip="turbo @ 10.0 dB
+FER 100% (0/10 ok)
+BER 1.89e-01
+measured SNR 9.2 dB"/><circle cx="301.7" cy="64.1" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="301.7" cy="64.1" r="9" fill="transparent" data-tip="turbo @ 11.0 dB
+FER 100% (0/10 ok)
+BER 8.46e-02
+measured SNR 10.2 dB"/><circle cx="324.4" cy="85.8" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="324.4" cy="85.8" r="9" fill="transparent" data-tip="turbo @ 12.0 dB
+FER 100% (0/10 ok)
+BER 3.14e-02
+measured SNR 11.2 dB"/><circle cx="347.1" cy="116.1" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="347.1" cy="116.1" r="9" fill="transparent" data-tip="turbo @ 13.0 dB
+FER 100% (0/10 ok)
+BER 7.84e-03
+measured SNR 12.1 dB"/><circle cx="369.8" cy="147.8" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="369.8" cy="147.8" r="9" fill="transparent" data-tip="turbo @ 14.0 dB
+FER 90% (1/10 ok)
+BER 1.84e-03
+measured SNR 13.1 dB"/><circle cx="392.5" cy="164.0" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"/><circle cx="392.5" cy="164.0" r="9" fill="transparent" data-tip="turbo @ 15.0 dB
+FER 40% (6/10 ok)
+BER 8.79e-04
+measured SNR 14.0 dB"/></svg></div></div><div class="card"><h2>Data</h2><details><summary>Show every measured point</summary><div class="tablewrap"><table><tr><th>profile</th><th>SNR</th><th>trials</th><th>headers ok</th><th>frames ok</th><th>FER</th><th>BER</th><th>raw BER</th><th>measured SNR</th></tr><tr><td>ultra</td><td>0.0</td><td>10</td><td>2</td><td>0</td><td>100.0%</td><td>8.01e-01</td><td>0.00e+00</td><td>-2.5</td></tr><tr><td>ultra</td><td>1.0</td><td>10</td><td>7</td><td>4</td><td>60.0%</td><td>3.00e-01</td><td>9.37e-02</td><td>-1.3</td></tr><tr><td>ultra</td><td>2.0</td><td>10</td><td>8</td><td>6</td><td>40.0%</td><td>2.00e-01</td><td>7.20e-02</td><td>0.2</td></tr><tr><td>ultra</td><td>3.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>5.55e-02</td><td>1.4</td></tr><tr><td>ultra</td><td>4.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>4.16e-02</td><td>2.6</td></tr><tr><td>ultra</td><td>5.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>3.00e-02</td><td>3.7</td></tr><tr><td>ultra</td><td>6.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>2.15e-02</td><td>4.9</td></tr><tr><td>ultra</td><td>7.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>1.54e-02</td><td>5.8</td></tr><tr><td>ultra</td><td>8.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>1.09e-02</td><td>6.8</td></tr><tr><td>ultra</td><td>9.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>7.22e-03</td><td>8.1</td></tr><tr><td>ultra</td><td>10.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>4.82e-03</td><td>9.0</td></tr><tr><td>ultra</td><td>11.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>3.68e-03</td><td>10.0</td></tr><tr><td>ultra</td><td>12.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>2.13e-03</td><td>11.1</td></tr><tr><td>ultra</td><td>13.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>1.46e-03</td><td>12.1</td></tr><tr><td>ultra</td><td>14.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>9.90e-04</td><td>13.1</td></tr><tr><td>ultra</td><td>15.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>5.28e-04</td><td>14.0</td></tr><tr><td>ultra</td><td>16.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>3.04e-04</td><td>14.8</td></tr><tr><td>ultra</td><td>17.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>1.58e-04</td><td>15.9</td></tr><tr><td>ultra</td><td>18.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>7.90e-05</td><td>16.6</td></tr><tr><td>ultra</td><td>19.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>5.47e-05</td><td>17.5</td></tr><tr><td>ultra</td><td>20.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>6.07e-06</td><td>18.6</td></tr><tr><td>robust</td><td>0.0</td><td>10</td><td>0</td><td>0</td><td>100.0%</td><td>1.00e+00</td><td>0.00e+00</td><td>0.0</td></tr><tr><td>robust</td><td>1.0</td><td>10</td><td>7</td><td>0</td><td>100.0%</td><td>4.08e-01</td><td>0.00e+00</td><td>-1.5</td></tr><tr><td>robust</td><td>2.0</td><td>10</td><td>8</td><td>0</td><td>100.0%</td><td>2.34e-01</td><td>0.00e+00</td><td>0.2</td></tr><tr><td>robust</td><td>3.0</td><td>10</td><td>10</td><td>0</td><td>100.0%</td><td>5.02e-03</td><td>0.00e+00</td><td>1.7</td></tr><tr><td>robust</td><td>4.0</td><td>10</td><td>10</td><td>3</td><td>70.0%</td><td>6.47e-04</td><td>9.20e-02</td><td>2.6</td></tr><tr><td>robust</td><td>5.0</td><td>10</td><td>10</td><td>9</td><td>10.0%</td><td>7.32e-05</td><td>7.21e-02</td><td>3.9</td></tr><tr><td>robust</td><td>6.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>5.70e-02</td><td>4.9</td></tr><tr><td>robust</td><td>7.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>4.11e-02</td><td>5.9</td></tr><tr><td>robust</td><td>8.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>3.03e-02</td><td>6.9</td></tr><tr><td>robust</td><td>9.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>2.14e-02</td><td>8.1</td></tr><tr><td>robust</td><td>10.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>1.58e-02</td><td>9.0</td></tr><tr><td>robust</td><td>11.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>1.09e-02</td><td>10.2</td></tr><tr><td>robust</td><td>12.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>7.06e-03</td><td>11.1</td></tr><tr><td>robust</td><td>13.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>5.10e-03</td><td>12.1</td></tr><tr><td>robust</td><td>14.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>3.43e-03</td><td>13.1</td></tr><tr><td>robust</td><td>15.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>2.44e-03</td><td>14.0</td></tr><tr><td>robust</td><td>16.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>1.54e-03</td><td>14.9</td></tr><tr><td>robust</td><td>17.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>1.03e-03</td><td>15.8</td></tr><tr><td>robust</td><td>18.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>5.73e-04</td><td>16.6</td></tr><tr><td>robust</td><td>19.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>3.74e-04</td><td>17.7</td></tr><tr><td>robust</td><td>20.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>2.11e-04</td><td>18.4</td></tr><tr><td>standard</td><td>0.0</td><td>10</td><td>2</td><td>0</td><td>100.0%</td><td>8.93e-01</td><td>0.00e+00</td><td>-2.6</td></tr><tr><td>standard</td><td>1.0</td><td>10</td><td>5</td><td>0</td><td>100.0%</td><td>7.13e-01</td><td>0.00e+00</td><td>-0.9</td></tr><tr><td>standard</td><td>2.0</td><td>10</td><td>9</td><td>0</td><td>100.0%</td><td>4.05e-01</td><td>0.00e+00</td><td>-0.3</td></tr><tr><td>standard</td><td>3.0</td><td>10</td><td>10</td><td>0</td><td>100.0%</td><td>2.08e-01</td><td>0.00e+00</td><td>1.3</td></tr><tr><td>standard</td><td>4.0</td><td>10</td><td>10</td><td>0</td><td>100.0%</td><td>7.35e-02</td><td>0.00e+00</td><td>2.3</td></tr><tr><td>standard</td><td>5.0</td><td>10</td><td>10</td><td>0</td><td>100.0%</td><td>1.33e-02</td><td>0.00e+00</td><td>3.7</td></tr><tr><td>standard</td><td>6.0</td><td>10</td><td>10</td><td>1</td><td>90.0%</td><td>1.84e-03</td><td>5.69e-02</td><td>5.0</td></tr><tr><td>standard</td><td>7.0</td><td>10</td><td>10</td><td>7</td><td>30.0%</td><td>2.56e-04</td><td>4.10e-02</td><td>6.2</td></tr><tr><td>standard</td><td>8.0</td><td>10</td><td>10</td><td>8</td><td>20.0%</td><td>1.71e-04</td><td>2.96e-02</td><td>6.9</td></tr><tr><td>standard</td><td>9.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>2.19e-02</td><td>7.9</td></tr><tr><td>standard</td><td>10.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>1.60e-02</td><td>9.0</td></tr><tr><td>standard</td><td>11.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>1.05e-02</td><td>10.3</td></tr><tr><td>standard</td><td>12.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>7.29e-03</td><td>11.1</td></tr><tr><td>standard</td><td>13.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>4.99e-03</td><td>12.1</td></tr><tr><td>standard</td><td>14.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>3.22e-03</td><td>13.2</td></tr><tr><td>standard</td><td>15.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>2.44e-03</td><td>14.0</td></tr><tr><td>standard</td><td>16.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>1.70e-03</td><td>15.0</td></tr><tr><td>standard</td><td>17.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>1.14e-03</td><td>16.0</td></tr><tr><td>standard</td><td>18.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>6.09e-04</td><td>16.8</td></tr><tr><td>standard</td><td>19.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>3.41e-04</td><td>17.6</td></tr><tr><td>standard</td><td>20.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>1.87e-04</td><td>18.5</td></tr><tr><td>fast</td><td>0.0</td><td>10</td><td>0</td><td>0</td><td>100.0%</td><td>1.00e+00</td><td>0.00e+00</td><td>0.0</td></tr><tr><td>fast</td><td>1.0</td><td>10</td><td>6</td><td>0</td><td>100.0%</td><td>6.93e-01</td><td>0.00e+00</td><td>-1.5</td></tr><tr><td>fast</td><td>2.0</td><td>10</td><td>9</td><td>0</td><td>100.0%</td><td>5.32e-01</td><td>0.00e+00</td><td>0.2</td></tr><tr><td>fast</td><td>3.0</td><td>10</td><td>10</td><td>0</td><td>100.0%</td><td>4.53e-01</td><td>0.00e+00</td><td>1.6</td></tr><tr><td>fast</td><td>4.0</td><td>10</td><td>10</td><td>0</td><td>100.0%</td><td>3.83e-01</td><td>0.00e+00</td><td>2.8</td></tr><tr><td>fast</td><td>5.0</td><td>10</td><td>10</td><td>0</td><td>100.0%</td><td>3.03e-01</td><td>0.00e+00</td><td>3.8</td></tr><tr><td>fast</td><td>6.0</td><td>10</td><td>10</td><td>0</td><td>100.0%</td><td>1.72e-01</td><td>0.00e+00</td><td>4.7</td></tr><tr><td>fast</td><td>7.0</td><td>10</td><td>10</td><td>0</td><td>100.0%</td><td>5.72e-02</td><td>0.00e+00</td><td>6.0</td></tr><tr><td>fast</td><td>8.0</td><td>10</td><td>10</td><td>0</td><td>100.0%</td><td>1.37e-02</td><td>0.00e+00</td><td>7.0</td></tr><tr><td>fast</td><td>9.0</td><td>10</td><td>10</td><td>0</td><td>100.0%</td><td>3.48e-03</td><td>0.00e+00</td><td>8.1</td></tr><tr><td>fast</td><td>10.0</td><td>10</td><td>10</td><td>6</td><td>40.0%</td><td>3.42e-04</td><td>8.56e-02</td><td>9.4</td></tr><tr><td>fast</td><td>11.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>7.04e-02</td><td>10.1</td></tr><tr><td>fast</td><td>12.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>5.49e-02</td><td>11.2</td></tr><tr><td>fast</td><td>13.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>4.24e-02</td><td>12.2</td></tr><tr><td>fast</td><td>14.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>3.16e-02</td><td>13.0</td></tr><tr><td>fast</td><td>15.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>2.34e-02</td><td>14.2</td></tr><tr><td>fast</td><td>16.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>1.61e-02</td><td>15.0</td></tr><tr><td>fast</td><td>17.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>1.16e-02</td><td>16.0</td></tr><tr><td>fast</td><td>18.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>7.99e-03</td><td>16.8</td></tr><tr><td>fast</td><td>19.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>5.37e-03</td><td>17.7</td></tr><tr><td>fast</td><td>20.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>3.61e-03</td><td>18.5</td></tr><tr><td>turbo</td><td>0.0</td><td>10</td><td>1</td><td>0</td><td>100.0%</td><td>9.50e-01</td><td>0.00e+00</td><td>-2.5</td></tr><tr><td>turbo</td><td>1.0</td><td>10</td><td>5</td><td>0</td><td>100.0%</td><td>7.49e-01</td><td>0.00e+00</td><td>-1.0</td></tr><tr><td>turbo</td><td>2.0</td><td>10</td><td>10</td><td>0</td><td>100.0%</td><td>4.95e-01</td><td>0.00e+00</td><td>0.0</td></tr><tr><td>turbo</td><td>3.0</td><td>10</td><td>10</td><td>0</td><td>100.0%</td><td>4.93e-01</td><td>0.00e+00</td><td>1.7</td></tr><tr><td>turbo</td><td>4.0</td><td>10</td><td>10</td><td>0</td><td>100.0%</td><td>4.91e-01</td><td>0.00e+00</td><td>2.8</td></tr><tr><td>turbo</td><td>5.0</td><td>10</td><td>10</td><td>0</td><td>100.0%</td><td>4.85e-01</td><td>0.00e+00</td><td>3.8</td></tr><tr><td>turbo</td><td>6.0</td><td>10</td><td>10</td><td>0</td><td>100.0%</td><td>4.68e-01</td><td>0.00e+00</td><td>4.8</td></tr><tr><td>turbo</td><td>7.0</td><td>10</td><td>10</td><td>0</td><td>100.0%</td><td>4.40e-01</td><td>0.00e+00</td><td>6.0</td></tr><tr><td>turbo</td><td>8.0</td><td>10</td><td>10</td><td>0</td><td>100.0%</td><td>3.78e-01</td><td>0.00e+00</td><td>7.2</td></tr><tr><td>turbo</td><td>9.0</td><td>10</td><td>10</td><td>0</td><td>100.0%</td><td>2.96e-01</td><td>0.00e+00</td><td>8.4</td></tr><tr><td>turbo</td><td>10.0</td><td>10</td><td>10</td><td>0</td><td>100.0%</td><td>1.89e-01</td><td>0.00e+00</td><td>9.2</td></tr><tr><td>turbo</td><td>11.0</td><td>10</td><td>10</td><td>0</td><td>100.0%</td><td>8.46e-02</td><td>0.00e+00</td><td>10.2</td></tr><tr><td>turbo</td><td>12.0</td><td>10</td><td>10</td><td>0</td><td>100.0%</td><td>3.14e-02</td><td>0.00e+00</td><td>11.2</td></tr><tr><td>turbo</td><td>13.0</td><td>10</td><td>10</td><td>0</td><td>100.0%</td><td>7.84e-03</td><td>0.00e+00</td><td>12.1</td></tr><tr><td>turbo</td><td>14.0</td><td>10</td><td>10</td><td>1</td><td>90.0%</td><td>1.84e-03</td><td>3.29e-02</td><td>13.1</td></tr><tr><td>turbo</td><td>15.0</td><td>10</td><td>10</td><td>6</td><td>40.0%</td><td>8.79e-04</td><td>2.29e-02</td><td>14.0</td></tr><tr><td>turbo</td><td>16.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>1.59e-02</td><td>15.1</td></tr><tr><td>turbo</td><td>17.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>1.16e-02</td><td>16.0</td></tr><tr><td>turbo</td><td>18.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>8.12e-03</td><td>16.8</td></tr><tr><td>turbo</td><td>19.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>5.28e-03</td><td>17.8</td></tr><tr><td>turbo</td><td>20.0</td><td>10</td><td>10</td><td>10</td><td>0.0%</td><td>0.00e+00</td><td>3.77e-03</td><td>18.5</td></tr></table></div></details></div><footer>Generated by Warble — acoustic OFDM data modem. Self-contained; no external resources.</footer></main><div id="tip"></div><script>
+(function(){var t=document.getElementById('tip');
+document.addEventListener('mousemove',function(e){var el=e.target.closest('[data-tip]');
+if(!el){t.style.opacity=0;return}t.textContent=el.getAttribute('data-tip');t.style.opacity=1;
+var x=e.clientX+14,y=e.clientY+14;if(x+t.offsetWidth>innerWidth-8)x=e.clientX-t.offsetWidth-14;t.style.left=x+'px';t.style.top=y+'px'});
+var b=document.querySelector('button.theme');if(b)b.onclick=function(){var r=document.documentElement,
+d=r.getAttribute('data-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+r.setAttribute('data-theme',d==='dark'?'light':'dark')}})();
+</script></body></html>

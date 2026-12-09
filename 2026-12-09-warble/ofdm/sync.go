@@ -260,10 +260,12 @@ func (d *Detector) build() {
 		i = bi + half
 	}
 	sort.Slice(cands, func(i, j int) bool { return cands[i].Pos < cands[j].Pos })
-	// merge duplicates (same preamble found by both detectors)
+	// Merge duplicates: the same preamble found by both detectors, and the
+	// half-period correlation sidelobe the S&C-structured preamble produces
+	// N/2 after the true peak (ρ≈0.7). No two real frames are within N.
 	var out []Detection
 	for _, c := range cands {
-		if n := len(out); n > 0 && c.Pos-out[n-1].Pos <= cp {
+		if n := len(out); n > 0 && c.Pos-out[n-1].Pos <= d.m.P.N {
 			if c.Corr > out[n-1].Corr {
 				c.Region[0] = min(c.Region[0], out[n-1].Region[0])
 				c.Region[1] = max(c.Region[1], out[n-1].Region[1])

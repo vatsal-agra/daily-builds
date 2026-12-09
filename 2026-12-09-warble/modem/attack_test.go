@@ -42,9 +42,9 @@ func TestAttacks(t *testing.T) {
 	m := ofdm.New(ofdm.Default)
 	attacks := []attack{
 		{name: "polarity-inverted", cfg: channel.Config{Noise: true, SNRdB: 15, Gain: -1}},
-		{name: "strong-late-echo", cfg: channel.Config{Noise: true, SNRdB: 15, Gain: 0.35, Echoes: []channel.Echo{{2, 1 / 0.35}}}},
-		{name: "tone-1500Hz-0dB", cfg: channel.Config{Noise: true, SNRdB: 15, Tones: []channel.Tone{{1500, 0}}}},
-		{name: "tone-1530Hz-0dB", cfg: channel.Config{Noise: true, SNRdB: 15, Tones: []channel.Tone{{1530, 0}}}},
+		{name: "strong-late-echo", cfg: channel.Config{Noise: true, SNRdB: 15, Gain: 0.35, Echoes: []channel.Echo{{DelayMs: 2, Gain: 1 / 0.35}}}},
+		{name: "tone-1500Hz-0dB", cfg: channel.Config{Noise: true, SNRdB: 15, Tones: []channel.Tone{{Hz: 1500, DB: 0}}}},
+		{name: "tone-1530Hz-0dB", cfg: channel.Config{Noise: true, SNRdB: 15, Tones: []channel.Tone{{Hz: 1530, DB: 0}}}},
 		{name: "bursts-6x30ms+10dB", cfg: channel.Config{Noise: true, SNRdB: 15, Bursts: 6, BurstMs: 30, BurstDB: 10}},
 		{name: "clip-1.5xRMS", cfg: channel.Config{Noise: true, SNRdB: 20, ClipLevel: 0.18}},
 		{name: "hum+20dB", cfg: channel.Config{Noise: true, SNRdB: 15, HumDB: 20}},
