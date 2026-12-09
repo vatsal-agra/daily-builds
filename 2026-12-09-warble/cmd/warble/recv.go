@@ -12,6 +12,7 @@ import (
 	"warble/dsp"
 	"warble/modem"
 	"warble/ofdm"
+	"warble/report"
 )
 
 func cmdRecv(args []string, stdout, stderr io.Writer) error {
@@ -22,6 +23,7 @@ func cmdRecv(args []string, stdout, stderr io.Writer) error {
 	partial := fs.Bool("partial", false, "also write incomplete transfers (missing frames zero-filled)")
 	verbose := fs.Bool("v", false, "print per-frame diagnostics")
 	asJSON := fs.Bool("json", false, "print a JSON summary instead of text")
+	rep := fs.String("report", "", "write an HTML link report (constellations, channel, SNR) to this path")
 	pos, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -41,6 +43,12 @@ func cmdRecv(args []string, stdout, stderr io.Writer) error {
 	info := stdout
 	if *toStdout {
 		info = stderr
+	}
+	if *rep != "" {
+		if err := os.WriteFile(*rep, []byte(report.Frames(m, res, pos[0])), 0o644); err != nil {
+			return err
+		}
+		fmt.Fprintf(info, "report → %s\n", *rep)
 	}
 	if *asJSON {
 		return writeJSON(info, res)

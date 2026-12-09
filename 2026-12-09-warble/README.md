@@ -1,6 +1,6 @@
 # Warble — acoustic OFDM data modem
 
-Status: **Phase 3 (adversarial review) complete.** 23 findings fixed with regression tests, see [REVIEW.md](REVIEW.md).
+Status: **Phase 4 (stretch + polish) complete.** All 3 stretch features shipped: SNR sweep with HTML report, link probe with profile recommendation, multi-frame transfer with partial recovery. Review: [REVIEW.md](REVIEW.md).
 
 Warble turns any file into a WAV of audible warbling (1.1–7.1 kHz) and turns a
 recording of it back into the byte-exact file. It survives echoes, noise,
@@ -14,6 +14,9 @@ go build -o warble ./cmd/warble
 ./warble sim tx.wav rx.wav -snr 12 -room room -ppm 150 -rate 44100
 ./warble recv -v -o out rx.wav                      # audio → file
 ./warble profiles
+./warble probe -gen probe.wav && ./warble probe recorded_probe.wav   # pick a profile
+./warble recv -report link.html rx.wav               # constellations, channel, SNR
+./warble sweep -o sweep.html                         # measured FER/BER curves
 ```
 
 Required features working: OFDM modem core, Schmidl–Cox + matched-filter

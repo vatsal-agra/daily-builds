@@ -30,6 +30,7 @@ type FrameResult struct {
 	TrainUsed  int          // 0 = both training symbols, 1/2 = the other was burst-rejected
 	Refined    int          // header symbols reused as extra training
 	CarrierSNR []float64    // per active carrier, linear
+	JamMask    []bool       // per active carrier: erased as narrowband-jammed
 	Channel    []complex128 // per active carrier
 	Points     []complex128 // subsample of equalised payload points
 }
@@ -185,8 +186,9 @@ func decodeAt(m *ofdm.Modem, r []float64, d ofdm.Detection) FrameResult {
 	fr.SNRdB = f.MeanSNRdB()
 	fr.Jammed = f.JammedCount
 	fr.TrainUsed, fr.Refined = f.TrainUsed, f.Refined
-	fr.CarrierSNR, fr.Channel = fr.CarrierSNR[:0], fr.Channel[:0]
+	fr.CarrierSNR, fr.Channel, fr.JamMask = fr.CarrierSNR[:0], fr.Channel[:0], nil
 	for _, k := range m.Carriers {
+		fr.JamMask = append(fr.JamMask, f.Jammed[k])
 		fr.CarrierSNR = append(fr.CarrierSNR, f.SNR[k])
 		fr.Channel = append(fr.Channel, f.H[k])
 	}

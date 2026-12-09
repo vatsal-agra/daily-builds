@@ -17,6 +17,9 @@ usage:
   warble send     [flags] <file|-> <out.wav>   encode a file as audio
   warble recv     [flags] <in.wav>             decode every file in a recording
   warble sim      [flags] <in.wav> <out.wav>   pass audio through a simulated room
+  warble probe    [flags] <in.wav>             measure a link, recommend a profile
+  warble probe    -gen <probe.wav>             write the standard probe signal
+  warble sweep    [flags]                      measure FER/BER vs SNR → HTML report
   warble profiles                              list modulation/coding profiles
 
 run "warble <command> -h" for the flags of a command.
@@ -42,6 +45,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		err = cmdRecv(args[1:], stdout, stderr)
 	case "sim":
 		err = cmdSim(args[1:], stdout, stderr)
+	case "sweep":
+		err = cmdSweep(args[1:], stdout, stderr)
+	case "probe":
+		err = cmdProbe(args[1:], stdout, stderr)
 	case "profiles":
 		err = cmdProfiles(stdout)
 	case "-h", "--help", "help":
