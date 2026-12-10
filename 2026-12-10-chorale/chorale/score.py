@@ -64,6 +64,14 @@ def _fermata(x: float, y: float, up: bool = True) -> str:
             f'stroke="{INK}" stroke-width="1.8" fill="none"/><circle cx="{x}" cy="{y - s * 2}" r="1.7" fill="{INK}"/>')
 
 
+_CHAR_W = {"I": 5.6, "V": 10.5, "i": 4.4, "v": 7.6}
+
+
+def _glyph_w(text: str) -> float:
+    """Approximate advance width of Roman-numeral text at 15px Georgia."""
+    return sum(_CHAR_W.get(c, 8.0) for c in text) + 1.0
+
+
 def _roman_svg(label: str, x: float, y: float, color: str) -> str:
     """Render 'V65/V' as V with stacked 6 over 5, then /V."""
     import re
@@ -72,9 +80,9 @@ def _roman_svg(label: str, x: float, y: float, color: str) -> str:
         return f'<text x="{x}" y="{y}" class="rn" text-anchor="middle" fill="{color}">{escape(label)}</text>'
     num, q, fig, sec = m.group(1), m.group(2) or "", m.group(3) or "", m.group(4)
     q = {"o": "°", "/o": "ø", "ø": "ø", "+": "+"}.get(q, "")
-    w_num = 8.5 * len(num) + (6 if q else 0)
+    w_num = _glyph_w(num) + (5 if q else 0)
     w_fig = 7 if fig else 0
-    w_sec = (8.5 * len(sec) + 6) if sec else 0
+    w_sec = (_glyph_w(sec) + 5) if sec else 0
     x0 = x - (w_num + w_fig + w_sec) / 2
     out = [f'<text x="{x0}" y="{y}" class="rn" fill="{color}">{num}{q}</text>']
     fx = x0 + w_num + 0.5
@@ -122,7 +130,7 @@ def render(piece: Piece, violations=(), title: str | None = None, width: int = 9
             for v, _ in vs:
                 p = piece.voices[v][i]
                 cur = mem_by_staff[si].get(p.step, sig.get(p.letter, 0))
-                if p.alter != cur or (v, i) in acc_marks:
+                if p.alter != cur:
                     acc_marks[(i, v)] = p.alter
                     need_acc[i] = True
             for v, _ in vs:  # update memory after the whole chord (both voices see the same state)
@@ -164,8 +172,8 @@ def render(piece: Piece, violations=(), title: str | None = None, width: int = 9
     ev_w = [w * scale.get(i, 1) for i, w in enumerate(ev_w)]
 
     staff_gap = 92
-    sys_h = 40 + staff_gap * (len(staves) - 1) + (78 if show_analysis else 40)
-    top_margin = 78
+    sys_h = 40 + staff_gap * (len(staves) - 1) + (104 if show_analysis else 64)
+    top_margin = 96
     vmap: dict[int, list] = {}
     for k, v in enumerate(violations):
         vmap.setdefault(v.index, []).append((k + 1, v))
@@ -187,6 +195,9 @@ def render(piece: Piece, violations=(), title: str | None = None, width: int = 9
         top0 = top_margin + sn * sys_h
         tops = [top0 + k * staff_gap for k in range(len(staves))]
         x_left, x_right = 20, width - 20
+        content = head_w + (first_extra if sn == 0 else 0) + sum(sum(ev_w[i] for i in b) + 14 for b in system)
+        if content < width - 60:
+            x_right = x_left + 8 + content + 6     # unjustified last system: staff stops after the music
         # staff lines
         for t in tops:
             for l in range(5):
@@ -253,7 +264,7 @@ def render(piece: Piece, violations=(), title: str | None = None, width: int = 9
                         by = max(tb + 4 * SP + 10, ys[(i, staves[-1][1][-1][0])] + 42)
                         out.append(_fermata(cx, by, up=False))
                 if show_analysis and piece.romans and piece.romans[i]:
-                    ay = tops[-1] + 4 * SP + 48
+                    ay = tops[-1] + 4 * SP + 66
                     bad = any(vv.voices == () for _, vv in vmap.get(i, []))
                     out.append(_roman_svg(piece.romans[i], cx, ay, RED if bad else INK))
                 for slot, (k, vv) in enumerate(vmap.get(i, [])):

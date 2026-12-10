@@ -141,6 +141,8 @@ BASS_MOVE = [0.1, 0.25, 0.25, 0.4, 0.4, 0.5, 9.0, 0.5, 1.0, 1.2, 9.0, 9.0, 0.7]
 
 def _augmented(dm: int, ds: int) -> bool:
     """Is a melodic move (dm semitones, ds diatonic steps, both >= 0) augmented?"""
+    if ds == 0:
+        return False          # chromatic inflection in one voice (G -> G#) is good practice
     simple_steps = ds % 7
     size = dm - 12 * (ds // 7)
     base = (0, 2, 4, 5, 7, 9, 11)[simple_steps]
@@ -173,7 +175,7 @@ def transition(a: Voicing, ca: Chord, b: Voicing, cb: Chord, free=(1, 2, 3)) -> 
             return None
     # --- hidden fifths/octaves in the outer voices (allowed only if soprano steps)
     ds_, db_ = bm[0] - am[0], bm[3] - am[3]
-    if ds_ and db_ and (ds_ > 0) == (db_ > 0) and abs(ds_) > 2:
+    if ds_ and db_ and (ds_ > 0) == (db_ > 0) and abs(bst[0] - ast[0]) > 1:
         if _is_perfect(bm[0] - bm[3], bst[0] - bst[3]):
             return None
     # --- melodic intervals
@@ -185,8 +187,8 @@ def transition(a: Voicing, ca: Chord, b: Voicing, cb: Chord, free=(1, 2, 3)) -> 
         dsteps = abs(bst[k] - ast[k])
         if k not in free:
             continue          # a fixed voice's own melody is the user's business (the checker grades it)
-        if dm > 12 or dm in (10, 11) or (dm and _augmented(dm, dsteps)):
-            return None
+        if dm > 12 or dsteps > 7 or dsteps == 6 or dm in (10, 11) or (dm and _augmented(dm, dsteps)):
+            return None   # > octave, any seventh (incl. diminished), augmented intervals
         if True:
             table = BASS_MOVE if k == 3 else INNER_MOVE
             mc = table[dm]
@@ -212,12 +214,24 @@ def transition(a: Voicing, ca: Chord, b: Voicing, cb: Chord, free=(1, 2, 3)) -> 
                     parts["frustrated LT"] = parts.get("frustrated LT", 0) + 2.5
     if ca.seventh is not None and ca.root != cb.root:
         for k in range(4):
-            if a.roles[k] == "seventh" and moves[k] not in (-1, -2):
-                return None
+            if a.roles[k] == "seventh" and (moves[k] not in (-1, -2) or bst[k] - ast[k] != -1):
+                return None   # a seventh falls by a diatonic step (not, e.g., a diminished third)
             if a.roles[k] == "seventh" and b.roles[k] is None:
                 return None
+    # --- cross relation: a letter altered in one voice while another voice had the other spelling
+    pa_, pb_ = a.pitches, b.pitches
+    for k in range(4):
+        y = pb_[k]
+        for j in range(4):
+            if j != k and pa_[j].letter == y.letter and pa_[j].alter != y.alter and pb_[j].pc != y.pc \
+                    and all(pa_[q].pc != y.pc for q in range(4)) and pa_[k].pc != pa_[j].pc:
+                cost += 2.0
+                parts["cross relation"] = parts.get("cross relation", 0) + 2.0
     # --- general shape
     nz = [m for m in moves if m]
+    if not nz:
+        cost += 1.0
+        parts["static repeat"] = 1.0       # identical chord struck again: dull
     if len(nz) == 4 and (all(m > 0 for m in nz) or all(m < 0 for m in nz)):
         cost += 1.0
         parts["all voices same direction"] = 1.0

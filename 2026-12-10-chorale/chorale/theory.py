@@ -287,6 +287,8 @@ class Chord:
     def base(self) -> str:
         """Numeral with figures stripped, e.g. 'V7' -> 'V', 'V65/V' -> 'V/V'."""
         m = _ROMAN_RE.match(self.numeral)
+        if m is None:
+            return self.numeral          # chromatic chord named by letter (e.g. 'Dbaug')
         num = m.group("num") + (m.group("qual") or "").replace("/o", "ø")
         return num + (("/" + m.group("sec")) if m.group("sec") else "")
 
@@ -329,6 +331,8 @@ def parse_roman(text: str, key: Key) -> Chord:
         sdeg = _numeral_degree(sec)
         if sdeg == 0:
             raise TheoryError(f"{text!r}: tonicizing I is meaningless")
+        if sec.islower() and ((key.mode == "major" and sdeg == 6) or (key.mode == "minor" and sdeg in (1, 6))):
+            raise TheoryError(f"{text!r}: a diminished triad cannot be tonicized")
         target = key.degree(sdeg, raised=(key.mode == "minor" and sdeg == 6 and sec.islower()))
         local = Key(target, "major" if sec.isupper() else "minor")
     deg = _numeral_degree(num)
@@ -364,6 +368,8 @@ def parse_roman(text: str, key: Key) -> Chord:
                 seventh = root.transpose(6, 9)
         tones.append(seventh)
     function = _function_of(deg, bool(sec))
+    if deg == 6 and upper and not sec:
+        function = "X"     # subtonic VII (minor): no leading tone, acts as V/III
     lt = None
     if function == "D":
         lt = local.leading_tone
@@ -421,7 +427,7 @@ def identify(pcs: set[PC], bass: PC, key: Key) -> Chord | None:
             # a seventh chord needs its seventh present; a triad matching all pcs is preferred
             if ch.seventh is not None and ch.seventh not in pcs:
                 continue
-            score = (missing, 0 if ch.seventh is None else 1)
+            score = (missing, 0 if ch.seventh is None else 1, ch.tones.index(bass))
             if best is None or score < best[0]:
                 inv = ch.tones.index(bass)
                 best = (score, chord_with_inversion(ch, inv, key))

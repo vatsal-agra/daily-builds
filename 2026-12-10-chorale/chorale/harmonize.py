@@ -28,8 +28,9 @@ TRANS = [
     [2.0, 0.5, 2.5, 0.6, 1.2, 0.9, 2.5],   # vi
     [0.4, 4.0, 3.0, 4.0, 1.5, 2.5, 0.9],   # vii
 ]
-EXTRA = {"vii/o7": 1.2, "ii7": 0.3, "ii/o7": 0.3, "iii": 0.8, "III": 0.3, "VII": 1.0, "IV7": 1.2, "I7": 1.5, "vi7": 1.0, "iv7": 1.0,
-         "IV": 0.0, "ii": 0.0}
+EXTRA = {"vii/o7": 1.2, "ii7": 0.3, "ii/o7": 0.3, "iii": 0.8, "III": 0.3, "VII": 0.6}
+# melodic-minor chords (raised 6th) in minor keys cost a little extra
+EXTRA_MINOR = {"IV": 0.8, "ii": 0.8}
 INVERSION_COST = {(0, False): 0.0, (1, False): 0.25, (2, False): 0.0,
                   (0, True): 0.2, (1, True): 0.45, (2, True): 0.45, (3, True): 0.55}
 DOMINANTS = {"V", "V7", "viio", "viio7", "vii/o7"}
@@ -82,7 +83,7 @@ def candidates_for(piece: Piece, chromatic: bool) -> list[list[Chord]]:
     vocab = [c for ch in vocabulary(key, chromatic) for c in _inversions(ch, key)]
     out = []
     for i, p in enumerate(piece.voices["S"]):
-        cands = [c for c in vocab if p.pc in c.tones and not (c.seventh is not None and c.seventh == p.pc and False)]
+        cands = [c for c in vocab if p.pc in c.tones]
         if not cands:
             hint = "" if chromatic else " — try --chromatic (secondary dominants)"
             raise HarmonizeError(f"note {i + 1} ({p.name()}) is not in any chord Chorale knows in "
@@ -101,14 +102,14 @@ def make_harmonic(piece: Piece):
     final = n - 1
     strength = [piece.strength(i) for i in range(n)]
     sop = piece.voices["S"]
-    repeated_final = n >= 3 and sop[-1].pc == sop[-2].pc == piece.key.tonic
+    repeated_final = n >= 2 and sop[-1].pc == sop[-2].pc == piece.key.tonic
 
     def base(ch: Chord) -> str:
         return ch.base.replace("ø", "/o")
 
     def harmonic(i: int, prev: Chord | None, ch: Chord) -> float | None:
-        c = EXTRA.get(base(ch), 0.0)
         name = base(ch)
+        c = EXTRA.get(name, 0.0) + (EXTRA_MINOR.get(name, 0.0) if piece.key.mode == "minor" else 0.0)
         root_pos = ch.inversion == 0
         c += INVERSION_COST[(ch.inversion, ch.seventh is not None)]
         if ch.secondary:
@@ -182,19 +183,26 @@ def make_harmonic(piece: Piece):
     return harmonic
 
 
+# numeral-specific progression overrides (from, to) -> cost, applied before the degree table
+OVERRIDE = {("VII", "III"): 0.3, ("VII", "i"): 2.0, ("VII", "VI"): 1.5, ("VII", "iv"): 2.5,
+            ("III", "VII"): 2.5, ("i", "VII"): 1.2, ("VI", "VII"): 1.5,
+            ("IV", "V"): 0.6, ("ii", "V"): 0.6}   # melodic-minor IV/ii in minor
+
+
 def _progression(a: Chord, b: Chord) -> float:
     if b.secondary:
+        if a.secondary and a.base == b.base:
+            return 0.9                          # re-voicing / inversion change of the same applied chord
         return 0.8
     if a.secondary:
-        # a secondary dominant must move to its target (or its own other inversions)
-        tgt = a.numeral.split("/")[1]
-        if b.base.split("/")[0].upper().rstrip("O7") == tgt.upper() or b.base.upper() in (tgt.upper(),):
-            return 0.2
-        if b.degree >= 0 and _target_degree(tgt) == b.degree:
-            return 0.2
-        return 5.0
+        # an applied dominant must move to its target
+        tgt = _target_degree(a.numeral.split("/")[1])
+        return 0.2 if b.degree == tgt else 5.0
     if a.degree < 0 or b.degree < 0:
         return 3.0
+    key = (a.base, b.base)
+    if key in OVERRIDE:
+        return OVERRIDE[key]
     return TRANS[a.degree][b.degree]
 
 
@@ -202,14 +210,40 @@ def _target_degree(sec: str) -> int:
     return ["I", "II", "III", "IV", "V", "VI", "VII"].index(sec.upper())
 
 
-def harmonize(piece: Piece, chromatic: bool = False, beam: int = 120, k: int = 1) -> list[Result]:
-    """Harmonize the soprano of `piece`; returns up to k distinct results, best first."""
-    if "S" not in piece.voices or not piece.voices["S"]:
-        raise HarmonizeError("the piece has no melody")
+def validate_melody(piece: Piece) -> None:
+    """Reject melodies no four-part setting can satisfy, with a precise reason."""
+    from .voicing import RANGES
+    lo, hi = RANGES["S"]
+    sop = piece.voices["S"]
+    for i, p in enumerate(sop):
+        if not lo <= p.midi <= hi:
+            raise HarmonizeError(f"note {i + 1} ({p.name()}) is outside the soprano range C4–A5; "
+                                 f"transpose the melody")
+    for i in range(1, len(sop)):
+        a, b = sop[i - 1], sop[i]
+        if abs(b.midi - a.midi) > 12 or abs(b.step - a.step) > 7:
+            raise HarmonizeError(f"the melody leaps more than an octave between notes {i} and {i + 1} "
+                                 f"({a.name()} → {b.name()}): with the alto kept within an octave of the "
+                                 f"soprano and no voice overlap, no alto note can follow")
     short = [i for i, d in enumerate(piece.durations) if d < 1]
     if short:
         raise HarmonizeError(f"note {short[0] + 1} is shorter than a quarter: Chorale puts one chord "
                              "on every melody note, so melodies must move in quarters or longer")
+
+
+MELODY_RULES = ("AUGMENTED_LEAP", "SEVENTH_LEAP", "LEAP_TOO_LARGE")
+
+
+def melody_issues(violations) -> list:
+    """Checker findings that concern only the given soprano line (not the harmonizer's work)."""
+    return [v for v in violations if v.voices == ("S",) and v.rule in MELODY_RULES]
+
+
+def harmonize(piece: Piece, chromatic: bool = False, beam: int = 120, k: int = 1) -> list[Result]:
+    """Harmonize the soprano of `piece`; returns up to k distinct results, best first."""
+    if "S" not in piece.voices or not piece.voices["S"]:
+        raise HarmonizeError("the piece has no melody")
+    validate_melody(piece)
     cands = candidates_for(piece, chromatic)
     fixed = [{"S": p} for p in piece.voices["S"]]
     harmonic = make_harmonic(piece)

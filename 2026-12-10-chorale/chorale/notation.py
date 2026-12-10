@@ -242,6 +242,12 @@ def parse(text: str, kind: str = "auto") -> Piece:
 
 def _check_bars(piece: Piece, lineno: int) -> None:
     if not piece.bar_starts:
+        bl = piece.bar_length
+        for i, (t, d) in enumerate(zip(piece.offsets, piece.durations)):
+            if (t % bl) + d > bl:
+                raise NotationError(f"note {i + 1} starts on beat {float(t % bl) + 1:g} and lasts past the bar line "
+                                    f"in {piece.meter[0]}/{piece.meter[1]}; Chorale has no ties — add '|' bar "
+                                    f"lines (for a pickup) or shorten the note", lineno)
         return
     bl = piece.bar_length
     starts = piece.bar_starts + [len(piece)]

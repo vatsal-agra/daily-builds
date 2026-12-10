@@ -47,6 +47,7 @@ RULES = {
     "UNRESOLVED_LT": ("error", "leading tone in an outer voice does not resolve up to the tonic"),
     "FRUSTRATED_LT": ("warning", "leading tone in an inner voice does not resolve"),
     "UNRESOLVED_SEVENTH": ("error", "chordal seventh does not resolve down by step"),
+    "CROSS_RELATION": ("warning", "chromatic alteration split between two voices"),
     "RETROGRESSION": ("warning", "dominant moves to a predominant"),
     "SYNCOPATED_HARMONY": ("warning", "same harmony repeated from a weak beat onto the downbeat"),
     "WEAK_ENDING": ("warning", "piece does not end with a perfect authentic or plagal cadence"),
@@ -236,12 +237,22 @@ def _horizontal(i: int, prev: list[Pitch], cur: list[Pitch], pc: Chord | None, c
         elif iv.simple == 6 and iv.generic == 6:
             out.append(Violation("SEVENTH_LEAP", i, (v,), f"{NAMES[v]} leaps a seventh "
                                  f"({prev[vi].name()} → {cur[vi].name()})"))
-        elif iv.quality.startswith("A"):
+        elif iv.quality.startswith("A") and iv.generic > 0:   # A1 = chromatic inflection, allowed
             out.append(Violation("AUGMENTED_LEAP", i, (v,), f"{NAMES[v]} moves by {iv.name()} "
                                  f"({prev[vi].name()} → {cur[vi].name()})"))
         elif v in ("A", "T") and iv.semis > 7:
             out.append(Violation("INNER_LEAP", i, (v,), f"{NAMES[v]} leaps {iv.name()} "
                                  f"({prev[vi].name()} → {cur[vi].name()})"))
+    for a in range(4):
+        for b in range(4):
+            if a == b:
+                continue
+            x, y = prev[a], cur[b]
+            if x.letter == y.letter and x.alter != y.alter and cur[a].pc != y.pc and \
+                    not any(prev[k].pc == y.pc for k in range(4)) and prev[b].pc != x.pc:
+                out.append(Violation("CROSS_RELATION", i, (VOICES[a], VOICES[b]),
+                                     f"{x.name()} in the {NAMES[VOICES[a]]} against {y.name()} in the "
+                                     f"{NAMES[VOICES[b]]}"))
     if pc is None or cc is None:
         return out
     # leading tone
@@ -273,7 +284,8 @@ def _horizontal(i: int, prev: list[Pitch], cur: list[Pitch], pc: Chord | None, c
                                      f"seventh {prev[vi].name()} of {pc.numeral} in the {NAMES[v]} goes to "
                                      f"{cur[vi].name()} (must fall by step)"))
     # harmonic syntax
-    if pc.function == "D" and not pc.secondary and cc.function == "S" and not cc.secondary:
+    if pc.function == "D" and not pc.secondary and cc.function == "S" and not cc.secondary \
+            and not piece.fermatas[i - 1]:
         out.append(Violation("RETROGRESSION", i, (), f"{pc.numeral} → {cc.numeral}"))
     if pc.base == cc.base and pc.inversion == cc.inversion and piece.strength(i) == 2 \
             and piece.strength(i - 1) < 2 and not piece.fermatas[i - 1]:

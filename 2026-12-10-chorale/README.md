@@ -1,6 +1,6 @@
 # Chorale — four-part harmony engine
 
-**Status: Phase 2 (core build) complete.** See [PLAN.md](PLAN.md).
+**Status: Phase 3 (adversarial review) complete — 24 findings fixed, see [REVIEW.md](REVIEW.md).** See [PLAN.md](PLAN.md).
 
 Chorale harmonizes a hymn melody in strict SATB style and grades four-part
 harmonizations against the classical voice-leading rules. Pure Python 3, no

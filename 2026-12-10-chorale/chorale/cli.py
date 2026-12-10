@@ -8,7 +8,7 @@ from pathlib import Path
 
 from . import __version__
 from .export import to_midi, to_musicxml
-from .harmonize import HarmonizeError, harmonize
+from .harmonize import HarmonizeError, harmonize, melody_issues
 from .notation import NotationError, format_piece, parse
 from .rules import RULES, check, summary
 from .score import render
@@ -64,15 +64,21 @@ def cmd_harmonize(args) -> int:
         vs, chords = check(r.piece)
         if args.json:
             payload.append({"cost": r.cost, "romans": r.piece.romans, "satb": format_piece(r.piece),
-                            "violations": [v.to_dict() for v in vs], "summary": summary(vs),
+                            "violations": [v.to_dict() for v in vs if v not in melody_issues(vs)],
+                            "melody_issues": [v.to_dict() for v in melody_issues(vs)],
+                            "summary": summary([v for v in vs if v not in melody_issues(vs)]),
                             **({"explain": r.explain()} if args.explain else {})})
             continue
         if len(results) > 1:
             print(f"=== alternative {n + 1} (cost {r.cost}) ===")
         print(format_piece(r.piece), end="")
-        print(f"# cost {r.cost}; checker: {summary(vs)}")
-        for v in vs:
+        own = melody_issues(vs)
+        rest = [v for v in vs if v not in own]
+        print(f"# cost {r.cost}; checker: {summary(rest)}")
+        for v in rest:
             print("#  " + str(v))
+        for v in own:
+            print("#  (in the given melody) " + str(v))
         if args.explain:
             print("# per-chord cost breakdown:")
             for row in r.explain():
@@ -160,8 +166,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv=None) -> int:
     ap = build_parser()
     args = ap.parse_args(argv)
-    if getattr(args, "k", 1) < 1 or getattr(args, "beam", 1) < 1:
-        ap.error("-k and --beam must be positive")
+    if not 1 <= getattr(args, "k", 1) <= 20 or not 1 <= getattr(args, "beam", 1) <= 5000:
+        ap.error("-k must be 1..20 and --beam 1..5000")
     try:
         return args.func(args)
     except (NotationError, HarmonizeError) as e:
@@ -169,6 +175,9 @@ def main(argv=None) -> int:
         return 2
     except BrokenPipeError:
         return 0
+    except OSError as e:
+        print(f"chorale: cannot write output: {e.strerror}: {e.filename}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":
