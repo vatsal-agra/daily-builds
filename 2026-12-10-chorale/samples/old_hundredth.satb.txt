@@ -1,0 +1,9 @@
+title: Old Hundredth
+key: G major
+meter: 4/4
+tempo: 76
+S: G4:h | G4 F#4 E4 D4 | G4:h A4 B4^ | B4 B4 B4 A4 | G4 C5 B4 A4^ | G4 A4 B4 A4 | G4 E4 F#4 G4^ | D5 B4 G4 A4 | C5 B4 A4:h | G4:w^
+A: D4 | E4 D4 C4 B3 | C4 C4 B3 | D4 D4 D4 D4 | D4 D4 D4 D4 | D4 D4 D4 D4 | D4 E4 D4 D4 | D4 D4 E4 E4 | D4 D4 C4 | B3
+T: B3 | B3 B3 G3 G3 | G3 F#3 G3 | G3 G3 G3 A3 | B3 A3 G3 F#3 | G3 F#3 G3 A3 | B3 C4 C4 B3 | A3 G3 G3 G3 | F#3 G3 F#3 | G3
+B: G2 | E2 B2 C3 G3 | E3 D3 G2 | G2 B2 G2 F#2 | G2 F#2 G2 D3 | B2 D3 G2 F#2 | G2 C3 A2 G2 | F#2 G2 E3 C3 | A2 G2 D3 | G2
+R: I | vi iii IV I | IV6 V7 I | I I6 I V6 | I V65 I V | I6 V I V6 | I IV V43 I | V6 I vi ii65 | V43 I V7 | I

@@ -1,0 +1,9 @@
+title: Ode to Joy
+key: D major
+meter: 4/4
+tempo: 96
+S: F#4 F#4 G4 A4 | A4 G4 F#4 E4 | D4 D4 E4 F#4 | F#4 E4 E4:h^ | F#4 F#4 G4 A4 | A4 G4 F#4 E4 | D4 D4 E4 F#4 | E4 D4 D4:h^
+A: D4 D4 E4 E4 | F#4 E4 D4 C#4 | D4 B3 C#4 D4 | D4 D4 C#4 | D4 D4 E4 E4 | F#4 E4 D4 C#4 | D4 D4 C#4 D4 | C#4 D4 A3
+T: A3 B3 B3 A3 | A3 A3 A3 A3 | A3 G3 G3 A3 | B3 B3 A3 | A3 B3 B3 A3 | A3 A3 A3 A3 | A3 G3 G3 F#3 | G3 F#3 F#3
+B: D3 B2 E3 C#3 | D3 C#3 D3 A3 | F#3 G3 E3 D3 | B2 G2 A2 | D3 B2 E3 C#3 | D3 C#3 D3 A3 | F#3 B2 A2 D3 | A2 D3 D3
+R: I vi ii V6 | I V65 I V | I6 IV viio6 I | vi ii65 V | I vi ii V6 | I V65 I V | I6 IV6 V7 I | V7 I I

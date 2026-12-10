@@ -1,0 +1,9 @@
+title: Morning Psalm
+key: C major
+meter: 4/4
+tempo: 80
+S: G4 | E4 A4 G4 C5 | C5 B4 C5^ G4 | A4 G4 F4 E4 | D4:h D4^ G4 | C5 B4 A4 G4 | F4 E4 D4 E4 | F4 E4 D4 D4 | C4:w^
+A: D4 | E4 E4 E4 E4 | F4 F4 E4 E4 | F4 D4 D4 C4 | B3 B3 C4 | E4 E4 C4 C4 | D4 C4 B3 C4 | D4 C4 B3 B3 | C4
+T: B3 | C4 C4 C4 A3 | A3 G3 G3 C4 | C4 B3 G3 G3 | G3 G3 G3 | A3 G3 F3 G3 | G3 G3 G3 G3 | G3 G3 G3 F3 | E3
+B: G2 | C3 A2 C3 C3 | D3 D3 C3 C3 | F2 G2 B2 C3 | F3 G3 E3 | A2 E3 F3 E3 | B2 C3 G3 C3 | B2 C3 G2 G2 | C3
+R: V | I vi I vi6 | ii7 V43 I I | IV V V65 I | V42 V I6 | vi iii IV I6 | V65 I V I | V65 I V V7 | I

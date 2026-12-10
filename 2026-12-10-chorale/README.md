@@ -1,6 +1,6 @@
 # Chorale — four-part harmony engine
 
-**Status: Phase 4 (stretch + polish) complete — all 4 stretch features shipped. Review: [REVIEW.md](REVIEW.md).** See [PLAN.md](PLAN.md).
+**Status: Phase 5 (verification) complete — 73 tests + `verify.sh` demo gate all green. Review: [REVIEW.md](REVIEW.md).** See [PLAN.md](PLAN.md).
 
 Chorale harmonizes a hymn melody in strict SATB style and grades four-part
 harmonizations against the classical voice-leading rules. Pure Python 3, no
@@ -26,3 +26,7 @@ Stretch features (Phase 4):
 - first-species counterpoint generator + Fux checker, above or below a cantus
 - web studio: four modes, engraved score, WebAudio organ playback, MIDI/MusicXML/SVG download, light/dark, mobile
 - k distinct alternatives (diversity-penalised re-search) and secondary dominants (`--chromatic`)
+
+Verification (Phase 5): `./verify.sh` runs 73 unit/feature tests (every checker rule
+has a triggering example; a seeded fuzz harmonizes random melodies in 16 keys and
+requires 0 checker errors) and then a demo of every command, regenerating `samples/`.

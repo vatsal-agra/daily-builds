@@ -186,9 +186,13 @@ def render(piece: Piece, violations=(), title: str | None = None, width: int = 9
            ".badge{font-size:9px;font-family:sans-serif;font-weight:bold}</style>",
            f'<rect width="100%" height="100%" fill="var(--paper, #fffdf8)"/>']
     ttl = escape(title or piece.title)
+    staff_note = ""
+    if not set(voices) >= {"S", "A", "T", "B"} and len(staves) > 1:
+        names = {"CF": "cantus firmus", "CP": "counterpoint"}
+        staff_note = " · " + " over ".join(names.get(vs_[0][0], vs_[0][0]) for _, vs_ in staves)
     out.append(f'<text x="{width / 2}" y="34" text-anchor="middle" class="ttl" fill="{INK}">{ttl}</text>')
     out.append(f'<text x="{width / 2}" y="54" text-anchor="middle" class="sub" fill="{MUTED}">'
-               f'{escape(key.name())} · {piece.meter[0]}/{piece.meter[1]}</text>')
+               f'{escape(key.name())} · {piece.meter[0]}/{piece.meter[1]}{escape(staff_note)}</text>')
     xs: dict[int, float] = {}
     ys: dict[tuple[int, str], float] = {}
     for sn, system in enumerate(systems):
@@ -211,11 +215,6 @@ def render(piece: Piece, violations=(), title: str | None = None, width: int = 9
                        f'C{x_left - 2},{mid + 12} {x_left - 12},{ye - 10} {x_left - 4},{ye}" stroke="{INK}" '
                        f'stroke-width="2" fill="none"/>')
         x = x_left + 8
-        if not set(voices) >= {"S", "A", "T", "B"} and len(staves) > 1:
-            for (clef, vs_), t in zip(staves, tops):
-                label = " / ".join({"CF": "cantus firmus", "CP": "counterpoint"}.get(v, v) for v, _ in vs_)
-                out.append(f'<text x="{x_left + 44}" y="{t - 8}" font-size="10" font-style="italic" '
-                           f'fill="{MUTED}">{escape(label)}</text>')
         for (clef, _), t in zip(staves, tops):
             if clef == "treble":
                 out.append(f'<path transform="translate({x},{t})" d="{TREBLE_CLEF}" stroke="{INK}" stroke-width="2.3" '
