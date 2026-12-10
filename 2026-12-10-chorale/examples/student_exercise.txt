@@ -1,0 +1,8 @@
+# A deliberately flawed student harmonization for `chorale check`
+title: Student exercise (with mistakes)
+key: C major
+meter: 4/4
+S: E5 F5 D5 C5 | B4:h C5:h^
+A: G4 A4 F4 G4 | D4 E4
+T: C4 D4 B3 G3 | B3 C4
+B: C3 D3 G2 C3 | G2 C3

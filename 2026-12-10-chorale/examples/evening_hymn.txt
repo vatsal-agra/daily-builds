@@ -1,0 +1,8 @@
+# Original melody written for Chorale (minor key, raised leading tone)
+title: Evening Hymn
+key: D minor
+meter: 3/4
+tempo: 66
+S: A4 | D5 C5 Bb4 | A4:h G4 | F4 G4 E4 | D4:h^ A4 |
+S: Bb4 A4 G4 | F4:h E4 | F4 D4 E4 | F4:h^ A4 |
+S: Bb4 G4 E4 | F4 E4 D4 | E4 C#4 E4 | D4:dh^

@@ -1,0 +1,7 @@
+# Beethoven, Symphony no. 9 (1824), "Ode to Joy" theme — public domain; rhythm simplified
+title: Ode to Joy
+key: D major
+meter: 4/4
+tempo: 96
+S: F#4 F#4 G4 A4 | A4 G4 F#4 E4 | D4 D4 E4 F#4 | F#4 E4 E4:h^ |
+S: F#4 F#4 G4 A4 | A4 G4 F#4 E4 | D4 D4 E4 F#4 | E4 D4 D4:h^
