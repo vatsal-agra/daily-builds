@@ -164,11 +164,11 @@ def parse(text: str, kind: str = "auto") -> Piece:
             name = m.group(1).lower()
             header["meter" if name == "time" else name] = (m.group(2).strip(), lineno)
             continue
-        if m and m.group(1).upper() in VOICES + ("R", "CF"):
+        if m and m.group(1).upper() in VOICES + ("R", "CF", "CP"):
             lines.setdefault(m.group(1).upper(), []).append((m.group(2), lineno))
             continue
         if m:
-            raise NotationError(f"unknown field {m.group(1)!r} (expected title/key/meter/tempo/S/A/T/B/R/CF)", lineno)
+            raise NotationError(f"unknown field {m.group(1)!r} (expected title/key/meter/tempo/S/A/T/B/R/CF/CP)", lineno)
         lines.setdefault("S", []).append((line, lineno))   # bare note lines = melody
     if "key" not in header:
         raise NotationError("missing 'key:' line (e.g. 'key: G major')")
@@ -215,6 +215,12 @@ def parse(text: str, kind: str = "auto") -> Piece:
         piece.figures = figs
     if kind == "cf":
         piece.voices = {"CF": pitches}
+        if "CP" in lines:
+            t, cl = joined("CP")
+            ps, _, _, _, _, _ = _parse_voice(t, cl)
+            if len(ps) != len(pitches):
+                raise NotationError(f"CP: has {len(ps)} notes but CF: has {len(pitches)}", cl)
+            piece.voices["CP"] = ps
     if kind == "satb":
         for v in "ATB":
             if v not in lines:

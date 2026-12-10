@@ -250,10 +250,14 @@ def harmonize(piece: Piece, chromatic: bool = False, beam: int = 120, k: int = 1
     results: list[Result] = []
     used: list[dict[int, str]] = []
 
-    def penalty(i: int, ch: Chord) -> float:
-        return sum(0.8 for u in used if u.get(i) == ch.base)
+    weight = [0.8]
 
-    for _ in range(k):
+    def penalty(i: int, ch: Chord) -> float:
+        return sum(weight[0] for u in used if u.get(i) == ch.base)
+
+    attempts = 0
+    while len(results) < k and attempts < 3 * k + 2:
+        attempts += 1
         path = None
         err = None
         for b in (beam, beam * 4):
@@ -268,7 +272,8 @@ def harmonize(piece: Piece, chromatic: bool = False, beam: int = 120, k: int = 1
             raise HarmonizeError(str(err)) from None
         prog = {i: s.chord.base for i, s in enumerate(path)}
         if any(prog == u for u in used):
-            break
+            weight[0] *= 2.0          # same progression again: push harder away from used chords
+            continue
         used.append(prog)
         out = Piece(key=piece.key, meter=piece.meter, title=piece.title, tempo=piece.tempo,
                     durations=list(piece.durations), fermatas=list(piece.fermatas),

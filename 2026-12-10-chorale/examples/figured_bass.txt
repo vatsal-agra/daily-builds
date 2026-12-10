@@ -1,0 +1,5 @@
+# Figured-bass exercise (original): realize with `chorale figured`
+title: Figured bass in G minor
+key: G minor
+meter: 4/4
+B: G2 | Eb3 C3(6) D3(#) D3(7,#) | G2(5) Bb2(6) C3(65) D3(#) | G3 F3(42) Eb3(6) C3(6) | D3(#):h G2:h^

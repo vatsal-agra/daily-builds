@@ -118,9 +118,66 @@ def cmd_render(args) -> int:
     return 0
 
 
+def cmd_figured(args) -> int:
+    from .figured import FiguredError, realize
+    piece = parse(_read(args.file), kind="figured")
+    try:
+        out = realize(piece, beam=args.beam)
+    except FiguredError as e:
+        print(f"chorale: {e}", file=sys.stderr)
+        return 2
+    vs, _ = check(out)
+    print(format_piece(out), end="")
+    print(f"# checker: {summary(vs)}")
+    for v in vs:
+        print("#  " + str(v))
+    _write_outputs(args, out, vs if args.mark else ())
+    return 0
+
+
+def cmd_counterpoint(args) -> int:
+    from .counterpoint import CounterpointError, check_species, solve_piece
+    piece = parse(_read(args.file), kind="cf")
+    above = not args.below
+    try:
+        if "CP" in piece.voices:
+            vs = check_species(piece.voices["CF"], piece.voices["CP"], piece.key, above)
+            print(f"{piece.title}: first-species counterpoint {'above' if above else 'below'} the cantus")
+            for v in vs:
+                print("  " + str(v))
+            print(f"errors: {len(vs)}" + ("  ✓ strict Fux style" if not vs else ""))
+            if not above:
+                piece.voices = {"CF": piece.voices["CF"], "CP": piece.voices["CP"]}
+            _write_outputs(args, piece, vs if args.svg else ())
+            return 1 if vs else 0
+        out = solve_piece(piece, above)
+    except CounterpointError as e:
+        print(f"chorale: {e}", file=sys.stderr)
+        return 2
+    vs = check_species(out.voices["CF"], out.voices["CP"], out.key, above)
+    print(f"title: {out.title}\nkey: {out.key.name()}\nmeter: {out.meter[0]}/{out.meter[1]}")
+    from .notation import format_voice
+    for v in out.voices:
+        print(f"{v}: " + format_voice(out.voices[v], out.durations, out.fermatas, out.bar_starts))
+    print(f"# species check: {len(vs)} errors")
+    _write_outputs(args, out)
+    return 0
+
+
+def cmd_serve(args) -> int:
+    from .server import serve
+    serve(args.host, args.port)
+    return 0
+
+
 def cmd_rules(args) -> int:
+    from .counterpoint import SPECIES_RULES
+    print("Four-part (SATB) rules:")
     for rid, (sev, desc) in RULES.items():
-        print(f"{rid:<20} {sev:<8} {desc}")
+        print(f"  {rid:<20} {sev:<8} {desc}")
+    print("First-species counterpoint rules:")
+    for rid, desc in SPECIES_RULES.items():
+        print(f"  {rid:<20} {'error':<8} {desc}")
     return 0
 
 
@@ -157,6 +214,24 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("file")
     outputs(r)
     r.set_defaults(func=cmd_render)
+
+    f = sub.add_parser("figured", help="realize a figured bass in four parts")
+    f.add_argument("file", help="file with a B: line, figures in parentheses: C3 A2(6) G2(7)")
+    f.add_argument("--beam", type=int, default=160)
+    f.add_argument("--mark", action="store_true", help="draw checker findings on the SVG")
+    outputs(f)
+    f.set_defaults(func=cmd_figured)
+
+    cp = sub.add_parser("counterpoint", help="write (CF only) or check (CF + CP) first-species counterpoint")
+    cp.add_argument("file", help="file with a CF: line (and optionally a CP: line to check)")
+    cp.add_argument("--below", action="store_true", help="counterpoint below the cantus (default above)")
+    outputs(cp)
+    cp.set_defaults(func=cmd_counterpoint)
+
+    sv = sub.add_parser("serve", help="start the local web studio")
+    sv.add_argument("--host", default="127.0.0.1")
+    sv.add_argument("--port", type=int, default=8765)
+    sv.set_defaults(func=cmd_serve)
 
     ru = sub.add_parser("rules", help="list every voice-leading rule the checker knows")
     ru.set_defaults(func=cmd_rules)

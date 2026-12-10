@@ -40,7 +40,10 @@ Harmonic = Callable[[int, "Chord | None", Chord], "float | None"]
 
 
 def beam_search(candidates: list[list[Chord]], fixed: list[dict[str, Pitch]], harmonic: Harmonic,
-                beam: int = 120, penalty: Callable[[int, Chord], float] | None = None) -> list[State]:
+                beam: int = 120, penalty: Callable[[int, Chord], float] | None = None,
+                shape: Callable[[Voicing, Voicing], float] | None = None) -> list[State]:
+    """`penalty(i, chord)` adds a per-chord cost (diversity); `shape(prev, cur)` adds a
+    non-negative melodic-shape cost (used to give a free soprano a real line)."""
     n = len(candidates)
     layer: list[State] = []
     for i in range(n):
@@ -78,9 +81,12 @@ def beam_search(candidates: list[list[Chord]], fixed: list[dict[str, Pitch]], ha
                         t = transition(s.voicing, s.chord, v, ch, free)
                         if t is None:
                             continue
-                        c = lb + base + t[0]
+                        sh = shape(s.voicing, v) if shape else 0.0
+                        c = lb + base + t[0] + sh
                         if best is None or c < best.cost:
                             parts = {"harmony": h, **v.static_parts, **t[1]}
+                            if sh:
+                                parts["melodic shape"] = sh
                             if pen:
                                 parts["diversity"] = pen
                             best = State(ch, v, c, s, parts)

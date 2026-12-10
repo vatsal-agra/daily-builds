@@ -97,7 +97,7 @@ def _roman_svg(label: str, x: float, y: float, color: str) -> str:
 
 
 def render(piece: Piece, violations=(), title: str | None = None, width: int = 980,
-           show_analysis: bool = True, staves=None) -> str:
+           show_analysis: bool = True, staves=None, legend: bool = True) -> str:
     """Return an SVG document string for `piece`."""
     voices = list(piece.voices)
     if staves is None:
@@ -177,7 +177,7 @@ def render(piece: Piece, violations=(), title: str | None = None, width: int = 9
     vmap: dict[int, list] = {}
     for k, v in enumerate(violations):
         vmap.setdefault(v.index, []).append((k + 1, v))
-    legend_h = 18 * len(violations) + (30 if violations else 0)
+    legend_h = (18 * len(violations) + (30 if violations else 0)) if legend else 0
     height = top_margin + sys_h * len(systems) + legend_h + 20
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
            f'font-family="Georgia, \'DejaVu Serif\', serif" class="chorale-score">',
@@ -211,6 +211,11 @@ def render(piece: Piece, violations=(), title: str | None = None, width: int = 9
                        f'C{x_left - 2},{mid + 12} {x_left - 12},{ye - 10} {x_left - 4},{ye}" stroke="{INK}" '
                        f'stroke-width="2" fill="none"/>')
         x = x_left + 8
+        if not set(voices) >= {"S", "A", "T", "B"} and len(staves) > 1:
+            for (clef, vs_), t in zip(staves, tops):
+                label = " / ".join({"CF": "cantus firmus", "CP": "counterpoint"}.get(v, v) for v, _ in vs_)
+                out.append(f'<text x="{x_left + 44}" y="{t - 8}" font-size="10" font-style="italic" '
+                           f'fill="{MUTED}">{escape(label)}</text>')
         for (clef, _), t in zip(staves, tops):
             if clef == "treble":
                 out.append(f'<path transform="translate({x},{t})" d="{TREBLE_CLEF}" stroke="{INK}" stroke-width="2.3" '
@@ -292,7 +297,7 @@ def render(piece: Piece, violations=(), title: str | None = None, width: int = 9
                 out.append(f'<line x1="{bx}" x2="{bx}" y1="{tops[0]}" y2="{tops[-1] + 4 * SP}" stroke="{INK}" stroke-width="1"/>')
     # legend
     ly = top_margin + sys_h * len(systems) + 10
-    if violations:
+    if violations and legend:
         out.append(f'<text x="24" y="{ly}" class="lg" font-weight="bold" fill="{INK}">Voice-leading report</text>')
         for k, v in enumerate(violations):
             col = RED if v.severity == "error" else "var(--warn, #b7791f)"

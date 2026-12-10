@@ -1,0 +1,5 @@
+# Fux's D cantus firmus (Gradus ad Parnassum, 1725), written here in D minor
+title: Cantus firmus in D
+key: D minor
+meter: 4/4
+CF: D4:w | F4:w | E4:w | D4:w | G4:w | F4:w | A4:w | G4:w | F4:w | E4:w | D4:w^

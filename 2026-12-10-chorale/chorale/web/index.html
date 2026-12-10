@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chorale Studio</title>
+<style>
+:root{
+  --paper:#fbf8f1; --panel:#ffffff; --ink:#1d1b18; --muted:#7b7368; --line:#e6dfd2;
+  --accent:#7a1f2b; --accent-ink:#fff; --bad:#c0392b; --warn:#b7791f; --good:#2f7d4f;
+  --code:#f4efe4; --shadow:0 1px 2px rgba(40,30,10,.06),0 8px 24px rgba(40,30,10,.06);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#16140f; --panel:#1f1c16; --ink:#ece6da; --muted:#a39a8b; --line:#36312a;
+    --accent:#d9737f; --accent-ink:#1b1410; --bad:#ff7b6b; --warn:#f0b35a; --good:#6fcf97;
+    --code:#25211a; --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.3);
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#16140f; --panel:#1f1c16; --ink:#ece6da; --muted:#a39a8b; --line:#36312a;
+  --accent:#d9737f; --accent-ink:#1b1410; --bad:#ff7b6b; --warn:#f0b35a; --good:#6fcf97;
+  --code:#25211a; --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.3);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+header{display:flex;align-items:center;gap:20px;padding:14px 24px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{font-family:Georgia,"DejaVu Serif",serif;font-size:24px;letter-spacing:.5px}
+.brand b{color:var(--accent);font-weight:normal}
+.brand small{display:block;font:12px ui-sans-serif,system-ui,sans-serif;color:var(--muted);letter-spacing:0}
+nav{display:flex;gap:4px;background:var(--code);padding:4px;border-radius:10px;flex-wrap:wrap}
+nav button{border:0;background:transparent;color:var(--muted);padding:7px 14px;border-radius:7px;font:inherit;cursor:pointer}
+nav button[aria-selected="true"]{background:var(--panel);color:var(--ink);box-shadow:var(--shadow)}
+.spacer{flex:1}
+.iconbtn svg{display:block}
+.iconbtn{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:6px 10px;cursor:pointer;font:inherit}
+main{display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:20px;padding:20px 24px;max-width:1500px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.editor{padding:16px;display:flex;flex-direction:column;gap:12px;align-self:start;position:sticky;top:12px}
+.editor h2,.report h2{margin:0;font:600 13px ui-sans-serif,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.hint{color:var(--muted);font-size:13px;margin:0}
+select,textarea,input[type=number]{width:100%;background:var(--code);color:var(--ink);border:1px solid var(--line);border-radius:9px;font:inherit}
+select{padding:8px 10px}
+textarea{min-height:280px;padding:12px;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;resize:vertical}
+.opts{display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:14px}
+.opts label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.opts input[type=number]{width:64px;padding:5px 8px}
+.primary{background:var(--accent);color:var(--accent-ink);border:0;border-radius:10px;padding:11px 16px;font:600 15px inherit;font-family:inherit;cursor:pointer}
+.primary:disabled{opacity:.6;cursor:progress}
+.error{background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad);border:1px solid color-mix(in srgb,var(--bad) 35%,transparent);border-radius:9px;padding:10px 12px;font-size:14px;display:none;white-space:pre-wrap}
+.output{display:flex;flex-direction:column;gap:20px;min-width:0}
+.toolbar{display:flex;gap:8px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.toolbar .pill{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:4px 12px;cursor:pointer;font:inherit;font-size:13px}
+.toolbar .pill[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.toolbar .tempo{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px}
+.progress{height:3px;background:var(--line)}
+.progress div{height:100%;width:0;background:var(--accent);transition:width .1s linear}
+.score{padding:8px;overflow-x:auto}
+.score svg{width:100%;height:auto;display:block;min-width:640px}
+.empty{padding:60px 20px;text-align:center;color:var(--muted)}
+.empty .big{font-family:Georgia,serif;font-size:42px;color:var(--accent);opacity:.8}
+.report{padding:16px 18px;display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:start}
+.ring{width:96px;height:96px}
+.ring text{font:600 22px Georgia,serif;fill:var(--ink)}
+.findings{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.findings li{display:grid;grid-template-columns:22px 1fr;gap:10px;align-items:baseline;font-size:14px}
+.num{display:inline-flex;justify-content:center;align-items:center;width:20px;height:20px;border-radius:50%;color:#fff;font:700 11px sans-serif}
+.num.error{background:var(--bad)}.num.warning{background:var(--warn)}
+.rule{color:var(--muted);font:12px ui-monospace,monospace}
+.ok{color:var(--good);font-weight:600}
+details{border-top:1px solid var(--line)}
+summary{cursor:pointer;padding:12px 18px;color:var(--muted);font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:5px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600}
+td.mono{font-family:ui-monospace,monospace;white-space:nowrap}
+.tablewrap{overflow-x:auto;padding:0 8px 12px}
+pre.text{margin:0;padding:12px 18px 16px;font:12px/1.5 ui-monospace,monospace;white-space:pre-wrap;overflow-x:auto}
+@media (max-width:900px){main{grid-template-columns:1fr;padding:16px}.editor{position:static}header{padding:12px 16px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Ch<b>o</b>rale<small>four-part harmony engine</small></div>
+  <nav role="tablist" id="tabs">
+    <button role="tab" data-mode="harmonize" aria-selected="true">Harmonize</button>
+    <button role="tab" data-mode="check" aria-selected="false">Grade SATB</button>
+    <button role="tab" data-mode="figured" aria-selected="false">Figured bass</button>
+    <button role="tab" data-mode="counterpoint" aria-selected="false">Counterpoint</button>
+  </nav>
+  <div class="spacer"></div>
+  <button class="iconbtn" id="theme" title="Toggle light/dark" aria-label="Toggle light/dark theme"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button>
+</header>
+<main>
+  <section class="card editor">
+    <h2 id="edTitle">Melody</h2>
+    <p class="hint" id="edHint"></p>
+    <select id="examples" aria-label="Examples"></select>
+    <textarea id="text" spellcheck="false" aria-label="Music text"></textarea>
+    <div class="opts" id="opts"></div>
+    <button class="primary" id="go">Harmonize</button>
+    <div class="error" id="err" role="alert"></div>
+  </section>
+  <section class="output">
+    <div class="card">
+      <div class="toolbar">
+        <button class="iconbtn" id="play" disabled>▶ Play</button>
+        <span class="tempo">tempo <input type="number" id="tempo" min="30" max="200" value="72"></span>
+        <span id="alts"></span>
+        <span class="spacer"></span>
+        <button class="iconbtn" id="dlMidi" disabled>MIDI</button>
+        <button class="iconbtn" id="dlXml" disabled>MusicXML</button>
+        <button class="iconbtn" id="dlSvg" disabled>SVG</button>
+      </div>
+      <div class="progress"><div id="prog"></div></div>
+      <div class="score" id="score"><div class="empty"><div class="big">♩ ♪ ♫</div>Pick an example or type a melody, then press the button.</div></div>
+    </div>
+    <div class="card" id="reportCard" hidden>
+      <div class="report">
+        <svg class="ring" viewBox="0 0 100 100" id="ring"></svg>
+        <div><h2 id="repTitle">Voice-leading report</h2><ul class="findings" id="findings"></ul></div>
+      </div>
+      <details id="explainBox"><summary>Why these chords? — per-chord cost breakdown</summary><div class="tablewrap" id="explain"></div></details>
+      <details><summary>Result as text</summary><pre class="text" id="outText"></pre></details>
+    </div>
+  </section>
+</main>
+<script>
+const MODES = {
+  harmonize: {title:"Melody", btn:"Harmonize", hint:"Write a soprano line (S:). Durations :h :q :w :dh, fermata ^ marks phrase ends, | bar lines.",
+    opts:'<label><input type="checkbox" id="chromatic"> secondary dominants</label><label>alternatives <input type="number" id="k" min="1" max="6" value="1"></label>'},
+  check: {title:"Four-part harmonization", btn:"Grade it", hint:"S:, A:, T:, B: lines (one note per chord). Optional R: line with your Roman numerals.", opts:""},
+  figured: {title:"Figured bass", btn:"Realize", hint:"A B: line with figures in parentheses: C3 A2(6) G2(7) D3(#) …", opts:""},
+  counterpoint: {title:"Cantus firmus", btn:"Write counterpoint", hint:"A CF: line in whole notes. Add a CP: line to have your own counterpoint checked.",
+    opts:'<label><input type="checkbox" id="below"> counterpoint below the cantus</label>'},
+};
+let mode = "harmonize", exampleList = [], results = [], current = 0, audio = null, playing = null;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function store(k, v){ try{ localStorage.setItem(k, v) }catch(e){} }
+function load(k){ try{ return localStorage.getItem(k) }catch(e){ return null } }
+
+function setMode(m, keepText){
+  mode = m;
+  document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.mode === m));
+  const M = MODES[m];
+  $("edTitle").textContent = M.title; $("go").textContent = M.btn; $("edHint").textContent = M.hint; $("opts").innerHTML = M.opts;
+  const ex = exampleList.filter(e => e.mode === m);
+  $("examples").innerHTML = '<option value="">Examples…</option>' + ex.map((e,i) => `<option value="${i}">${esc(e.name)}</option>`).join("");
+  if (!keepText){ const saved = load("chorale.text." + m); $("text").value = saved || (ex[0] ? ex[0].text : ""); }
+  store("chorale.mode", m);
+}
+
+async function run(){
+  const btn = $("go"); btn.disabled = true; $("err").style.display = "none"; stop();
+  const body = {text: $("text").value};
+  if (mode === "harmonize"){ body.chromatic = $("chromatic").checked; body.k = +$("k").value || 1; }
+  if (mode === "counterpoint") body.below = $("below").checked;
+  store("chorale.text." + mode, body.text);
+  try{
+    const r = await fetch("/api/" + mode, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body)});
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || ("HTTP " + r.status));
+    results = data.results; current = 0; show();
+  }catch(e){
+    $("err").textContent = e.message; $("err").style.display = "block";
+  }finally{ btn.disabled = false; }
+}
+
+function show(){
+  const res = results[current]; if (!res) return;
+  $("score").innerHTML = res.svg;
+  ["play","dlMidi","dlXml","dlSvg"].forEach(id => $(id).disabled = false);
+  const m = res.text.match(/tempo:\s*(\d+)/); if (m) $("tempo").value = m[1];
+  $("alts").innerHTML = results.length > 1 ? results.map((r,i) =>
+      `<button class="pill" aria-pressed="${i===current}" data-i="${i}" title="cost ${r.cost}">#${i+1}</button>`).join(" ") : "";
+  $("alts").querySelectorAll(".pill").forEach(b => b.onclick = () => { stop(); current = +b.dataset.i; show(); });
+  $("reportCard").hidden = false;
+  const s = res.summary, pct = s.score / 100, C = 2 * Math.PI * 42;
+  const col = s.errors ? "var(--bad)" : s.warnings ? "var(--warn)" : "var(--good)";
+  $("ring").innerHTML = `<circle cx="50" cy="50" r="42" fill="none" stroke="var(--line)" stroke-width="9"/>
+    <circle cx="50" cy="50" r="42" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round"
+      stroke-dasharray="${C*pct} ${C}" transform="rotate(-90 50 50)"/><text x="50" y="58" text-anchor="middle">${s.score}</text>`;
+  const items = res.violations.map((v,i) => `<li><span class="num ${v.severity}">${i+1}</span>
+      <span>${mode === "counterpoint" ? "note" : "chord"} ${v.index+1} — ${esc(v.message)} <span class="rule">${v.rule.toLowerCase()}</span></span></li>`);
+  (res.melody_issues || []).forEach(v => items.push(`<li><span class="num warning">♪</span><span>in your melody: note ${v.index+1} — ${esc(v.message)}</span></li>`));
+  $("findings").innerHTML = items.length ? items.join("") :
+     `<li><span class="num" style="background:var(--good)">✓</span><span class="ok">No voice-leading problems: ${s.errors} errors, ${s.warnings} warnings.</span></li>`;
+  $("repTitle").textContent = `${mode === "counterpoint" ? "Species" : "Voice-leading"} report — ${s.errors} error${s.errors===1?"":"s"}, ${s.warnings} warning${s.warnings===1?"":"s"}`;
+  $("outText").textContent = res.text;
+  if (res.explain){
+    $("explainBox").hidden = false;
+    $("explain").innerHTML = `<table><tr><th>#</th><th>chord</th><th>S A T B</th><th>cost</th><th>components</th></tr>` +
+      res.explain.map(r => `<tr><td>${r.index+1}</td><td>${esc(r.chord)}</td><td class="mono">${r.notes.join(" ")}</td>
+        <td>${r.step_cost.toFixed(2)}</td><td>${Object.entries(r.parts).map(([k,v]) => esc(k)+" "+(v>0?"+":"")+v).join(", ")}</td></tr>`).join("") + "</table>";
+  } else $("explainBox").hidden = true;
+}
+
+// ---------- playback: a small organ built from a periodic wave
+function play(){
+  if (playing){ stop(); return; }
+  const res = results[current]; if (!res) return;
+  audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+  const ctx = audio, scale = 72 / (+$("tempo").value || 72), t0 = ctx.currentTime + 0.08;
+  const wave = ctx.createPeriodicWave(new Float32Array([0,1,.45,.25,.12,.06]), new Float32Array(6));
+  const master = ctx.createGain(); master.gain.value = 0.16; master.connect(ctx.destination);
+  const nodes = []; let end = 0;
+  const textTempo = +(res.text.match(/tempo:\s*(\d+)/)||[0,72])[1];
+  const k = textTempo / (+$("tempo").value || textTempo);
+  for (const e of res.events){
+    const o = ctx.createOscillator(), g = ctx.createGain(), p = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    o.setPeriodicWave(wave); o.frequency.value = 440 * Math.pow(2, (e.midi - 69) / 12);
+    const s = t0 + e.t * k, d = e.d * k; end = Math.max(end, s + d);
+    g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(e.v === "S" || e.v === "CP" ? 1 : .75, s + .03);
+    g.gain.setValueAtTime(e.v === "S" || e.v === "CP" ? 1 : .75, s + d - .05); g.gain.linearRampToValueAtTime(0, s + d);
+    if (p){ p.pan.value = {S:-.3,A:-.1,T:.1,B:.3,CF:.25,CP:-.25}[e.v] || 0; o.connect(g).connect(p).connect(master); } else o.connect(g).connect(master);
+    o.start(s); o.stop(s + d + .02); nodes.push(o);
+  }
+  $("play").textContent = "■ Stop";
+  const startWall = performance.now(), total = (end - t0) * 1000;
+  playing = {nodes, master, timer: setInterval(() => {
+    const f = Math.min(1, (performance.now() - startWall) / total); $("prog").style.width = (f*100) + "%";
+    if (f >= 1) stop();
+  }, 60)};
+}
+function stop(){
+  if (!playing) return;
+  clearInterval(playing.timer);
+  try{ playing.master.disconnect(); playing.nodes.forEach(n => { try{ n.stop() }catch(e){} }); }catch(e){}
+  playing = null; $("play").textContent = "▶ Play"; $("prog").style.width = "0";
+}
+
+function download(name, data, type, b64){
+  const bytes = b64 ? Uint8Array.from(atob(data), c => c.charCodeAt(0)) : new TextEncoder().encode(data);
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([bytes], {type}));
+  a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+const fname = () => ((results[current].text.match(/title:\s*(.+)/)||[0,"chorale"])[1].trim().replace(/[^\w-]+/g,"_") || "chorale");
+$("dlMidi").onclick = () => download(fname()+".mid", results[current].midi, "audio/midi", true);
+$("dlXml").onclick = () => download(fname()+".musicxml", results[current].musicxml, "application/vnd.recordare.musicxml+xml");
+$("dlSvg").onclick = () => download(fname()+".svg", results[current].svg, "image/svg+xml");
+$("play").onclick = play;
+$("go").onclick = run;
+$("text").addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") run(); });
+$("examples").onchange = e => { const ex = exampleList.filter(x => x.mode === mode)[+e.target.value]; if (ex){ $("text").value = ex.text; run(); } };
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { stop(); setMode(b.dataset.mode); });
+$("theme").onclick = () => {
+  const cur = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  document.documentElement.dataset.theme = cur === "dark" ? "light" : "dark"; store("chorale.theme", document.documentElement.dataset.theme);
+};
+(async () => {
+  const t = load("chorale.theme"); if (t) document.documentElement.dataset.theme = t;
+  try{ exampleList = await (await fetch("/api/examples")).json(); }catch(e){ exampleList = []; }
+  setMode(load("chorale.mode") || "harmonize");
+})();
+</script>
+</body>
+</html>
