@@ -1,0 +1,71 @@
+D'Hondt / Jefferson (divisors 1, 2, 3, ...), 10 seats
+  party        votes      quota  seats
+  Red          47000      5.176      5
+  Blue         16000      1.762      2
+  Green        15800      1.740      2
+  Gold         12000      1.322      1
+  Violet        2400      0.000      0  (below threshold)
+  any divisor in [7833.3333, 7900.0000] reproduces this allocation
+
+Sainte-Laguë / Webster (divisors 1, 3, 5, ...), 10 seats
+  party        votes      quota  seats
+  Red          47000      5.176      5
+  Blue         16000      1.762      2
+  Green        15800      1.740      2
+  Gold         12000      1.322      1
+  Violet        2400      0.000      0  (below threshold)
+  any divisor in [8545.4545, 10444.4444] reproduces this allocation
+
+Modified Sainte-Laguë (first divisor 1.4), 10 seats
+  party        votes      quota  seats
+  Red          47000      5.176      5
+  Blue         16000      1.762      2
+  Green        15800      1.740      2
+  Gold         12000      1.322      1
+  Violet        2400      0.000      0  (below threshold)
+  any divisor in [8545.4545, 8571.4286] reproduces this allocation
+
+Adams (divisors 0, 1, 2, ...: every party gets one seat first), 10 seats
+  party        votes      quota  seats
+  Red          47000      5.176      4
+  Blue         16000      1.762      2
+  Green        15800      1.740      2
+  Gold         12000      1.322      2
+  Violet        2400      0.000      0  (below threshold)
+  any divisor in [11750.0000, 12000.0000] reproduces this allocation
+  QUOTA VIOLATION: Red gets 4 seats, below its lower quota 5 (quota 5.176)
+
+Dean (harmonic-mean divisors), 10 seats
+  party        votes      quota  seats
+  Red          47000      5.176      5
+  Blue         16000      1.762      2
+  Green        15800      1.740      2
+  Gold         12000      1.322      1
+  Violet        2400      0.000      0  (below threshold)
+  any divisor in [9000.0000, 10575.0000] reproduces this allocation
+
+Huntington–Hill (geometric-mean divisors; US House), 10 seats
+  party        votes      quota  seats
+  Red          47000      5.176      5
+  Blue         16000      1.762      2
+  Green        15800      1.740      2
+  Gold         12000      1.322      1
+  Violet        2400      0.000      0  (below threshold)
+  any divisor in [8580.9867, 10509.5195] reproduces this allocation
+
+Hamilton / Hare largest remainder (quota V/h), 10 seats
+  party        votes      quota  seats
+  Red          47000      5.176      5
+  Blue         16000      1.762      2
+  Green        15800      1.740      2
+  Gold         12000      1.322      1
+  Violet        2400      0.000      0  (below threshold)
+
+Droop largest remainder (quota floor(V/(h+1))+1), 10 seats
+  party        votes      quota  seats
+  Red          47000      5.176      5
+  Blue         16000      1.762      2
+  Green        15800      1.740      2
+  Gold         12000      1.322      1
+  Violet        2400      0.000      0  (below threshold)
+

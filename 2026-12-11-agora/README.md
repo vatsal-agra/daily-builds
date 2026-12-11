@@ -1,6 +1,6 @@
 # Agora — a social-choice laboratory
 
-**Status: Phase 4 (stretch + polish) complete.** Plan: [PLAN.md](PLAN.md) · Review: [REVIEW.md](REVIEW.md) (14 findings, all fixed).
+**Status: Phase 5 (verification) complete. 79 unit tests and a 35-check `./verify.sh` all pass.** Plan: [PLAN.md](PLAN.md) · Review: [REVIEW.md](REVIEW.md) (14 findings, all fixed).
 
 Agora counts an election with 19 single-winner methods, runs STV and seat
 apportionment, and *audits* any method on any profile by searching for concrete,

@@ -1,0 +1,22 @@
+200 impartial elections, 51 voters, 4 candidates (seed 1); Condorcet winner existed in 79.0%
+  method                 Condorcet eff.     VSE tie-breaks
+  Score (range)                   79.7%   0.939       0.5%
+  Majority judgment               65.2%   0.898       9.5%
+  Borda count                     82.9%   0.887       5.0%
+  STAR                            86.7%   0.872       2.0%
+  Approval                        64.6%   0.869      14.5%
+  Black                          100.0%   0.859       0.5%
+  Ranked pairs                   100.0%   0.849      12.5%
+  Schulze                        100.0%   0.834       7.0%
+  Minimax (margins)              100.0%   0.832       7.0%
+  Kemeny-Young                   100.0%   0.830      10.0%
+  Nanson                         100.0%   0.827       0.5%
+  Baldwin                        100.0%   0.826      11.0%
+  Bucklin                         73.4%   0.805      11.0%
+  Instant-runoff (IRV)            92.4%   0.792      24.5%
+  Coombs                          92.4%   0.788      20.5%
+  Copeland                       100.0%   0.788      21.0%
+  Two-round runoff                87.3%   0.756      27.0%
+  Plurality                       64.6%   0.689      14.0%
+  Anti-plurality                  60.1%   0.631      14.5%
+  VSE = (utility of winner - average) / (best possible - average), summed over trials

@@ -1,0 +1,3 @@
+# A deliberately broken file: Zed is not a declared candidate.
+candidates: Ann, Bo
+Ann > Zed

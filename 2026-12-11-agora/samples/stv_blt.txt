@@ -1,0 +1,18 @@
+== STV (WIGM, 3 seats) ==
+  [1] Count 1: Chocolate 12, Oranges 4, Pears 2, Strawberries 1, Hamburgers 1
+      elected: Chocolate
+      exhausted 0; transfer Chocolate's surplus 6 at value 0.5
+  [2] Count 2: Chocolate 6, Strawberries 5, Oranges 4, Hamburgers 3, Pears 2
+      eliminated: Pears
+      exhausted 0
+  [3] Count 3: Oranges 6, Chocolate 6, Strawberries 5, Hamburgers 3
+      elected: Oranges
+      exhausted 0
+  [4] Count 4: Oranges 6, Chocolate 6, Strawberries 5, Hamburgers 3
+      eliminated: Hamburgers
+      exhausted 0
+  [5] Count 5: Oranges 6, Chocolate 6, Strawberries 5
+      elected: Strawberries
+      exhausted 3; remaining candidates fill the remaining seats
+  note: Droop quota 6 of 20 valid votes
+  Winners: Chocolate, Oranges, Strawberries

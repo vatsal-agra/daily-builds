@@ -1,0 +1,22 @@
+Club president (scores): 3 candidates, 9 voters (score ballots)
+  Plurality             Ana
+  Anti-plurality        Ben
+  Two-round runoff      Cleo
+  Instant-runoff (IRV)  Cleo
+  Coombs                Ben
+  Bucklin               Ben
+  Borda count           Ben
+  Nanson                Ben
+  Baldwin               Ben  (tie-break)
+  Black                 Ben
+  Copeland              Ben
+  Minimax (margins)     Ben
+  Schulze               Ben
+  Ranked pairs          Ben
+  Kemeny-Young          Ben
+  Approval              Ben
+  Score (range)         Ben
+  STAR                  Ben
+  Majority judgment     Ben
+  -> 3 different winners across methods
+  Condorcet winner: Ben; Smith set {Ben}

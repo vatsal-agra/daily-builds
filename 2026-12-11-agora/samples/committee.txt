@@ -1,0 +1,12 @@
+AV (approval voting), k=3                  A, B, D                      JR NO  PJR NO  EJR NO
+    JR violated: 3 voters all approve C (>= n/k = 3) but none of them approves any winner
+SAV (satisfaction approval), k=3           C, A, B                      JR yes  PJR yes  EJR yes
+    tie-break: last seat: A, B, D tied; tiebreak order used
+PAV (proportional approval, exact), k=3    A, B, C                      JR yes  PJR yes  EJR yes
+    tie-break: 3 committees share the optimal PAV score; the first in tiebreak order is reported
+Sequential PAV, k=3                        A, B, C                      JR yes  PJR yes  EJR yes
+    tie-break: seq-PAV seat 1: A, B, D tied; A chosen by tiebreak order
+    tie-break: seq-PAV seat 2: B, C, D tied; B chosen by tiebreak order
+Sequential Phragmén, k=3                   A, B, C                      JR yes  PJR yes  EJR yes
+    tie-break: Phragmén seat 1: A, B, D tied; A chosen by tiebreak order
+    tie-break: Phragmén seat 2: B, C, D tied; B chosen by tiebreak order

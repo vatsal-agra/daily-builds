@@ -241,9 +241,11 @@ def new_states_paradox(parties, votes, house, method, new_party: str, new_votes:
     base = apportion(parties, votes, house, method)
     V = sum(votes)
     extra = round(Fraction(new_votes * house, V))
-    if extra < 0:
+    if extra < 1:
         return None
     after = apportion(parties + [new_party], votes + [new_votes], house + extra, method)
+    if after.seats[-1] != extra:
+        return None      # the newcomer won more/fewer seats than were added: not the paradox
     changed = [(p, base.seats[i], after.seats[i]) for i, p in enumerate(parties) if base.seats[i] != after.seats[i]]
     if not changed:
         return None

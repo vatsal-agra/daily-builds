@@ -425,9 +425,15 @@ def schulze(p: Profile) -> Result:
                     if v > P[i][j]:
                         P[i][j] = v
     beats = {x: sum(1 for y in range(n) if y != x and P[x][y] > P[y][x]) for x in range(n)}
-    potential = [x for x in range(n) if all(P[x][y] >= P[y][x] for y in range(n) if y != x)]
-    w = tb.best(potential, "Schulze potential winners")
-    r = Result("Schulze", p.candidates, [w], groups_by(range(n), beats.__getitem__, tb),
+    # The Schulze relation (x over y iff P[x][y] > P[y][x]) is a strict partial order;
+    # rank by peeling off layers of candidates unbeaten among those remaining.
+    layers, left = [], set(range(n))
+    while left:
+        top = [x for x in left if not any(P[y][x] > P[x][y] for y in left if y != x)]
+        layers.append(tb.sort(top, lambda c: 0))
+        left -= set(top)
+    w = tb.best(layers[0], "Schulze potential winners")
+    r = Result("Schulze", p.candidates, [w], layers,
                [Round("Candidates beaten by strongest paths", {x: beats[x] for x in range(n)}, [w],
                       extra={"strongest paths": [[_num(v) for v in row] for row in P]})],
                tiebreaks=log, scores=beats)

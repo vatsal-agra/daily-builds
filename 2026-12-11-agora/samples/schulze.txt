@@ -1,0 +1,7 @@
+Schulze example: 5 candidates, 45 voters (ranked ballots)
+== Schulze ==
+  [1] Candidates beaten by strongest paths: E 4, A 3, C 2, B 1, D 0
+      elected: E
+  Winner: E
+  Ranking: E > A > C > B > D
+

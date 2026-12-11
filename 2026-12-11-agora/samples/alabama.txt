@@ -1,0 +1,12 @@
+Hamilton / Hare largest remainder (quota V/h), 10 seats
+  party       votes      quota  seats
+  A            6000      4.286      4
+  B            6000      4.286      4
+  C            2000      1.429      2
+
+  ALABAMA PARADOX: growing the house 10 -> 11 cuts C from 2 to 1 seats
+  ALABAMA PARADOX: growing the house 17 -> 18 cuts C from 3 to 2 seats
+  ALABAMA PARADOX: growing the house 24 -> 25 cuts C from 4 to 3 seats
+
+  no new-states paradox when adding D
+

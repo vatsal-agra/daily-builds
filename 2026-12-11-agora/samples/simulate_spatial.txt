@@ -1,0 +1,22 @@
+200 spatial elections, 51 voters, 4 candidates (seed 1); Condorcet winner existed in 99.5%
+  method                 Condorcet eff.     VSE tie-breaks
+  STAR                            96.5%   0.999       1.0%
+  Nanson                         100.0%   0.990       0.0%
+  Baldwin                        100.0%   0.990       3.0%
+  Black                          100.0%   0.990       0.0%
+  Copeland                       100.0%   0.990       0.5%
+  Minimax (margins)              100.0%   0.990       0.5%
+  Schulze                        100.0%   0.990       0.5%
+  Ranked pairs                   100.0%   0.990       1.0%
+  Kemeny-Young                   100.0%   0.990       0.5%
+  Score (range)                   90.5%   0.990       0.0%
+  Coombs                          99.0%   0.989       1.0%
+  Majority judgment               87.4%   0.980       1.0%
+  Bucklin                         90.5%   0.978       2.0%
+  Two-round runoff                93.5%   0.977       4.5%
+  Approval                        86.9%   0.977       3.0%
+  Instant-runoff (IRV)            93.5%   0.976       3.0%
+  Borda count                     91.5%   0.975       2.0%
+  Plurality                       79.9%   0.921       2.0%
+  Anti-plurality                  58.3%   0.707      21.0%
+  VSE = (utility of winner - average) / (best possible - average), summed over trials

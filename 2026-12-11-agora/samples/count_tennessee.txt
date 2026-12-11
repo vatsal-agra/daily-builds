@@ -1,0 +1,22 @@
+Tennessee capital: 4 candidates, 100 voters (ranked ballots)
+  Plurality             Memphis
+  Anti-plurality        Nashville  (tie-break)
+  Two-round runoff      Nashville
+  Instant-runoff (IRV)  Knoxville
+  Coombs                Nashville
+  Bucklin               Nashville
+  Borda count           Nashville
+  Nanson                Nashville
+  Baldwin               Nashville
+  Black                 Nashville
+  Copeland              Nashville
+  Minimax (margins)     Nashville
+  Schulze               Nashville
+  Ranked pairs          Nashville
+  Kemeny-Young          Nashville
+  Approval              Nashville
+  Score (range)         Nashville
+  STAR                  Nashville
+  Majority judgment     Nashville
+  -> 3 different winners across methods
+  Condorcet winner: Nashville; Smith set {Nashville}

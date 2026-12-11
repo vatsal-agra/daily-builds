@@ -1,0 +1,15 @@
+== STV (Meek, 3 seats) ==
+  [1] Count 1: Chocolate 12, Oranges 4, Pears 2, Strawberries 1, Hamburgers 1
+      elected: Chocolate
+      quota 5; exhausted 0
+  [2] Count 2: Strawberries 5.6667, Chocolate 5, Oranges 4, Hamburgers 3.3333, Pears 2
+      elected: Strawberries
+      quota 5; exhausted 0
+  [3] Count 3: Chocolate 4.7143, Strawberries 4.7143, Oranges 4, Hamburgers 3.4286, Pears 2
+      eliminated: Pears
+      quota 4.71429; exhausted 1.14286
+  [4] Count 4: Oranges 6, Strawberries 4.7143, Chocolate 4.7143, Hamburgers 3.4286
+      elected: Oranges
+      quota 4.71429; exhausted 1.14286
+  note: Meek iteration in 40-digit decimals, converged to 1e-15 votes
+  Winners: Chocolate, Strawberries, Oranges

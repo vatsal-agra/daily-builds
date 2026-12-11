@@ -1,0 +1,7 @@
+samples/ballots.csv: 3 candidates, 9 voters (ranked ballots)
+== Schulze ==
+  [1] Candidates beaten by strongest paths: A 2, B 1, C 0
+      elected: A
+  Winner: A
+  Ranking: A > B > C
+

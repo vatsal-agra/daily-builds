@@ -1,0 +1,41 @@
+Audit of Borda count — winner Nashville
+     ok  Condorcet winner criterion  [theory: can fail]
+        Nashville is the Condorcet winner and wins
+     ok  Condorcet loser criterion  [theory: satisfies]
+        Condorcet loser Memphis does not win
+    n/a  Majority criterion  [theory: can fail]
+        no candidate is the sole first choice of a majority
+     ok  Mutual majority criterion  [theory: can fail]
+        a majority ranks {Nashville, Chattanooga, Knoxville} above everyone else; winner is in it
+     ok  Smith criterion  [theory: can fail]
+        winner is in the Smith set {Nashville}
+    ok?  Monotonicity  [theory: satisfies]
+        raising the winner or lowering a loser on any one ballot type never reversed the result
+    ok?  Participation (no-show paradox)  [theory: satisfies]
+        no removal or addition of identical sincere ballots made those voters better off by abstaining
+    ok?  Later-no-harm  [theory: can fail]
+        truncating any ballot type to its first choice never made that first choice win
+    ok?  Independence of irrelevant alternatives (spoilers)  [theory: can fail]
+        removing any single losing candidate leaves the winner unchanged
+    ok?  Independence of Smith-dominated alternatives  [theory: can fail]
+        removing any single losing candidate outside the Smith set leaves the winner unchanged
+   FAIL  Independence of clones  [theory: can fail]
+        adding a clone of Chattanooga (Chattanooga2, placed below Chattanooga) changes the winner from Nashville to Chattanooga — teaming (the clone set wins)
+        reproduce with:
+          title: Tennessee capital
+          candidates: Memphis, Nashville, Chattanooga, Knoxville, Chattanooga2
+          42: Memphis > Nashville > Chattanooga > Chattanooga2 > Knoxville
+          26: Nashville > Chattanooga > Chattanooga2 > Knoxville > Memphis
+          15: Chattanooga > Chattanooga2 > Knoxville > Nashville > Memphis
+          17: Knoxville > Chattanooga > Chattanooga2 > Nashville > Memphis
+   FAIL  Coalition manipulation (strategic voting)  [theory: can fail]
+        the 32 voter(s) who prefer Chattanooga to Nashville can elect Chattanooga by all voting 'Chattanooga > Knoxville > Memphis > Nashville' instead of sincerely
+        - every member of the coalition strictly prefers the new winner
+        reproduce with:
+          title: Tennessee capital
+          candidates: Memphis, Nashville, Chattanooga, Knoxville
+          42: Memphis > Nashville > Chattanooga > Knoxville
+          26: Nashville > Chattanooga > Knoxville > Memphis
+          15: Chattanooga > Knoxville > Memphis > Nashville
+          17: Chattanooga > Knoxville > Memphis > Nashville
+  1250 counts evaluated.  ok = holds here; ok? = no counterexample of the searched shapes; FAIL* = counterexample only through a tie-break

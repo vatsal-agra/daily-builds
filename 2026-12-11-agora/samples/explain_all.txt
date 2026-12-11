@@ -1,0 +1,152 @@
+Tennessee capital: 4 candidates, 100 voters (ranked ballots)
+== Plurality ==
+  [1] First preferences: Memphis 42, Nashville 26, Knoxville 17, Chattanooga 15
+      elected: Memphis
+  Winner: Memphis
+  Ranking: Memphis > Nashville > Knoxville > Chattanooga
+
+== Anti-plurality ==
+  [1] Voters not placing candidate last: Nashville 100, Chattanooga 100, Knoxville 58, Memphis 42
+      elected: Nashville
+  tie-break: anti-plurality winner: Nashville, Chattanooga tied; Nashville chosen by tiebreak order
+  Winner: Nashville
+  Ranking: Nashville = Chattanooga > Knoxville > Memphis
+
+== Two-round runoff ==
+  [1] Round 1: first preferences: Memphis 42, Nashville 26, Knoxville 17, Chattanooga 15
+      no majority; runoff between Memphis and Nashville
+  [2] Round 2: runoff: Nashville 58, Memphis 42
+      elected: Nashville
+  Winner: Nashville
+  Ranking: Nashville > Memphis > Knoxville > Chattanooga
+
+== Instant-runoff (IRV) ==
+  [1] Round 1: Memphis 42, Nashville 26, Knoxville 17, Chattanooga 15
+      eliminated: Chattanooga
+  [2] Round 2: Memphis 42, Knoxville 32, Nashville 26
+      eliminated: Nashville
+  [3] Round 3: Knoxville 58, Memphis 42
+      elected: Knoxville
+      majority of continuing ballots
+  Winner: Knoxville
+  Ranking: Knoxville > Memphis > Nashville > Chattanooga
+
+== Coombs ==
+  [1] Round 1: first preferences: Memphis 42, Nashville 26, Knoxville 17, Chattanooga 15
+      eliminated: Memphis
+      Memphis has the most last-place votes (58)
+  [2] Round 2: first preferences: Nashville 68, Knoxville 17, Chattanooga 15
+      elected: Nashville
+  Winner: Nashville
+  Ranking: Nashville > Knoxville > Chattanooga > Memphis
+
+== Bucklin ==
+  [1] Round 1: ranked in top 1: Memphis 42, Nashville 26, Knoxville 17, Chattanooga 15
+  [2] Round 2: ranked in top 2: Nashville 68, Chattanooga 58, Memphis 42, Knoxville 32
+      elected: Nashville
+      majority reached
+  Winner: Nashville
+  Ranking: Nashville > Chattanooga > Memphis > Knoxville
+
+== Borda count ==
+  [1] Borda points: Nashville 194, Chattanooga 173, Memphis 126, Knoxville 107
+      elected: Nashville
+  Winner: Nashville
+  Ranking: Nashville > Chattanooga > Memphis > Knoxville
+
+== Nanson ==
+  [1] Round 1: Borda points (average 150): Nashville 194, Chattanooga 173, Memphis 126, Knoxville 107
+      eliminated: Memphis, Knoxville
+  [2] Round 2: Borda points (average 50): Nashville 68, Chattanooga 32
+      eliminated: Chattanooga
+  [3] Final: Nashville 0
+      elected: Nashville
+  Winner: Nashville
+  Ranking: Nashville > Chattanooga > Memphis = Knoxville
+
+== Baldwin ==
+  [1] Round 1: Borda points: Nashville 194, Chattanooga 173, Memphis 126, Knoxville 107
+      eliminated: Knoxville
+  [2] Round 2: Borda points: Nashville 126, Chattanooga 90, Memphis 84
+      eliminated: Memphis
+  [3] Round 3: Borda points: Nashville 68, Chattanooga 32
+      eliminated: Chattanooga
+  [4] Final: Nashville 0
+      elected: Nashville
+  Winner: Nashville
+  Ranking: Nashville > Chattanooga > Memphis > Knoxville
+
+== Black ==
+  [1] Condorcet winner exists: Chattanooga 68, Knoxville 68, Memphis 58
+      elected: Nashville
+      votes for the winner in each head-to-head
+  note: Condorcet winner elected
+  Winner: Nashville
+
+== Copeland ==
+  [1] Pairwise wins (+1/2 per tie): Nashville 3, Chattanooga 2, Knoxville 1, Memphis 0
+      elected: Nashville
+  Winner: Nashville
+  Ranking: Nashville > Chattanooga > Knoxville > Memphis
+
+== Minimax (margins) ==
+  [1] Largest pairwise defeat margin (smaller is better): Knoxville 66, Chattanooga 36, Memphis 16, Nashville -16
+      elected: Nashville
+  Winner: Nashville
+  Ranking: Nashville > Memphis > Chattanooga > Knoxville
+
+== Schulze ==
+  [1] Candidates beaten by strongest paths: Nashville 3, Chattanooga 2, Knoxville 1, Memphis 0
+      elected: Nashville
+  Winner: Nashville
+  Ranking: Nashville > Chattanooga > Knoxville > Memphis
+
+== Ranked pairs ==
+  [1] Locking majorities, strongest first
+      elected: Nashville
+      lock Chattanooga>Knoxville (83:17)
+      lock Nashville>Knoxville (68:32)
+      lock Nashville>Chattanooga (68:32)
+      lock Nashville>Memphis (58:42)
+      lock Chattanooga>Memphis (58:42)
+      lock Knoxville>Memphis (58:42)
+  Winner: Nashville
+  Ranking: Nashville > Chattanooga > Knoxville > Memphis
+
+== Kemeny-Young ==
+  [1] Optimal consensus ranking (exact subset DP)
+      elected: Nashville
+  Winner: Nashville
+  Ranking: Nashville > Chattanooga > Knoxville > Memphis
+
+== Approval ==
+  [1] Approvals: Nashville 68, Chattanooga 58, Memphis 42, Knoxville 32
+      elected: Nashville
+  note: ranked ballots: a voter approves candidates ranked strictly above the middle
+  Winner: Nashville
+  Ranking: Nashville > Chattanooga > Memphis > Knoxville
+
+== Score (range) ==
+  [1] Total score (0-5): Nashville 323.3333, Chattanooga 288.3333, Memphis 210, Knoxville 178.3333
+      elected: Nashville
+  note: ranked ballots: scores derived from ranks (Borda points rescaled to 0-5)
+  Winner: Nashville
+  Ranking: Nashville > Chattanooga > Memphis > Knoxville
+
+== STAR ==
+  [1] Scoring round: Nashville 323.3333, Chattanooga 288.3333, Memphis 210, Knoxville 178.3333
+      finalists: Nashville, Chattanooga
+  [2] Automatic runoff (voters preferring each finalist): Nashville 68, Chattanooga 32
+      elected: Nashville
+  note: ranked ballots: scores derived from ranks (Borda points rescaled to 0-5)
+  Winner: Nashville
+  Ranking: Nashville > Chattanooga > Memphis > Knoxville
+
+== Majority judgment ==
+  [1] Majority grade (lower median): Nashville 3.3333, Chattanooga 3.3333, Knoxville 1.6667, Memphis 0
+      elected: Nashville
+      ties between equal medians broken by the majority gauge (share above vs below the median)
+  note: ranked ballots: scores derived from ranks (Borda points rescaled to 0-5)
+  Winner: Nashville
+  Ranking: Nashville > Chattanooga > Knoxville > Memphis
+

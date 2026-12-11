@@ -1,0 +1,1 @@
+agora: error: line 3: candidate 'Zed' is not in the declared candidate list

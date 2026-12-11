@@ -1,0 +1,55 @@
+Audit of Instant-runoff (IRV) — winner A
+    n/a  Condorcet winner criterion  [theory: can fail]
+        no Condorcet winner in this profile
+    n/a  Condorcet loser criterion  [theory: satisfies]
+        no Condorcet loser in this profile
+    n/a  Majority criterion  [theory: satisfies]
+        no candidate is the sole first choice of a majority
+    n/a  Mutual majority criterion  [theory: satisfies]
+        no group of candidates is ranked above all others by a majority
+     ok  Smith criterion  [theory: can fail]
+        winner is in the Smith set {A, B, C}
+   FAIL  Monotonicity  [theory: can fail]
+        if 10 voter(s) who cast 'B > C > A' moved the winner A to the top (casting 'A > B > C'), A would lose to C
+        - raising the winner should never hurt them
+        reproduce with:
+          title: IRV non-monotonic election
+          candidates: A, B, C
+          39: A > B > C
+          25: B > C > A
+          10: A > B > C
+          26: C > A > B
+   FAIL  Participation (no-show paradox)  [theory: can fail]
+        if 10 voter(s) who cast 'B > C > A' stayed home, C would win instead of A — a result those voters prefer (no-show paradox)
+        - voting sincerely made these voters worse off than abstaining
+        reproduce with:
+          title: IRV non-monotonic election
+          candidates: A, B, C
+          39: A > B > C
+          25: B > C > A
+          26: C > A > B
+    ok?  Later-no-harm  [theory: satisfies]
+        truncating any ballot type to its first choice never made that first choice win
+   FAIL  Independence of irrelevant alternatives (spoilers)  [theory: can fail]
+        removing losing candidate B changes the winner from A to C
+        - B acts as a spoiler
+        reproduce with:
+          title: IRV non-monotonic election
+          candidates: A, C
+          39: A > C
+          35: C > A
+          26: C > A
+    n/a  Independence of Smith-dominated alternatives  [theory: can fail]
+        every candidate is in the Smith set
+    ok?  Independence of clones  [theory: satisfies]
+        cloning any single candidate never changed the outcome
+   FAIL  Coalition manipulation (strategic voting)  [theory: can fail]
+        the 61 voter(s) who prefer C to A can elect C by all voting 'C' instead of sincerely
+        - every member of the coalition strictly prefers the new winner
+        reproduce with:
+          title: IRV non-monotonic election
+          candidates: A, B, C
+          39: A > B > C
+          35: C
+          26: C
+  194 counts evaluated.  ok = holds here; ok? = no counterexample of the searched shapes; FAIL* = counterexample only through a tie-break

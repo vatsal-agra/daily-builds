@@ -1,0 +1,10 @@
+Pairwise matrix (row's voters preferring row over column; + = row wins, = = tie):
+             Memphis  Nashville  Chattanooga  Knoxville
+Memphis            -        42           42         42 
+Nashville        58+          -          68+        68+
+Chattanooga      58+        32             -        83+
+Knoxville        58+        32           17           -
+Condorcet winner: Nashville
+Condorcet loser:  Memphis
+Smith set:    {Nashville}
+Schwartz set: {Nashville}

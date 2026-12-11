@@ -1,0 +1,8 @@
+Hamilton / Hare largest remainder (quota V/h), 10 seats
+  party       votes      quota  seats
+  A             504      4.746      5
+  B             388      3.653      4
+  C             170      1.601      1
+
+  POPULATION PARADOX: A grew x0.9365 but lost a seat (5->4) while C grew only x0.9118 and gained one
+

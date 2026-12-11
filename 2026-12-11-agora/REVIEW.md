@@ -34,6 +34,13 @@ and the regression runs at the bottom were re-done after the fixes.
 | 13 | Missing feature | The new-states paradox was implemented but not reachable from the CLI. | `agora apportion --new-party NAME:VOTES`. |
 | 14 | **Test gap (from mutation testing)** | 5 of 7 planted bugs were caught by the criteria oracle: Schulze max-for-min, Copeland partial, IRV eliminating the second-lowest, ranked pairs weakest-first, minimax min-for-max. Two survived: Borda ignoring one column, and plurality giving one candidate a +1 bonus. Both mutants still *satisfy every criterion in the theory table*, so no criteria-based oracle can see them. Two other mutants I tried were genuinely equivalent; for example, Borda without the `-d[y][x]` term is an affine transform of Borda on complete ballots. | Added `tests/test_known.py`: exact tallies from published worked examples. These are Tennessee plurality/Borda/Copeland/Kemeny score 393/Bucklin round 2, the strongest-path matrix from Schulze's article, the Wikipedia STV dessert election, D'Hondt/Sainte-Laguë 8-seat examples, and hand-worked score/STAR/approval/MJ tallies. Both surviving mutants fail these tests. |
 
+## Found later, during Phase 5 verification (also fixed)
+
+| # | Severity | Finding | Fix |
+|---|----------|---------|-----|
+| 15 | **Correctness** | **Schulze's reported ranking could disagree with its winner.** I ranked candidates by how many rivals each beats through strongest paths, but that count is not a valid layering of the Schulze relation. When two candidates were both unbeaten, the tie-break could choose one while the ranking put the other first. Found by the new "winner is in the top ranking group" invariant over 60 random profiles. | The ranking now peels off topological layers of the strongest-path relation, and the winner is drawn from the first layer. |
+| 16 | **Correctness** | **The new-states-paradox detector reported false positives.** When the newcomer's rounded quota was 0, the house didn't grow at all and the newcomer simply took an incumbent's seat, which is not the paradox. | The detector now requires at least one added seat and that the newcomer wins exactly the seats added. The true paradox fixture (A 988, B 447, C 421 + D 468 → B loses a seat to A, checked by hand) is in the tests. |
+
 ## Things I checked that held up
 - Kemeny's subset DP agrees with brute force over all n! rankings on 400 random profiles (n ≤ 6, with ties and truncation).
 - The Smith and Schwartz sets agree with brute-force set definitions on the same 400 profiles.
