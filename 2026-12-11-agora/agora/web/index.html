@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agora studio</title>
+<style>
+:root{--bg:#f6f4ee;--panel:#fffdf8;--ink:#1d1c1a;--muted:#6f6b63;--line:#e4e0d6;--soft:#efebe1;
+--accent:#3b5bdb;--accent-ink:#fff;--good:#2b8a3e;--bad:#c92a2a;--warn:#d9480f;--shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(40,30,10,.06);
+--heat-pos:59,91,219;--heat-neg:201,42,42}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#131418;--panel:#1b1d22;--ink:#ecebe6;--muted:#9b978e;
+--line:#2c2f36;--soft:#23262c;--accent:#7b93ff;--accent-ink:#0d0f14;--good:#51cf66;--bad:#ff6b6b;--warn:#ff922b;--shadow:none}}
+:root[data-theme="dark"]{--bg:#131418;--panel:#1b1d22;--ink:#ecebe6;--muted:#9b978e;--line:#2c2f36;--soft:#23262c;
+--accent:#7b93ff;--accent-ink:#0d0f14;--good:#51cf66;--bad:#ff6b6b;--warn:#ff922b;--shadow:none}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;max-width:1180px;margin:0 auto;padding:22px 16px 6px}
+.brand{font:600 28px/1 Georgia,"Times New Roman",serif;letter-spacing:-.02em}
+.brand small{display:block;font:13px/1.4 ui-sans-serif,system-ui,sans-serif;color:var(--muted);letter-spacing:0;margin-top:4px}
+nav{display:flex;gap:4px;background:var(--soft);padding:4px;border-radius:12px;margin-left:auto;flex-wrap:wrap}
+nav button{border:0;background:transparent;color:var(--muted);font:inherit;font-weight:600;padding:8px 14px;border-radius:9px;cursor:pointer}
+nav button[aria-selected="true"]{background:var(--panel);color:var(--ink);box-shadow:var(--shadow)}
+#theme{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:9px;padding:7px 10px;cursor:pointer;font:inherit}
+main{max-width:1180px;margin:0 auto;padding:12px 16px 64px}
+.tab{display:none}.tab.on{display:block}
+.cols{display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:18px;align-items:start}
+.cols>*{min-width:0}
+@media (max-width:860px){.cols{grid-template-columns:1fr}}
+@media (max-width:600px){nav{margin-left:0;width:100%}nav button{flex:1;padding:8px 6px}.brand{font-size:24px}.card{padding:14px}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:var(--shadow);margin-bottom:18px;overflow-x:auto}
+h2{font:600 18px/1.3 Georgia,serif;margin:0 0 12px}
+h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:16px 0 8px}
+textarea{width:100%;min-height:260px;resize:vertical;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);
+padding:10px 12px;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+select,input{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:7px 9px;max-width:100%}
+label{font-size:13px;color:var(--muted);display:inline-flex;flex-direction:column;gap:4px;margin:0 10px 10px 0}
+.row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:0 4px}
+.btn{border:0;background:var(--accent);color:var(--accent-ink);font:inherit;font-weight:600;padding:9px 16px;border-radius:10px;cursor:pointer;margin:0 8px 10px 0}
+.btn.ghost{background:var(--soft);color:var(--ink)}
+.btn:disabled{opacity:.5;cursor:progress}
+.err{background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad);border-radius:10px;padding:10px 12px;margin:0 0 12px;display:none;white-space:pre-wrap}
+.hint{color:var(--muted);font-size:13px}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
+.fam{color:var(--muted);font-size:13px}
+.tb{color:var(--warn);font-size:12px;font-weight:600;margin-left:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+.chip{background:var(--soft);border-radius:999px;padding:5px 12px;font-size:14px}
+.chip b{font-weight:700}
+.big{font:600 34px/1.1 Georgia,serif;margin:2px 0 4px}
+.grid td{text-align:center;font-variant-numeric:tabular-nums;min-width:52px}
+pre{background:var(--soft);border-radius:10px;padding:10px 12px;overflow-x:auto;font-size:12.5px;line-height:1.5;margin:6px 0}
+.badge{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.05em;padding:3px 8px;border-radius:6px;min-width:44px;text-align:center}
+.b-fail{background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--bad)}
+.b-ok{background:color-mix(in srgb,var(--good) 15%,transparent);color:var(--good)}
+.b-na{background:var(--soft);color:var(--muted)}
+.finding{border-top:1px solid var(--line);padding:12px 0;display:grid;grid-template-columns:64px 1fr;gap:10px}
+.finding:first-child{border-top:0}
+.ftitle{font-weight:600}.theory{font-size:12px;color:var(--muted);margin-left:6px}
+#yeewrap{position:relative;width:100%;max-width:440px;aspect-ratio:1;border-radius:12px;overflow:hidden;border:1px solid var(--line);
+background:repeating-conic-gradient(var(--soft) 0 25%,var(--panel) 0 50%) 0 0/24px 24px;touch-action:none;user-select:none}
+#yeeimg{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;opacity:.95}
+.dot{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #111,0 2px 6px rgba(0,0,0,.3);
+cursor:grab;display:grid;place-items:center;color:#fff;font:700 11px/1 ui-sans-serif,system-ui;touch-action:none}
+.dot:active{cursor:grabbing}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:14px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:s .7s linear infinite;vertical-align:-2px;margin-left:8px}
+@keyframes s{to{transform:rotate(1turn)}}
+.meter{height:8px;background:var(--soft);border-radius:4px;overflow:hidden;min-width:80px}
+.meter>i{display:block;height:100%;background:var(--accent)}
+.empty{color:var(--muted);text-align:center;padding:36px 10px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Agora<small>a social-choice laboratory — count, compare, and attack elections</small></div>
+  <nav role="tablist">
+    <button role="tab" data-tab="count" aria-selected="true">Count</button>
+    <button role="tab" data-tab="audit" aria-selected="false">Audit</button>
+    <button role="tab" data-tab="pr" aria-selected="false">Proportional</button>
+    <button role="tab" data-tab="spatial" aria-selected="false">Spatial</button>
+  </nav>
+  <button id="theme" title="Toggle light/dark theme" aria-label="Toggle light/dark theme">Theme</button>
+</header>
+<main>
+<div class="cols">
+  <aside>
+    <div class="card" id="ballotcard">
+      <h2>Ballots</h2>
+      <div class="row">
+        <label>Example<select id="example"><option value="">— load an example —</option></select></label>
+        <label>Format<select id="format"><option value="text">Agora text</option><option value="blt">BLT</option><option value="csv">CSV (ranks)</option><option value="csv-score">CSV (scores)</option></select></label>
+      </div>
+      <textarea id="ballots" spellcheck="false" aria-label="Ballots"></textarea>
+      <p class="hint"><code>12: A &gt; B = C</code> ranked with a tie · <code>3: A=5, B=2</code> scores · <code>4: {A, C}</code> approval · <code>seats: 3</code> for STV/committees</p>
+    </div>
+  </aside>
+  <section>
+    <div class="err" id="err"></div>
+
+    <div class="tab on" id="tab-count">
+      <div class="card"><div class="row"><button class="btn" id="go-count">Count with every method</button><span class="hint" id="count-meta"></span></div>
+        <div id="count-out"><div class="empty">Load an example or paste ballots, then count.</div></div></div>
+      <div class="card" id="pair-card" style="display:none"><h2>Head-to-head</h2><div id="pair-out"></div></div>
+    </div>
+
+    <div class="tab" id="tab-audit">
+      <div class="card"><h2>Fairness audit</h2>
+        <p class="hint">Agora edits the ballots (raises the winner, removes voters, deletes or clones candidates, lets coalitions vote strategically) and re-counts. Every failure is a concrete profile you can load and re-count yourself.</p>
+        <div class="row"><label>Method<select id="audit-method"></select></label><button class="btn" id="go-audit">Run audit</button></div>
+        <div id="audit-out"></div></div>
+    </div>
+
+    <div class="tab" id="tab-pr">
+      <div class="card"><h2>Single transferable vote</h2>
+        <div class="row"><label>Seats<input id="stv-seats" type="number" min="1" value="3" style="width:80px"></label>
+        <label>Transfer rule<select id="stv-rule"><option value="wigm">Weighted inclusive Gregory (exact)</option><option value="meek">Meek</option></select></label>
+        <button class="btn" id="go-stv">Run STV</button></div><div id="stv-out"></div></div>
+      <div class="card"><h2>Approval committees &amp; proportionality</h2>
+        <div class="row"><label>Committee size<input id="com-k" type="number" min="1" value="3" style="width:80px"></label><button class="btn" id="go-com">Compare rules</button></div>
+        <div id="com-out"></div></div>
+      <div class="card"><h2>Seat apportionment</h2>
+        <textarea id="ap-text" style="min-height:120px" spellcheck="false">Red: 47000
+Blue: 16000
+Green: 15800
+Gold: 12000
+Violet: 2400</textarea>
+        <div class="row" style="margin-top:10px"><label>Seats<input id="ap-seats" type="number" min="0" value="10" style="width:90px"></label>
+        <label>Threshold<input id="ap-thr" type="number" min="0" max="0.99" step="0.01" value="0" style="width:90px"></label>
+        <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="ap-ala"> scan ±10 seats for the Alabama paradox</label>
+        <button class="btn" id="go-ap">Apportion</button></div><div id="ap-out"></div></div>
+    </div>
+
+    <div class="tab" id="tab-spatial">
+      <div class="card"><h2>Yee diagram</h2>
+        <p class="hint">Each pixel shows who wins when a cloud of voters is centred there; voters prefer nearer candidates. Drag the candidates. Darker cells needed a tie-break.</p>
+        <div class="row"><label>Method<select id="yee-method"></select></label>
+          <label>Voter spread σ<input id="yee-sigma" type="number" min="0.05" max="0.6" step="0.05" value="0.2" style="width:80px"></label>
+          <label>Resolution<select id="yee-res"><option>32</option><option selected>48</option><option>64</option><option>96</option></select></label>
+          <button class="btn ghost" id="yee-add">+ candidate</button><button class="btn ghost" id="yee-rm">− candidate</button></div>
+        <div id="yeewrap"><img id="yeeimg" alt="Yee diagram"></div>
+        <div class="legend" id="yee-legend"></div></div>
+      <div class="card"><h2>Monte Carlo comparison</h2>
+        <div class="row"><label>Model<select id="sim-model"><option value="spatial">2-D spatial</option><option value="impartial">Impartial culture</option></select></label>
+          <label>Elections<input id="sim-trials" type="number" value="200" min="1" max="2000" style="width:90px"></label>
+          <label>Voters<input id="sim-voters" type="number" value="51" min="1" max="1001" style="width:80px"></label>
+          <label>Candidates<input id="sim-c" type="number" value="4" min="2" max="8" style="width:70px"></label>
+          <button class="btn" id="go-sim">Simulate</button></div><div id="sim-out"></div></div>
+    </div>
+  </section>
+</div>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const PAL = ["#2563eb","#dc2626","#16a34a","#d97706","#9333ea","#0891b2","#db2777","#65a30d","#475569","#ea580c"];
+const num = v => typeof v === "number" ? (Number.isInteger(v) ? v : +v.toFixed(3)) : v;
+
+function showErr(msg){ const e=$("#err"); e.textContent=msg||""; e.style.display=msg?"block":"none"; }
+async function api(path, body){
+  const r = await fetch(path, {method: body ? "POST" : "GET", headers: {"Content-Type":"application/json"}, body: body ? JSON.stringify(body) : undefined});
+  let j; try { j = await r.json(); } catch { throw new Error(`server returned ${r.status}`); }
+  if (!r.ok) throw new Error(j.error || `server returned ${r.status}`);
+  return j;
+}
+async function run(btn, fn){
+  showErr(""); btn.disabled = true; const sp = document.createElement("span"); sp.className="spin"; btn.after(sp);
+  try { await fn(); } catch(e){ showErr(e.message); } finally { btn.disabled = false; sp.remove(); }
+}
+const ballots = () => ({text: $("#ballots").value, format: $("#format").value});
+
+// theme
+(function(){ let t=null; try{t=localStorage.getItem("agora-theme")}catch{} if(t) document.documentElement.dataset.theme=t;
+  $("#theme").onclick=()=>{ const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme==="dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    const n = dark ? "light" : "dark"; document.documentElement.dataset.theme=n; try{localStorage.setItem("agora-theme",n)}catch{} }; })();
+
+// tabs
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.setAttribute("aria-selected", x===b));
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t.id === "tab-"+b.dataset.tab));
+  $("#ballotcard").parentElement.style.display = b.dataset.tab === "spatial" ? "none" : "";
+  document.querySelector(".cols").style.gridTemplateColumns = b.dataset.tab === "spatial" ? "1fr" : "";
+  if (b.dataset.tab === "spatial" && !$("#yeeimg").src) drawYee();
+  showErr("");
+});
+
+// examples + methods
+let EXAMPLES = [];
+(async () => {
+  try {
+    const [ex, me] = await Promise.all([api("/api/examples"), api("/api/methods")]);
+    EXAMPLES = ex.examples;
+    for (const e of EXAMPLES) $("#example").insertAdjacentHTML("beforeend", `<option>${esc(e.name)}</option>`);
+    for (const m of me.methods) {
+      $("#audit-method").insertAdjacentHTML("beforeend", `<option value="${m.key}">${esc(m.label)}</option>`);
+      $("#yee-method").insertAdjacentHTML("beforeend", `<option value="${m.key}">${esc(m.label)}</option>`);
+    }
+    $("#audit-method").value = "irv"; $("#yee-method").value = "plurality";
+    const first = EXAMPLES.find(e => e.name === "tennessee.txt") || EXAMPLES[0];
+    if (first) { $("#ballots").value = first.text; $("#example").value = first.name; }
+  } catch(e){ showErr("Could not reach the Agora server: " + e.message); }
+})();
+$("#example").onchange = e => { const x = EXAMPLES.find(v => v.name === e.target.value); if (x){ $("#ballots").value = x.text; $("#format").value="text"; syncSeats(); } };
+function syncSeats(){ const m = $("#ballots").value.match(/^\s*seats\s*:\s*(\d+)/mi); if (m){ $("#stv-seats").value = m[1]; $("#com-k").value = m[1]; } }
+$("#ballots").addEventListener("change", syncSeats);
+
+// ---- count
+$("#go-count").onclick = e => run(e.target, async () => {
+  const j = await api("/api/count", ballots());
+  const C = j.profile.candidates, wins = {};
+  let rows = "";
+  for (const [k, r] of Object.entries(j.results)) {
+    if (r.error) { rows += `<tr><td>${esc(r.label)}</td><td class="fam">${esc(r.family)}</td><td colspan="2" class="fam">${esc(r.error)}</td></tr>`; continue; }
+    const w = r.winners[0]; wins[w] = (wins[w]||0) + 1;
+    const rk = r.ranking ? r.ranking.map(g => g.map(esc).join(" = ")).join(" › ") : "";
+    rows += `<tr class="click" data-k="${k}"><td>${esc(r.label)}</td><td class="fam">${esc(r.family)}</td><td><b>${esc(w)}</b>${r.tiebreaks.length ? '<span class="tb">tie-break</span>' : ""}</td><td class="fam">${rk}</td></tr>
+             <tr id="x-${k}" style="display:none"><td colspan="4"><pre>${esc(r.explain)}</pre></td></tr>`;
+  }
+  const top = Object.entries(wins).sort((a,b)=>b[1]-a[1]);
+  const distinct = top.length;
+  $("#count-meta").textContent = `${C.length} candidates · ${j.profile.voters} voters · ${j.profile.kind} ballots`;
+  $("#count-out").innerHTML =
+    (j.empty ? `<div class="err" style="display:block">No ballot expresses any preference — every result is a pure tie-break.</div>` : "") +
+    `<div class="big">${distinct === 1 ? esc(top[0][0]) + " wins everywhere" : distinct + " different winners"}</div>
+     <p class="hint">Condorcet winner: <b>${esc(j.condorcet_winner ?? "none (majority cycle)")}</b> · Smith set {${j.smith.map(esc).join(", ")}}</p>
+     <div class="chips">${top.map(([c,v]) => `<span class="chip"><b>${esc(c)}</b> · ${v} method${v>1?"s":""}</span>`).join("")}</div>
+     <table><tr><th>Method</th><th>Family</th><th>Winner</th><th>Social ranking</th></tr>${rows}</table>
+     <p class="hint">Click a row for the round-by-round working.</p>`;
+  document.querySelectorAll("tr.click").forEach(tr => tr.onclick = () => { const x = $("#x-"+tr.dataset.k); x.style.display = x.style.display ? "" : "none"; });
+  // pairwise heat grid
+  const d = j.pairwise; let lo = 0, hi = 0;
+  for (let i=0;i<C.length;i++) for (let k=0;k<C.length;k++) if (i!==k){ const m=d[i][k]-d[k][i]; lo=Math.min(lo,m); hi=Math.max(hi,m); }
+  let g = `<table class="grid"><tr><th></th>${C.map(c=>`<th>${esc(c)}</th>`).join("")}</tr>`;
+  for (let i=0;i<C.length;i++){
+    g += `<tr><th>${esc(C[i])}</th>`;
+    for (let k=0;k<C.length;k++){
+      if (i===k){ g += `<td class="fam">—</td>`; continue; }
+      const m = d[i][k]-d[k][i], t = m>0 ? m/(hi||1) : (m<0 ? m/(-lo||1) : 0);
+      const col = t>0 ? "var(--heat-pos)" : "var(--heat-neg)";
+      g += `<td style="background:rgba(${col},${(Math.abs(t)*0.38).toFixed(3)})">${num(d[i][k])}</td>`;
+    }
+    g += "</tr>";
+  }
+  $("#pair-out").innerHTML = g + `</table><p class="hint">Voters preferring the row candidate to the column candidate. Blue: row wins; red: row loses.</p>`;
+  $("#pair-card").style.display = "";
+});
+
+// ---- audit
+function badge(f){
+  if (f.status === "violated") return `<span class="badge b-fail">FAIL${f.relies_on_tiebreak?"*":""}</span>`;
+  if (f.status === "not-applicable") return `<span class="badge b-na">N/A</span>`;
+  return `<span class="badge b-ok">OK</span>`;
+}
+$("#go-audit").onclick = e => run(e.target, async () => {
+  const j = await api("/api/audit", {...ballots(), method: $("#audit-method").value});
+  const fails = j.findings.filter(f => f.status === "violated").length;
+  $("#audit-out").innerHTML = `<p><b>${esc(j.label)}</b> elects <b>${esc(j.winner)}</b>${j.winner_by_tiebreak?' <span class="tb">by tie-break</span>':""} · ${fails} of ${j.findings.length} criteria violated · ${j.evaluations} re-counts</p>` +
+    j.findings.map((f,i) => `<div class="finding"><div>${badge(f)}</div><div><span class="ftitle">${esc(f.title)}</span>
+      <span class="theory">${f.theory_satisfies===null?"":(f.theory_satisfies?"theory: always satisfied":"theory: can fail")}</span>
+      <div>${esc(f.summary)}</div>${f.relies_on_tiebreak?'<div class="hint">This counterexample depends on a tie-break.</div>':""}
+      ${f.profile_text ? `<details><summary class="hint">counterexample ballots</summary><pre>${esc(f.profile_text)}</pre>
+        <button class="btn ghost" data-load="${i}">Load into editor</button></details>` : ""}</div></div>`).join("") +
+    `<p class="hint">OK = holds here, or no counterexample of the searched shapes exists. FAIL* = only through a tie-break.</p>`;
+  document.querySelectorAll("[data-load]").forEach(b => b.onclick = () => { $("#ballots").value = j.findings[+b.dataset.load].profile_text; $("#format").value = "text"; window.scrollTo({top:0,behavior:"smooth"}); });
+});
+
+// ---- STV
+$("#go-stv").onclick = e => run(e.target, async () => {
+  const j = await api("/api/stv", {...ballots(), seats: +$("#stv-seats").value, rule: $("#stv-rule").value});
+  $("#stv-out").innerHTML = `<div class="chips">${j.winners.map(w=>`<span class="chip"><b>${esc(w)}</b></span>`).join("")}</div><pre>${esc(j.explain)}</pre>`;
+});
+$("#go-com").onclick = e => run(e.target, async () => {
+  const j = await api("/api/committee", {...ballots(), seats: +$("#com-k").value, rule: "all"});
+  const ax = a => `<span class="badge ${a.ok?"b-ok":"b-fail"}" title="${esc(a.witness||"")}">${a.ok?"YES":"NO"}</span>`;
+  $("#com-out").innerHTML = `<table><tr><th>Rule</th><th>Committee</th><th>JR</th><th>PJR</th><th>EJR</th></tr>` +
+    j.rules.map(r => `<tr><td>${esc(r.label)}${r.tiebreaks.length?'<span class="tb">tie-break</span>':""}</td><td><b>${r.winners.map(esc).join(", ")}</b></td><td>${ax(r.axioms.JR)}</td><td>${ax(r.axioms.PJR)}</td><td>${ax(r.axioms.EJR)}</td></tr>` +
+      (["JR","PJR","EJR"].map(a=>r.axioms[a]).find(a=>!a.ok) ? `<tr><td></td><td colspan="4" class="hint">${esc(["JR","PJR","EJR"].map(a=>r.axioms[a]).find(a=>!a.ok).witness)}</td></tr>` : "")).join("") +
+    `</table><p class="hint">JR ⊂ PJR ⊂ EJR: increasingly strong guarantees that cohesive groups of ≥ ℓ·n/k voters get ℓ representatives.${j.rules[0].notes.length? " " + esc(j.rules[0].notes[0]) + ".":""}</p>`;
+});
+$("#go-ap").onclick = e => run(e.target, async () => {
+  const j = await api("/api/apportion", {text: $("#ap-text").value, seats: +$("#ap-seats").value, threshold: +$("#ap-thr").value, method: "all", alabama: $("#ap-ala").checked});
+  const ok = j.methods.filter(m => !m.error);
+  let h = `<table><tr><th>Party</th><th>Votes</th><th>Quota</th>${ok.map(m=>`<th title="${esc(m.label)}">${esc(m.method)}</th>`).join("")}</tr>`;
+  j.parties.forEach((p,i) => {
+    h += `<tr><td>${esc(p)}</td><td>${j.votes[i].toLocaleString()}</td><td>${ok.length?ok[0].rows[i].quota.toFixed(2):""}</td>` +
+      ok.map(m => { const r=m.rows[i], q=r.quota, v=(r.seats<Math.floor(q)||r.seats>Math.ceil(q)) && r.eligible; return `<td style="${v?"color:var(--bad);font-weight:700":""}">${r.eligible?r.seats:"–"}</td>`; }).join("") + `</tr>`;
+  });
+  h += `</table>`;
+  const notes = [];
+  for (const m of j.methods) {
+    if (m.error) notes.push(`<b>${esc(m.method)}</b>: ${esc(m.error)}`);
+    for (const v of (m.quota_violations||[])) notes.push(`<b>${esc(m.method)}</b> quota violation: ${esc(v)}`);
+    for (const a of (m.alabama||[])) notes.push(`<b>${esc(m.method)}</b> Alabama paradox: ${a.house}→${a.house_plus_1} seats cuts ${esc(a.party)} from ${a.seats} to ${a.seats_after}`);
+    for (const t of (m.tiebreaks||[])) notes.push(`<b>${esc(m.method)}</b> tie: ${esc(t)}`);
+  }
+  if ($("#ap-ala").checked && !j.methods.some(m => (m.alabama||[]).length)) notes.push("No Alabama paradox within ±10 seats for any method.");
+  $("#ap-out").innerHTML = h + (notes.length ? `<ul class="hint">${notes.map(n=>`<li>${n}</li>`).join("")}</ul>` : "") + `<p class="hint">Red = outside the party's quota bounds.</p>`;
+});
+
+// ---- spatial
+let CANDS = [{name:"A",x:.3,y:.62},{name:"B",x:.5,y:.42},{name:"C",x:.72,y:.6}];
+let yeeBusy = false, yeeAgain = false;
+function placeDots(){
+  const wrap = $("#yeewrap"); wrap.querySelectorAll(".dot").forEach(d=>d.remove());
+  CANDS.forEach((c,i) => {
+    const d = document.createElement("div"); d.className="dot"; d.textContent=c.name; d.style.background=PAL[i];
+    d.style.left = (c.x*100)+"%"; d.style.top = ((1-c.y)*100)+"%"; wrap.appendChild(d);
+    d.onpointerdown = ev => { d.setPointerCapture(ev.pointerId);
+      d.onpointermove = mv => { const r = wrap.getBoundingClientRect();
+        c.x = Math.min(1,Math.max(0,(mv.clientX-r.left)/r.width)); c.y = Math.min(1,Math.max(0,1-(mv.clientY-r.top)/r.height));
+        d.style.left=(c.x*100)+"%"; d.style.top=((1-c.y)*100)+"%"; };
+      d.onpointerup = () => { d.onpointermove=null; drawYee(); }; };
+  });
+}
+async function drawYee(){
+  if (yeeBusy){ yeeAgain = true; return; }
+  yeeBusy = true; showErr("");
+  try {
+    const j = await api("/api/yee", {candidates: CANDS, method: $("#yee-method").value, res: +$("#yee-res").value, sigma: +$("#yee-sigma").value});
+    $("#yeeimg").src = j.png;
+    $("#yee-legend").innerHTML = CANDS.map((c,i)=>`<span><i class="sw" style="background:${PAL[i]}"></i>${esc(c.name)} ${(100*j.area[c.name]).toFixed(1)}%</span>`).join("") +
+      (j.tie_cells>0 ? `<span class="hint">${(100*j.tie_cells).toFixed(1)}% tie-broken</span>` : "");
+  } catch(e){ showErr(e.message); }
+  yeeBusy = false; placeDots();
+  if (yeeAgain){ yeeAgain = false; drawYee(); }
+}
+["#yee-method","#yee-sigma","#yee-res"].forEach(s => $(s).onchange = drawYee);
+$("#yee-add").onclick = () => { if (CANDS.length >= 8) return showErr("at most 8 candidates");
+  CANDS.push({name:String.fromCharCode(65+CANDS.length), x:.2+Math.random()*.6, y:.2+Math.random()*.6}); drawYee(); };
+$("#yee-rm").onclick = () => { if (CANDS.length <= 2) return showErr("need at least 2 candidates"); CANDS.pop(); drawYee(); };
+$("#go-sim").onclick = e => run(e.target, async () => {
+  const j = await api("/api/simulate", {model: $("#sim-model").value, trials: +$("#sim-trials").value, voters: +$("#sim-voters").value, candidates: +$("#sim-c").value});
+  const rows = [...j.rows].sort((a,b)=>(b.vse??-9)-(a.vse??-9));
+  $("#sim-out").innerHTML = `<p class="hint">${j.trials} elections; a Condorcet winner existed in ${(100*j.condorcet_winner_rate).toFixed(1)}%.</p>
+   <table><tr><th>Method</th><th>Voter satisfaction (VSE)</th><th>Condorcet efficiency</th><th>Tie-breaks</th></tr>` +
+   rows.map(r => `<tr><td>${esc(r.label)}</td><td><div class="row" style="gap:8px;align-items:center"><div class="meter" style="flex:1"><i style="width:${Math.max(0,(r.vse??0))*100}%"></i></div>${r.vse==null?"–":r.vse.toFixed(3)}</div></td>
+     <td>${r.condorcet_efficiency==null?"–":(100*r.condorcet_efficiency).toFixed(1)+"%"}</td><td>${(100*r.tie_rate).toFixed(1)}%</td></tr>`).join("") +
+   `</table><p class="hint">VSE: 1 = always the utility-maximising candidate, 0 = no better than a random pick.</p>`;
+});
+</script>
+</body>
+</html>

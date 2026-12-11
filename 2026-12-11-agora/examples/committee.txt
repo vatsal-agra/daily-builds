@@ -1,0 +1,7 @@
+# Approval ballots for a 3-seat board. The 3 voters who only want C are a
+# third of the electorate (n/k = 3), so justified representation requires seating C.
+title: Board election (approval)
+candidates: A, B, C, D
+seats: 3
+6: {A, B, D}
+3: {C}

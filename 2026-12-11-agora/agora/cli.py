@@ -66,6 +66,8 @@ def cmd_methods(args) -> int:
     for k, (_, label, fam) in METHODS.items():
         print(f"  {k:<18} {label:<22} [{fam}]")
     print("\nMulti-winner: agora stv --rule wigm|meek ; agora committee --rule av|sav|pav|seq-pav|phragmen")
+    print("Criteria (agora audit): condorcet, condorcet-loser, majority, mutual-majority, smith, monotonicity,")
+    print("  participation, later-no-harm, iia, isda, clones, manipulation")
     print("\nApportionment methods (agora apportion -m NAME):")
     for k, label in AP.items():
         print(f"  {k:<22} {label}")
@@ -216,6 +218,93 @@ def cmd_apportion(args) -> int:
     return 0
 
 
+def cmd_committee(args) -> int:
+    from .committee import RULES, check_axioms, committee
+    p = _load(args)
+    k = args.seats or p.seats
+    rules = RULES if args.rule == "all" else [args.rule]
+    out = []
+    for rule in rules:
+        r = committee(p, k, rule)
+        ax = check_axioms(p, r.winners, k)
+        out.append({"rule": rule, "label": r.method, "winners": [p.candidates[c] for c in r.winners],
+                    "tiebreaks": r.tiebreaks, "notes": r.notes,
+                    "axioms": {a: {"ok": v[0], "witness": v[1]} for a, v in ax.items() if a != "note"}})
+        if not args.json:
+            flags = "  ".join(f"{a} {'yes' if v[0] else 'NO'}" for a, v in ax.items() if a != "note")
+            print(f"{r.method:<42} {', '.join(p.candidates[c] for c in r.winners):<28} {flags}")
+            for a, v in ax.items():
+                if a != "note" and not v[0]:
+                    print(f"    {a} violated: {v[1]}")
+                    break
+            for t in r.tiebreaks:
+                print(f"    tie-break: {t}")
+    if args.json:
+        _print_json(out)
+    elif out and out[0]["notes"]:
+        print(f"note: {out[0]['notes'][0]}")
+    return 0
+
+
+def _parse_cands(spec: str):
+    from .spatial import Cand
+    cands = []
+    for part in spec.split(";"):
+        part = part.strip()
+        if not part:
+            continue
+        name, _, xy = part.partition("@")
+        try:
+            x, y = (float(v) for v in xy.split(","))
+        except ValueError:
+            raise ProfileError(f"bad candidate spec {part!r}; use NAME@X,Y;NAME@X,Y with 0<=X,Y<=1") from None
+        cands.append(Cand(name.strip(), x, y))
+    return cands
+
+
+def cmd_yee(args) -> int:
+    from .spatial import yee_png
+    cands = _parse_cands(args.candidates)
+    png, stats = yee_png(cands, args.method, res=args.res, sigma=args.sigma, voters=args.voters,
+                         seed=args.seed, scale=args.scale)
+    with open(args.output, "wb") as f:
+        f.write(png)
+    share = ", ".join(f"{k} {v:.1%}" for k, v in stats["area"].items())
+    print(f"wrote {args.output} ({args.res * args.scale}px): area won — {share}; "
+          f"{stats['tie_cells']:.1%} of cells tie-broken")
+    return 0
+
+
+def cmd_simulate(args) -> int:
+    from .spatial import format_simulation, simulate
+    methods = [m.strip() for m in args.methods.split(",")] if args.methods else None
+    res = simulate(args.model, args.trials, args.voters, args.candidates, methods, args.seed)
+    if args.json:
+        _print_json(res)
+    else:
+        print(format_simulation(res))
+    return 0
+
+
+def cmd_report(args) -> int:
+    from .report import build_report
+    from .single import canonical
+    p = _load(args)
+    am = None if args.audit == "all" else ([] if args.audit == "none" else
+                                          [canonical(m) for m in args.audit.split(",")])
+    html = build_report(p, am, args.budget)
+    with open(args.output, "w", encoding="utf-8") as f:
+        f.write(html)
+    print(f"wrote {args.output} ({len(html) // 1024} KB)")
+    return 0
+
+
+def cmd_serve(args) -> int:
+    from .server import serve
+    serve(args.host, args.port)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="agora", description="Agora — a social-choice laboratory")
     ap.add_argument("--version", action="version", version=f"agora {__version__}")
@@ -264,6 +353,46 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--new-party", metavar="NAME:VOTES", help="check the new-states paradox for an added party")
     sp.add_argument("--json", action="store_true")
     sp.set_defaults(fn=cmd_apportion)
+
+    sp = sub.add_parser("committee", help="approval-based committees with JR/PJR/EJR checks")
+    prof_args(sp)
+    sp.add_argument("--seats", type=int, help="committee size (default: from the file)")
+    sp.add_argument("--rule", default="all", choices=["all", "av", "sav", "pav", "seq-pav", "phragmen"])
+    sp.set_defaults(fn=cmd_committee)
+
+    sp = sub.add_parser("yee", help="render a Yee diagram (spatial model) to PNG")
+    sp.add_argument("-m", "--method", default="plurality")
+    sp.add_argument("-c", "--candidates", default="A@0.3,0.62;B@0.5,0.42;C@0.72,0.6",
+                    help="NAME@X,Y;NAME@X,Y in the unit square")
+    sp.add_argument("-o", "--output", default="yee.png")
+    sp.add_argument("--res", type=int, default=64, help="grid cells per side (4-256)")
+    sp.add_argument("--scale", type=int, default=6, help="pixels per cell")
+    sp.add_argument("--sigma", type=float, default=0.2, help="voter spread")
+    sp.add_argument("--voters", type=int, default=120)
+    sp.add_argument("--seed", type=int, default=1)
+    sp.set_defaults(fn=cmd_yee)
+
+    sp = sub.add_parser("simulate", help="Monte Carlo: Condorcet efficiency and voter satisfaction per method")
+    sp.add_argument("--model", choices=["spatial", "impartial"], default="spatial")
+    sp.add_argument("--trials", type=int, default=200)
+    sp.add_argument("--voters", type=int, default=51)
+    sp.add_argument("--candidates", type=int, default=4)
+    sp.add_argument("--methods", help="comma list (default: all)")
+    sp.add_argument("--seed", type=int, default=1)
+    sp.add_argument("--json", action="store_true")
+    sp.set_defaults(fn=cmd_simulate)
+
+    sp = sub.add_parser("report", help="write a self-contained HTML report")
+    prof_args(sp)
+    sp.add_argument("-o", "--output", default="report.html")
+    sp.add_argument("--audit", default="all", help="'all', 'none', or a comma list of methods to audit")
+    sp.add_argument("--budget", type=int, default=1500, help="re-counts per criterion per method")
+    sp.set_defaults(fn=cmd_report)
+
+    sp = sub.add_parser("serve", help="start the web studio")
+    sp.add_argument("--host", default="127.0.0.1")
+    sp.add_argument("--port", type=int, default=8765)
+    sp.set_defaults(fn=cmd_serve)
     return ap
 
 

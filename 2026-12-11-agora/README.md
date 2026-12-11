@@ -1,6 +1,6 @@
 # Agora — a social-choice laboratory
 
-**Status: Phase 3 (adversarial review) complete.** Plan: [PLAN.md](PLAN.md) · Review: [REVIEW.md](REVIEW.md) (14 findings, all fixed).
+**Status: Phase 4 (stretch + polish) complete.** Plan: [PLAN.md](PLAN.md) · Review: [REVIEW.md](REVIEW.md) (14 findings, all fixed).
 
 Agora counts an election with 19 single-winner methods, runs STV and seat
 apportionment, and *audits* any method on any profile by searching for concrete,
@@ -27,3 +27,12 @@ satisfies would be a bug. Brute-force cross-checks cover Kemeny, Smith/Schwartz,
 round-tripping, STV vs IRV and apportionment invariants; mutation testing showed
 which bugs only known-answer tests can catch. Run the tests with
 `python3 -m unittest discover tests`.
+
+## Stretch features (Phase 4) — all four shipped
+```bash
+python3 -m agora committee examples/committee.txt          # AV/SAV/PAV/seq-PAV/Phragmén + JR/PJR/EJR
+python3 -m agora yee -m irv -o yee.png                     # Yee diagram PNG
+python3 -m agora simulate --model spatial --trials 300     # Condorcet efficiency + VSE per method
+python3 -m agora report examples/tennessee.txt -o report.html
+python3 -m agora serve                                     # web studio at http://127.0.0.1:8765/
+```
