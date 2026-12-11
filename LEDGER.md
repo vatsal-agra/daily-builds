@@ -910,3 +910,26 @@
 - **Features shipped:** (required) spelled-pitch theory core with Roman numerals/inversions/applied chords and a validated text format; 31-rule checker + chord identification; harmonizer = candidate chords × legal voicings searched jointly by beam search (hard voice-leading constraints, functional-progression/cadence/metre/doubling costs, `--explain`); SVG grand-staff engraving with violation markers, MIDI and MusicXML export. (stretch, all 4) figured-bass realization on the same search; first-species counterpoint generator (branch and bound) + 15-rule Fux checker; web studio (4 modes, playback, downloads, light/dark, mobile); `-k` distinct alternatives and `--chromatic` secondary dominants.
 - **Verification:** 73 unittest tests (every checker rule has a triggering example and the main exemptions have tests; seeded fuzz of random melodies in 16 keys must harmonize with 0 checker errors; CLI and HTTP API tests) plus `verify.sh`, which runs every command and regenerates `samples/`, all green. A 300-melody fuzz run also passes. All 4 example melodies score 0 errors, 0 warnings; the planted student exercise reports all 9 errors.
 - **Verdict:** Shipped complete, 4/4 required + 4/4 stretch. The harmonizer's rules (integer predicates, written for speed) and the checker's (spelled intervals) were written separately so each audits the other, and the fuzzer found four places where they disagreed: a chordal seventh "resolving" by a diminished third, a diminished-seventh leap scored as a sixth, "leap" measured in semitones instead of diatonic steps, and the fixed melody's own tritones blocking the search. It also showed that chromatic semitone motion in one voice was wrongly treated as an error (it is the correct way to bring in a chromatic note; added a cross-relation rule instead). 24 review findings fixed in total. Caveat: the style model is hand-tuned, not learned from Bach, and there are no non-chord tones (one chord per melody note, quarter notes or longer).
+
+## 2026-12-11 — Agora
+- **What:** A from-scratch **social-choice laboratory**, and the repo's first voting-theory, mechanism-design or apportionment build. It counts an election with 19 single-winner methods and shows each one's working, then *audits* any method on any profile. The audit searches for concrete counterexamples to 12 fairness criteria (non-monotonicity, no-show paradox, spoilers, clones, coalition manipulation, ...) and re-verifies each one before reporting it. Also STV, seat apportionment with paradox scanners, approval committees with JR/PJR/EJR, Yee diagrams and Monte Carlo method comparison.
+- **Stack:** Python 3 standard library only (~4,000 lines + ~1,000 test lines); exact `Fraction` arithmetic; hand-written PNG encoder; vanilla-JS web studio on `http.server` (light/dark, mobile); self-contained HTML reports; bash `verify.sh`.
+- **Features shipped:**
+  - (required) Profile engine: text/BLT/CSV formats, ties, truncation, score/approval ballots, pairwise matrix, Smith/Schwartz sets.
+  - (required) 19 methods with round logs and logged tie-breaks, including exact Kemeny DP, Schulze, ranked pairs, STAR and majority judgment.
+  - (required) STV by WIGM (exact) and Meek; 8 apportionment methods with quota check, witness divisor, and Alabama/population/new-states scanners.
+  - (required) Criteria auditor with verified, re-parseable counterexamples labelled against social-choice theory.
+  - (stretch, all 4) Spatial lab with Yee PNGs, Condorcet efficiency and VSE; web studio; AV/SAV/PAV/seq-PAV/Phragmén with exact JR/PJR/EJR checkers; HTML report with a 19×12 audit matrix.
+- **Verification:** 79 unittest tests plus a 35-check `verify.sh`, all green. Tests use:
+  - Social-choice theory as an oracle over seeded random strict, truncated/tied and score profiles.
+  - Brute-force cross-checks: Kemeny vs n!, Smith/Schwartz vs set definitions, divisor methods vs an independent bisection implementation (>500 cases).
+  - Published worked examples: Tennessee tallies and Kemeny score 393, the Schulze article's strongest-path matrix, the Wikipedia STV election, D'Hondt/Sainte-Laguë.
+  - CLI subprocess tests and HTTP API tests including error paths.
+  - A headless-Chromium UI test.
+- **Verdict:** Shipped complete, 4/4 required + 4/4 stretch. The review and verification found and fixed 16 issues. The sharpest:
+  - The theory oracle caught *my own theory table*: Nanson and Baldwin are Smith-efficient but not ISDA, confirmed by hand from the Borda arithmetic.
+  - A shared audit budget silently starved the later criteria.
+  - Schulze's reported ranking could contradict its own winner.
+  - The new-states detector flagged non-paradoxes.
+
+  Mutation testing showed that a criteria oracle can't see bugs that preserve every criterion, so exact known-answer tests cover those. Caveat: the auditor searches a bounded set of simple moves, so "ok" means no counterexample *of those shapes*.
