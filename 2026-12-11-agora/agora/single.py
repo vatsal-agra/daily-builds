@@ -208,10 +208,9 @@ def irv(p: Profile) -> Result:
             w = tb.best(rem, "no active ballots remain")
             r.elected = [w]
             r.note = "no ballots rank any remaining candidate"
-            rem.remove(w)
-            eliminated_order.extend(reversed(tb.sort(rem, lambda c: 0)))
-            rem = [w]
-            break
+            tied_rest = [c for c in rem if c != w]
+            ranking = [[w]] + ([tied_rest] if tied_rest else []) + [[c] for c in reversed(eliminated_order)]
+            return Result("Instant-runoff (IRV)", p.candidates, [w], ranking, rounds, tiebreaks=log)
         lead = max(t.values())
         if lead * 2 > active:
             w = tb.best([c for c in rem if t[c] == lead], "majority leader")
@@ -511,13 +510,11 @@ def kemeny_young(p: Profile) -> Result:
     g = [Fraction(0)] * (1 << n)
     cnt = [0] * (1 << n)
     cnt[0] = 1
-    rowsum = {}
     for S in range(1, 1 << n):
         best, c_best = None, 0
         for x in range(n):
             if S >> x & 1:
                 R = S & ~(1 << x)
-                key = (x, R)
                 gain = sum((d[x][y] for y in range(n) if R >> y & 1), 0)
                 v = g[R] + gain
                 if best is None or v > best:

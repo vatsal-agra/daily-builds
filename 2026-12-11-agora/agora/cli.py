@@ -25,6 +25,12 @@ def _load(args) -> Profile:
     return p
 
 
+def _warn_empty(p: Profile) -> None:
+    if not any(b.weight and (b.ranking or (b.scores and any(b.scores))) for b in p.ballots):
+        print("  warning: no ballot expresses any preference — every result below is a pure tie-break",
+              file=sys.stderr)
+
+
 def _print_json(obj) -> None:
     print(json.dumps(jsonable(obj), indent=2, ensure_ascii=False))
 
@@ -33,19 +39,20 @@ def pairwise_table(p: Profile) -> str:
     d = p.pairwise()
     C = p.candidates
     w = max(len(c) for c in C)
-    lines = ["Pairwise matrix (row beats column by how many voters):",
-             " " * (w + 2) + "  ".join(f"{c[:8]:>8}" for c in C)]
+    widths = [max(6, len(c)) for c in C]
+    lines = ["Pairwise matrix (row's voters preferring row over column; + = row wins, = = tie):",
+             " " * (w + 2) + "  ".join(f"{c:>{widths[j]}}" for j, c in enumerate(C))]
     for i, c in enumerate(C):
         cells = []
         for j in range(p.n):
             if i == j:
-                cells.append(f"{'-':>8}")
+                cells.append(f"{'-':>{widths[j]}}")
             else:
                 mark = "+" if d[i][j] > d[j][i] else ("=" if d[i][j] == d[j][i] else " ")
-                cells.append(f"{fmt_num(d[i][j]) + mark:>8}")
+                cells.append(f"{fmt_num(d[i][j]) + mark:>{widths[j]}}")
         lines.append(f"{c:<{w}}  " + "  ".join(cells))
     cw, cl = p.condorcet_winner(), p.condorcet_loser()
-    lines.append(f"Condorcet winner: {C[cw] if cw is not None else 'none (majority cycle)'}")
+    lines.append(f"Condorcet winner: {C[cw] if cw is not None else 'none (majority cycle or tie)'}")
     lines.append(f"Condorcet loser:  {C[cl] if cl is not None else 'none'}")
     lines.append("Smith set:    {" + ", ".join(C[c] for c in p.smith_set()) + "}")
     lines.append("Schwartz set: {" + ", ".join(C[c] for c in p.schwartz_set()) + "}")
@@ -76,6 +83,7 @@ def cmd_count(args) -> int:
                      "results": {k: (r.to_dict() if not isinstance(r, str) else {"error": r}) for k, r in res.items()}})
         return 0
     print(f"{p.title or args.file}: {p.n} candidates, {fmt_num(p.total_weight())} voters ({p.kind} ballots)")
+    _warn_empty(p)
     if len(res) == 1 or args.explain:
         for k, r in res.items():
             print(r if isinstance(r, str) else r.explain())
@@ -91,6 +99,9 @@ def cmd_count(args) -> int:
         winners = {r.winner for r in res.values() if not isinstance(r, str)}
         if len(winners) > 1:
             print(f"  -> {len(winners)} different winners across methods")
+        cw = p.condorcet_winner()
+        print(f"  Condorcet winner: {p.candidates[cw] if cw is not None else 'none'}; "
+              f"Smith set {{{', '.join(p.candidates[c] for c in p.smith_set())}}}")
     return 0
 
 
@@ -112,6 +123,8 @@ def cmd_stv(args) -> int:
     from .stv import stv_meek, stv_wigm
     p = _load(args)
     seats = args.seats or p.seats
+    if not args.json:
+        _warn_empty(p)
     r = (stv_meek if args.rule == "meek" else stv_wigm)(p, seats)
     if args.json:
         _print_json(r.to_dict())
@@ -184,6 +197,20 @@ def cmd_apportion(args) -> int:
                 if not found:
                     print("  no population paradox between the two vote counts")
                 print()
+        if args.new_party:
+            name, _, nv = args.new_party.rpartition(":")
+            if not name or not nv.strip().isdigit():
+                raise ap.ApportionError("--new-party expects NAME:VOTES")
+            found = ap.new_states_paradox(parties, votes, args.seats, m, name.strip(), int(nv))
+            out[m]["new_states_paradox"] = found
+            if not args.json:
+                if found:
+                    ch = "; ".join(f"{x['party']} {x['before']}->{x['after']}" for x in found["changes"])
+                    print(f"  NEW-STATES PARADOX: adding {found['new_party']} with its fair share of "
+                          f"{found['added_seats']} new seat(s) shifts incumbents: {ch}")
+                else:
+                    print(f"  no new-states paradox when adding {name.strip()}")
+                print()
     if args.json:
         _print_json(out)
     return 0
@@ -234,6 +261,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--threshold", type=float, default=0, help="electoral threshold as a fraction, e.g. 0.05")
     sp.add_argument("--alabama", metavar="FROM:TO", help="scan house sizes for the Alabama paradox")
     sp.add_argument("--compare", metavar="NEWVOTES", help="second vote file: check the population paradox")
+    sp.add_argument("--new-party", metavar="NAME:VOTES", help="check the new-states paradox for an added party")
     sp.add_argument("--json", action="store_true")
     sp.set_defaults(fn=cmd_apportion)
     return ap

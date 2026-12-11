@@ -103,7 +103,7 @@ class Apportionment:
                 "tiebreaks": self.log}
 
     def table(self) -> str:
-        w = max(len(p) for p in self.parties)
+        w = max([5] + [len(p) for p in self.parties])
         lines = [f"{self.label}, {self.house} seats"]
         lines.append(f"  {'party':<{w}}  {'votes':>10}  {'quota':>9}  seats")
         for p, v, q, s, e in zip(self.parties, self.votes, self.quotas, self.seats, self.eligible):
@@ -263,6 +263,8 @@ def parse_votes(text: str) -> tuple[list[str], list[int]]:
             raise ApportionError(f"line {ln}: expected 'Party: votes'")
         name, _, val = line.rpartition(sep)
         name, val = name.strip(), val.strip().replace("_", "")
+        if sep == ":":
+            val = val.replace(",", "")          # allow thousands separators: "Red: 1,204,500"
         if not name:
             raise ApportionError(f"line {ln}: missing party name")
         if not val.isdigit():

@@ -41,7 +41,7 @@ THEORY: dict[str, set[str]] = {
     "clones": {"irv", "schulze", "ranked-pairs"},
     "later-no-harm": {"plurality", "two-round", "irv"},
     "iia": set(),
-    "isda": {"schulze", "ranked-pairs", "nanson", "baldwin", "copeland"},
+    "isda": {"schulze", "ranked-pairs", "copeland", "kemeny"},   # Borda-elimination: Smith-efficient but not ISDA
     "manipulation": set(),
 }
 # With genuine cardinal ballots (scores are not re-normalised) these also hold:
@@ -190,6 +190,7 @@ class Auditor:
         self.method: Callable = METHODS[self.method_name][0]
         self.budget = budget
         self.evals = 0
+        self.check_start = 0          # evaluations at the start of the current criterion
         self.cache: dict = {}
         base = self.method(self.p)
         self.base = base
@@ -207,7 +208,7 @@ class Auditor:
         key = (tuple(prof.candidates), frozenset(acc.items()))
         if key in self.cache:
             return self.cache[key]
-        if self.evals >= self.budget:
+        if self.evals - self.check_start >= self.budget:
             raise BudgetExhausted
         self.evals += 1
         r = self.method(prof)
@@ -486,11 +487,13 @@ class Auditor:
             return Finding(crit, "not-applicable", "every candidate is in the Smith set",
                            theory=theory_satisfies(crit, self.method_name, self.p))
         fallback = None
+        exhausted = False
         for L in losers:
             sub = self.p.without([L])
             try:
                 w, tie = self.run(sub)
             except BudgetExhausted:
+                exhausted = True
                 break
             if sub.candidates[w] != C[W]:
                 summary = (f"removing losing candidate {C[L]} changes the winner from {C[W]} to {sub.candidates[w]}"
@@ -502,7 +505,8 @@ class Auditor:
         if fallback:
             return self._finding(crit, *fallback)
         return self._ok(crit, "removing any single losing candidate" +
-                        (" outside the Smith set" if smith_only else "") + " leaves the winner unchanged")
+                        (" outside the Smith set" if smith_only else "") + " leaves the winner unchanged" +
+                        (" (search budget exhausted before completion)" if exhausted else ""))
 
     def clone_profile(self, X: int, mode: str) -> Profile:
         n = self.n
@@ -626,6 +630,7 @@ class Auditor:
         if fn is None:
             raise MethodError(f"unknown criterion {crit!r}; choose from: {', '.join(self.CHECKS)}")
         before = self.evals
+        self.check_start = self.evals
         f = fn()
         f.evaluations = self.evals - before
         return f
@@ -645,7 +650,8 @@ def format_findings(a: Auditor, findings: list[Finding]) -> str:
            + ("  (winner decided by tie-break)" if a.base_tie else "")]
     for f in findings:
         th = "" if f.theory is None else ("  [theory: satisfies]" if f.theory else "  [theory: can fail]")
-        out.append(f"  {sym[f.status]:>4}  {f.title}{th}")
+        mark = sym[f.status] + ("*" if f.status == "violated" and f.relies_on_tiebreak else "")
+        out.append(f"  {mark:>5}  {f.title}{th}")
         out.append(f"        {f.summary}")
         for d in f.details:
             out.append(f"        - {d}")
@@ -654,5 +660,6 @@ def format_findings(a: Auditor, findings: list[Finding]) -> str:
         if f.profile_text:
             out.append("        reproduce with:")
             out.extend("          " + line for line in f.profile_text.strip().splitlines())
-    out.append(f"  {a.evals} counts evaluated")
+    out.append(f"  {a.evals} counts evaluated.  ok = holds here; ok? = no counterexample of the searched "
+               f"shapes; FAIL* = counterexample only through a tie-break")
     return "\n".join(out)

@@ -1,6 +1,6 @@
 # Agora — a social-choice laboratory
 
-**Status: Phase 2 (core build) complete.** Plan: [PLAN.md](PLAN.md).
+**Status: Phase 3 (adversarial review) complete.** Plan: [PLAN.md](PLAN.md) · Review: [REVIEW.md](REVIEW.md) (14 findings, all fixed).
 
 Agora counts an election with 19 single-winner methods, runs STV and seat
 apportionment, and *audits* any method on any profile by searching for concrete,
@@ -19,3 +19,11 @@ python3 -m agora audit examples/irv_monotonicity.txt -m irv
 
 Required features implemented: profile engine (text/BLT/CSV), 19 single-winner
 methods with explanations, STV + apportionment with paradox scans, criteria auditor.
+
+## Review (Phase 3)
+An oracle fuzzer audits all 19 methods on random strict, truncated/tied and score
+profiles; any tie-free counterexample to a criterion that theory says the method
+satisfies would be a bug. Brute-force cross-checks cover Kemeny, Smith/Schwartz,
+round-tripping, STV vs IRV and apportionment invariants; mutation testing showed
+which bugs only known-answer tests can catch. Run the tests with
+`python3 -m unittest discover tests`.

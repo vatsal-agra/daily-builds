@@ -1,0 +1,11 @@
+# The 45-voter example from Schulze's method article: winner E, order E > A > C > B > D.
+title: Schulze example
+candidates: A, B, C, D, E
+5: A > C > B > E > D
+5: A > D > E > C > B
+8: B > E > D > A > C
+3: C > A > B > E > D
+7: C > A > E > B > D
+2: C > B > A > D > E
+7: D > C > E > B > A
+8: E > B > A > D > C

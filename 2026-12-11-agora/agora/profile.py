@@ -362,7 +362,7 @@ def parse_text(text: str) -> Profile:
                 tiebreak_names = (ln, [x.strip() for x in val.split(",") if x.strip()])
             continue
         weight: Number = 1
-        m = re.match(r"^([0-9./]+)\s*:(.*)$", line)
+        m = re.match(r"^([^:>={}]+?)\s*:(.*)$", line)   # names cannot contain ':', so this is a weight
         if m:
             weight = _parse_weight(m.group(1), ln)
             line = m.group(2).strip()
