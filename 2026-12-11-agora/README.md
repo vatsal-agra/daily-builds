@@ -1,4 +1,21 @@
 # Agora — a social-choice laboratory
 
-**Status: Phase 1 (plan) complete.** See [PLAN.md](PLAN.md) for the concept,
-architecture and feature list. This README is updated after every phase.
+**Status: Phase 2 (core build) complete.** Plan: [PLAN.md](PLAN.md).
+
+Agora counts an election with 19 single-winner methods, runs STV and seat
+apportionment, and *audits* any method on any profile by searching for concrete,
+re-verified counterexamples to the classic fairness criteria.
+
+## Working now (Python 3.10+, standard library only)
+```bash
+python3 -m agora methods                                   # list everything
+python3 -m agora count examples/tennessee.txt              # all 19 methods side by side
+python3 -m agora count examples/tennessee.txt -m irv --explain
+python3 -m agora pairwise examples/tennessee.txt           # matrix, Condorcet, Smith, Schwartz
+python3 -m agora stv examples/stv_dessert.blt --rule meek  # multi-winner STV (WIGM or Meek)
+python3 -m agora apportion examples/alabama.txt --seats 10 -m hamilton --alabama 5:30
+python3 -m agora audit examples/irv_monotonicity.txt -m irv
+```
+
+Required features implemented: profile engine (text/BLT/CSV), 19 single-winner
+methods with explanations, STV + apportionment with paradox scans, criteria auditor.

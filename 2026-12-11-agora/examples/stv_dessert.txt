@@ -1,0 +1,10 @@
+# Wikipedia's STV food-election example: 20 voters, 3 seats.
+title: Party food (STV example)
+candidates: Oranges, Pears, Chocolate, Strawberries, Hamburgers
+seats: 3
+4: Oranges
+2: Pears > Oranges
+8: Chocolate > Strawberries
+4: Chocolate > Hamburgers
+1: Strawberries
+1: Hamburgers

@@ -1,0 +1,6 @@
+# Party vote totals for a 10-seat district (illustrative).
+Red: 47000
+Blue: 16000
+Green: 15800
+Gold: 12000
+Violet: 2400

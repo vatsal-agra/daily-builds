@@ -1,0 +1,8 @@
+# The classic Tennessee state-capital example (Wikipedia, "Condorcet method").
+# Voters live in four cities and prefer capitals near them.
+title: Tennessee capital
+candidates: Memphis, Nashville, Chattanooga, Knoxville
+42: Memphis > Nashville > Chattanooga > Knoxville
+26: Nashville > Chattanooga > Knoxville > Memphis
+15: Chattanooga > Knoxville > Nashville > Memphis
+17: Knoxville > Chattanooga > Nashville > Memphis

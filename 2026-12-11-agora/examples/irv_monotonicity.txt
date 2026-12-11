@@ -1,0 +1,6 @@
+# A textbook IRV monotonicity failure (cf. Wikipedia "Monotonicity criterion").
+title: IRV non-monotonic election
+candidates: A, B, C
+39: A > B > C
+35: B > C > A
+26: C > A > B

@@ -1,0 +1,4 @@
+# Three states; Hamilton's method takes a seat from C when the house grows 10 -> 11.
+A: 6000
+B: 6000
+C: 2000
