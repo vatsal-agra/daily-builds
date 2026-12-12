@@ -13,7 +13,7 @@ export const MOBIL_DEFAULTS = {
   biasRight: 0.2,     // keep-right rule: changes to the right are easier by this much (m/s²)
   mandatoryBias: 6,   // added to the incentive when the current lane ends ahead
   minGap: 0.5,        // physical gap needed on both sides (m)
-  cooldown: 3,        // seconds between lane changes for one vehicle
+  cooldown: 5,        // seconds between lane changes for one vehicle (3 s gave twitchy pass-and-return)
 };
 
 /**

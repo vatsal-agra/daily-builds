@@ -132,6 +132,7 @@ export class Actuated extends BaseController {
     this.maxGreen = opts.maxGreen ?? 40;
     this.gap = opts.gap ?? 3;
     this.zone = opts.zone ?? 40;
+    this.callZone = opts.callZone ?? 80;
     this.emptyFor = 0;
   }
   get type() { return 'actuated'; }
@@ -140,7 +141,12 @@ export class Actuated extends BaseController {
     for (const lane of link.vehicles) for (const v of lane) if (v.pos >= lo) return true;
     return false;
   }
-  hasCall(link) { return link.count() > 0; }
+  /** A call = a vehicle within callZone of the stop line (one 150 m upstream is not waiting yet). */
+  hasCall(link) {
+    const lo = link.length - this.callZone;
+    for (const lane of link.vehicles) for (const v of lane) if (v.pos >= lo) return true;
+    return false;
+  }
   decide(sim) {
     const cur = this.approaches[this.phase];
     if (this.zoneOccupied(cur)) this.emptyFor = 0; else this.emptyFor += sim.dt;

@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { Simulation } from './src/sim.js';
 import { PRESETS, unstableBand, capacity, stringStability } from './src/idm.js';
 import { ringScenario, highwayScenario, gridScenario, validateScenario, SUGIYAMA_PARAMS, BUILTIN } from './src/scenarios.js';
-import { TrajectoryRecorder, spaceTime, waveSpeed, fundamentalDiagram, stabilityProbe } from './src/detectors.js';
+import { TrajectoryRecorder, spaceTime, waveSpeed, fundamentalDiagram, stabilityProbe, fillRow } from './src/detectors.js';
 import { tournament } from './src/tournament.js';
 import { spaceTimeSVG } from './src/svg.js';
 
@@ -17,6 +17,7 @@ commands
   ring        Sugiyama phantom-jam experiment (22 cars, 230 m ring): space-time
               diagram + measured jam wave speed
                 --N 22 --length 230 --noise 0.15 --duration 600 --svg out.svg
+                --preset sugiyama|car|truck|city (car: 100 veh on 2000 m)
   highway     on-ramp bottleneck: loop-detector table + space-time diagram
                 --mainRate 2600 --rampRate 700 --lanes 2 --duration 1800 --svg out.svg
   grid        signalised grid: summary for one controller
@@ -72,7 +73,7 @@ function table(rows, cols) {
 
 /** ASCII space-time diagram: rows = time, cols = space, glyph = speed band. */
 export function asciiSpaceTime(field, vmax) {
-  const ramp = ' .:-=+*#%@'; // slow = dense glyph
+  const ramp = '.:-=+*#%@'; // fast = '.', slow = dense glyph; a blank cell means no vehicle there
   const lines = [];
   for (let k = 0; k < field.grid.length; k++) {
     const row = field.grid[k].map(v => {
@@ -89,12 +90,21 @@ function commonSimOpts(args) {
   return { seed: num(args, 'seed', 1, { int: true }), dt: num(args, 'dt', 0.25, { min: 0.01, max: 2 }) };
 }
 
+function presetParams(name) {
+  const p = name === 'sugiyama' ? SUGIYAMA_PARAMS : PRESETS[name];
+  if (!p) throw new Error(`--preset must be one of sugiyama, car, truck, city (got '${name}')`);
+  return p;
+}
+
 function cmdRing(args) {
-  const N = num(args, 'N', 22, { min: 1, int: true });
-  const length = num(args, 'length', 230, { min: 20 });
+  const preset = args.preset ?? 'sugiyama';
+  const params = presetParams(preset);
+  const isSug = preset === 'sugiyama';
+  const N = num(args, 'N', isSug ? 22 : 100, { min: 1, max: 5000, int: true });
+  const length = num(args, 'length', isSug ? 230 : 2000, { min: 20 });
   const noise = num(args, 'noise', 0.15, { min: 0, max: 5 });
-  const duration = num(args, 'duration', 600, { min: 10 });
-  const spec = ringScenario({ N, length, noise });
+  const duration = num(args, 'duration', isSug ? 600 : 1200, { min: 10 });
+  const spec = ringScenario({ N, length, noise, params });
   const sim = new Simulation(spec, commonSimOpts(args));
   const rec = new TrajectoryRecorder('ring', 1);
   sim.recorders.push(rec);
@@ -102,7 +112,7 @@ function cmdRing(args) {
   const settled = rec.samples.filter(s => s.t >= Math.min(120, duration / 3));
   const field = spaceTime(settled, length, Math.min(60, Math.max(10, Math.round(length / 5))));
   const wave = waveSpeed(field, { ring: true });
-  const st = stringStability(SUGIYAMA_PARAMS, N / length);
+  const st = stringStability(params, N / length);
   const speeds = [...sim.vehicles].map(v => v.v * 3.6);
   const res = {
     N, length, densityPerKm: (N / length) * 1000, equilibriumSpeedKmh: st.v * 3.6,
@@ -112,13 +122,14 @@ function cmdRing(args) {
     jam: wave ? { waveSpeedKmh: wave.cKmh, correlation: wave.correlation } : null,
     collisions: sim.stats.collisions,
   };
-  if (args.svg) { writeFileSync(args.svg, spaceTimeSVG(spaceTime(rec.samples, length, 120), { title: `Ring: ${N} vehicles on ${length} m`, vmax: SUGIYAMA_PARAMS.v0, ring: true })); res.svg = args.svg; }
+  const filled = f => ({ ...f, grid: f.grid.map(r => { const x = fillRow(r, true); return x ? Array.from(x) : r; }) });
+  if (args.svg) { writeFileSync(args.svg, spaceTimeSVG(filled(spaceTime(rec.samples, length, Math.min(120, N * 2))), { title: `Ring: ${N} vehicles on ${length} m (${preset})`, vmax: params.v0 })); res.svg = args.svg; }
   if (args.json) return console.log(JSON.stringify(res, null, 2));
-  const coarse = spaceTime(rec.samples.filter((_, i) => i % Math.max(1, Math.round(duration / 40)) === 0), length, 64);
-  console.log(`Ring road: ${N} vehicles on ${length} m (${f1(res.densityPerKm)} veh/km), noise ${noise}`);
+  const coarse = filled(spaceTime(rec.samples.filter((_, i) => i % Math.max(1, Math.round(duration / 40)) === 0), length, Math.min(64, Math.max(16, N * 2))));
+  console.log(`Ring road (${preset} drivers): ${N} vehicle${N === 1 ? '' : 's'} on ${length} m (${f1(res.densityPerKm)} veh/km), noise ${noise}`);
   console.log(`Equilibrium speed ${f1(res.equilibriumSpeedKmh)} km/h; Wilson criterion ${res.wilsonCriterion.toFixed(4)} → ${st.stable ? 'string-STABLE' : 'string-UNSTABLE (expect phantom jams)'}\n`);
   console.log('space-time diagram (x → along ring, t ↓; dense glyph = slow)');
-  console.log(asciiSpaceTime(coarse, SUGIYAMA_PARAMS.v0));
+  console.log(asciiSpaceTime(coarse, params.v0));
   console.log(`\nfinal speeds: mean ${f1(res.finalMeanSpeedKmh)}  min ${f1(res.finalMinSpeedKmh)}  max ${f1(res.finalMaxSpeedKmh)} km/h`);
   console.log(wave ? `jam wave speed: ${f1(wave.cKmh)} km/h (negative = travels upstream; correlation ${wave.correlation.toFixed(3)})` : 'no stop-and-go wave detected (flow is homogeneous)');
   console.log(`collisions: ${res.collisions}${res.svg ? `\nSVG written to ${res.svg}` : ''}`);
@@ -175,9 +186,11 @@ function cmdGrid(args) {
   const out = { ...opts, duration, summary: s, switchesPerJunction: ctrl.reduce((a, c) => a + c.switches, 0) / ctrl.length };
   if (args.json) return console.log(JSON.stringify(out, null, 2));
   console.log(`${opts.rows}×${opts.cols} grid, ${opts.controller} control, ${opts.rate} veh/h per entry (×${opts.ewFactor} east–west), ${duration} s\n`);
+  const none = s.exited === 0;
   console.log(`completed trips   ${s.exited}`);
-  console.log(`mean travel time  ${f1(s.meanTravelTime)} s`);
-  console.log(`mean delay        ${f1(s.meanDelay)} s  (vs free-flow, including time waiting to enter)`);
+  console.log(`mean travel time  ${none ? '— (no completed trips)' : f1(s.meanTravelTime) + ' s'}`);
+  console.log(`mean delay        ${none ? '—' : f1(s.meanDelay)} s per finished trip (vs free flow, incl. waiting to enter)`);
+  console.log(`delay / arrival   ${f1(s.delayPerArrival)} s (all arrivals, incl. unfinished: no survivorship bias)`);
   console.log(`throughput        ${f0(s.throughputPerHour)} veh/h`);
   console.log(`in network        ${s.inNetwork}   waiting at entries ${s.queued}   mean speed ${f1(s.meanSpeed * 3.6)} km/h`);
   console.log(`signal switches   ${f1(out.switchesPerJunction)} per junction   collisions ${s.collisions}`);
@@ -204,6 +217,8 @@ function cmdFD(args) {
     { h: 'speed σ', f: r => f1(r.speedStd) }, { h: 'Wilson', f: r => (r.predictedStable ? 'stable' : 'UNSTABLE') },
     { h: 'observed', f: r => (r.speedStd < 1 ? 'homogeneous' : 'stop&go') },
   ]));
+  const dtUsed = num(args, 'dt', 0.25, { min: 0.01, max: 2 });
+  if (dtUsed > 0.5) console.log(`\nnote: dt = ${dtUsed} s. Wilson's criterion is a continuous-time result, and a coarse time step adds\nnumerical instability, so densities just inside the stable band may wobble. Use dt <= 0.5 for comparisons.`);
   console.log('\nIn the stable band the simulated flow sits on the analytic curve. In the unstable band');
   console.log('a jam forms, and the flow falls below the equilibrium curve (capacity drop).');
 }
@@ -239,11 +254,14 @@ function cmdCompare(args) {
   if (args.json) return console.log(JSON.stringify(res, null, 2));
   console.log(`Controller tournament: ${opts.rows}×${opts.cols} grid, ${opts.rate} veh/h/entry ×${opts.ewFactor} E–W, ${seeds} seeds × ${duration} s\n`);
   console.log(table(res.results, [
-    { h: 'controller', f: r => r.controller }, { h: 'delay (s)', f: r => `${f1(r.delay.mean)} ± ${f1(r.delay.ci95)}` },
+    { h: 'controller', f: r => r.controller }, { h: 'delay/veh (s)', f: r => `${f1(r.delay.mean)} ± ${f1(r.delay.ci95)}` },
+    { h: 'finished-trip delay', f: r => f1(r.completedDelay.mean) },
     { h: 'travel (s)', f: r => f1(r.travelTime.mean) }, { h: 'trips', f: r => f0(r.exited.mean) },
     { h: 'stops/veh', f: r => r.stops.mean.toFixed(2) }, { h: 'left in net', f: r => f0(r.inNetwork.mean) },
   ]));
-  console.log(`\nbest (lowest mean delay): ${res.best}. ${res.significant ? 'Its 95% CI does not overlap the runner-up.' : 'Its 95% CI overlaps the runner-up, so the ranking is not conclusive.'}`);
+  console.log('\ndelay/veh counts every vehicle that arrived, including those still in the network or');
+  console.log('waiting to enter. Finished-trip delay alone rewards controllers that gridlock.');
+  console.log(`best (lowest delay per vehicle): ${res.best}. ${res.significant ? 'Its 95% CI does not overlap the runner-up.' : 'Its 95% CI overlaps the runner-up, so the ranking is not conclusive.'}`);
 }
 
 function cmdScenario(args) {

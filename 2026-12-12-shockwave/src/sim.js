@@ -50,6 +50,8 @@ export class Simulation {
    * @param {object} opts   { seed, dt, noise, mobil, routing }
    */
   constructor(spec, opts = {}) {
+    if (spec === null || typeof spec !== 'object') throw new Error('scenario spec must be an object');
+    if (!Array.isArray(spec.links) || !spec.links.length) throw new Error('scenario spec needs a non-empty links array');
     this.spec = spec;
     this.dt = opts.dt ?? spec.dt ?? 0.25;
     if (!(this.dt > 0 && this.dt <= 2)) throw new Error(`dt must be in (0, 2] s, got ${this.dt}`);
@@ -57,6 +59,8 @@ export class Simulation {
     this.rng = new RNG(opts.seed ?? spec.seed ?? 1);
     this.mobil = { ...MOBIL_DEFAULTS, ...(spec.mobil ?? {}), ...(opts.mobil ?? {}) };
     this.routing = opts.routing ?? spec.routing ?? 'static';
+    if (!['static', 'dynamic'].includes(this.routing)) throw new Error(`routing must be 'static' or 'dynamic', got '${this.routing}'`);
+    this.emergencyDecel = 9; // m/s², roughly the physical limit of a car's brakes
     this.t = 0;
     this.steps = 0;
     this.nextId = 1;
@@ -74,6 +78,7 @@ export class Simulation {
       const approaches = (c.approaches ?? (this.net.inc.get(c.node) ?? []).map(l => l.id)).map(id => {
         const l = this.net.links.get(id);
         if (!l) throw new Error(`controller at '${c.node}': unknown approach link '${id}'`);
+        if (l.to !== c.node) throw new Error(`controller at '${c.node}': approach '${id}' does not end at that node`);
         return l;
       });
       this.controllers.set(c.node, makeController(c.type, c.node, approaches, { ...(c.opts ?? {}), params: this.params.city ?? spec.signalParams }));
@@ -81,6 +86,7 @@ export class Simulation {
     this.sources = (spec.sources ?? []).map(s => this._initSource(s));
     this.closures = (spec.closures ?? []).map(c => ({ active: false, ...c }));
     this.bottlenecks = (spec.bottlenecks ?? []).map(b => ({ done: false, ...b }));
+    this._collided = new Set();
     this.detectors = [];
     for (const d of spec.detectors ?? []) {
       if (!this.net.links.has(d.link)) throw new Error(`detector '${d.id}': unknown link '${d.link}'`);
@@ -89,7 +95,7 @@ export class Simulation {
     this.recorders = [];
     this.stats = {
       created: 0, entered: 0, exited: 0, collisions: 0, transferConflicts: 0,
-      laneChanges: 0, travelTimes: [], delays: [], completed: [], minAcc: 0, collisionLog: [],
+      laneChanges: 0, travelTimes: [], delays: [], completed: [], minAcc: 0, collisionLog: [], emergencyBrakes: 0,
     };
     for (const v of spec.initial ?? []) this.addVehicle(v);
     this._reindexAll();
@@ -115,6 +121,8 @@ export class Simulation {
     veh.v = Math.max(0, v);
     this._place(veh, l, lane, pos);
     veh.tEnter = this.t;
+    veh.entryPos = pos;
+    veh.freeTime = l.ring ? 0 : this._freeTime(veh);
     this.stats.created++;
     this.stats.entered++;
     return veh;
@@ -172,13 +180,19 @@ export class Simulation {
     const ctrl = this.controllers.get(link.to);
     if (!ctrl) return 'green';
     const asp = ctrl.aspect(link.id);
+    // A driver who committed to "go" at amber keeps going through the all-red (the box is
+    // zero-length, so they clear it in this step or the next).
+    if (asp === 'red' && veh && veh.amber && veh.amber.link === link.id && veh.amber.go && ctrl.stage === 'allred') return 'green';
     if (asp !== 'amber') return asp;
     // Amber dilemma: stop if the stop line can be reached with comfortable braking, otherwise go.
     if (veh) {
       if (veh.amber && veh.amber.link === link.id && veh.amber.serial === ctrl.serial) return veh.amber.go ? 'green' : 'red';
+      // Judge "can I stop?" with the driver's own model: the IDM deceleration toward a
+      // standing obstacle at the stop line. Pure kinematics (v²/2d) underestimates it,
+      // because the IDM brakes earlier and harder than the bare minimum.
       const d = Math.max(link.length - veh.pos, 0.01);
-      const need = (veh.v * veh.v) / (2 * d);
-      const go = need > veh.p.bsafe * 0.75 || d < 1;
+      const stopDecel = accel(veh.p, veh.v, d, veh.v, this.v0eff(veh, link));
+      const go = stopDecel < -veh.p.bsafe || d < 1;
       veh.amber = { link: link.id, serial: ctrl.serial, go };
       return go ? 'green' : 'red';
     }
@@ -203,40 +217,54 @@ export class Simulation {
   }
 
   /**
-   * Gap and leader speed seen by a (possibly hypothetical) vehicle at (link, lane, x).
+   * What a (possibly hypothetical) vehicle at (link, lane, x) reacts to. It may face several
+   * obstacles at once: a leader on this link, the last vehicle on the next link, a red stop
+   * line, the end of its lane. Following the standard multi-obstacle IDM practice, each one
+   * is evaluated and the most restrictive (lowest acceleration) wins. Picking the nearest
+   * one is wrong: a fast car whose tail is just past the stop line is nearer than the red
+   * line, yet the red line is what forces braking.
    * ctx = { route, ri, v, p, veh } supplies the route (for looking across the link end and
-   * for signals). Returns { gap, vl, leader }.
+   * for signals) and the dynamics. Returns { gap, vl, leader, acc }.
    */
   frontView(link, lane, x, ctx, exclude) {
+    const cands = [];
     const { lead, leadPos } = this.neighbors(link, lane, x, exclude);
-    let gap = Infinity, vl = 0, leader = null;
-    if (lead) { gap = leadPos - lead.len - x; vl = lead.v; leader = lead; }
+    if (lead) cands.push({ gap: leadPos - lead.len - x, vl: lead.v, leader: lead });
     else if (link.ring) {
       // alone in this lane of the ring: the vehicle follows itself
       const len = ctx.veh ? ctx.veh.len : ctx.p.len;
-      gap = link.length - len; vl = ctx.v;
-    } else {
-      const r = this._lookAcross(link, x, ctx);
-      gap = r.gap; vl = r.vl; leader = r.leader;
-    }
+      cands.push({ gap: link.length - len, vl: ctx.v, leader: null });
+    } else this._lookAcross(link, x, ctx, cands);
     const endAt = this.laneEndAhead(link, lane, x);
-    if (endAt - x < gap) { gap = endAt - x; vl = 0; leader = null; }
-    // A leader on this link is always upstream of the stop line, so the signal only matters
-    // when there is no leader here; _lookAcross applies it in that case.
-    return { gap, vl, leader };
+    if (endAt < Infinity) cands.push({ gap: endAt - x, vl: 0, leader: null });
+    // Every vehicle evaluates the signal, not only the one at the head of the queue. Its
+    // leader may cross on amber while it has to stop, and drivers make their amber decision
+    // when the amber appears, not when the car in front happens to clear the line.
+    if (lead && !link.ring && ctx.route && ctx.route[ctx.ri + 1] !== undefined) {
+      if (this.signalAspect(link, null, ctx.veh) === 'red') cands.push({ gap: link.length - x, vl: 0, leader: null });
+    }
+    const v0 = Math.min(ctx.p.v0, link.speedLimit);
+    let best = { gap: Infinity, vl: 0, leader: null, acc: accel(ctx.p, ctx.v, Infinity, 0, v0) };
+    for (const c of cands) {
+      const acc = accel(ctx.p, ctx.v, c.gap, ctx.v - c.vl, v0);
+      if (acc < best.acc) best = { ...c, acc };
+    }
+    return best;
   }
 
-  _lookAcross(link, x, ctx) {
+  /** Obstacles beyond the end of a non-ring link along the route (pushed into cands). */
+  _lookAcross(link, x, ctx, cands) {
     let dist = link.length - x;
     let cur = link, ri = ctx.ri;
     const route = ctx.route ?? [];
     for (let depth = 0; depth < 4 && dist < LOOKAHEAD; depth++) {
       const nextId = route[ri + 1];
-      if (nextId === undefined) return { gap: Infinity, vl: 0, leader: null }; // leaves the network
+      if (nextId === undefined) return; // leaves the network: free road
       const next = this.net.links.get(nextId);
       const asp = this.signalAspect(cur, next, depth === 0 ? ctx.veh : null);
-      if (asp === 'red') return { gap: dist, vl: 0, leader: null };
-      // last vehicle (most upstream) in the lane we would enter
+      if (asp === 'red') cands.push({ gap: dist, vl: 0, leader: null });
+      // the last (most upstream) vehicle in the lane we would enter; its tail may still
+      // stick back over the stop line
       let best = null;
       for (let ln = 0; ln < next.lanes; ln++) {
         if (next.merge && ln === next.merge.lane) continue;
@@ -245,16 +273,22 @@ export class Simulation {
         if (!last) { best = null; break; }        // an empty lane: we can take it
         if (!best || last.pos - last.len > best.pos - best.len) best = last;
       }
-      if (best) return { gap: dist + best.pos - best.len, vl: best.v, leader: best };
+      // On red, a vehicle that turned in from another approach is not on our road: its tail
+      // "behind" the stop line is an artifact of the zero-length intersection box. It only
+      // matters when we may enter (green/committed amber) or when it came down our own link.
+      if (best && (asp !== 'red' || best.fromLink === cur || best.pos - best.len >= 0)) {
+        cands.push({ gap: dist + best.pos - best.len, vl: best.v, leader: best });
+        return;
+      }
+      if (best) return;
+      if (asp === 'red') return;
       dist += next.length;
       cur = next; ri++;
     }
-    return { gap: Infinity, vl: 0, leader: null };
   }
 
   accelFor(veh, link = veh.link, lane = veh.lane, x = veh.pos, exclude = veh) {
-    const fv = this.frontView(link, lane, x, { route: veh.route, ri: veh.ri, v: veh.v, p: veh.p, veh }, exclude);
-    return accel(veh.p, veh.v, fv.gap, veh.v - fv.vl, this.v0eff(veh, link));
+    return this.frontView(link, lane, x, { route: veh.route, ri: veh.ri, v: veh.v, p: veh.p, veh }, exclude).acc;
   }
 
   /** Acceleration of `veh` if its leader were a vehicle of speed vl at bumper gap `gap`. */
@@ -274,6 +308,14 @@ export class Simulation {
       queue: [], next: 0, spawned: 0, until: s.until ?? Infinity, from: s.from ?? 0,
     };
     if (src.ramp && !link.merge) throw new Error(`source '${src.id}': ramp source needs a link with a merge lane`);
+    if (src.route) {
+      if (src.route[0] !== link.id) throw new Error(`source '${src.id}': route must start on the source link '${link.id}'`);
+      for (let i = 0; i + 1 < src.route.length; i++) {
+        const a = this.net.links.get(src.route[i]), b = this.net.links.get(src.route[i + 1]);
+        if (!a || !b) throw new Error(`source '${src.id}': route has an unknown link`);
+        if (a.to !== b.from) throw new Error(`source '${src.id}': route links '${a.id}' → '${b.id}' are not connected`);
+      }
+    }
     src.next = src.from + this.rng.exponential(src.rate);
     return src;
   }
@@ -297,7 +339,7 @@ export class Simulation {
   _freeTime(veh) {
     let t = 0;
     for (const id of veh.route) { const l = this.net.links.get(id); t += l.length / this.v0eff(veh, l); }
-    if (veh.route.length === 1 && veh.entryPos) t -= veh.entryPos / this.v0eff(veh, this.net.links.get(veh.route[0]));
+    if (veh.entryPos) t -= veh.entryPos / this.v0eff(veh, this.net.links.get(veh.route[0]));
     return t;
   }
 
@@ -311,7 +353,7 @@ export class Simulation {
       // choose the lane with the largest entry gap
       let bestLane = -1, bestGap = -Infinity, bestVl = 0;
       for (const ln of lanes) {
-        const fv = this.frontView(link, ln, x0, { route: veh.route, ri: 0, v: 0, p: veh.p, veh: null }, null);
+        const fv = this.frontView(link, ln, x0, { route: veh.route, ri: 0, v: this.v0eff(veh, link), p: veh.p, veh: null }, null);
         // follower already past the entry point but too close behind? (ramps: mainline is elsewhere)
         const { follow, followPos } = this.neighbors(link, ln, x0, null);
         if (follow && x0 - veh.len - followPos < veh.p.s0) continue;
@@ -466,8 +508,15 @@ export class Simulation {
     for (const veh of this.vehicles) {
       let a = this.accelFor(veh);
       if (sq > 0 && veh.v > 0.1) a += sq * this.rng.normal();
+      // A stopped or nearly stopped vehicle cannot decelerate below zero speed. The IDM's
+      // braking term diverges for a blocked gap (e.g. at a stop line while a car from
+      // another approach is still in the box), so cap it at what stops the vehicle within
+      // this step. This is the same motion as the ballistic v >= 0 rule, but the recorded
+      // acceleration stays physical.
+      a = Math.max(a, -veh.v / dt);
       veh.acc = a;
       if (a < this.stats.minAcc) this.stats.minAcc = a;
+      if (a < -this.emergencyDecel && veh.v > 1) this.stats.emergencyBrakes++;
     }
     // ballistic integration
     for (const veh of this.vehicles) {
@@ -532,6 +581,7 @@ export class Simulation {
           veh.ri++;
           veh.prevPos = pos - (veh.pos - veh.prevPos);
           veh.amber = null;
+          veh.fromLink = link;
           this._place(veh, next, bestLane, pos);
         }
       }
@@ -561,11 +611,25 @@ export class Simulation {
           const g = last.pos + link.length - last.len - first.pos;
           if (g < -1e-6) this._collision(link, lane, last, first, g);
         }
+        // Across a link boundary: a vehicle whose tail still sticks back over the stop line
+        // must not overlap the vehicle behind it on the link it came from (same physical road).
+        const last = arr[arr.length - 1];
+        if (last && last.fromLink && last.pos - last.len < 0) {
+          for (const q of last.fromLink.vehicles) {
+            const head = q[0];
+            if (!head || head.route[head.ri + 1] !== link.id) continue;
+            const g = (last.fromLink.length - head.pos) + last.pos - last.len;
+            if (g < -1e-6) this._collision(link, lane, last, head, g);
+          }
+        }
       }
     }
   }
 
   _collision(link, lane, a, b, g) {
+    const key = `${a.id}:${b.id}`;
+    if (this._collided.has(key)) return; // count each overlapping pair once
+    this._collided.add(key);
     this.stats.collisions++;
     if (this.stats.collisionLog.length < 20) this.stats.collisionLog.push({ t: +this.t.toFixed(2), link: link.id, lane, lead: a.id, follow: b.id, overlap: -g });
   }
@@ -580,6 +644,23 @@ export class Simulation {
   // ---------------------------------------------------------------- reporting
 
   queued() { return this.sources.reduce((s, src) => s + src.queue.length, 0); }
+
+  /**
+   * Total delay in vehicle-seconds, counting vehicles that have NOT finished. Mean delay over
+   * completed trips alone has survivorship bias: a controller that gridlocks the network
+   * "finishes" fewer slow trips and can look better. An unfinished vehicle's delay so far is
+   * the time since it arrived minus the free-flow time for the distance it has covered.
+   */
+  totalDelay() {
+    let d = this.stats.delays.reduce((a, b) => a + b, 0);
+    for (const veh of this.vehicles) {
+      if (veh.link?.ring) continue;
+      const v0 = this.v0eff(veh, veh.link);
+      d += Math.max(0, (this.t - veh.tCreated) - veh.distance / v0);
+    }
+    for (const src of this.sources) for (const veh of src.queue) d += this.t - veh.tCreated;
+    return d;
+  }
 
   summary() {
     const s = this.stats;
@@ -596,10 +677,12 @@ export class Simulation {
       meanSpeed: this.vehicles.size ? vSum / this.vehicles.size : 0,
       meanTravelTime: mean(s.travelTimes),
       meanDelay: mean(s.delays),
+      delayPerArrival: s.created ? this.totalDelay() / s.created : 0,
       throughputPerHour: this.t > 0 ? (s.exited / this.t) * 3600 : 0,
       laneChanges: s.laneChanges,
       collisions: s.collisions,
       transferConflicts: s.transferConflicts,
+      emergencyBrakes: s.emergencyBrakes,
     };
   }
 }

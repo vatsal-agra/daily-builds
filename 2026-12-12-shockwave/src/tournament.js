@@ -28,10 +28,10 @@ export function tournament({ gridOptions = {}, seeds = 5, duration = 2400, contr
       sim.run(duration);
       const s = sim.summary();
       const stops = sim.stats.completed.length ? sim.stats.completed.reduce((a, c) => a + c.stops, 0) / sim.stats.completed.length : 0;
-      runs.push({ seed, delay: s.meanDelay, travelTime: s.meanTravelTime, exited: s.exited, inNetwork: s.inNetwork + s.queued, stops, collisions: s.collisions });
+      runs.push({ seed, delay: s.delayPerArrival, completedDelay: s.meanDelay, travelTime: s.meanTravelTime, exited: s.exited, inNetwork: s.inNetwork + s.queued, stops, collisions: s.collisions });
     }
     const agg = k => meanCI(runs.map(r => r[k]));
-    return { controller, delay: agg('delay'), travelTime: agg('travelTime'), exited: agg('exited'), inNetwork: agg('inNetwork'), stops: agg('stops'), collisions: runs.reduce((a, r) => a + r.collisions, 0), runs };
+    return { controller, delay: agg('delay'), completedDelay: agg('completedDelay'), travelTime: agg('travelTime'), exited: agg('exited'), inNetwork: agg('inNetwork'), stops: agg('stops'), collisions: runs.reduce((a, r) => a + r.collisions, 0), runs };
   });
   const ranked = results.slice().sort((a, b) => a.delay.mean - b.delay.mean);
   const [first, second] = ranked;

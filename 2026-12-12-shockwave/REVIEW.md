@@ -1,0 +1,49 @@
+# Shockwave — Adversarial Review (Phase 3)
+
+I attacked the Phase 2 build as a hostile reviewer would. I did not trust the summary
+numbers. I instrumented the simulator (worst deceleration, a census of emergency braking,
+collision audits across link boundaries) and drove it with hostile inputs. Each finding
+below was reproduced, root-caused and fixed. The gate, a fresh run-through that hits none
+of them, is at the bottom.
+
+## Findings and fixes
+
+| # | Severity | Finding | Root cause | Fix |
+|---|----------|---------|------------|-----|
+| R1 | high | Grid runs recorded decelerations of **−59,998 m/s²** | IDM braking diverges as the gap → 0. A car standing at a stop line with a blocked exit got the 1 cm gap floor. | Acceleration is capped at `−v/dt` (exactly what stops the car this step, the same motion as the ballistic v ≥ 0 rule). Added an emergency-braking counter (> 9 m/s² while moving). |
+| R2 | **critical** | The collision audit only compared vehicles **on the same link**. Once extended across link boundaries, it found real overlaps in every grid run. | The audit was blind to a car whose tail still sticks back over the stop line. | The audit now checks the head of the upstream link against the tail on the next link (same physical road). |
+| R3 | **critical** | Cause of R2: on red, drivers looked only at the stop line and crept into the tail of the car that had just crossed. | `_lookAcross` returned the stop line first. | The downstream tail and the stop line are both candidates (see R8). |
+| R4 | low | The collision count was per *time step*, so one overlap counted ~100 times. | | Each (leader, follower) pair is counted once. |
+| R5 | high | Drivers who committed to "go" on amber saw **red during all-red** and braked impossibly hard. | The commitment was tied to the amber stage serial. | The commitment persists through all-red. |
+| R6 | high | The amber "can I stop?" test used kinematics (v²/2d). The IDM itself then braked at 9–13 m/s² to honour it. | The decision model and the driving model disagreed. | Decide with the driver's own IDM deceleration toward the stop line: go iff it is harsher than `b_safe`. |
+| R7 | high | Only the car at the **head** of a queue made an amber decision. Followers whose leader crossed suddenly saw a red at close range. | The signal was only consulted when no leader was on the link. | Every vehicle evaluates the stop line every step. |
+| R8 | **critical** | "Nearest obstacle wins" is wrong. A fast car whose tail is just past the stop line is *nearer* than the red line, but the red line is what forces braking. One trace showed a car accelerating toward a red. | `frontView` returned a single nearest gap. | Multi-obstacle IDM: evaluate the IDM against every candidate (leader, downstream tail, red line, lane end, closure) and take the **lowest acceleration**. This also fixes lane-end vs slow-leader cases. |
+| R9 | medium | Cars waiting at red were jolted by tails of cars that turned in **from a different approach** and "stuck back" over this approach's stop line. | Artifact of the zero-length intersection box. | On red, such a tail counts only if it came down this same link or is fully past the line. |
+| R10 | **high** | **Survivorship bias.** Mean delay over *finished* trips rewards a controller that gridlocks, because its slowest vehicles never finish. | The metric itself. | New `delayPerArrival` counts every arrival, including vehicles still in the network (time since arrival minus free-flow time for the distance covered) and vehicles still waiting to enter. The tournament ranks on it. |
+| R11 | medium | Actuated control answered "calls" from cars that had just entered a 200 m link and were 15 s away, so greens were wasted while they drove up. | `hasCall` = any vehicle on the link | Calls come from vehicles within 80 m of the stop line (`callZone`). |
+| R12 | medium | Injected vehicles (moving bottlenecks, initial vehicles) had free-flow time 0, so their whole trip counted as delay. | `freeTime` was only set for source vehicles. | `addVehicle` computes free-flow time from its entry position. |
+| R13 | medium | JSON fixed routes were not checked for connectivity, and controller approaches were only checked by the JSON validator, not by `Simulation`. | | `Simulation` checks route connectivity (start link plus consecutive links) and that each approach ends at its node. |
+| R14 | low | `new Simulation({})` crashed with a raw `TypeError`, and an invalid `routing` value was silently accepted. | | Clear errors for both. |
+| R15 | low | The ASCII ring diagram was mostly blank: empty bins and the "fastest" glyph were both a space. | Glyph ramp started with `' '`. | Rows are interpolated around the ring, `.` = fast, blank = no vehicle. |
+| R16 | low | `grid --rate 0` printed "mean travel time 0.0 s" with zero trips. | | Prints "—" when there are no completed trips. |
+| R17 | low | `fd --dt 1` shows a "stop&go" wobble at a Wilson-stable density. | Wilson's criterion is a continuous-time result, and a coarse dt adds numerical instability. This is real behaviour, not a bug, but it went unexplained. | `fd` prints a warning when dt > 0.5. |
+| R18 | low | MOBIL pass-and-return was twitchy: cars returned right 3 s after overtaking, then moved left again. | The keep-right bias dominates tiny incentives when the next truck is still 200 m away, and the 3 s cooldown allowed it. | Cooldown raised to 5 s. The underlying behaviour is the published MOBIL rule, so it is kept and documented as a limitation. |
+
+### Found and fixed while building Phase 2 (kept here for the record)
+* **Max-pressure starvation.** A waiting approach whose movements had negative pressure lost to an *empty* approach with pressure 0, so it was never served and the grid gridlocked. Empty phases are now ineligible.
+* **Max-pressure switching losses.** Textbook max-pressure ignores the 5 s of amber + all-red per switch. It switched every ~11–16 s and lost a third of the cycle. It now uses a hysteresis `switchCost` (8 vehicles) and minGreen 10 s; `switchCost: 0` restores the textbook rule.
+* **Entry cascade.** Sources inserted cars into any 3 m gap at crawling speed. Each later car then entered slower still, so the entry itself became the bottleneck (2,360 of 2,600 veh/h got in). Cars now enter near the leader's speed when the gap allows.
+
+## Gate: fresh run-through
+`node tests/review_gate.mjs` re-runs every scenario that exposed an issue:
+
+* 4 controllers × 3 seeds × 2,400 s on the 3×3 grid: **0 collisions, 0 emergency brakings, worst deceleration −7.2 m/s²** (it was −59,998).
+* Highway on-ramp: 0 collisions, worst −6.9 m/s².
+* Two-lane ring: 0 collisions.
+* Hostile CLI inputs (17 cases): every one ends in a one-line `error:` message or a sensible empty result, with no stack traces.
+* Determinism: same seed → byte-identical JSON.
+
+## Known limitations (not bugs, documented)
+* Split phasing (one approach at a time) is conflict-free by construction, but it has less capacity than protected-permitted phasing. Single-lane approaches suffer head-of-line blocking.
+* The intersection box has zero length: there is no explicit conflict model inside it.
+* With these assumptions **actuated control beats max-pressure** on every grid I tried. I report that honestly rather than tuning toward the expected answer (see README).

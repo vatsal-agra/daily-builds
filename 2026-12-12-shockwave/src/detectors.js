@@ -36,7 +36,7 @@ export function spaceTime(samples, length, nx = 100) {
 }
 
 /** Fill empty bins by circular (ring) or linear interpolation between neighbours. */
-function fillRow(row, ring) {
+export function fillRow(row, ring) {
   const n = row.length, out = new Float64Array(n);
   const idx = [];
   for (let i = 0; i < n; i++) if (row[i] !== null) idx.push(i);
