@@ -99,7 +99,7 @@ export class Simulation {
     this.recorders = [];
     this.stats = {
       created: 0, entered: 0, exited: 0, collisions: 0, transferConflicts: 0,
-      laneChanges: 0, travelTimes: [], delays: [], completed: [], minAcc: 0, collisionLog: [], emergencyBrakes: 0,
+      laneChanges: 0, travelTimes: [], delays: [], completed: [], minAcc: 0, collisionLog: [], emergencyBrakes: 0, redLightViolations: 0,
     };
     for (const v of spec.initial ?? []) this.addVehicle(v);
     this._reindexAll();
@@ -637,6 +637,9 @@ export class Simulation {
           this.vehicles.delete(veh);
           veh.ri++;
           veh.prevPos = pos - (veh.pos - veh.prevPos);
+          // audit: entering the junction on red without an amber commitment is a violation
+          const ctrl = this.controllers.get(link.to);
+          if (ctrl && ctrl.aspect(link.id) === 'red' && !(veh.amber && veh.amber.link === link.id && veh.amber.go)) this.stats.redLightViolations++;
           veh.amber = null;
           veh.fromLink = link;
           this._place(veh, next, bestLane, pos);
@@ -740,6 +743,7 @@ export class Simulation {
       collisions: s.collisions,
       transferConflicts: s.transferConflicts,
       emergencyBrakes: s.emergencyBrakes,
+      redLightViolations: s.redLightViolations,
     };
   }
 }

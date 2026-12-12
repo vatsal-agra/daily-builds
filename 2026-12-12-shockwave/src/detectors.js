@@ -118,7 +118,9 @@ export function ringSpec({ N, length, lanes = 1, params = {}, type = 'car', pert
     const n = Math.min(perLane, N - lane * perLane);
     for (let i = 0; i < n; i++) {
       let pos = (i * length) / n + (lane * length) / (2 * n);
-      if (k === 0 && perturb) pos += perturb;
+      // the displacement is capped at half the gap: a larger one would start the run with an
+      // overlap (a collision built into the initial state)
+      if (k === 0 && perturb) pos += Math.sign(perturb) * Math.min(Math.abs(perturb), Math.max(0, gap) / 2);
       if (seedJitter && rng) pos += (rng.next() - 0.5) * seedJitter;
       pos = ((pos % length) + length) % length;
       initial.push({ link: 'ring', lane, pos, v, type });

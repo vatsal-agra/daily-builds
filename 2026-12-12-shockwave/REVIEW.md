@@ -54,6 +54,13 @@ of them, is at the bottom.
 | R25 | high | `examples/highway-incident.json` showed 6 emergency stops (up to −97 m/s²). A closure switched on as an instant wall 30 m in front of cars at 89 km/h. The moving-bottleneck truck was dropped into a gap that was physically large enough but unsafe for the moving follower. | Drivers who are already too close to stop comfortably when a closure appears are exempt from it, as with amber. Truck insertion now requires the MOBIL safety criterion for the follower. Result: 0 emergency stops. |
 | R24 | low | Highway row labels were clipped, a grid hint promised junction labels that didn't exist, and the FD axis clipped the ring's capacity peak. | Labels moved above the rows, hint corrected, axis scaled from the analytic capacity. |
 
+## Found while writing the Phase 5 tests and fixed
+| # | Finding | Fix |
+|---|---------|-----|
+| R26 | The FD sweep had a collision at 125 veh/km. The 5 m "perturbation" was larger than the 3 m equilibrium gap, so the run *started* with an overlap. | `ringSpec` caps the displacement at half the gap. |
+| R27 | Red-light running was not measured anywhere, so a test could only infer it, and a hook in the test saw the amber commitment *after* `_transfers` had cleared it (a false alarm of 4 violations). | The simulator audits it itself (`stats.redLightViolations`, checked before the commitment is cleared). The tests assert 0 for all four controllers. |
+| R28 | The Wilson probe at 90 veh/km "decayed" over 500 s, despite a negative criterion. | Not a model error: the unstable mode grows slowly (×2.4 by 1200 s, ×22 by 2400 s) and an initial transient hid it. The probe test runs for 1500 s. |
+
 ## Known limitations (not bugs, documented)
 * Split phasing (one approach at a time) is conflict-free by construction, but it has less capacity than protected-permitted phasing. Single-lane approaches suffer head-of-line blocking.
 * The intersection box has zero length: there is no explicit conflict model inside it.

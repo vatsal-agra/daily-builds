@@ -4,7 +4,7 @@ A from-scratch **microscopic traffic simulator and traffic-science lab**: IDM ca
 MOBIL lane changing, on-ramp merging, signalised grids with four controllers, and instruments
 that check the simulator against traffic-flow theory. Zero dependencies (Node ≥ 18).
 
-**Status: Phase 4 (stretch + polish) complete:** live web visualizer, incident experiments,
+**Status: Phase 5 (verification) complete:** 56 tests + review gate green (`npm test`), `sh demo.sh` tours every feature. Phase 4: live web visualizer, incident experiments,
 controller tournament, JSON scenarios. Phase 3: 18 findings fixed, including 3 critical
 perception bugs that caused cross-link collisions. See [REVIEW.md](REVIEW.md) and [PLAN.md](PLAN.md).
 
