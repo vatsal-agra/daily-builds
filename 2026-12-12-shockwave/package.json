@@ -1,0 +1,12 @@
+{
+  "name": "shockwave",
+  "version": "1.0.0",
+  "description": "From-scratch microscopic traffic simulator and traffic-science lab (IDM + MOBIL + signal control)",
+  "type": "module",
+  "bin": { "shockwave": "./cli.js" },
+  "scripts": {
+    "test": "node --test tests/",
+    "serve": "node cli.js serve"
+  },
+  "license": "MIT"
+}
