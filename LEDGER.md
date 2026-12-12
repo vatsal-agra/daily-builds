@@ -933,3 +933,29 @@
   - The new-states detector flagged non-paradoxes.
 
   Mutation testing showed that a criteria oracle can't see bugs that preserve every criterion, so exact known-answer tests cover those. Caveat: the auditor searches a bounded set of simple moves, so "ok" means no counterexample *of those shapes*.
+
+## 2026-12-12 — Shockwave
+- **What:** A from-scratch **microscopic traffic simulator and traffic-science lab**, and the repo's first transportation build. Every vehicle runs the Intelligent Driver Model, changes lanes with MOBIL, merges from on-ramps and obeys signals. The simulator is checked against theory: the analytic fundamental diagram, Wilson's string-stability criterion and the jam wave speed.
+- **Stack:** Plain JavaScript ES modules with zero dependencies (~3,000 lines + ~630 test lines). One engine runs in Node (CLI, `node:test`) and in the browser (canvas visualizer served by a tiny traversal-safe static server). Headless-Chromium UI test via the preinstalled Playwright.
+- **Features shipped:**
+  - (required) IDM engine: ballistic integration, cars and trucks, rings and open roads, multi-obstacle perception (lowest acceleration wins), driver heterogeneity, deterministic seeds.
+  - (required) MOBIL lane changing (safety, incentive, politeness, keep-right, mandatory changes) and an on-ramp acceleration lane.
+  - (required) Signalised networks: Dijkstra routing (static or dynamic), Poisson sources, spillback, amber dilemma zone. Four controllers: fixed, Webster re-timed from measured demand, actuated, and max-pressure with switching-cost hysteresis.
+  - (required) Instruments: loop detectors, trajectories, space-time diagrams (ASCII/SVG), FD sweep vs the analytic curve, Wilson probe, cross-correlation wave-speed estimator, and survivorship-free delay per arrival.
+  - (stretch, all 4) Live web visualizer (ring, highway, grid; scrolling space-time diagram, live FD, click-to-brake, lane closure, slow truck). Incident lab (capacity drop, recovery, moving bottleneck). Controller tournament with common random numbers and t-based CIs. Strict JSON scenario format.
+- **Verification:** 56 tests plus a review gate, all green; `demo.sh` tours every feature. Tests use:
+  - The analytic IDM equilibrium: flow within 0.2% at 5–25 veh/km.
+  - Wilson's band, 27–120 veh/km for cars: predicted vs observed perturbation growth.
+  - A synthetic travelling wave: speed recovered to 0.05 m/s.
+  - An independent slowest-car tracker against the correlation estimator: −11.3 km/h both ways.
+  - Finite-difference checks of the IDM partials, exact signal timing and Webster's formula.
+  - Invariants: conservation, 0 collisions, 0 emergency braking, 0 red-light violations for all controllers.
+  - CLI, HTTP and headless-browser tests.
+- **Verdict:** Shipped complete, 4/4 required + 4/4 stretch. The adversarial review logged 28 findings, all fixed. The sharpest:
+  - Grid runs recorded −59,998 m/s² decelerations.
+  - A same-link-only audit hid real cross-link collisions. Their cause: on red, drivers looked only at the stop line, ignoring the tail of the car that had just crossed. The fix is multi-obstacle IDM.
+  - Amber decisions came from kinematics instead of the driver model.
+  - Mean delay over finished trips rewarded gridlock.
+  - A 30 s zero-flow gap at 2,000 veh/h was two clone trucks in an "elephant race".
+
+  Honest result: with split phasing on single-lane approaches, **actuated control beats max-pressure** (94.7 ± 4.3 s vs 128.2 ± 13.9 s delay per arrival). Max-pressure's theory ignores switching losses and head-of-line blocking. Limitations: zero-length intersection box, split phasing only.
