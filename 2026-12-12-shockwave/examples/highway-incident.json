@@ -1,0 +1,7 @@
+{
+  "builtin": "highway",
+  "options": { "mainRate": 2400, "rampRate": 500 },
+  "closures": [{ "link": "main", "lane": 2, "start": 1200, "end": 1400, "from": 300, "until": 900 }],
+  "bottlenecks": [{ "link": "main", "lane": 1, "pos": 100, "at": 1000, "v0": 13.9, "type": "truck" }],
+  "duration": 1500
+}

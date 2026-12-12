@@ -8,6 +8,7 @@ import { ringScenario, highwayScenario, gridScenario, validateScenario, SUGIYAMA
 import { TrajectoryRecorder, spaceTime, waveSpeed, fundamentalDiagram, stabilityProbe, fillRow } from './src/detectors.js';
 import { tournament } from './src/tournament.js';
 import { spaceTimeSVG } from './src/svg.js';
+import { laneClosureExperiment, movingBottleneckExperiment } from './src/incident.js';
 
 const HELP = `shockwave: a microscopic traffic simulator and traffic-science lab
 
@@ -29,6 +30,9 @@ commands
                 --preset car|truck|city|sugiyama
   compare     controller tournament on a grid: mean delay with 95% CI over seeds
                 --seeds 5 (plus grid options)
+  incident    lane closure (queue discharge rate, capacity drop, queue extent,
+              recovery time) and moving bottleneck (slow truck) experiments
+                --demand 2000 --closeFrom 300 --closeUntil 900 --truckSpeed 50
   scenario    run a JSON scenario file:  scenario <file.json> --duration 1800
   serve       serve the live web visualizer:  serve --port 8080
 
@@ -264,6 +268,36 @@ function cmdCompare(args) {
   console.log(`best (lowest delay per vehicle): ${res.best}. ${res.significant ? 'Its 95% CI does not overlap the runner-up.' : 'Its 95% CI overlaps the runner-up, so the ranking is not conclusive.'}`);
 }
 
+function cmdIncident(args) {
+  const demand = num(args, 'demand', 2000, { min: 100, max: 5000 });
+  const tFrom = num(args, 'closeFrom', 300, { min: 0 });
+  const tUntil = num(args, 'closeUntil', 900, { min: tFrom + 30 });
+  const duration = num(args, 'duration', Math.max(2400, tUntil + 1200), { min: tUntil + 60 });
+  const seed = num(args, 'seed', 1, { int: true });
+  const lc = laneClosureExperiment({ demand, tFrom, tUntil, duration, seed });
+  const truckKmh = num(args, 'truckSpeed', 50, { min: 5, max: 110 });
+  const mb2 = movingBottleneckExperiment({ demand: Math.min(demand * 1.2, 3000), v0: truckKmh / 3.6, seed, lanes: 2 });
+  const mb1 = movingBottleneckExperiment({ demand: Math.min(demand * 0.6, 1500), v0: truckKmh / 3.6, seed, lanes: 1 });
+  if (args.json) return console.log(JSON.stringify({ laneClosure: lc, movingBottleneck: { twoLane: mb2, oneLane: mb1 } }, null, 2));
+  console.log(`Lane closure: 2-lane road, ${demand} veh/h, right lane closed at 2800–3000 m from t=${tFrom} to ${tUntil} s\n`);
+  const drop = lc.dischargeFlow ? 100 * (1 - lc.dischargeFlow / lc.laneCapacity) : null;
+  console.log(`  queue discharge past the closure  ${f0(lc.dischargeFlow)} veh/h`);
+  console.log(`  analytic one-lane capacity        ${f0(lc.laneCapacity)} veh/h  → capacity drop ${drop === null ? '—' : f1(drop) + '%'}`);
+  console.log(`  congestion reached                ${f0(lc.maxQueueExtent)} m upstream of the closure`);
+  console.log(`  recovery after reopening          ${lc.recoverySeconds === null ? 'not within the run' : lc.recoverySeconds + ' s'}`);
+  console.log(`  collisions                        ${lc.collisions}`);
+  const ramp = '▁▂▃▄▅▆▇█';
+  const spark = xs => xs.map(x => x === null ? ' ' : ramp[Math.min(7, Math.max(0, Math.floor((x / 120) * 8)))]).join('');
+  console.log(`\n  speed just upstream (30 s bins, ▁ slow … █ 120 km/h):\n  ${spark(lc.series.upstreamSpeed)}`);
+  console.log(`\nMoving bottleneck: a ${truckKmh} km/h truck enters at t=300 s\n`);
+  for (const [name, m] of [['two lanes (overtaking possible)', mb2], ['one lane (no overtaking)', mb1]]) {
+    console.log(`  ${name}, ${m.demand} veh/h`);
+    if (!m.inserted) { console.log(`    truck could not be inserted: ${m.insertionFailed}`); continue; }
+    console.log(`    mean travel time ${f1(m.meanTravelTimeBefore)} s before → ${f1(m.meanTravelTimeAfter)} s after`);
+    console.log(`    platoon within 300 m behind the truck: ${f1(m.platoonBehindTruck)} vehicles at ${f1(m.platoonSpeedKmh)} km/h`);
+  }
+}
+
 function cmdScenario(args) {
   const file = args._[1];
   if (!file) throw new Error('usage: scenario <file.json> [--duration s]');
@@ -294,7 +328,7 @@ async function cmdServe(args) {
 export async function main(argv) {
   const args = parseArgs(argv);
   const cmd = args._[0];
-  const cmds = { ring: cmdRing, highway: cmdHighway, grid: cmdGrid, fd: cmdFD, stability: cmdStability, compare: cmdCompare, scenario: cmdScenario, serve: cmdServe };
+  const cmds = { ring: cmdRing, highway: cmdHighway, grid: cmdGrid, fd: cmdFD, stability: cmdStability, compare: cmdCompare, incident: cmdIncident, scenario: cmdScenario, serve: cmdServe };
   if (!cmd || args.help || cmd === 'help') { console.log(HELP); return 0; }
   if (!cmds[cmd]) throw new Error(`unknown command '${cmd}'. Run 'node cli.js help'.`);
   await cmds[cmd](args);

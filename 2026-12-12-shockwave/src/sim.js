@@ -60,7 +60,11 @@ export class Simulation {
     this.mobil = { ...MOBIL_DEFAULTS, ...(spec.mobil ?? {}), ...(opts.mobil ?? {}) };
     this.routing = opts.routing ?? spec.routing ?? 'static';
     if (!['static', 'dynamic'].includes(this.routing)) throw new Error(`routing must be 'static' or 'dynamic', got '${this.routing}'`);
-    this.emergencyDecel = 9; // m/s², roughly the physical limit of a car's brakes
+    this.emergencyDecel = 9;
+    // Spread of desired speeds among source vehicles. Without it, two identical trucks can
+    // drive side by side forever ("elephant race") and block every lane.
+    this.speedSpread = opts.speedSpread ?? spec.speedSpread ?? 0.05;
+    if (!(this.speedSpread >= 0 && this.speedSpread < 0.5)) throw new Error(`speedSpread must be in [0, 0.5), got ${this.speedSpread}`); // m/s², roughly the physical limit of a car's brakes
     this.t = 0;
     this.steps = 0;
     this.nextId = 1;
@@ -234,7 +238,20 @@ export class Simulation {
       // alone in this lane of the ring: the vehicle follows itself
       const len = ctx.veh ? ctx.veh.len : ctx.p.len;
       cands.push({ gap: link.length - len, vl: ctx.v, leader: null });
-    } else this._lookAcross(link, x, ctx, cands);
+    } else {
+      this._lookAcross(link, x, ctx, cands);
+      // A car that came down this link and has just crossed the line, onto ANY exit, may
+      // still have its tail over the stop line. It blocks everyone behind it on this
+      // approach, whatever their route.
+      for (const out of this.net.out.get(link.to) ?? []) {
+        for (const q of out.vehicles) {
+          const last = q[q.length - 1];
+          if (last && last.fromLink === link && last.pos - last.len < 0) {
+            cands.push({ gap: link.length - x + last.pos - last.len, vl: last.v, leader: last });
+          }
+        }
+      }
+    }
     const endAt = this.laneEndAhead(link, lane, x);
     if (endAt < Infinity) cands.push({ gap: endAt - x, vl: 0, leader: null });
     // Every vehicle evaluates the signal, not only the one at the head of the queue. Its
@@ -393,6 +410,11 @@ export class Simulation {
       while (src.next <= this.t && src.next < src.until) {
         const type = this.rng.next() < src.truckFraction ? 'truck' : 'car';
         const veh = this.makeVehicle(type, []);
+        if (this.speedSpread > 0) {
+          // driver heterogeneity: desired speed ~ N(v0, (spread·v0)²), clipped at ±2σ
+          const z = Math.max(-2, Math.min(2, this.rng.normal()));
+          veh.p = { ...veh.p, v0: veh.p.v0 * (1 + this.speedSpread * z) };
+        }
         veh.tCreated = src.next;
         veh.route = this._routeFor(src);
         src.queue.push(veh);
@@ -415,19 +437,35 @@ export class Simulation {
       b.done = true;
       const link = this.net.links.get(b.link);
       if (!link) throw new Error(`bottleneck: unknown link '${b.link}'`);
-      // insert at the requested position if there is physical room; otherwise into the
-      // largest gap of that lane near it
+      // Insert at the requested position if there is room. Otherwise use the nearest gap
+      // within ±search metres that fits the vehicle plus s0 on both sides.
       const lane = b.lane ?? 0;
-      const { lead, leadPos, follow, followPos } = this.neighbors(link, lane, b.pos, null);
-      const len = this.params[b.type ?? 'truck'].len;
-      const roomAhead = lead ? leadPos - lead.len - b.pos : Infinity;
-      const roomBehind = follow ? b.pos - len - followPos : Infinity;
-      if (roomAhead > 1 && roomBehind > 1) {
-        const veh = this.addVehicle({ link: b.link, lane, pos: b.pos, v: Math.min(b.v0, lead ? lead.v : b.v0), type: b.type ?? 'truck', v0: b.v0, route: b.route });
+      const type = b.type ?? 'truck';
+      const len = this.params[type].len, s0 = this.params[type].s0;
+      const search = b.search ?? 300;
+      const arr = link.vehicles[lane];
+      const fits = x => {
+        if (x < 0 || x > link.length) return false;
+        const { lead, leadPos, follow, followPos } = this.neighbors(link, lane, x, null);
+        return (!lead || leadPos - lead.len - x >= s0) && (!follow || x - len - followPos >= s0);
+      };
+      let pos = null;
+      if (fits(b.pos)) pos = b.pos;
+      else {
+        // candidate points: just behind each vehicle's tail and just ahead of each front
+        const cands = [];
+        for (const v of arr) { cands.push(v.pos - v.len - s0); cands.push(v.pos + len + s0); }
+        cands.sort((x, y) => Math.abs(x - b.pos) - Math.abs(y - b.pos));
+        for (const x of cands) { if (Math.abs(x - b.pos) > search) break; if (fits(x)) { pos = x; break; } }
+      }
+      if (pos !== null) {
+        const { lead } = this.neighbors(link, lane, pos, null);
+        const veh = this.addVehicle({ link: b.link, lane, pos, v: Math.min(b.v0, lead ? lead.v : b.v0), type, v0: b.v0, route: b.route });
         veh.bottleneck = true;
         b.vehicleId = veh.id;
+        b.insertedAt = pos;
       } else {
-        b.failed = 'no room at insertion point';
+        b.failed = `no gap within ${search} m of ${b.pos} m`;
       }
       this._reindexAll();
     }
@@ -594,7 +632,7 @@ export class Simulation {
     const tt = this.t - veh.tCreated;
     this.stats.travelTimes.push(tt);
     this.stats.delays.push(Math.max(0, tt - veh.freeTime));
-    this.stats.completed.push({ id: veh.id, type: veh.type, tt, delay: Math.max(0, tt - veh.freeTime), stops: veh.stops, t: this.t, wait: (veh.tEnter ?? this.t) - veh.tCreated });
+    this.stats.completed.push({ id: veh.id, type: veh.type, bottleneck: !!veh.bottleneck, tt, delay: Math.max(0, tt - veh.freeTime), stops: veh.stops, t: this.t, wait: (veh.tEnter ?? this.t) - veh.tCreated });
     veh.link = null;
   }
 
@@ -617,7 +655,7 @@ export class Simulation {
         if (last && last.fromLink && last.pos - last.len < 0) {
           for (const q of last.fromLink.vehicles) {
             const head = q[0];
-            if (!head || head.route[head.ri + 1] !== link.id) continue;
+            if (!head) continue; // any route: the tail is physically on the approach
             const g = (last.fromLink.length - head.pos) + last.pos - last.len;
             if (g < -1e-6) this._collision(link, lane, last, head, g);
           }

@@ -4,7 +4,8 @@ A from-scratch **microscopic traffic simulator and traffic-science lab**: IDM ca
 MOBIL lane changing, on-ramp merging, signalised grids with four controllers, and instruments
 that check the simulator against traffic-flow theory. Zero dependencies (Node ≥ 18).
 
-**Status: Phase 3 (adversarial review) complete.** 18 findings fixed, including 3 critical
+**Status: Phase 4 (stretch + polish) complete:** live web visualizer, incident experiments,
+controller tournament, JSON scenarios. Phase 3: 18 findings fixed, including 3 critical
 perception bugs that caused cross-link collisions. See [REVIEW.md](REVIEW.md) and [PLAN.md](PLAN.md).
 
 ## Working now
@@ -15,5 +16,8 @@ node cli.js grid --controller maxpressure
 node cli.js fd            # simulated vs analytic fundamental diagram (±0.2% in the stable band)
 node cli.js stability     # Wilson criterion vs simulated perturbation growth
 node cli.js compare       # controller tournament with 95% CIs
+node cli.js incident      # lane closure (capacity drop, recovery) + moving bottleneck
+node cli.js scenario examples/two-signal-arterial.json
+node cli.js serve         # live visualizer at http://localhost:8080
 node tests/review_gate.mjs   # Phase 3 gate: 0 collisions, 0 emergency braking across all scenarios
 ```

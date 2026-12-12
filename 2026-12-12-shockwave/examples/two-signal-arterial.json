@@ -1,0 +1,30 @@
+{
+  "name": "two signals on an arterial",
+  "nodes": [
+    { "id": "W", "x": 0, "y": 0, "kind": "boundary" },
+    { "id": "A", "x": 300, "y": 0, "kind": "signal" },
+    { "id": "B", "x": 600, "y": 0, "kind": "signal" },
+    { "id": "E", "x": 900, "y": 0, "kind": "boundary" },
+    { "id": "NA", "x": 300, "y": -200, "kind": "boundary" },
+    { "id": "NB", "x": 600, "y": -200, "kind": "boundary" }
+  ],
+  "links": [
+    { "id": "W>A", "from": "W", "to": "A", "speedLimit": 13.9 },
+    { "id": "A>B", "from": "A", "to": "B", "speedLimit": 13.9 },
+    { "id": "B>E", "from": "B", "to": "E", "speedLimit": 13.9 },
+    { "id": "NA>A", "from": "NA", "to": "A", "speedLimit": 13.9 },
+    { "id": "NB>B", "from": "NB", "to": "B", "speedLimit": 13.9 }
+  ],
+  "sources": [
+    { "id": "west", "link": "W>A", "rate": 700, "route": ["W>A", "A>B", "B>E"] },
+    { "id": "sideA", "link": "NA>A", "rate": 200, "route": ["NA>A", "A>B", "B>E"] },
+    { "id": "sideB", "link": "NB>B", "rate": 200, "route": ["NB>B", "B>E"] }
+  ],
+  "controllers": [
+    { "node": "A", "type": "fixed", "approaches": ["W>A", "NA>A"], "opts": { "green": [30, 12] } },
+    { "node": "B", "type": "fixed", "approaches": ["A>B", "NB>B"], "opts": { "green": [30, 12], "offset": 20 } }
+  ],
+  "detectors": [{ "id": "mid", "link": "A>B", "pos": 150 }],
+  "params": { "car": { "v0": 13.9, "T": 1.2, "a": 1.5, "b": 2.0 } },
+  "duration": 1800
+}

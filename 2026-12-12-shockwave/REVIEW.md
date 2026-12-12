@@ -43,6 +43,16 @@ of them, is at the bottom.
 * Hostile CLI inputs (17 cases): every one ends in a one-line `error:` message or a sensible empty result, with no stack traces.
 * Determinism: same seed → byte-identical JSON.
 
+## Found during Phase 4 (stretch work exposed them) and fixed
+| # | Severity | Finding | Fix |
+|---|----------|---------|-----|
+| R19 | high | **Elephant race.** A detector at 2,000 veh/h saw *zero* vehicles for 30 s. Two identical trucks drove side by side at exactly 80 km/h forever and blocked both lanes, because every driver of a type was a perfect clone. | Desired speeds of source vehicles get a ±5% spread (`speedSpread`, normal, clipped at 2σ), a standard heterogeneity assumption. The gap disappeared. |
+| R20 | high | The speed spread exposed an emergency stop (−9.2 m/s²). A car crept 0.3 m past the line and stopped, its tail still blocking the approach. The follower was turning onto a *different* exit, so it never looked at that car. | Tails that stick back over the stop line now block every vehicle on that approach whatever its route, and the cross-link audit checks them the same way. |
+| R21 | medium | Moving-bottleneck insertion failed silently when the exact position was occupied. | Search for the nearest gap within ±300 m that fits the vehicle; report failure only if none exists. |
+| R22 | medium | The web visualizer reported a jam wave speed of −17.7 km/h, while the CLI reported −11.3 km/h for the same experiment. | Not an estimator bug. The cross-correlation estimator gives −11.2…−11.3 km/h for every lag (2–30 s) and resolution (23–92 bins), and an independent slowest-car tracker gives −11.3 km/h. The web version was measuring during jam *formation*, so it now waits until t ≥ 120 s. The tracker cross-check is now a test. |
+| R23 | low | The web space-time diagram stayed blank, because drawing a canvas onto itself does not scroll it reliably. | The diagram is now an ImageData ring buffer shifted with `copyWithin`. |
+| R24 | low | Highway row labels were clipped, a grid hint promised junction labels that didn't exist, and the FD axis clipped the ring's capacity peak. | Labels moved above the rows, hint corrected, axis scaled from the analytic capacity. |
+
 ## Known limitations (not bugs, documented)
 * Split phasing (one approach at a time) is conflict-free by construction, but it has less capacity than protected-permitted phasing. Single-lane approaches suffer head-of-line blocking.
 * The intersection box has zero length: there is no explicit conflict model inside it.

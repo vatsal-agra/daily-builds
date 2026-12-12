@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shockwave traffic lab</title>
+<meta name="description" content="A from-scratch microscopic traffic simulator: phantom jams, on-ramp bottlenecks and signal control, live in the browser.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="9" y="2" width="14" height="28" rx="5"/><circle cx="16" cy="9" r="3.2" class="l-red"/><circle cx="16" cy="16" r="3.2" class="l-amber"/><circle cx="16" cy="23" r="3.2" class="l-green"/></svg>
+    <div>
+      <h1>Shockwave</h1>
+      <p class="tag">microscopic traffic lab · IDM + MOBIL + signal control</p>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="Scenario">
+    <button role="tab" data-scn="ring" aria-selected="true">Ring road</button>
+    <button role="tab" data-scn="highway" aria-selected="false">Highway on-ramp</button>
+    <button role="tab" data-scn="grid" aria-selected="false">City grid</button>
+  </nav>
+  <div class="transport">
+    <button id="play" class="btn primary" aria-label="Pause">❚❚</button>
+    <div class="seg" role="group" aria-label="Simulation speed">
+      <button data-speed="1">1×</button><button data-speed="4" class="on">4×</button><button data-speed="16">16×</button>
+    </div>
+    <button id="reset" class="btn" title="Restart with the same settings">↺ Reset</button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="stage card">
+    <div class="stage-head">
+      <p id="blurb" class="blurb"></p>
+      <div class="legend" aria-hidden="true"><span>stopped</span><i class="ramp"></i><span>free flow</span></div>
+    </div>
+    <canvas id="road" aria-label="Live traffic animation"></canvas>
+    <p id="hint" class="hint"></p>
+  </section>
+
+  <aside class="panel">
+    <div class="card stats" id="stats"></div>
+    <div class="card controls">
+      <h2>Controls</h2>
+      <div id="controls"></div>
+      <div id="actions" class="actions"></div>
+    </div>
+  </aside>
+
+  <section class="card chart" id="st-card">
+    <div class="chart-head"><h2 id="st-title">Space-time diagram</h2><span id="st-sub" class="sub"></span></div>
+    <canvas id="spacetime"></canvas>
+  </section>
+  <section class="card chart" id="fd-card">
+    <div class="chart-head"><h2 id="fd-title">Fundamental diagram</h2><span id="fd-sub" class="sub"></span></div>
+    <canvas id="fd"></canvas>
+  </section>
+</main>
+
+<footer class="foot">
+  Every vehicle runs the Intelligent Driver Model (Treiber et al. 2000) and changes lanes with MOBIL (Kesting et al. 2007). Everything is computed live in your browser, with no server-side simulation.
+</footer>
+<noscript><p class="noscript">This visualizer needs JavaScript (ES modules).</p></noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>
