@@ -204,11 +204,11 @@ export class Simulation {
   }
 
   /** Obstacles on this link/lane ahead of x: end of a merge lane, active lane closures. */
-  laneEndAhead(link, lane, x) {
+  laneEndAhead(link, lane, x, veh = null) {
     let end = Infinity;
     if (link.merge && lane === link.merge.lane && x <= link.merge.end) end = link.merge.end;
     for (const c of this.closures) {
-      if (c.active && c.link === link.id && c.lane === lane && x <= c.start) end = Math.min(end, c.start);
+      if (c.active && c.link === link.id && c.lane === lane && x <= c.start && !(veh && c.exempt?.has(veh.id))) end = Math.min(end, c.start);
     }
     return end;
   }
@@ -252,7 +252,7 @@ export class Simulation {
         }
       }
     }
-    const endAt = this.laneEndAhead(link, lane, x);
+    const endAt = this.laneEndAhead(link, lane, x, ctx.veh);
     if (endAt < Infinity) cands.push({ gap: endAt - x, vl: 0, leader: null });
     // Every vehicle evaluates the signal, not only the one at the head of the queue. Its
     // leader may cross on amber while it has to stop, and drivers make their amber decision
@@ -430,6 +430,17 @@ export class Simulation {
   _updateIncidents() {
     for (const c of this.closures) {
       const on = this.t >= (c.from ?? 0) && this.t < (c.until ?? Infinity);
+      if (on && !c.active) {
+        // When a closure appears, drivers already too close to stop comfortably in front of
+        // it pass through, as with an amber light. Otherwise it is a wall that teleports in.
+        c.exempt = new Set();
+        const link = this.net.links.get(c.link);
+        for (const v of link?.vehicles[c.lane] ?? []) {
+          if (v.pos > c.start) continue;
+          const d = accel(v.p, v.v, c.start - v.pos, v.v, this.v0eff(v, link));
+          if (d < -v.p.bsafe) c.exempt.add(v.id);
+        }
+      }
       c.active = on;
     }
     for (const b of this.bottlenecks) {
@@ -447,7 +458,15 @@ export class Simulation {
       const fits = x => {
         if (x < 0 || x > link.length) return false;
         const { lead, leadPos, follow, followPos } = this.neighbors(link, lane, x, null);
-        return (!lead || leadPos - lead.len - x >= s0) && (!follow || x - len - followPos >= s0);
+        if (lead && leadPos - lead.len - x < s0) return false;
+        if (follow) {
+          const g = x - len - followPos;
+          if (g < s0) return false;
+          // MOBIL-style safety: the follower must not have to brake harder than b_safe
+          const vIns = Math.min(b.v0, lead ? lead.v : b.v0);
+          if (this.accelBehind(follow, g, vIns) < -follow.p.bsafe) return false;
+        }
+        return true;
       };
       let pos = null;
       if (fits(b.pos)) pos = b.pos;
@@ -483,7 +502,7 @@ export class Simulation {
           if (c.link !== link || c.lane !== lane) continue;
           if (this.t - c.lastLaneChange < mob.cooldown) continue;
           const x = c.pos;
-          const endAt = this.laneEndAhead(link, lane, x);
+          const endAt = this.laneEndAhead(link, lane, x, c);
           const mandatory = endAt - x < 300;
           const ac = this.accelFor(c);
           // old follower and its accelerations before / after c leaves
