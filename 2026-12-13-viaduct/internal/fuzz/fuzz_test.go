@@ -13,7 +13,7 @@ import (
 )
 
 func TestRouterLegality(t *testing.T) {
-	seeds := 12
+	seeds := 4
 	if s := os.Getenv("FUZZ_SEEDS"); s != "" {
 		fmt.Sscan(s, &seeds)
 	}

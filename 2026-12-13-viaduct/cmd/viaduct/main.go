@@ -239,7 +239,9 @@ func printSummary(res *route.Result, rep *drc.Report) {
 	b := res.Board
 	st := b.CopperStats()
 	status := "converged"
-	if !res.Converged {
+	if len(res.Iters) == 0 {
+		status = "sequential, one pass"
+	} else if !res.Converged {
 		status = fmt.Sprintf("did not converge; legalisation ripped up %d nets", res.Legalized)
 		if res.Stalled {
 			status = fmt.Sprintf("stalled with no progress; legalisation ripped up %d nets", res.Legalized)

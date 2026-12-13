@@ -53,3 +53,11 @@ Each finding below gives its severity, how I found it, and the fix. All are fixe
 After the fixes: the legality fuzz is clean, the DRC oracle passes 200/200, the round trip is
 clean on every example, the QFP64 and 1-layer blinky route 100%, and malformed input gives
 sorted, non-cascading errors. Details are in the Phase 5 test suite.
+
+## Found during verification (Phase 4–5) and fixed
+| # | Sev | Finding | Fix |
+|---|-----|---------|-----|
+| V1 | **High** | The headless-browser test found that the studio **crashed on the success path**. A clean DRC serialised `violations` as JSON `null`, and the page iterated it (`j.drc.violations is not iterable`). Every board that routed cleanly showed "Request failed". | `drc.Check` and `gerber.Extract` always return empty slices, never nil. The UI guards anyway. A server test asserts `"violations":[]`. |
+| V2 | Low | The LVS reported the same short once per pad (4× "nets GND and THR are one copper island"). | Each net pair is reported once. |
+| V3 | Low | The sequential router's summary read "0 iterations (converged)". | It now reads "sequential, one pass". |
+| V4 | Low | `demo.sh` died silently after its first line: `check … | head -1` raised SIGPIPE under `set -o pipefail`. | It uses `sed -n 1p`. |
