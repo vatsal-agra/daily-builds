@@ -1,0 +1,55 @@
+# A QFP44 microcontroller breakout: 40 signals fanned out to four headers in
+# scrambled order, plus power with decoupling. Every signal must cross others.
+board 50 50
+layers 2
+rules track 0.2 clearance 0.2 via 0.6 drill 0.3 edge 0.5 ring 0.15
+
+part U1 QFP44 at 25 25
+part J1 HDR1x10 at 4 25
+part J2 HDR1x10 at 46 25
+part J3 HDR1x10 at 25 4 rot 90
+part J4 HDR1x10 at 25 46 rot 90
+part C1 C0603 at 18 15
+part C2 C0603 at 32 15
+part C3 C0603 at 18 35
+part C4 C0603 at 32 35
+part J5 HDR1x2 at 44 6
+
+net S1 U1.1 J1.4
+net S2 U1.2 J1.2
+net S3 U1.3 J1.8
+net S4 U1.4 J1.1
+net S7 U1.7 J1.5
+net S8 U1.8 J1.3
+net S9 U1.9 J1.9
+net S10 U1.10 J2.4
+net S11 U1.11 J1.6
+net S12 U1.12 J2.3
+net S13 U1.13 J1.7
+net S14 U1.14 J2.5
+net S15 U1.15 J2.2
+net S18 U1.18 J2.7
+net S19 U1.19 J2.6
+net S20 U1.20 J2.8
+net S21 U1.21 J2.9
+net S22 U1.22 J2.1
+net S23 U1.23 J3.7
+net S24 U1.24 J3.9
+net S25 U1.25 J3.5
+net S26 U1.26 J3.6
+net S29 U1.29 J3.3
+net S30 U1.30 J3.2
+net S31 U1.31 J3.8
+net S32 U1.32 J4.2
+net S33 U1.33 J3.4
+net S34 U1.34 J4.5
+net S35 U1.35 J4.3
+net S36 U1.36 J3.1
+net S37 U1.37 J4.6
+net S40 U1.40 J4.4
+net S41 U1.41 J4.7
+net S42 U1.42 J4.1
+net S43 U1.43 J4.8
+net S44 U1.44 J4.9
+net VCC U1.6 U1.17 U1.28 U1.39 C1.1 C2.1 C3.1 C4.1 J5.1 J1.10 J2.10
+net GND U1.5 U1.16 U1.27 U1.38 C1.2 C2.2 C3.2 C4.2 J5.2 J3.10 J4.10
