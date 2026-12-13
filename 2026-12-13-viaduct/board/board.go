@@ -57,8 +57,9 @@ type PadDef struct {
 
 // Footprint is a named set of pads.
 type Footprint struct {
-	Name string
-	Pads []PadDef
+	Name   string
+	Pads   []PadDef
+	Custom bool // defined in the board file (written back out by Write)
 }
 
 // Pad is a placed pad.

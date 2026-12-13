@@ -1,6 +1,6 @@
 # Viaduct — PCB autorouter (in progress)
 
-**Status: Phase 2 (core build) complete.** See [PLAN.md](PLAN.md) for the design.
+**Status: Phase 3 (adversarial review) complete.** See [PLAN.md](PLAN.md) for the design and [REVIEW.md](REVIEW.md) for the 15 findings, all fixed: a hard-mode legalisation hole, a fuzzer that silently skipped its fine-grid cases, a DRC hash that could miss violations, and automatic grid refinement.
 
 Working now (Go 1.24, standard library only):
 

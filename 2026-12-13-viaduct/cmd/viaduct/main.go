@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"viaduct/board"
 	"viaduct/drc"
@@ -30,6 +31,10 @@ route flags:
   -sequential     classic one-pass router with hard blocking (no negotiation)
   -via COST       via cost in grid steps (default 6)
   -quiet          no per-iteration progress
+  -no-refine      do not retry failed boards on a half-pitch grid
+  -time DUR       time limit, e.g. 30s (default 60s)
+
+exit codes: 0 ok, 1 error, 2 usage, 3 DRC errors, 4 some nets unrouted
 `
 
 func main() {
@@ -115,6 +120,22 @@ func cmdCheck(args []string) (int, error) {
 	}
 	fmt.Printf("%s: OK — %gx%g mm, %d layers, %d parts, %d pads, %d nets (%d routable, %d pins), grid %.3f mm\n",
 		path, b.W, b.H, b.Layers, len(b.Parts), len(b.Pads), len(b.Nets), len(b.RoutableNets()), pins, b.Rules.Pitch())
+	for _, n := range b.Nets {
+		if len(n.Pads) < 2 {
+			fmt.Printf("  warning: net %s (line %d) has %d pin(s) and will not be routed\n", n.Name, n.Line, len(n.Pads))
+		}
+	}
+	bad, g, err := route.Unreachable(b)
+	if err != nil {
+		return 1, err
+	}
+	fmt.Printf("  routing grid %dx%dx%d, origin (%.3f, %.3f)\n", g.W, g.H, g.L, g.X0, g.Y0)
+	if len(bad) > 0 {
+		fmt.Printf("  warning: %d pad(s) have no grid access at %.3f mm: %s\n", len(bad), g.Pitch, strings.Join(bad, " "))
+		if b.Rules.Grid == 0 {
+			fmt.Printf("           the router will retry on a %.3f mm grid; or set 'rules grid <g>'\n", g.Pitch/2)
+		}
+	}
 	return 0, nil
 }
 
@@ -125,6 +146,8 @@ func cmdRoute(args []string) (int, error) {
 	seq := fs.Bool("sequential", false, "sequential router (no negotiation)")
 	via := fs.Float64("via", 6, "via cost")
 	quiet := fs.Bool("quiet", false, "no progress output")
+	noRefine := fs.Bool("no-refine", false, "do not retry on a finer grid")
+	limit := fs.Duration("time", 60*time.Second, "time limit")
 	path, err := splitArgs(fs, args)
 	if err != nil {
 		return 2, err
@@ -146,8 +169,15 @@ func cmdRoute(args []string) (int, error) {
 	opt.MaxIters = *iters
 	opt.Negotiate = !*seq
 	opt.ViaCost = *via
+	opt.Refine = !*noRefine
+	opt.TimeLimit = *limit
 	if !*quiet {
+		lastPitch := 0.0
 		opt.Progress = func(s route.IterStat) {
+			if s.Pitch != lastPitch {
+				fmt.Printf("routing on a %.3f mm grid\n", s.Pitch)
+				lastPitch = s.Pitch
+			}
 			fmt.Printf("  iter %3d  rerouted %4d  conflicting nets %4d  overused nodes %5d  pres %.2f  %.0f ms\n",
 				s.Iter, s.Rerouted, s.Conflicts, s.Overused, s.PresFac, s.Millis)
 		}
@@ -186,11 +216,17 @@ func printSummary(res *route.Result, rep *drc.Report) {
 	status := "converged"
 	if !res.Converged {
 		status = fmt.Sprintf("did not converge; legalisation ripped up %d nets", res.Legalized)
+		if res.Stalled {
+			status = fmt.Sprintf("stalled with no progress; legalisation ripped up %d nets", res.Legalized)
+		}
 	}
 	fmt.Printf("routed %d/%d nets in %d iterations (%s), %.0f ms, %d node expansions\n",
 		len(res.Routed), len(res.Routed)+len(res.Failed), len(res.Iters), status, float64(res.Elapsed.Microseconds())/1000, res.Expansions)
 	fmt.Printf("grid %dx%dx%d at %.3f mm (origin %.3f,%.3f); wirelength %.1f mm, %d vias, %d segments\n",
 		res.Grid.W, res.Grid.H, res.Grid.L, res.Grid.Pitch, res.Grid.X0, res.Grid.Y0, st.Wirelength, st.Vias, st.Segments)
+	if res.Refined != "" {
+		fmt.Printf("grid refinement: %s\n", res.Refined)
+	}
 	for _, n := range res.Failed {
 		fmt.Printf("  UNROUTED %s: %s\n", b.Nets[n].Name, res.Reasons[n])
 	}

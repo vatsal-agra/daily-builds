@@ -15,6 +15,11 @@ import (
 // ParseError lists every problem found, each with its line number.
 type ParseError struct{ Errs []string }
 
+type lineErr struct {
+	line int
+	msg  string
+}
+
 func (e *ParseError) Error() string {
 	if len(e.Errs) == 1 {
 		return e.Errs[0]
@@ -24,7 +29,8 @@ func (e *ParseError) Error() string {
 
 type parser struct {
 	b        *Board
-	errs     []string
+	errs     []lineErr
+	badRefs  map[string]bool // parts that failed to parse (suppress cascades)
 	line     int
 	seenBrd  bool
 	partRefs map[string]bool
@@ -41,7 +47,7 @@ type pendingNet struct {
 
 func (p *parser) errf(format string, a ...any) {
 	if len(p.errs) < 50 {
-		p.errs = append(p.errs, fmt.Sprintf("line %d: %s", p.line, fmt.Sprintf(format, a...)))
+		p.errs = append(p.errs, lineErr{p.line, fmt.Sprintf("line %d: %s", p.line, fmt.Sprintf(format, a...))})
 	}
 }
 
@@ -66,7 +72,7 @@ func (p *parser) pos(s, what string) (float64, bool) {
 // Parse reads a board from the .vd language.
 func Parse(r io.Reader) (*Board, error) {
 	b := &Board{Layers: 2, Rules: DefaultRules(), Footprints: map[string]*Footprint{}}
-	p := &parser{b: b, partRefs: map[string]bool{}, netPads: map[*Pad]string{}}
+	p := &parser{b: b, partRefs: map[string]bool{}, netPads: map[*Pad]string{}, badRefs: map[string]bool{}}
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 1<<20), 1<<24)
 	var curFP *Footprint
@@ -105,6 +111,9 @@ func Parse(r io.Reader) (*Board, error) {
 			}
 			w, ok1 := p.pos(f[1], "board width")
 			h, ok2 := p.pos(f[2], "board height")
+			if p.seenBrd {
+				p.errf("board size given twice")
+			}
 			if ok1 && ok2 {
 				if w > 1000 || h > 1000 {
 					p.errf("board %gx%g mm is larger than the 1000 mm limit", w, h)
@@ -134,7 +143,7 @@ func Parse(r io.Reader) (*Board, error) {
 			if _, dup := b.Footprints[name]; dup {
 				p.errf("footprint %s defined twice", name)
 			}
-			curFP = &Footprint{Name: name}
+			curFP = &Footprint{Name: name, Custom: true}
 			fpLine = p.line
 		case "part":
 			p.part(f)
@@ -160,13 +169,17 @@ func Parse(r io.Reader) (*Board, error) {
 		p.errf("footprint %s is missing its 'end'", curFP.Name)
 	}
 	if !p.seenBrd {
-		p.line = 0
-		p.errs = append(p.errs, "missing 'board <width> <height>' line")
+		p.errs = append(p.errs, lineErr{0, "missing 'board <width> <height>' line"})
 	}
 	p.nets()
 	p.semantic()
 	if len(p.errs) > 0 {
-		return nil, &ParseError{Errs: p.errs}
+		sort.SliceStable(p.errs, func(i, j int) bool { return p.errs[i].line < p.errs[j].line })
+		pe := &ParseError{}
+		for _, e := range p.errs {
+			pe.Errs = append(pe.Errs, e.msg)
+		}
+		return nil, pe
 	}
 	return b, nil
 }
@@ -314,6 +327,7 @@ func (p *parser) part(f []string) {
 	x, ok1 := p.num(f[4], "part x")
 	y, ok2 := p.num(f[5], "part y")
 	if fp == nil || !ok1 || !ok2 {
+		p.badRefs[ref] = true
 		return
 	}
 	pt := &Part{Ref: ref, FP: fp, X: x, Y: y, Line: p.line}
@@ -322,11 +336,13 @@ func (p *parser) part(f []string) {
 		case "rot":
 			if i+1 >= len(f) {
 				p.errf("rot needs an angle")
+				p.badRefs[ref] = true
 				return
 			}
 			r, err := strconv.Atoi(f[i+1])
 			if err != nil || r%90 != 0 {
 				p.errf("rotation must be a multiple of 90, got %q", f[i+1])
+				p.badRefs[ref] = true
 				return
 			}
 			pt.Rot = ((r % 360) + 360) % 360
@@ -335,6 +351,7 @@ func (p *parser) part(f []string) {
 			pt.Fixed = true
 		default:
 			p.errf("unexpected %q in part line", f[i])
+			p.badRefs[ref] = true
 			return
 		}
 	}
@@ -363,10 +380,13 @@ func (p *parser) nets() {
 		n := &Net{Name: pn.name, Line: pn.line}
 		idx := len(p.b.Nets)
 		for _, s := range pn.pins {
-			dot := strings.LastIndexByte(s, '.')
+			dot := strings.IndexByte(s, '.') // refs cannot contain '.', pin names may
 			if dot <= 0 || dot == len(s)-1 {
 				p.errf("net %s: %q is not REF.PIN", pn.name, s)
 				continue
+			}
+			if p.badRefs[s[:dot]] {
+				continue // the part line already reported an error
 			}
 			pad, err := p.b.PadByName(s[:dot], s[dot+1:])
 			if err != nil {
@@ -463,8 +483,7 @@ func (p *parser) semantic() {
 	for i := range b.Tracks {
 		resolve(&b.Tracks[i].Net)
 		if b.Tracks[i].Layer >= b.Layers {
-			p.line = 0
-			p.errs = append(p.errs, fmt.Sprintf("track on layer %d but the board has %d layers", b.Tracks[i].Layer, b.Layers))
+			p.errs = append(p.errs, lineErr{0, fmt.Sprintf("track at (%g,%g) is on layer %d but the board has %d layers", b.Tracks[i].A.X, b.Tracks[i].A.Y, b.Tracks[i].Layer, b.Layers)})
 		}
 	}
 	for i := range b.Vias {
@@ -472,12 +491,10 @@ func (p *parser) semantic() {
 	}
 	r := b.Rules
 	if r.Drill >= r.Via {
-		p.line = 0
-		p.errs = append(p.errs, fmt.Sprintf("rules: via drill %g must be smaller than via diameter %g", r.Drill, r.Via))
+		p.errs = append(p.errs, lineErr{0, fmt.Sprintf("rules: via drill %g must be smaller than via diameter %g", r.Drill, r.Via)})
 	}
 	if r.Grid > 0 && r.Grid < r.Track/2 {
-		p.line = 0
-		p.errs = append(p.errs, fmt.Sprintf("rules: grid %g is finer than half the track width; use at least %g", r.Grid, r.Track/2))
+		p.errs = append(p.errs, lineErr{0, fmt.Sprintf("rules: grid %g is finer than half the track width; use at least %g", r.Grid, r.Track/2)})
 	}
 	if !p.seenBrd {
 		return
@@ -528,10 +545,10 @@ func Write(w io.Writer, b *Board) error {
 		if !used[name] {
 			continue
 		}
-		if _, err := Generate(name); err == nil {
+		fp := b.Footprints[name]
+		if !fp.Custom {
 			continue // library footprint, regenerated on read
 		}
-		fp := b.Footprints[name]
 		fmt.Fprintf(bw, "footprint %s\n", fp.Name)
 		for _, d := range fp.Pads {
 			kind := "smd"

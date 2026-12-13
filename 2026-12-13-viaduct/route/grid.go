@@ -326,3 +326,24 @@ func clampI(v, lo, hi int) int {
 	}
 	return v
 }
+
+// Unreachable lists pads (in nets with 2+ pads) that have no legal terminal
+// cell on the grid the router would build for this board.
+func Unreachable(b *board.Board) ([]string, *Grid, error) {
+	g, err := BuildGrid(b)
+	if err != nil {
+		return nil, nil, err
+	}
+	var out []string
+	for _, n := range b.Nets {
+		if len(n.Pads) < 2 {
+			continue
+		}
+		for _, p := range n.Pads {
+			if len(g.Terms[p.Index]) == 0 {
+				out = append(out, p.Name())
+			}
+		}
+	}
+	return out, g, nil
+}

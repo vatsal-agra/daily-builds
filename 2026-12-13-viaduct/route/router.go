@@ -20,6 +20,7 @@ type Options struct {
 	PresGrowth float64 // multiplier per iteration
 	HistFac    float64 // history increment per overused node per iteration
 	Negotiate  bool    // false: classic sequential router with hard blocking
+	Refine     bool    // retry on a half-pitch grid if nets fail (only when the board sets no grid rule)
 	TimeLimit  time.Duration
 	Progress   func(IterStat)
 }
@@ -27,7 +28,7 @@ type Options struct {
 // DefaultOptions are tuned on the bundled examples and the benchmark.
 func DefaultOptions() Options {
 	return Options{MaxIters: 50, ViaCost: 6, BendCost: 0.4, NonPref: 2.5,
-		PresFac: 0.6, PresGrowth: 1.5, HistFac: 0.6, Negotiate: true, TimeLimit: 60 * time.Second}
+		PresFac: 0.6, PresGrowth: 1.5, HistFac: 0.6, Negotiate: true, Refine: true, TimeLimit: 60 * time.Second}
 }
 
 // IterStat records one PathFinder iteration.
@@ -37,6 +38,7 @@ type IterStat struct {
 	Conflicts int     `json:"conflicts"` // nets involved in a conflict
 	Overused  int     `json:"overused"`  // nodes shared by more than one net
 	PresFac   float64 `json:"presFac"`
+	Pitch     float64 `json:"pitch"`
 	Millis    float64 `json:"millis"`
 }
 
@@ -52,7 +54,14 @@ type Result struct {
 	Legalized  int  // nets ripped up by the legalisation pass
 	Expansions int64
 	Elapsed    time.Duration
+	Refined    string // non-empty: why and how the grid was refined
+	Stalled    bool   // negotiation stopped early: no progress for stallIters iterations
 }
+
+const (
+	stallIters = 40   // iterations without a new best overuse before giving up (plateaus of ~30 iterations do precede convergence)
+	maxPres    = 1000 // cap on the present-congestion factor (keeps float32 costs exact enough)
+)
 
 type netRoute struct {
 	paths [][]int32 // each path is a node list (l*N + c)
@@ -191,7 +200,7 @@ var dy = [5]int{0, 0, 0, 1, -1}
 
 // search finds the cheapest path from any source node to any target node.
 // It returns the node path (source first) and the pin index reached.
-func (r *router) search(net int, sources []int32, boxes []pinBox, ownVias []int32) ([]int32, int32, bool) {
+func (r *router) search(net int, sources []int32, own map[int32]bool, boxes []pinBox, ownVias []int32) ([]int32, int32, bool) {
 	g := r.g
 	r.gen++
 	gen := r.gen
@@ -228,10 +237,25 @@ func (r *router) search(net int, sources []int32, boxes []pinBox, ownVias []int3
 	}
 	for _, s := range sources {
 		st := int(s)*5 + 0
-		r.gcost[st] = 0
+		l, c := int(s)/g.N, int(s)%g.N
+		// A source that is not yet this net's copper (a pad terminal) still
+		// occupies its cell: it must be conflict-free when blocking hard, and
+		// it pays congestion like any other node when negotiating.
+		var g0 float32
+		if !own[s] {
+			occ := r.trackOther(l, c, id)
+			if occ > 0 && r.hard {
+				continue
+			}
+			g0 = float32(float64(r.hist[l][c])*(1+r.pres*float64(occ)) + r.pres*float64(occ))
+		}
+		if r.stamp[st] == gen && r.gcost[st] <= g0 {
+			continue
+		}
+		r.gcost[st] = g0
 		r.parent[st] = -1
 		r.stamp[st] = gen
-		heap.Push(q, item{h(int(s)), int32(st)})
+		heap.Push(q, item{g0 + h(int(s)), int32(st)})
 	}
 	maxExp := int64(g.N*g.L*5) * 2
 	var exp int64
@@ -450,7 +474,7 @@ func (r *router) routeNet(net int) (*netRoute, string) {
 				r.tgtGen[t] = gen
 			}
 		}
-		path, pin, ok := r.search(net, tree, boxes, ownVias)
+		path, pin, ok := r.search(net, tree, nodeSet, boxes, ownVias)
 		if !ok {
 			unreached := ""
 			for i, p := range pads {
@@ -548,8 +572,47 @@ func (r *router) commit(net int, nr *netRoute) {
 	r.apply(net, nr, true)
 }
 
-// Route routes every net with two or more pads.
+// Route routes every net with two or more pads. If some nets fail on the
+// default grid and Refine is set, it retries on a half-pitch grid and keeps
+// whichever result routes more nets (then: less wire).
 func Route(b *board.Board, opt Options) (*Result, error) {
+	start := time.Now()
+	res, err := routeOnce(b, opt)
+	if err != nil || !opt.Refine || len(res.Failed) == 0 || b.Rules.Grid > 0 {
+		return res, err
+	}
+	fine := b.Rules.Pitch() / 2
+	if fine < b.Rules.Track/2 {
+		return res, nil
+	}
+	if opt.TimeLimit > 0 {
+		left := opt.TimeLimit - time.Since(start)
+		if left < opt.TimeLimit/4 {
+			return res, nil
+		}
+		opt.TimeLimit = left
+	}
+	nb := b.Clone()
+	nb.Rules.Grid = fine
+	res2, err2 := routeOnce(nb, opt)
+	if err2 != nil {
+		res.Refined = fmt.Sprintf("a %.3f mm grid was not tried: %v", fine, err2)
+		return res, nil
+	}
+	better := len(res2.Routed) > len(res.Routed) ||
+		(len(res2.Routed) == len(res.Routed) && res2.Board.CopperStats().Wirelength < res.Board.CopperStats().Wirelength)
+	if better {
+		res2.Refined = fmt.Sprintf("%d nets failed on the %.3f mm grid; the %.3f mm grid routed %d", len(res.Failed), b.Rules.Pitch(), fine, len(res2.Routed))
+		res2.Expansions += res.Expansions
+		res2.Elapsed = time.Since(start)
+		return res2, nil
+	}
+	res.Refined = fmt.Sprintf("a %.3f mm grid did not do better (%d routed)", fine, len(res2.Routed))
+	res.Elapsed = time.Since(start)
+	return res, nil
+}
+
+func routeOnce(b *board.Board, opt Options) (*Result, error) {
 	start := time.Now()
 	if opt.MaxIters <= 0 {
 		opt.MaxIters = 1
@@ -582,6 +645,7 @@ func Route(b *board.Board, opt Options) (*Result, error) {
 	} else {
 		todo := nets
 		r.pres = opt.PresFac
+		bestOver, bestIter := math.MaxInt, 0
 		for it := 1; it <= opt.MaxIters; it++ {
 			t0 := time.Now()
 			for _, n := range todo {
@@ -593,7 +657,7 @@ func Route(b *board.Board, opt Options) (*Result, error) {
 				}
 			}
 			conf, over := r.conflicts()
-			st := IterStat{Iter: it, Rerouted: len(todo), Conflicts: len(conf), Overused: over, PresFac: r.pres,
+			st := IterStat{Iter: it, Pitch: g.Pitch, Rerouted: len(todo), Conflicts: len(conf), Overused: over, PresFac: r.pres,
 				Millis: float64(time.Since(t0).Microseconds()) / 1000}
 			res.Iters = append(res.Iters, st)
 			if opt.Progress != nil {
@@ -606,8 +670,16 @@ func Route(b *board.Board, opt Options) (*Result, error) {
 			if time.Now().After(deadline) {
 				break
 			}
+			// Stagnation: no new best for a while means the remaining
+			// conflicts are structural; hand them to legalisation.
+			if over < bestOver {
+				bestOver, bestIter = over, it
+			} else if it-bestIter >= stallIters {
+				res.Stalled = true
+				break
+			}
 			r.bumpHistory()
-			r.pres *= opt.PresGrowth
+			r.pres = math.Min(r.pres*opt.PresGrowth, maxPres)
 			todo = todo[:0:0]
 			for _, n := range nets {
 				if conf[n] > 0 {
@@ -664,6 +736,14 @@ func (r *router) legalize(nets []int) int {
 		conf, _ := r.conflicts()
 		if len(conf) == 0 {
 			return ripped
+		}
+		if ripped > 4*len(nets)+8 {
+			// Safety net: never loop forever; drop every remaining offender.
+			for n := range conf {
+				r.ripUp(n)
+				r.dead[n] = "ripped up while resolving conflicts"
+			}
+			continue
 		}
 		worst, wc := -1, -1
 		for _, n := range nets {

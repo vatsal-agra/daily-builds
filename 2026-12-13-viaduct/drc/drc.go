@@ -126,7 +126,7 @@ func Check(b *board.Board) *Report {
 	items := Items(b)
 	rep.Items = len(items)
 	r := b.Rules
-	tol := 1e-6
+	tol := tolerance
 	add := func(v Violation) {
 		if v.Warning {
 			rep.Warnings++
@@ -170,7 +170,9 @@ func Check(b *board.Board) *Report {
 			continue
 		}
 		d := math.Min(math.Min(mn.X, mn.Y), math.Min(b.W-mx.X, b.H-mx.Y))
-		if it.Kind != "pad" && d < r.Edge-tol {
+		if it.Kind == "pad" && d < r.Edge-tol {
+			add(Violation{Kind: EdgeClr, Warning: true, Layer: lowestLayer(it.Layers), X: it.Center.X, Y: it.Center.Y, Msg: fmt.Sprintf("pad %s is %.3f from the board edge (< %.3f): move the part", it.Name, d, r.Edge)})
+		} else if it.Kind != "pad" && d < r.Edge-tol {
 			add(Violation{Kind: EdgeClr, Layer: lowestLayer(it.Layers), X: it.Center.X, Y: it.Center.Y, Msg: fmt.Sprintf("%s (net %s) is %.3f from the board edge (< %.3f)", it.Name, netName(it.Net), d, r.Edge)})
 		}
 	}
@@ -332,3 +334,6 @@ func closest(a, c Item) (float64, float64) {
 	y := (math.Max(amn.Y, cmn.Y) + math.Min(amx.Y, cmx.Y)) / 2
 	return x, y
 }
+
+// tolerance absorbs floating-point noise (10 nm, far below fab resolution).
+const tolerance = 1e-5
