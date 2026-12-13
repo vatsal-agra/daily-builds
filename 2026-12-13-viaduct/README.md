@@ -1,6 +1,6 @@
 # Viaduct — PCB autorouter (in progress)
 
-**Status: Phase 4 (stretch + polish) complete.** See [PLAN.md](PLAN.md) and [REVIEW.md](REVIEW.md).
+**Status: Phase 5 (verification) complete.** `./demo.sh` builds, exercises every feature, runs `go test ./...` (unit tests, oracles, fuzz, CLI, HTTP) and a headless-browser UI test. All green. See [PLAN.md](PLAN.md) and [REVIEW.md](REVIEW.md).
 
 All 4 required and all 4 stretch features work:
 
