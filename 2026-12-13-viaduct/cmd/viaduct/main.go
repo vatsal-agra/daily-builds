@@ -5,15 +5,21 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"math"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"viaduct/bench"
 	"viaduct/board"
 	"viaduct/drc"
+	"viaduct/gerber"
+	"viaduct/place"
 	"viaduct/render"
 	"viaduct/route"
+	"viaduct/server"
 )
 
 const usage = `viaduct — PCB autorouter
@@ -23,6 +29,13 @@ usage:
   viaduct route  <board.vd> [flags]             route it, verify with DRC, write outputs
   viaduct drc    <board.vd> [-svg out.svg]      check routed copper in a board file
   viaduct render <board.vd> -o out.svg          draw a board
+  viaduct place  <board.vd> [-o out.vd] [-seed N] [-scramble] [-route]
+                                                simulated-annealing placement (HPWL + overlap + RUDY)
+  viaduct gerber <routed.vd> [-o DIR]           write RS-274X copper/outline + Excellon drill
+  viaduct lvs    <routed.vd> [-d DIR]           re-read those files, extract the netlist, compare
+  viaduct gen    [-seed N] [-parts N] [-w MM] [-h MM] [-layers N]   print a random board
+  viaduct bench  [-n N] [-seed S] [-parts N] [-layers N] [-md F]   PathFinder vs sequential
+  viaduct serve  [-addr :8080]                  web studio
   viaduct footprints                            list the footprint generators
 
 route flags:
@@ -53,6 +66,18 @@ func main() {
 		code, err = cmdDRC(os.Args[2:])
 	case "render":
 		code, err = cmdRender(os.Args[2:])
+	case "place":
+		code, err = cmdPlace(os.Args[2:])
+	case "bench":
+		code, err = cmdBench(os.Args[2:])
+	case "gen":
+		code, err = cmdGen(os.Args[2:])
+	case "serve":
+		code, err = cmdServe(os.Args[2:])
+	case "gerber":
+		code, err = cmdGerber(os.Args[2:])
+	case "lvs":
+		code, err = cmdLVS(os.Args[2:])
 	case "footprints":
 		for _, n := range board.LibraryNames() {
 			fmt.Println(" ", n)
@@ -306,4 +331,196 @@ func writeFile(path string, f func(io.Writer) error) error {
 		return err
 	}
 	return fh.Close()
+}
+
+func cmdGerber(args []string) (int, error) {
+	fs := flag.NewFlagSet("gerber", flag.ContinueOnError)
+	out := fs.String("o", "gerber", "output directory")
+	path, err := splitArgs(fs, args)
+	if err != nil {
+		return 2, err
+	}
+	b, err := load(path)
+	if err != nil {
+		return 1, err
+	}
+	base := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)), ".routed")
+	files, err := gerber.Write(b, *out, base)
+	if err != nil {
+		return 1, err
+	}
+	for _, f := range append(append([]string{}, files.Copper...), files.Outline, files.Drill) {
+		fmt.Println("wrote", f)
+	}
+	return 0, nil
+}
+
+func cmdLVS(args []string) (int, error) {
+	fs := flag.NewFlagSet("lvs", flag.ContinueOnError)
+	dir := fs.String("d", "gerber", "directory holding the Gerber/drill files")
+	path, err := splitArgs(fs, args)
+	if err != nil {
+		return 2, err
+	}
+	b, err := load(path)
+	if err != nil {
+		return 1, err
+	}
+	base := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)), ".routed")
+	rep, err := gerber.Extract(b, gerber.FileNames(*dir, base, b.Layers))
+	if err != nil {
+		return 1, err
+	}
+	printLVS(rep)
+	if !rep.OK() {
+		return 3, nil
+	}
+	return 0, nil
+}
+
+func printLVS(rep *gerber.LVSReport) {
+	verdict := "MATCH"
+	if !rep.OK() {
+		verdict = "MISMATCH"
+	}
+	fmt.Printf("LVS %s: %d shapes, %d drill hits -> %d copper islands (%d floating); %d/%d nets are exactly one island; min island spacing %.3f mm\n",
+		verdict, rep.Shapes, rep.Holes, rep.Islands, rep.Floating, rep.NetsOK, rep.NetsTotal, rep.MinSpacing)
+	for i, p := range rep.Problems {
+		if i == 20 {
+			fmt.Printf("  ... and %d more\n", len(rep.Problems)-i)
+			break
+		}
+		fmt.Println("  " + p)
+	}
+}
+
+func cmdPlace(args []string) (int, error) {
+	fs := flag.NewFlagSet("place", flag.ContinueOnError)
+	out := fs.String("o", "", "write the placed board here (default: <name>.placed.vd next to the input)")
+	seed := fs.Int64("seed", 1, "random seed")
+	effort := fs.Float64("effort", 1, "move budget multiplier")
+	scramble := fs.Bool("scramble", false, "start from random positions")
+	doRoute := fs.Bool("route", false, "route the original and the placed board and compare")
+	path, err := splitArgs(fs, args)
+	if err != nil {
+		return 2, err
+	}
+	if *effort <= 0 || *effort > 100 {
+		return 2, fmt.Errorf("-effort must be in (0, 100]")
+	}
+	b, err := load(path)
+	if err != nil {
+		return 1, err
+	}
+	orig := b.Clone()
+	opt := place.DefaultOptions()
+	opt.Seed, opt.Effort, opt.Scramble = *seed, *effort, *scramble
+	res, err := place.Place(b, opt)
+	if res != nil {
+		fmt.Printf("placed %d movable parts: %d moves at %d temperatures, %.0f%% accepted, %d legalised\n",
+			res.Movable, res.Moves, res.Temps, 100*float64(res.Accepted)/math.Max(1, float64(res.Moves)), res.Legalized)
+		fmt.Printf("  HPWL     %9.1f -> %9.1f mm\n  overlap  %9.2f -> %9.2f mm^2\n  outside  %9.2f -> %9.2f mm^2\n  RUDY ovf %9.2f -> %9.2f\n",
+			res.Before.HPWL, res.After.HPWL, res.Before.Overlap, res.After.Overlap, res.Before.Outside, res.After.Outside, res.Before.Rudy, res.After.Rudy)
+	}
+	if err != nil {
+		return 1, err
+	}
+	b.Tracks, b.Vias = nil, nil
+	if *out == "" {
+		*out = strings.TrimSuffix(path, filepath.Ext(path)) + ".placed.vd"
+	}
+	if err := writeFile(*out, func(w io.Writer) error { return board.Write(w, b) }); err != nil {
+		return 1, err
+	}
+	fmt.Println("wrote", *out)
+	if *doRoute {
+		for _, c := range []struct {
+			name string
+			b    *board.Board
+		}{{"original", orig}, {"placed", b}} {
+			ropt := route.DefaultOptions()
+			r, err := route.Route(c.b, ropt)
+			if err != nil {
+				return 1, err
+			}
+			st := r.Board.CopperStats()
+			fmt.Printf("  route %-8s: %d/%d nets, %d iterations, wire %.1f mm, %d vias\n", c.name, len(r.Routed), len(r.Routed)+len(r.Failed), len(r.Iters), st.Wirelength, st.Vias)
+		}
+	}
+	return 0, nil
+}
+
+func genFlags(fs *flag.FlagSet) func(int64) bench.GenOptions {
+	parts := fs.Int("parts", 16, "parts per board")
+	w := fs.Float64("w", 60, "board width mm")
+	h := fs.Float64("h", 45, "board height mm")
+	layers := fs.Int("layers", 2, "copper layers")
+	return func(seed int64) bench.GenOptions {
+		o := bench.DefaultGen(seed)
+		o.Parts, o.W, o.H, o.Layers = *parts, *w, *h, *layers
+		return o
+	}
+}
+
+func cmdGen(args []string) (int, error) {
+	fs := flag.NewFlagSet("gen", flag.ContinueOnError)
+	seed := fs.Int64("seed", 1, "random seed")
+	mk := genFlags(fs)
+	if err := fs.Parse(args); err != nil {
+		return 2, err
+	}
+	txt, err := bench.Generate(mk(*seed))
+	if err != nil {
+		return 2, err
+	}
+	fmt.Print(txt)
+	return 0, nil
+}
+
+func cmdBench(args []string) (int, error) {
+	fs := flag.NewFlagSet("bench", flag.ContinueOnError)
+	n := fs.Int("n", 10, "number of boards")
+	seed := fs.Int64("seed", 1, "first seed")
+	md := fs.String("md", "", "write a markdown summary here")
+	mk := genFlags(fs)
+	if err := fs.Parse(args); err != nil {
+		return 2, err
+	}
+	if *n < 1 || *n > 1000 {
+		return 2, fmt.Errorf("-n must be 1..1000")
+	}
+	_, sums, err := bench.Run(*seed, *n, mk, os.Stdout)
+	if err != nil {
+		return 1, err
+	}
+	fmt.Println()
+	bench.Markdown(os.Stdout, sums)
+	if *md != "" {
+		if err := writeFile(*md, func(w io.Writer) error {
+			fmt.Fprintf(w, "Benchmark: %d random boards, seeds %d..%d\n\n", *n, *seed, *seed+int64(*n)-1)
+			bench.Markdown(w, sums)
+			return nil
+		}); err != nil {
+			return 1, err
+		}
+	}
+	for _, s := range sums {
+		if s.IllegalBoards > 0 {
+			return 3, nil
+		}
+	}
+	return 0, nil
+}
+
+func cmdServe(args []string) (int, error) {
+	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
+	addr := fs.String("addr", "127.0.0.1:8080", "listen address")
+	par := fs.Int("parallel", 2, "concurrent routing jobs")
+	timeout := fs.Duration("timeout", 30*time.Second, "per-request time limit")
+	if err := fs.Parse(args); err != nil {
+		return 2, err
+	}
+	srv := &http.Server{Addr: *addr, Handler: server.New(*par, *timeout).Handler(), ReadHeaderTimeout: 10 * time.Second}
+	fmt.Printf("Viaduct studio on http://%s\n", *addr)
+	return 1, srv.ListenAndServe()
 }

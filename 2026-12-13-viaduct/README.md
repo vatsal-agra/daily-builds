@@ -1,21 +1,25 @@
 # Viaduct — PCB autorouter (in progress)
 
-**Status: Phase 3 (adversarial review) complete.** See [PLAN.md](PLAN.md) for the design and [REVIEW.md](REVIEW.md) for the 15 findings, all fixed: a hard-mode legalisation hole, a fuzzer that silently skipped its fine-grid cases, a DRC hash that could miss violations, and automatic grid refinement.
+**Status: Phase 4 (stretch + polish) complete.** See [PLAN.md](PLAN.md) and [REVIEW.md](REVIEW.md).
 
-Working now (Go 1.24, standard library only):
+All 4 required and all 4 stretch features work:
 
-* `board/`: the `.vd` board language. It has a parser that reports every error with its line
-  number, generated footprints (DIP, SOIC, QFP, headers, chip passives, SOT23, TO220), custom
-  footprints, and a writer for routed boards.
-* `route/`: a multi-layer grid A\* maze router with exact pad keepouts for cells *and* edges,
-  via halos, and a grid-origin search. It routes multi-pin nets as trees and uses PathFinder
-  negotiated congestion, with a hard-blocking legalisation pass afterwards.
-* `drc/`: an independent geometric DRC (exact stadium/rectangle distances). It checks shorts,
-  clearance, opens, edge clearance, width, annular ring, hole spacing and dangling ends.
-* `render/`: SVG output with violation markers.
+* **Board language and footprint library** (`board/`).
+* **Grid A\* router + PathFinder negotiation + legalisation + automatic grid refinement**
+  (`route/`).
+* **Independent geometric DRC** (`drc/`) and SVG output (`render/`).
+* **Gerber RS-274X + Excellon writer and reader with LVS** (`gerber/`).
+  `viaduct gerber` / `viaduct lvs` re-extract the netlist from the files alone.
+* **Simulated-annealing placement** (`place/`): HPWL + overlap + RUDY, then legalisation.
+  On the blinky example it cuts routed wire from 155 to 84 mm.
+* **Web studio** (`server/`, `viaduct serve`): editor, examples, canvas viewer with net
+  highlight, convergence chart, clickable DRC list, `.vd`/SVG/Gerber-zip downloads, light/dark
+  themes and a phone layout.
+* **Benchmark** (`bench/`, `viaduct bench`): PathFinder fully routes 12/12 random 22-part
+  boards; the sequential baseline manages 5/12. Both are always DRC-legal.
 
 ```
 go build -o viaduct ./cmd/viaduct
-./viaduct route examples/mcu.vd -o out      # 38/38 nets, DRC clean (sequential router: 35/38)
-./viaduct drc out/mcu.routed.vd
+./viaduct route examples/mcu.vd -o out
+./viaduct serve            # http://127.0.0.1:8080
 ```

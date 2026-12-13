@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Viaduct studio</title>
+<style>
+:root {
+  --bg: #f4f3ee; --panel: #ffffff; --ink: #1d2420; --muted: #6a736d; --line: #dcdcd3;
+  --accent: #1f7a4d; --accent-ink: #ffffff; --warn: #b7791f; --bad: #c0392b; --good: #1f7a4d;
+  --code-bg: #fbfbf8; --board: #1d4a2f; --board-bg: #0f2418; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 4px 16px rgba(0,0,0,.05);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111513; --panel: #1a201d; --ink: #e5e9e6; --muted: #93a099; --line: #2c3530;
+    --accent: #3fbf7f; --accent-ink: #0b1510; --warn: #e0a54a; --bad: #ff6b5b; --good: #3fbf7f;
+    --code-bg: #141916; --shadow: 0 1px 2px rgba(0,0,0,.4);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111513; --panel: #1a201d; --ink: #e5e9e6; --muted: #93a099; --line: #2c3530;
+  --accent: #3fbf7f; --accent-ink: #0b1510; --warn: #e0a54a; --bad: #ff6b5b; --good: #3fbf7f;
+  --code-bg: #141916; --shadow: 0 1px 2px rgba(0,0,0,.4);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--panel); }
+header h1 { font-size: 18px; margin: 0; letter-spacing: .2px; }
+header h1 span { color: var(--accent); }
+header .tag { color: var(--muted); font-size: 13px; }
+header .sp { flex: 1; }
+button, select, input { font: inherit; color: inherit; }
+.btn { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+.btn:disabled { opacity: .55; cursor: progress; }
+main { display: grid; grid-template-columns: minmax(300px, 420px) 1fr; gap: 16px; padding: 16px; max-width: 1600px; margin: 0 auto; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+.side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.controls { padding: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; align-items: center; }
+.controls label { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.controls select, .controls input[type=number] { width: 100%; padding: 5px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--code-bg); }
+.controls .row { grid-column: 1 / -1; display: flex; gap: 8px; }
+.controls .row .btn.primary { flex: 1; }
+textarea { white-space: pre; overflow: auto; width: 100%; height: 46vh; min-height: 260px; resize: vertical; border: 0; border-radius: 12px; padding: 12px; background: var(--code-bg); color: var(--ink);
+  font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; outline: none; }
+.editor { padding: 0; overflow: hidden; }
+.view { display: flex; flex-direction: column; min-width: 0; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); cursor: pointer; user-select: none; font-size: 13px; }
+.chip i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.chip.off { opacity: .45; }
+.canvas-wrap { position: relative; height: 62vh; min-height: 340px; background: var(--board-bg); border-radius: 0 0 12px 12px; overflow: hidden; }
+canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+canvas.drag { cursor: grabbing; }
+.hud { position: absolute; left: 10px; bottom: 10px; color: #e8e2c8; font-size: 12px; background: rgba(0,0,0,.45); padding: 4px 8px; border-radius: 6px; pointer-events: none; }
+.empty { position: absolute; inset: 0; display: grid; place-items: center; color: #cfd8cf; text-align: center; padding: 20px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.stat { padding: 10px 12px; }
+.stat b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+.stat span { color: var(--muted); font-size: 12px; }
+.below { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.panel h3 { margin: 0; padding: 10px 12px; font-size: 13px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); border-bottom: 1px solid var(--line); }
+.list { max-height: 230px; overflow: auto; padding: 4px 0; }
+.item { padding: 6px 12px; display: flex; gap: 8px; align-items: baseline; cursor: pointer; font-size: 13px; }
+.item:hover { background: var(--code-bg); }
+.pill { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.pill.bad { color: var(--bad); } .pill.warn { color: var(--warn); } .pill.good { color: var(--good); }
+.msg { padding: 10px 12px; font-size: 13px; }
+.err { color: var(--bad); white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: 12.5px; }
+#chart { width: 100%; height: 150px; display: block; }
+.muted { color: var(--muted); }
+.downloads { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 900px) {
+  main { grid-template-columns: 1fr; padding: 10px; }
+  .below { grid-template-columns: 1fr; }
+  textarea { height: 34vh; }
+  .canvas-wrap { height: 52vh; }
+  header .tag { display: none; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Via<span>duct</span></h1>
+  <div class="tag">PCB autorouter: PathFinder negotiated congestion, checked by an independent DRC</div>
+  <div class="sp"></div>
+  <button class="btn" id="theme" title="Toggle light/dark">Theme</button>
+</header>
+<main>
+  <section class="side">
+    <div class="card controls">
+      <label style="grid-column:1/-1">Example
+        <select id="example"></select></label>
+      <label>Iterations <input id="iters" type="number" min="1" max="500" value="50"></label>
+      <label><input id="seq" type="checkbox"> Sequential (no negotiation)</label>
+      <label><input id="place" type="checkbox"> Auto-place first</label>
+      <label><input id="refine" type="checkbox" checked> Refine grid if needed</label>
+      <div class="row">
+        <button class="btn primary" id="go">Route ▸</button>
+        <button class="btn" id="gerber" disabled>Gerber .zip</button>
+      </div>
+    </div>
+    <div class="card editor"><textarea id="src" wrap="off" spellcheck="false" aria-label="Board description"></textarea></div>
+    <div class="card"><div class="msg muted" id="status">Pick an example, or describe a board, then press Route (Ctrl+Enter).</div></div>
+  </section>
+  <section class="view">
+    <div class="card">
+      <div class="toolbar" id="layers">
+        <span class="muted">Layers:</span>
+        <span class="sp" style="flex:1"></span>
+        <div class="downloads">
+          <button class="btn" id="fit">Fit</button>
+          <button class="btn" id="dlvd" disabled>Routed .vd</button>
+          <button class="btn" id="dlsvg" disabled>SVG</button>
+        </div>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="cv"></canvas>
+        <div class="hud" id="hud">scroll to zoom · drag to pan · hover a track to highlight its net</div>
+        <div class="empty" id="empty">No board yet.</div>
+      </div>
+    </div>
+    <div class="stats" style="margin-top:12px" id="stats"></div>
+    <div class="below">
+      <div class="card panel"><h3>PathFinder convergence</h3><svg id="chart" role="img" aria-label="Conflicts per iteration"></svg><div class="msg muted" id="chartnote"></div></div>
+      <div class="card panel"><h3>Design-rule check</h3><div class="list" id="drc"></div></div>
+    </div>
+  </section>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const LAYER_COLORS = ["#e0533f", "#4a8ff0", "#38b77a", "#d9b23a", "#a66bd3", "#ee8a35", "#1fb39a", "#9aa5a8"];
+let data = null, show = [], view = {s: 10, x: 0, y: 0}, hoverNet = -1, focusPt = null, examples = [];
+
+function layerColor(l, n) { if (n > 1 && l === n - 1) return LAYER_COLORS[1]; if (l === 0) return LAYER_COLORS[0]; return LAYER_COLORS[(l + 1) % LAYER_COLORS.length]; }
+function layerName(l, n) { return l === 0 ? "top" : (l === n - 1 ? "bottom" : "inner " + l); }
+
+// theme
+(function () {
+  let t = null; try { t = localStorage.getItem("viaduct-theme"); } catch (e) {}
+  if (t) document.documentElement.dataset.theme = t;
+  $("theme").onclick = () => {
+    const cur = document.documentElement.dataset.theme;
+    const dark = cur ? cur === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    const next = dark ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem("viaduct-theme", next); } catch (e) {}
+    draw(); chart();
+  };
+})();
+
+async function loadExamples() {
+  try {
+    const r = await fetch("/api/examples"); examples = await r.json();
+  } catch (e) { examples = []; }
+  const sel = $("example");
+  sel.innerHTML = '<option value="">— choose —</option>' + examples.map((e, i) => `<option value="${i}">${e.name}</option>`).join("");
+  sel.onchange = () => { if (sel.value !== "") { $("src").value = examples[+sel.value].text; } };
+  const first = examples.findIndex(e => e.name === "blinky");
+  if (first >= 0) { sel.value = String(first); $("src").value = examples[first].text; }
+}
+
+function body() {
+  return JSON.stringify({ text: $("src").value, iters: +$("iters").value || 50, sequential: $("seq").checked, place: $("place").checked, refine: $("refine").checked });
+}
+
+function setStatus(html, cls) { const s = $("status"); s.className = "msg " + (cls || ""); s.innerHTML = html; }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])); }
+
+async function run() {
+  const go = $("go"); go.disabled = true; go.textContent = "Routing…";
+  setStatus("Routing…", "muted");
+  try {
+    const r = await fetch("/api/route", { method: "POST", headers: {"Content-Type": "application/json"}, body: body() });
+    const j = await r.json();
+    if (j.error) { setStatus(esc(j.error), "err"); return; }
+    data = j;
+    if (show.length !== j.layers) show = Array(j.layers).fill(true);
+    buildLayerChips(); fit(); draw(); stats(); chart(); drcList();
+    ["gerber", "dlvd", "dlsvg"].forEach(id => $(id).disabled = false);
+    const failed = Object.keys(j.failed).length;
+    const okDRC = j.drc.errors === 0;
+    setStatus(`${failed ? "⚠" : "✓"} Routed <b>${j.routed}/${j.routed + failed}</b> nets in ${j.millis.toFixed(0)} ms on a ${j.grid[0]}×${j.grid[1]}×${j.grid[2]} grid (${j.pitch.toFixed(3)} mm). DRC: ${okDRC ? "clean" : j.drc.errors + " errors"}` +
+      (j.refined ? `<br><span class="muted">${esc(j.refined)}</span>` : "") +
+      (j.placement ? `<br><span class="muted">Placement: HPWL ${j.placement.Before.hpwl.toFixed(0)} → ${j.placement.After.hpwl.toFixed(0)} mm</span>` : ""), failed || !okDRC ? "" : "");
+  } catch (e) {
+    setStatus("Request failed: " + esc(e.message), "err");
+  } finally { go.disabled = false; go.textContent = "Route ▸"; }
+}
+
+function buildLayerChips() {
+  const bar = $("layers");
+  bar.querySelectorAll(".chip").forEach(c => c.remove());
+  const anchor = bar.children[1];
+  for (let l = 0; l < data.layers; l++) {
+    const c = document.createElement("span");
+    c.className = "chip" + (show[l] ? "" : " off");
+    c.innerHTML = `<i style="background:${layerColor(l, data.layers)}"></i>${layerName(l, data.layers)}`;
+    c.onclick = () => { show[l] = !show[l]; c.classList.toggle("off", !show[l]); draw(); };
+    bar.insertBefore(c, anchor);
+  }
+}
+
+const cv = $("cv"), ctx = cv.getContext("2d");
+function resize() { const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1; cv.width = r.width * d; cv.height = r.height * d; draw(); }
+function fit() {
+  if (!data) return;
+  const r = cv.getBoundingClientRect();
+  view.s = Math.min(r.width / (data.w + 4), r.height / (data.h + 4));
+  view.x = (r.width - data.w * view.s) / 2; view.y = (r.height - data.h * view.s) / 2;
+}
+function draw() {
+  const d = window.devicePixelRatio || 1;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+  $("empty").style.display = data ? "none" : "grid";
+  if (!data) return;
+  ctx.setTransform(d * view.s, 0, 0, d * view.s, d * view.x, d * view.y);
+  ctx.fillStyle = "#1d4a2f"; ctx.fillRect(0, 0, data.w, data.h);
+  ctx.strokeStyle = "#e8e2c8"; ctx.lineWidth = 1.5 / view.s; ctx.strokeRect(0, 0, data.w, data.h);
+  ctx.lineCap = "round";
+  for (let l = data.layers - 1; l >= 0; l--) {
+    if (!show[l]) continue;
+    const col = layerColor(l, data.layers);
+    for (const t of data.tracks) {
+      if (t.l !== l) continue;
+      ctx.globalAlpha = hoverNet < 0 ? 0.9 : (t.net === hoverNet ? 1 : 0.18);
+      ctx.strokeStyle = col; ctx.lineWidth = t.w;
+      ctx.beginPath(); ctx.moveTo(t.a[0], t.a[1]); ctx.lineTo(t.b[0], t.b[1]); ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+  for (const p of data.pads) {
+    if (!p.drill && !show[0]) continue;
+    ctx.fillStyle = hoverNet >= 0 && p.net === hoverNet ? "#ffe08a" : "#c8a24a";
+    if (p.shape === "rect") ctx.fillRect(p.x - p.w / 2, p.y - p.h / 2, p.w, p.h);
+    else if (p.shape === "circle") { ctx.beginPath(); ctx.arc(p.x, p.y, p.w / 2, 0, 7); ctx.fill(); }
+    else { ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = Math.min(p.w, p.h); const dx = Math.max(0, (p.w - p.h) / 2), dy = Math.max(0, (p.h - p.w) / 2);
+      ctx.beginPath(); ctx.moveTo(p.x - dx, p.y - dy); ctx.lineTo(p.x + dx, p.y + dy); ctx.stroke(); }
+    if (p.drill) { ctx.fillStyle = "#0b0b0b"; ctx.beginPath(); ctx.arc(p.x, p.y, p.drill / 2, 0, 7); ctx.fill(); }
+  }
+  for (const v of data.vias) {
+    ctx.globalAlpha = hoverNet < 0 || v.net === hoverNet ? 1 : 0.3;
+    ctx.fillStyle = "#d9d9d9"; ctx.beginPath(); ctx.arc(v.x, v.y, v.d / 2, 0, 7); ctx.fill();
+    ctx.fillStyle = "#0b0b0b"; ctx.beginPath(); ctx.arc(v.x, v.y, v.drill / 2, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.font = `${Math.max(0.6, 10 / view.s)}px system-ui`; ctx.fillStyle = "rgba(244,241,225,.75)"; ctx.strokeStyle = "rgba(244,241,225,.35)";
+  ctx.lineWidth = 0.6 / view.s; ctx.setLineDash([3 / view.s, 2 / view.s]);
+  for (const p of data.parts) { ctx.strokeRect(p.min[0], p.min[1], p.max[0] - p.min[0], p.max[1] - p.min[1]); ctx.fillText(p.ref, p.min[0], p.min[1] - 2 / view.s); }
+  ctx.setLineDash([]);
+  for (const v of data.drc.violations || []) {
+    ctx.strokeStyle = v.warning ? "#ffd400" : "#ff2bd6"; ctx.lineWidth = 2 / view.s;
+    ctx.beginPath(); ctx.arc(v.x, v.y, 8 / view.s, 0, 7); ctx.stroke();
+  }
+  if (focusPt) { ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2.5 / view.s; ctx.beginPath(); ctx.arc(focusPt[0], focusPt[1], 14 / view.s, 0, 7); ctx.stroke(); }
+}
+
+function toBoard(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left - view.x) / view.s, (e.clientY - r.top - view.y) / view.s]; }
+function segDist(p, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy; let t = l2 ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2 : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); }
+let drag = null;
+cv.addEventListener("pointerdown", e => { drag = {x: e.clientX, y: e.clientY, vx: view.x, vy: view.y}; cv.classList.add("drag"); cv.setPointerCapture(e.pointerId); });
+cv.addEventListener("pointerup", () => { drag = null; cv.classList.remove("drag"); });
+cv.addEventListener("pointermove", e => {
+  if (drag) { view.x = drag.vx + e.clientX - drag.x; view.y = drag.vy + e.clientY - drag.y; draw(); return; }
+  if (!data) return;
+  const p = toBoard(e); let best = -1, bd = 1e9;
+  for (const t of data.tracks) { if (!show[t.l]) continue; const d = segDist(p, t.a, t.b) - t.w / 2; if (d < bd) { bd = d; best = t.net; } }
+  for (const q of data.pads) { const d = Math.max(Math.abs(p[0] - q.x) - q.w / 2, Math.abs(p[1] - q.y) - q.h / 2); if (d < bd) { bd = d; best = q.net; } }
+  const net = bd < 4 / view.s ? best : -1;
+  if (net !== hoverNet) {
+    hoverNet = net; draw();
+    $("hud").textContent = net >= 0 ? `net ${data.nets[net]}` + (data.failed[data.nets[net]] ? " (unrouted)" : "") : `${p[0].toFixed(2)}, ${p[1].toFixed(2)} mm`;
+  }
+});
+cv.addEventListener("wheel", e => {
+  e.preventDefault(); const r = cv.getBoundingClientRect(); const mx = e.clientX - r.left, my = e.clientY - r.top;
+  const k = Math.exp(-e.deltaY * 0.0015); const ns = Math.max(1, Math.min(400, view.s * k));
+  view.x = mx - (mx - view.x) * ns / view.s; view.y = my - (my - view.y) * ns / view.s; view.s = ns; draw();
+}, {passive: false});
+window.addEventListener("resize", () => { resize(); chart(); });
+
+function stats() {
+  const j = data, failed = Object.keys(j.failed).length;
+  const cards = [
+    [`${j.routed}/${j.routed + failed}`, "nets routed"],
+    [j.wire.toFixed(0) + " mm", "wirelength"],
+    [j.vias.length, "vias"],
+    [j.iters.length, j.converged ? "iterations (converged)" : "iterations"],
+    [j.drc.errors, "DRC errors"],
+    [j.millis.toFixed(0) + " ms", "route time"],
+  ];
+  $("stats").innerHTML = cards.map(([v, l]) => `<div class="card stat"><b>${v}</b><span>${l}</span></div>`).join("");
+}
+
+function chart() {
+  const svg = $("chart"); svg.innerHTML = "";
+  if (!data || !data.iters.length) { $("chartnote").textContent = data ? "Sequential mode routes each net once." : ""; return; }
+  const W = svg.clientWidth || 400, H = 150, P = {l: 34, r: 10, t: 10, b: 24};
+  const it = data.iters, maxY = Math.max(1, ...it.map(s => s.overused));
+  const x = i => P.l + (W - P.l - P.r) * (it.length === 1 ? 0.5 : i / (it.length - 1));
+  const y = v => P.t + (H - P.t - P.b) * (1 - v / maxY);
+  const ink = getComputedStyle(document.body).getPropertyValue("--muted"), acc = getComputedStyle(document.body).getPropertyValue("--accent"), warn = getComputedStyle(document.body).getPropertyValue("--warn");
+  let s = `<line x1="${P.l}" y1="${y(0)}" x2="${W - P.r}" y2="${y(0)}" stroke="${ink}" stroke-opacity=".4"/>`;
+  s += `<text x="${P.l - 6}" y="${y(maxY) + 4}" text-anchor="end" font-size="11" fill="${ink}">${maxY}</text><text x="${P.l - 6}" y="${y(0) + 4}" text-anchor="end" font-size="11" fill="${ink}">0</text>`;
+  const line = (key, col) => `<polyline fill="none" stroke="${col}" stroke-width="2" points="${it.map((st, i) => x(i) + "," + y(st[key])).join(" ")}"/>`;
+  s += line("overused", acc) + line("conflicts", warn);
+  s += `<text x="${P.l}" y="${H - 6}" font-size="11" fill="${ink}">iteration 1</text><text x="${W - P.r}" y="${H - 6}" text-anchor="end" font-size="11" fill="${ink}">${it.length}</text>`;
+  svg.innerHTML = s;
+  $("chartnote").innerHTML = `<span style="color:${acc}">■</span> overused nodes &nbsp; <span style="color:${warn}">■</span> conflicting nets — present-cost factor grows each iteration until nets stop sharing.`;
+}
+
+function drcList() {
+  const el = $("drc"), j = data;
+  const items = [];
+  for (const [n, why] of Object.entries(j.failed)) items.push({cls: "bad", tag: "unrouted", msg: `${n}: ${why}`});
+  for (const v of (j.drc.violations || [])) items.push({cls: v.warning ? "warn" : "bad", tag: v.kind, msg: v.msg, pt: [v.x, v.y]});
+  if (!items.length) { el.innerHTML = `<div class="item"><span class="pill good">clean</span> ${j.drc.connected}/${j.drc.nets} nets connected · ${j.drc.items} copper items · ${j.drc.pairs} pairs checked</div>`; return; }
+  el.innerHTML = items.map((it, i) => `<div class="item" data-i="${i}"><span class="pill ${it.cls}">${esc(it.tag)}</span><span>${esc(it.msg)}</span></div>`).join("");
+  el.querySelectorAll(".item").forEach(d => d.onclick = () => {
+    const it = items[+d.dataset.i]; if (!it.pt) return;
+    const r = cv.getBoundingClientRect(); view.s = Math.max(view.s, 30); view.x = r.width / 2 - it.pt[0] * view.s; view.y = r.height / 2 - it.pt[1] * view.s; focusPt = it.pt; draw();
+  });
+}
+
+function download(name, type, text) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+$("dlvd").onclick = () => data && download("routed.vd", "text/plain", data.routedVd);
+$("dlsvg").onclick = () => {
+  if (!data) return; const m = 2;
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-m} ${-m} ${data.w + 2 * m} ${data.h + 2 * m}" width="${(data.w + 2 * m) * 20}" height="${(data.h + 2 * m) * 20}"><rect x="${-m}" y="${-m}" width="${data.w + 2 * m}" height="${data.h + 2 * m}" fill="#0f2418"/><rect width="${data.w}" height="${data.h}" fill="#1d4a2f"/>`;
+  for (let l = data.layers - 1; l >= 0; l--) for (const t of data.tracks) if (t.l === l) s += `<line x1="${t.a[0]}" y1="${t.a[1]}" x2="${t.b[0]}" y2="${t.b[1]}" stroke="${layerColor(l, data.layers)}" stroke-width="${t.w}" stroke-linecap="round" opacity=".9"/>`;
+  for (const p of data.pads) s += p.shape === "rect" ? `<rect x="${p.x - p.w / 2}" y="${p.y - p.h / 2}" width="${p.w}" height="${p.h}" fill="#c8a24a"/>` : `<rect x="${p.x - p.w / 2}" y="${p.y - p.h / 2}" width="${p.w}" height="${p.h}" rx="${Math.min(p.w, p.h) / 2}" fill="#c8a24a"/>`;
+  for (const v of data.vias) s += `<circle cx="${v.x}" cy="${v.y}" r="${v.d / 2}" fill="#d9d9d9"/><circle cx="${v.x}" cy="${v.y}" r="${v.drill / 2}" fill="#0b0b0b"/>`;
+  download("board.svg", "image/svg+xml", s + "</svg>");
+};
+$("gerber").onclick = async () => {
+  const b = $("gerber"); b.disabled = true; b.textContent = "Building…";
+  try {
+    const r = await fetch("/api/gerber", { method: "POST", headers: {"Content-Type": "application/json"}, body: body() });
+    if (!r.ok) { setStatus(esc(await r.text()), "err"); return; }
+    const blob = await r.blob(); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "viaduct-gerber.zip"; a.click();
+  } finally { b.disabled = false; b.textContent = "Gerber .zip"; }
+};
+$("go").onclick = run;
+$("fit").onclick = () => { fit(); focusPt = null; draw(); };
+$("src").addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); run(); } });
+resize(); loadExamples();
+</script>
+</body>
+</html>

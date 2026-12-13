@@ -122,7 +122,7 @@ func lowestLayer(m uint32) int {
 
 // Check runs every rule on the board.
 func Check(b *board.Board) *Report {
-	rep := &Report{}
+	rep := &Report{Violations: []Violation{}}
 	items := Items(b)
 	rep.Items = len(items)
 	r := b.Rules
