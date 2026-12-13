@@ -959,3 +959,27 @@
   - A 30 s zero-flow gap at 2,000 veh/h was two clone trucks in an "elephant race".
 
   Honest result: with split phasing on single-lane approaches, **actuated control beats max-pressure** (94.7 ± 4.3 s vs 128.2 ± 13.9 s delay per arrival). Max-pressure's theory ignores switching losses and head-of-line blocking. Limitations: zero-length intersection box, split phasing only.
+
+## 2026-12-13 — Viaduct
+- **What:** A from-scratch **PCB autorouter and the toolchain around it**, and the repo's first EDA physical-design (place & route) build. You describe a board in a text language and Viaduct places it by simulated annealing. It then routes every net on 1–8 layers with PathFinder negotiated congestion, verifies the result with an independent geometric DRC, and writes Gerber RS-274X + Excellon files. It can read those files back to re-extract the netlist (LVS).
+- **Stack:** Go 1.24, standard library only (~5,200 lines + ~1,450 test lines); a single-page canvas studio embedded in the binary (light/dark, mobile); bash `demo.sh`; headless-Chromium UI test via the preinstalled Playwright.
+- **Features shipped:**
+  - (required) `.vd` board language with footprint generators, custom footprints and a round-trip writer.
+  - (required) Multi-layer grid A\* router with exact pad keepouts for cells *and* edges, via halos and Steiner-like tree growth.
+  - (required) PathFinder present/history negotiation with a hard-blocking legalisation pass (the output is never illegal) and automatic half-pitch grid refinement.
+  - (required) Independent geometric DRC: shorts, µm-exact clearance, opens through vias, edge, width, ring, hole spacing, dangling. Plus SVG output.
+  - (stretch, all 4) Gerber/Excellon writer + reader + LVS island extraction; SA placement with HPWL + overlap + RUDY; web studio (net highlighting, convergence chart, clickable DRC, Gerber zip); seeded benchmark against a sequential router.
+- **Verification:** 43 Go test functions plus `demo.sh` and the browser test, all green. The oracles:
+  - Sampled geometry distances.
+  - Every legal grid cell/edge/via site re-checked against exact pad shapes.
+  - The DRC compared with an O(n²) brute force on 200 random boards, plus a planted fault for every rule.
+  - A router-legality fuzz over 1/2/4 layers × two grids: zero DRC errors, and opens equal exactly the reported failures.
+  - Gerber tamper tests (deleted copper, bridges, missing drills) caught by LVS.
+  - Byte-identical determinism.
+- **Verdict:** Shipped complete, 4/4 required + 4/4 stretch. On 20 random 22-part boards, **PathFinder fully routes 20/20 and the sequential router 8/20**, both always DRC-legal. Placement cuts blinky's routed wire from 155 to 84 mm. Review and verification fixed 19 issues. The sharpest:
+  - Hard-blocked legalisation could start from a conflicting pad terminal and loop.
+  - The fuzzer never emitted its "fine grid" rule, so it silently re-tested the default grid.
+  - The DRC hash could miss violations across cell boundaries.
+  - The studio crashed on every *successful* route (a clean DRC serialised as JSON `null`).
+
+  Limitations: Manhattan-only routing, no copper pours, through vias only, top-side SMD only.
