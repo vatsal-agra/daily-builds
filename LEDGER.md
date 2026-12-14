@@ -983,3 +983,9 @@
   - The studio crashed on every *successful* route (a clean DRC serialised as JSON `null`).
 
   Limitations: Manhattan-only routing, no copper pours, through vias only, top-side SMD only.
+
+## 2026-12-14 — Inferno
+- **What:** A from-scratch **Datalog engine** — the repo's first logic-programming / deductive-database build. Facts + Horn rules in, every derivable fact out, evaluated bottom-up with three independent strategies (naive, semi-naive, magic-sets goal-directed) that must agree, and every answer carries a checkable proof.
+- **Stack:** Rust 2021, zero dependencies (std only); CLI + REPL; `cargo test` integration suite and `demo.sh`.
+- **Features shipped:** parser with caret diagnostics, arity-keyed predicates and singleton lint; range-restriction analysis with a greedy literal scheduler (assignment chains in any order); semi-naive engine with per-(rule, Δ-literal) join plans, lazily-synced hash indexes keyed by bound-column mask, SCC-by-SCC fixpoints, arithmetic/comparison builtins, derivation limit; stratified negation (Tarjan SCCs, offending cycle reported); `count/sum/min/max` head aggregates; provenance with `explain` proof trees; `whynot` (names the blocking literal per rule); magic-sets rewriting with answer verification; naive oracle + differential program fuzzer; `plan` viewer, bench harness, REPL.
+- **Verdict:** Shipped. 4/4 required + 4 stretch; adversarial review found 10 issues (worst: wildcard queries returned duplicate answers, and a 200 000-deep parenthesised expression overflowed the stack) — all fixed; 39/39 tests green incl. closure vs Floyd–Warshall, aggregates vs a Rust oracle, an independent proof checker over 300 random programs, 600-program differential fuzz (naive ≡ semi-naive ≡ magic, ~900 magic queries) and a `demo.sh` passing 14/14; magic sets cut same-generation work 349 525 → 1 032 tuples, a 1 200-node chain closure (720 k tuples) runs in ~0.35 s with full provenance.
