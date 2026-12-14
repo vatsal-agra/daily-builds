@@ -1,5 +1,5 @@
-% Reachability with hop counts (arithmetic in recursion, bounded by a guard)
-% and stratified negation (which hosts are cut off from the internet?).
+% Network analysis: hop counts (arithmetic in recursion, bounded by a guard), shortest
+% distance via a `min` aggregate, and stratified negation for isolated hosts.
 link(gw, core1). link(core1, core2). link(core2, web1). link(core2, web2).
 link(core1, db1). link(island1, island2).
 host(gw). host(core1). host(core2). host(web1). host(web2). host(db1).
@@ -11,10 +11,13 @@ link2(A, B) :- link(B, A).
 hops(gw, 0).
 hops(Y, N) :- hops(X, M), link2(X, Y), N = M + 1, N <= 6.
 
-reachable(H) :- hops(H, _).
+dist(H, min(N)) :- hops(H, N).          % shortest distance (aggregation sits above `hops`)
+reachable(H) :- dist(H, _).
 isolated(H) :- host(H), not reachable(H).
-far(H) :- hops(H, N), N >= 3.
+far(H) :- dist(H, N), N >= 3.
+fanout(H, count(Y)) :- link2(H, Y).     % degree of every host
 
-?- reachable(web1).
+?- dist(web1, N).
 ?- isolated(H).
 ?- far(H).
+?- fanout(core1, N).

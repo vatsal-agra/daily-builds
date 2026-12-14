@@ -325,3 +325,40 @@ fn cycle_error(prog: &Program, adj: &[Vec<(PredId, bool)>], scc_of: &[usize], u:
         format!("program is not stratifiable: a predicate depends on itself through negation or aggregation ({})", s),
     )
 }
+
+/// Non-fatal lints: singleton variables (usually typos).
+pub fn warnings(prog: &Program) -> Vec<String> {
+    let mut out = Vec::new();
+    for r in &prog.rules {
+        let mut count = vec![0usize; r.nvars()];
+        for (k, e) in r.head.args.iter().enumerate() {
+            if r.agg.map_or(false, |a| a.pos == k) {
+                continue;
+            }
+            for v in expr_vars(e) {
+                count[v] += 1;
+            }
+        }
+        if let Some(a) = r.agg {
+            count[a.var] += 1;
+        }
+        for l in &r.body {
+            for v in lit_vars(l) {
+                count[v] += 1;
+            }
+        }
+        for (v, c) in count.iter().enumerate() {
+            let n = &r.var_names[v];
+            if *c == 1 && !n.starts_with('_') {
+                out.push(format!(
+                    "warning: line {}: variable {} appears only once in `{}` (write _{} or _ if intentional)",
+                    r.line,
+                    n,
+                    prog.fmt_rule(r),
+                    n
+                ));
+            }
+        }
+    }
+    out
+}

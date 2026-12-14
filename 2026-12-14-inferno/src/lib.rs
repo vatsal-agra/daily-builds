@@ -3,6 +3,7 @@ pub mod analyze;
 pub mod ast;
 pub mod engine;
 pub mod explain;
+pub mod fuzz;
 pub mod magic;
 pub mod parser;
 

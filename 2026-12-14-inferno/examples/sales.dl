@@ -1,0 +1,21 @@
+% Aggregates: group-by with count / sum / min / max.
+sale(north, widget, 10, 4).   % region, item, unit price, qty
+sale(north, gadget, 25, 1).
+sale(north, gizmo,  5, 10).
+sale(south, widget, 10, 7).
+sale(south, gadget, 25, 3).
+sale(east,  widget, 11, 2).
+
+revenue(R, I, T) :- sale(R, I, P, Q), T = P * Q.
+region_total(R, sum(T)) :- revenue(R, _, T).
+region_items(R, count(I)) :- sale(R, I, _, _).
+best_sale(R, max(T)) :- revenue(R, _, T).
+cheapest(R, min(P)) :- sale(R, _, P, _).
+big_region(R) :- region_total(R, T), T >= 80.
+grand(sum(T)) :- region_total(_, T).
+
+?- region_total(R, T).
+?- region_items(R, N).
+?- best_sale(north, M).
+?- big_region(R).
+?- grand(T).

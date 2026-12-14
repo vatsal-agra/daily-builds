@@ -1,0 +1,11 @@
+% Same-generation: the classic showcase for magic sets. Try:
+%   inferno magic examples/samegen.dl 'sg(l, X)' --show
+par(b, a). par(c, a). par(d, b). par(e, b). par(f, c). par(g, c).
+par(h, d). par(i, d). par(j, e). par(k, f). par(l, g).
+node(X) :- par(X, _).
+node(X) :- par(_, X).
+
+sg(X, X) :- node(X).
+sg(X, Y) :- par(X, A), sg(A, B), par(Y, B).
+
+?- sg(l, X).

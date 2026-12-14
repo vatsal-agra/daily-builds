@@ -1,0 +1,16 @@
+% Andersen-style inclusion-based points-to analysis of a tiny program — the kind of
+% recursive, mutually-dependent rule set Datalog was built for.
+%   p = &a;  q = p;  r = &b;  *q = r;  s = *p;  t = q;  u = &c;  *t = u;
+alloc(p, a).  assign(q, p).  alloc(r, b).  store(q, r).  load(s, p).
+assign(t, q). alloc(u, c).   store(t, u).
+
+pt(V, O)  :- alloc(V, O).
+pt(V, O)  :- assign(V, W), pt(W, O).
+hpt(O, P) :- store(V, W), pt(V, O), pt(W, P).   % heap: object O may point to P
+pt(V, P)  :- load(V, W), pt(W, O), hpt(O, P).
+
+alias(X, Y) :- pt(X, O), pt(Y, O), X != Y.
+
+?- pt(s, O).
+?- hpt(a, P).
+?- alias(p, X).
