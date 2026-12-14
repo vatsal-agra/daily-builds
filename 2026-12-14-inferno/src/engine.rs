@@ -715,6 +715,22 @@ impl Database {
         (vars.iter().map(|v| names[*v].clone()).collect(), rows)
     }
 
+    /// Parse a query atom (e.g. `path(a, X)`) against this database, registering predicates it
+    /// introduces so that it can be answered (as empty) without panicking.
+    pub fn add_query(&mut self, text: &str) -> Result<(Atom, Vec<String>), Diag> {
+        let t = format!("?- {}.", text.trim().trim_start_matches("?-").trim().trim_end_matches('.'));
+        let before = self.prog.queries.len();
+        if let Err(d) = crate::parser::parse_into(&mut self.prog, &t) {
+            self.prog.queries.truncate(before);
+            return Err(d);
+        }
+        while self.rels.len() < self.prog.preds.len() {
+            let a = self.prog.preds[self.rels.len()].arity;
+            self.rels.push(Relation::new(a));
+        }
+        Ok(self.prog.queries[before].clone())
+    }
+
     /// Predicates mentioned by queries that have neither facts nor defining rules, with a hint.
     pub fn undefined_in_queries(&self) -> Vec<String> {
         let mut out = Vec::new();
