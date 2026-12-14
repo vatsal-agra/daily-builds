@@ -18,7 +18,7 @@ USAGE:
 OPTIONS:
   --naive            use naive instead of semi-naive evaluation
   --no-prov          do not record provenance (less memory)
-  --max-tuples N     abort when more than N tuples exist (default 5000000)
+  --max-tuples N     abort when more than N tuples exist (default 1000000)
   --stats            print evaluation statistics
   --all              print every relation, not only query answers"
     );
@@ -161,6 +161,9 @@ fn main() {
                 exit(1)
             }
             let secs = t.elapsed().as_secs_f64();
+            for w in db.undefined_in_queries() {
+                eprintln!("{}", w);
+            }
             let qs = db.prog.queries.clone();
             for (i, (a, n)) in qs.iter().enumerate() {
                 if extra.map_or(true, |b| i >= b) {

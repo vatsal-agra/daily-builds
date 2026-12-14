@@ -89,7 +89,7 @@ pub struct Options {
 
 impl Default for Options {
     fn default() -> Self {
-        Options { mode: Mode::SemiNaive, provenance: true, max_tuples: 5_000_000 }
+        Options { mode: Mode::SemiNaive, provenance: true, max_tuples: 1_000_000 }
     }
 }
 
@@ -552,6 +552,9 @@ impl Database {
         }
         loop {
             if semi {
+                if deltas_p.is_empty() {
+                    break; // non-recursive SCC: the base round was the whole job
+                }
                 if !preds.iter().any(|&p| deltas[p].1 > deltas[p].0) {
                     break;
                 }
@@ -599,7 +602,9 @@ impl Database {
                 firings: 0,
                 budget,
             };
-            ex.run(0)?;
+            ex.run(0).map_err(|e| {
+                format!("{}\n  while evaluating rule {} (line {}): {}", e, plan.rule, rule.line, self.prog.fmt_rule(rule))
+            })?;
             firings = ex.firings;
         }
         self.stats.firings += firings;
@@ -706,7 +711,32 @@ impl Database {
             }
             Ordering::Equal
         });
+        rows.dedup();
         (vars.iter().map(|v| names[*v].clone()).collect(), rows)
+    }
+
+    /// Predicates mentioned by queries that have neither facts nor defining rules, with a hint.
+    pub fn undefined_in_queries(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        for (a, _) in &self.prog.queries {
+            let p = a.pred;
+            let defined = self.rels[p].len() > 0 || self.prog.rules.iter().any(|r| r.head.pred == p);
+            if !defined {
+                let name = &self.prog.preds[p].name;
+                let others: Vec<String> = (0..self.prog.preds.len())
+                    .filter(|&q| q != p && self.prog.preds[q].name == *name)
+                    .map(|q| self.prog.pred_name(q))
+                    .collect();
+                let mut m = format!("warning: {} has no facts and no rules", self.prog.pred_name(p));
+                if !others.is_empty() {
+                    m.push_str(&format!(" (did you mean {}?)", others.join(" or ")));
+                }
+                if !out.contains(&m) {
+                    out.push(m);
+                }
+            }
+        }
+        out
     }
 
     pub fn total_tuples(&self) -> usize {

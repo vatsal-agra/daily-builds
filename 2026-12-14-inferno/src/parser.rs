@@ -142,7 +142,8 @@ fn lex(src: &str) -> Result<Vec<Token>, Diag> {
             }
         }
     }
-    out.push(Token { tok: Tok::Eof, line, col });
+    let (el, ec) = out.last().map_or((line, col), |t| (t.line, t.col));
+    out.push(Token { tok: Tok::Eof, line: el, col: ec });
     Ok(out)
 }
 
@@ -152,6 +153,7 @@ struct Parser<'a> {
     prog: &'a mut Program,
     vars: HashMap<String, usize>,
     var_names: Vec<String>,
+    depth: usize,
 }
 
 fn agg_kind(name: &str) -> Option<AggKind> {
@@ -233,7 +235,13 @@ impl<'a> Parser<'a> {
     fn parse_unary(&mut self) -> Result<Expr, Diag> {
         if self.peek().tok == Tok::Minus {
             self.next();
-            let e = self.parse_unary()?;
+            if self.depth >= 200 {
+                return self.err("expression nested too deeply (limit 200)");
+            }
+            self.depth += 1;
+            let e = self.parse_unary();
+            self.depth -= 1;
+            let e = e?;
             return Ok(match e {
                 Expr::Const(Val::Int(i)) => match i.checked_neg() {
                     Some(n) => Expr::Const(Val::Int(n)),
@@ -271,7 +279,13 @@ impl<'a> Parser<'a> {
             }
             Tok::LParen => {
                 self.next();
-                let e = self.parse_expr()?;
+                if self.depth >= 200 {
+                    return self.err("expression nested too deeply (limit 200)");
+                }
+                self.depth += 1;
+                let e = self.parse_expr();
+                self.depth -= 1;
+                let e = e?;
                 self.expect(Tok::RParen, "')'")?;
                 Ok(e)
             }
@@ -465,7 +479,7 @@ pub fn parse(src: &str) -> Result<Program, Diag> {
 /// Parse and append to an existing program (used by the REPL).
 pub fn parse_into(prog: &mut Program, src: &str) -> Result<(), Diag> {
     let toks = lex(src)?;
-    let mut p = Parser { toks, pos: 0, prog, vars: HashMap::new(), var_names: Vec::new() };
+    let mut p = Parser { toks, pos: 0, prog, vars: HashMap::new(), var_names: Vec::new(), depth: 0 };
     while p.peek().tok != Tok::Eof {
         p.parse_clause()?;
     }

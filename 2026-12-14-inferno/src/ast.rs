@@ -278,13 +278,33 @@ impl Diag {
     pub fn new(line: usize, col: usize, msg: impl Into<String>) -> Diag {
         Diag { line, col, msg: msg.into() }
     }
-    /// Render with source line and caret.
+    /// Render with source line and caret (long lines are windowed around the error).
     pub fn render(&self, src: &str, file: &str) -> String {
-        let text = src.lines().nth(self.line.saturating_sub(1)).unwrap_or("");
-        let pad = " ".repeat(self.col.saturating_sub(1));
+        let text: Vec<char> = src.lines().nth(self.line.saturating_sub(1)).unwrap_or("").chars().collect();
+        let col0 = self.col.saturating_sub(1);
+        let (start, end) = if text.len() > 100 {
+            let s = col0.saturating_sub(40);
+            (s, (s + 100).min(text.len()))
+        } else {
+            (0, text.len())
+        };
+        let mut shown: String = text[start.min(text.len())..end].iter().collect();
+        let mut pad = col0.saturating_sub(start);
+        if start > 0 {
+            shown = format!("…{}", shown);
+            pad += 1;
+        }
+        if end < text.len() {
+            shown.push('…');
+        }
         format!(
             "error: {}\n  --> {}:{}:{}\n   | {}\n   | {}^",
-            self.msg, file, self.line, self.col, text, pad
+            self.msg,
+            file,
+            self.line,
+            self.col,
+            shown,
+            " ".repeat(pad)
         )
     }
 }

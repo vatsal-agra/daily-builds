@@ -110,12 +110,13 @@ fn render(
                 return;
             }
             out.push_str(&format!(
-                "{}{}   [rule {}, round {}]\n{}   via  {}\n",
+                "{}{}   [rule {}, round {}]\n{}{}via  {}\n",
                 prefix,
                 head,
                 rule,
                 rel.round[id as usize],
                 child_prefix,
+                "│  ",
                 db.prog.fmt_rule(r)
             ));
             if depth > 2000 {
