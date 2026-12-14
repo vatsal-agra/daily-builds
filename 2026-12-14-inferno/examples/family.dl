@@ -1,0 +1,14 @@
+% Family tree: recursive ancestors, siblings, cousins.
+parent(alice, bob).  parent(alice, carol).
+parent(bob, dave).   parent(bob, erin).
+parent(carol, frank). parent(carol, gina).
+parent(dave, hugo).
+
+ancestor(X, Y) :- parent(X, Y).
+ancestor(X, Z) :- parent(X, Y), ancestor(Y, Z).
+sibling(X, Y) :- parent(P, X), parent(P, Y), X != Y.
+cousin(X, Y) :- parent(A, X), parent(B, Y), sibling(A, B).
+
+?- ancestor(alice, X).
+?- cousin(dave, X).
+?- sibling(bob, carol).

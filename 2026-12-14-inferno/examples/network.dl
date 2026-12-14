@@ -1,0 +1,20 @@
+% Reachability with hop counts (arithmetic in recursion, bounded by a guard)
+% and stratified negation (which hosts are cut off from the internet?).
+link(gw, core1). link(core1, core2). link(core2, web1). link(core2, web2).
+link(core1, db1). link(island1, island2).
+host(gw). host(core1). host(core2). host(web1). host(web2). host(db1).
+host(island1). host(island2).
+
+link2(A, B) :- link(A, B).
+link2(A, B) :- link(B, A).
+
+hops(gw, 0).
+hops(Y, N) :- hops(X, M), link2(X, Y), N = M + 1, N <= 6.
+
+reachable(H) :- hops(H, _).
+isolated(H) :- host(H), not reachable(H).
+far(H) :- hops(H, N), N >= 3.
+
+?- reachable(web1).
+?- isolated(H).
+?- far(H).

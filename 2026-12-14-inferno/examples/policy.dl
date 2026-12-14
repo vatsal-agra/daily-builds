@@ -1,0 +1,16 @@
+% Access control: role inheritance + explicit denies, via stratified negation.
+member(alice, admins). member(bob, devs). member(carol, interns). member(dave, devs).
+inherits(admins, devs). inherits(devs, interns).
+grants(interns, wiki, read). grants(devs, repo, write). grants(admins, prod, deploy).
+deny(dave, repo, write).
+
+has_role(U, G) :- member(U, G).
+has_role(U, H) :- has_role(U, G), inherits(G, H).
+
+allowed(U, Res, Act) :- has_role(U, G), grants(G, Res, Act), not deny(U, Res, Act).
+denied_by_rule(U, Res, Act) :- has_role(U, G), grants(G, Res, Act), deny(U, Res, Act).
+
+?- allowed(alice, prod, deploy).
+?- allowed(bob, prod, deploy).
+?- allowed(dave, repo, write).
+?- denied_by_rule(U, R, A).

@@ -1,0 +1,2 @@
+win(X) :- move(X, Y), not win(Y).
+move(a, b).
