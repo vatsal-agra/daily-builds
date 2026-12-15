@@ -14,6 +14,8 @@ E_A = 1 / (1 + 10^((R_B - R_A) / 400));  R_A' = R_A + K (S_A - E_A)
 
 from __future__ import annotations
 
+import math
+
 from .base import RatingSystem, Row, pairwise
 from .matches import Match
 
@@ -29,6 +31,8 @@ class Elo(RatingSystem):
             raise ValueError("Elo K-factor must be positive")
         if scale <= 0:
             raise ValueError("Elo scale must be positive")
+        if not math.isfinite(home) or abs(home) > 1000:
+            raise ValueError("home advantage must be between -1000 and 1000 rating points")
         self.k, self.initial, self.home, self.scale = k, initial, home, scale
         self.ratings: dict[str, float] = {}
         self.history: dict[str, list[tuple[int, float]]] = {}
@@ -41,7 +45,8 @@ class Elo(RatingSystem):
         return sum(self.r(p) for p in team) / len(team)
 
     def _expect(self, ra: float, rb: float) -> float:
-        return 1.0 / (1.0 + 10.0 ** ((rb - ra) / self.scale))
+        x = max(-300.0, min(300.0, (rb - ra) / self.scale))   # no overflow
+        return 1.0 / (1.0 + 10.0 ** x)
 
     def expected(self, a, b, home=None) -> float:
         ra, rb = self.team_rating(a), self.team_rating(b)

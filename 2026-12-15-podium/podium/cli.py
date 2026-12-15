@@ -44,6 +44,16 @@ def nonneg(text: str) -> float:
     return v
 
 
+def nonneg_int(text: str) -> int:
+    try:
+        v = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{text!r} is not an integer") from None
+    if v < 0:
+        raise argparse.ArgumentTypeError(f"{text!r} must be >= 0")
+    return v
+
+
 def probability(text: str) -> float:
     v = nonneg(text)
     if v >= 1:
@@ -164,25 +174,27 @@ def cmd_predict(args) -> int:
     for name in systems:
         system = make_system(name, args)
         if not system.supports_teams and (len(a) > 1 or len(b) > 1):
-            rows.append([name, "-", "-", "-", "teams need trueskill/elo"])
+            rows.append([name, "-", "-", "-", "-", "teams need trueskill/elo"])
             continue
         try:
             system.fit(log)
         except RatingError as e:
-            rows.append([name, "-", "-", "-", str(e).split(":", 1)[-1].strip()[:40]])
+            rows.append([name, "-", "-", "-", "-", "cannot rate this file: " + str(e).split(":", 1)[0]])
             continue
         unknown = [p for p in a + b if not system.known(p)]
         note = ("unrated: " + ", ".join(unknown)) if unknown else ""
         home = 0 if args.home_side == "a" else (1 if args.home_side == "b" else None)
+        e = system.expected(a, b, home)
         if name == "trueskill":
             w, d, l = system.win_draw_probs(a, b)
-            rows.append([name, f"{w:.1%}", f"{d:.1%}", f"{l:.1%}", note])
+            if home is not None:
+                note = (note + "; " if note else "") + "no home model"
+            rows.append([name, f"{e:.3f}", f"{w:.1%}", f"{d:.1%}", f"{l:.1%}", note])
         else:
-            e = system.expected(a, b, home)
-            rows.append([name, f"{e:.1%}", "-", f"{1 - e:.1%}", note])
-    print(f"{'+'.join(a)} vs {'+'.join(b)}")
-    print(fmt_table(["system", "P(A)", "P(draw)", "P(B)", "note"], rows, "lrrrl"))
-    print("(Elo, Glicko-2 and Bradley-Terry give expected score; draws count half.)")
+            rows.append([name, f"{e:.3f}", "-", "-", "-", note])
+    print(f"A = {'+'.join(a)}   B = {'+'.join(b)}")
+    print(fmt_table(["system", "E[A score]", "P(A wins)", "P(draw)", "P(B wins)", "note"], rows, "lrrrrl"))
+    print("E[score] = P(win) + P(draw)/2. Only TrueSkill models draws explicitly.")
     return 0
 
 
@@ -218,6 +230,8 @@ def print_round(t: Tournament, k: int) -> None:
         print(f"bye: {bye} ({pts:g} pt{'s' if pts != 1 else ''})")
     if rnd.get("rematches"):
         print(f"warning: {rnd['rematches']} forced rematch(es) — no rematch-free pairing existed")
+    if rnd.get("repeat_byes"):
+        print("warning: a player received a second bye — no pairing without a rematch or repeat bye existed")
 
 
 def print_standings(t: Tournament) -> None:
@@ -289,6 +303,122 @@ def cmd_tourney(args) -> int:
     return 0
 
 
+# --- stretch: simulation, evaluation, tuning, reports, format study -------------------
+
+def load_truth(path: str | None) -> dict[str, float] | None:
+    if not path:
+        return None
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except OSError as e:
+        raise CLIError(f"cannot read {path}: {e.strerror}") from None
+    except json.JSONDecodeError as e:
+        raise CLIError(f"{path} is not valid JSON: {e}") from None
+    if not isinstance(data, dict) or not data:
+        raise CLIError(f"{path}: expected an object mapping player -> skill")
+    out = {}
+    for k, v in data.items():
+        if isinstance(v, list) and v:
+            v = v[-1]
+        if not isinstance(v, (int, float)) or not math.isfinite(v):
+            raise CLIError(f"{path}: skill for {k!r} is not a number")
+        out[k] = float(v)
+    return out
+
+
+def cmd_simulate(args) -> int:
+    from .simulate import simulate
+    sim = simulate(players=args.players, periods=args.periods, games=args.games, seed=args.seed,
+                   spread=args.spread, drift=args.drift, draw_rate=args.draw_rate, mode=args.mode,
+                   field_size=args.field, matchmaking=args.matchmaking, newcomers=args.newcomers)
+    text = f"# simulated: {args.players} players, {args.periods} periods, seed {args.seed}, mode {args.mode}\n"
+    text += sim.log.to_text()
+    with open(args.out, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    msg = f"wrote {len(sim.log.matches)} matches to {args.out}"
+    if args.truth:
+        with open(args.truth, "w", encoding="utf-8") as fh:
+            json.dump({p: [round(v, 2) for v in h] for p, h in sim.truth.items()}, fh, indent=1)
+        msg += f" and true skills to {args.truth}"
+    print(msg)
+    return 0
+
+
+def cmd_evaluate(args) -> int:
+    from .evaluate import coin_score, evaluate
+    log = load_log(args.file)
+    truth = load_truth(args.truth)
+    if args.burn_in >= len(log.periods()):
+        raise CLIError(f"--burn-in {args.burn_in} leaves no periods to score "
+                       f"(the file has {len(log.periods())})")
+    rows = []
+    for name in SYSTEMS:
+        s = evaluate(log, lambda: make_system(name, args), name, args.burn_in, truth)
+        if s.skipped:
+            rows.append([name, "-", "-", "-", "-", 0, "skipped: " + s.skipped.split(": ", 1)[-1][:50]])
+            continue
+        rows.append([name, f"{s.log_loss:.4f}", f"{s.brier:.4f}", f"{s.accuracy:.1%}",
+                     "-" if math.isnan(s.tau) else f"{s.tau:.3f}", s.n, ""])
+    c = coin_score(log, args.burn_in)
+    rows.append(["coin flip", f"{c.log_loss:.4f}", f"{c.brier:.4f}", "50.0%", "-", c.n, "baseline"])
+    print(f"one-step-ahead evaluation of {args.file} "
+          f"({len(log.periods())} periods, first {args.burn_in} unscored)")
+    print(fmt_table(["system", "log loss", "Brier", "accuracy", "tau vs truth", "predictions", "note"],
+                    rows, "lrrrrrl"))
+    return 0
+
+
+def cmd_tune(args) -> int:
+    from .tune import GRIDS, tune
+    log = load_log(args.file)
+    systems = SYSTEMS if args.system == "all" else (args.system,)
+    for name in systems:
+        try:
+            r = tune(log, name, holdout=args.holdout, burn_in=args.burn_in)
+        except ValueError as e:
+            if args.system == "all" and "rates individuals only" in str(e):
+                print(f"[{name}] skipped: {e}\n")
+                continue
+            raise
+        edge = [k for k, v in r.best.items() if k in GRIDS[name] and v in (GRIDS[name][k][0], GRIDS[name][k][-1])
+                and len(GRIDS[name][k]) > 1]
+        print(f"== {name} ==  ({r.evaluations} configurations evaluated)")
+        print("  best: " + ", ".join(f"{k}={v:g}" for k, v in r.best.items()))
+        print(f"  log loss on tuning periods : default {r.default_tune_loss:.4f} -> tuned {r.best_tune_loss:.4f}")
+        verdict = "better" if r.best_holdout_loss < r.default_holdout_loss else "NOT better (overfit; keep defaults)"
+        print(f"  log loss on holdout periods: default {r.default_holdout_loss:.4f} -> tuned "
+              f"{r.best_holdout_loss:.4f}  [{verdict}]")
+        if edge:
+            print(f"  note: {', '.join(edge)} landed on the edge of the search grid")
+        print()
+    return 0
+
+
+def cmd_report(args) -> int:
+    from .report import build_report
+    log = load_log(args.file)
+    params = {"k": args.k, "home": args.home, "tau": args.tau, "beta": args.beta, "draw": args.draw,
+              "dynamics": args.dynamics, "prior": args.prior}
+    page = build_report(log, args.title, params, load_truth(args.truth), args.top)
+    with open(args.out, "w", encoding="utf-8") as fh:
+        fh.write(page)
+    print(f"wrote {args.out} ({len(page) // 1024} KB)")
+    return 0
+
+
+def cmd_formats(args) -> int:
+    from .formats import study
+    res = study(players=args.players, trials=args.trials, seed=args.seed, spread=args.spread,
+                seed_noise=args.seed_noise, draw_rate=args.draw_rate, swiss_rounds=args.swiss)
+    print(f"{args.trials} simulated {args.players}-player events per format "
+          f"(skill spread {args.spread:g}, seeding noise {args.seed_noise:g})")
+    print(fmt_table(["format", "games", "P(best wins)", "P(top-3 wins)", "winner's true rank", "tau"],
+                    [[r.label, f"{r.games:.0f}", f"{r.p_best:.1%} ±{1.96 * r.p_best_se:.1%}",
+                      f"{r.p_top3:.1%}", f"{r.mean_rank:.2f}", f"{r.tau:.3f}"] for r in res], "lrrrrr"))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="podium", description="Skill ratings and tournaments, from scratch.")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -344,6 +474,55 @@ def build_parser() -> argparse.ArgumentParser:
     tp.add_argument("--rounds", type=positive(int), default=None, help="simulate at most N rounds")
     tp.add_argument("--draw-rate", type=probability, default=0.2)
     t.set_defaults(func=cmd_tourney)
+
+    sm = sub.add_parser("simulate", help="generate a synthetic league with known true skills")
+    sm.add_argument("--out", "-o", required=True)
+    sm.add_argument("--truth", help="also write true skills (JSON) here")
+    sm.add_argument("--players", type=positive(int), default=30)
+    sm.add_argument("--periods", type=positive(int), default=20)
+    sm.add_argument("--games", type=positive(int), default=40, help="matches per period")
+    sm.add_argument("--seed", type=int, default=0)
+    sm.add_argument("--spread", type=nonneg, default=200.0, help="SD of true skill (Elo points)")
+    sm.add_argument("--drift", type=nonneg, default=15.0, help="per-period skill random walk SD")
+    sm.add_argument("--draw-rate", type=probability, default=0.15)
+    sm.add_argument("--mode", choices=("pairs", "ffa"), default="pairs")
+    sm.add_argument("--field", type=positive(int), default=6, help="players per FFA race")
+    sm.add_argument("--matchmaking", type=nonneg, default=0.5, help="share of skill-matched games (0..1)")
+    sm.add_argument("--newcomers", type=nonneg_int, default=0, help="new players joining each period")
+    sm.set_defaults(func=cmd_simulate)
+
+    ev = sub.add_parser("evaluate", help="score every system's one-step-ahead predictions")
+    ev.add_argument("file")
+    ev.add_argument("--truth", help="true skills JSON (from 'simulate --truth') for rank correlation")
+    ev.add_argument("--burn-in", type=nonneg_int, default=1, help="unscored warm-up periods (1)")
+    add_system_options(ev)
+    ev.set_defaults(func=cmd_evaluate)
+
+    tu = sub.add_parser("tune", help="search hyper-parameters minimising out-of-sample log loss")
+    tu.add_argument("file")
+    tu.add_argument("--system", "-s", choices=SYSTEMS + ("all",), default="all")
+    tu.add_argument("--holdout", type=probability, default=0.3, help="final share of periods held out (0.3)")
+    tu.add_argument("--burn-in", type=nonneg_int, default=1)
+    tu.set_defaults(func=cmd_tune)
+
+    rp = sub.add_parser("report", help="write a self-contained HTML report")
+    rp.add_argument("file")
+    rp.add_argument("--out", "-o", required=True)
+    rp.add_argument("--title", default="Podium report")
+    rp.add_argument("--truth")
+    rp.add_argument("--top", type=positive(int), default=20)
+    add_system_options(rp)
+    rp.set_defaults(func=cmd_report)
+
+    fm = sub.add_parser("formats", help="Monte Carlo: which tournament format finds the best player?")
+    fm.add_argument("--players", type=positive(int), default=16)
+    fm.add_argument("--trials", type=positive(int), default=200)
+    fm.add_argument("--seed", type=int, default=0)
+    fm.add_argument("--spread", type=positive(float), default=200.0)
+    fm.add_argument("--seed-noise", type=nonneg, default=100.0, help="SD of seeding-rating error")
+    fm.add_argument("--draw-rate", type=probability, default=0.2)
+    fm.add_argument("--swiss", type=positive(int), nargs="+", default=None, help="Swiss round counts to try")
+    fm.set_defaults(func=cmd_formats)
     return p
 
 

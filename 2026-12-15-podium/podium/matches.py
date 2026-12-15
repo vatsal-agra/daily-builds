@@ -14,7 +14,8 @@ home side.  Score notation ``alice 3-1 bob`` is also accepted for two sides.
     alice 1/2-1/2 bob        <- draw in score notation
     alice 2-3 bob            <- bob won
 
-Names may contain letters, digits, ``_ - . '``; they are case-sensitive.
+Names may contain letters (any script), digits, ``_ - . '`` and must not start
+with ``-`` ``.`` or ``'``; they are case-sensitive.
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-NAME_RE = re.compile(r"^[A-Za-z0-9_.'\-]+$")
+NAME_RE = re.compile(r"^[^\W][\w.'\-]*$")
 SCORE_RE = re.compile(
     r"^\s*(\*?)(\S+)\s+(\d+(?:\.\d+)?|1/2|½)\s*[-:]\s*(\d+(?:\.\d+)?|1/2|½)\s+(\*?)(\S+)\s*$"
 )
@@ -145,6 +146,8 @@ def parse_line(text: str, lineno: int = 0, period: int = 0) -> Match:
                 raise MatchFormatError(f"line {lineno}: only one side can be home")
             home = idx
             side = side[1:]
+        if any(not p.strip() for p in side.split("+")):
+            raise MatchFormatError(f"line {lineno}: empty team member in {side!r}")
         members = tuple(_check_name(p.strip(), lineno) for p in side.split("+"))
         for p in members:
             if p in seen:
@@ -180,7 +183,7 @@ def parse(text: str) -> MatchLog:
 
 def load(path: str) -> MatchLog:
     try:
-        with open(path, encoding="utf-8") as fh:
+        with open(path, encoding="utf-8-sig") as fh:
             return parse(fh.read())
     except OSError as e:
         raise MatchFormatError(f"cannot read {path}: {e.strerror}") from None

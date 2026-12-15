@@ -19,7 +19,7 @@ from __future__ import annotations
 import math
 from statistics import NormalDist
 
-from .base import RatingSystem, Row
+from .base import RatingError, RatingSystem, Row
 from .matches import Match
 
 _N = NormalDist()
@@ -299,6 +299,9 @@ class TrueSkill(RatingSystem):
         truncs = []
         for t in range(len(diff)):
             size = len(steams[t]) + len(steams[t + 1])
+            if sranks[t] == sranks[t + 1] and self.draw_probability == 0:
+                raise RatingError("a tie cannot be rated with draw probability 0 "
+                                  "(the model says ties never happen); use --draw > 0")
             truncs.append(TruncateFactor(diff[t], sranks[t] == sranks[t + 1], self.draw_margin(size)))
 
         for f in priors:

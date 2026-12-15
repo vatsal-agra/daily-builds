@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import random
 from dataclasses import dataclass
 
@@ -63,6 +64,7 @@ class Standing:
     sonneborn: float
     rating: float
     note: str = ""
+    reached: float = 0.0     # knockout: round reached (champion = rounds + 1)
 
 
 def seeding_order(size: int) -> list[int]:
@@ -130,16 +132,49 @@ class Tournament:
             raise TournamentError(f"cannot read {path}: {e.strerror}") from None
         except json.JSONDecodeError as e:
             raise TournamentError(f"{path} is not valid tournament JSON: {e}") from None
-        if not isinstance(data, dict) or data.get("format") not in FORMATS or "players" not in data:
-            raise TournamentError(f"{path} is not a Podium tournament file")
+        problem = cls._validate(data)
+        if problem:
+            raise TournamentError(f"{path} is not a valid Podium tournament file: {problem}")
         return cls(data)
+
+    @staticmethod
+    def _validate(data) -> str | None:
+        if not isinstance(data, dict):
+            return "top level is not an object"
+        if data.get("format") not in FORMATS:
+            return "missing or unknown 'format'"
+        for key, typ in (("players", list), ("rounds", list), ("rounds_planned", int),
+                         ("bye_points", (int, float)), ("name", str)):
+            if not isinstance(data.get(key), typ):
+                return f"missing or malformed {key!r}"
+        names = set()
+        for p in data["players"]:
+            if not (isinstance(p, dict) and isinstance(p.get("name"), str)
+                    and isinstance(p.get("rating"), (int, float)) and isinstance(p.get("seed"), int)):
+                return "malformed player entry"
+            names.add(p["name"])
+        if len(names) != len(data["players"]) or len(names) < 2:
+            return "player names must be unique and at least two"
+        for k, rnd in enumerate(data["rounds"], 1):
+            if not isinstance(rnd, dict) or not isinstance(rnd.get("games"), list):
+                return f"round {k} is malformed"
+            for g in rnd["games"]:
+                if not (isinstance(g, dict) and g.get("white") in names and g.get("black") in names
+                        and (g.get("result") is None or g.get("result") in RESULTS)):
+                    return f"round {k} has a malformed game"
+            if any(b not in names for b in rnd.get("byes", [])):
+                return f"round {k} has an unknown bye player"
+        if data["format"] == "roundrobin" and not isinstance(data.get("schedule"), list):
+            return "round robin without a schedule"
+        if data["format"] == "knockout" and data["rounds"] and not isinstance(data["rounds"][-1].get("slots"), list):
+            return "knockout round without bracket slots"
+        return None
 
     def save(self, path: str) -> None:
         tmp = path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as fh:
             json.dump(self.data, fh, indent=2)
             fh.write("\n")
-        import os
         os.replace(tmp, path)
 
     # -- basic queries --------------------------------------------------------------
@@ -264,7 +299,7 @@ class Tournament:
                      + 2 * W2 + rank[x])
                 edges.append((a, n, w))
         mate = max_weight_matching(edges, maxcardinality=True)
-        games, byes, rematches = [], [], 0
+        games, byes, rematches, repeat_byes = [], [], 0, 0
         done = set()
         for a in range(n):
             m = mate[a]
@@ -272,6 +307,8 @@ class Tournament:
                 continue
             if m == n:
                 byes.append(order[a])
+                if had_bye[order[a]]:
+                    repeat_byes += 1
                 done.add(a)
                 continue
             if m < 0:
@@ -285,6 +322,8 @@ class Tournament:
         rnd = {"games": games, "byes": byes}
         if rematches:
             rnd["rematches"] = rematches
+        if repeat_byes:
+            rnd["repeat_byes"] = repeat_byes
         return rnd
 
     @staticmethod
@@ -354,6 +393,14 @@ class Tournament:
                 g["result"] = flip(res)
                 break
         else:
+            for k, rnd in enumerate(self.rounds):
+                if any({g["white"], g["black"]} == {a, b} for g in rnd["games"]):
+                    raise TournamentError(
+                        f"{a} and {b} are not paired in round {idx + 1}; they met in round "
+                        f"{k + 1} — add '--round {k + 1}' to correct that result")
+            for name in (a, b):
+                if name not in self.names:
+                    raise TournamentError(f"no player named {name!r} in this tournament")
             raise TournamentError(f"{a} and {b} are not paired in round {idx + 1}")
         if self.fmt == "knockout" and self.round_complete(self.rounds[idx]):
             self._advance()
@@ -435,8 +482,8 @@ class Tournament:
             rows.append(Standing(0, n, float(sum(p for _, p in real)), len(real),
                                  sum(1 for _, p in real if p == 1), 0,
                                  sum(1 for _, p in real if p == 0), 0.0, 0.0, self.rating(n), note))
-            rows[-1].buchholz = reach
-        rows.sort(key=lambda r: (-r.buchholz, -r.rating, r.name))
+            rows[-1].reached = reach
+        rows.sort(key=lambda r: (-r.reached, -r.rating, r.name))
         for i, r in enumerate(rows):
             r.rank = i + 1
         return rows
@@ -469,7 +516,9 @@ def berger_schedule(names: list[str]) -> list[list[tuple]]:
     """Round-robin rounds by the circle method; None marks the bye."""
     p: list = list(names)
     if len(p) % 2:
-        p.append(None)
+        # the bye takes the fixed slot: every real player then rotates and the
+        # colours alternate perfectly (equal whites and blacks for everyone)
+        p.insert(0, None)
     n = len(p)
     rounds = []
     for r in range(n - 1):

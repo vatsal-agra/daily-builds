@@ -31,7 +31,8 @@ def g(phi: float) -> float:
 
 
 def E(mu: float, mu_j: float, phi_j: float) -> float:
-    return 1.0 / (1.0 + math.exp(-g(phi_j) * (mu - mu_j)))
+    x = max(-700.0, min(700.0, -g(phi_j) * (mu - mu_j)))
+    return 1.0 / (1.0 + math.exp(x))
 
 
 def new_volatility(sigma: float, phi: float, v: float, delta: float, tau: float,
@@ -103,6 +104,8 @@ class Glicko2(RatingSystem):
         super().__init__()
         if tau <= 0 or rd <= 0 or sigma <= 0:
             raise ValueError("Glicko-2 tau, RD and volatility must be positive")
+        if not math.isfinite(home) or abs(home) > 1000:
+            raise ValueError("home advantage must be between -1000 and 1000 rating points")
         self.tau, self.initial, self.rd0, self.sigma0, self.home = tau, initial, rd, sigma, home
         self.state: dict[str, tuple[float, float, float]] = {}
         self.history: dict[str, list[tuple[int, float]]] = {}
