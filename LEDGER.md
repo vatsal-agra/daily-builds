@@ -989,3 +989,27 @@
 - **Stack:** Rust 2021, zero dependencies (std only); CLI + REPL; `cargo test` integration suite and `demo.sh`.
 - **Features shipped:** parser with caret diagnostics, arity-keyed predicates and singleton lint; range-restriction analysis with a greedy literal scheduler (assignment chains in any order); semi-naive engine with per-(rule, Δ-literal) join plans, lazily-synced hash indexes keyed by bound-column mask, SCC-by-SCC fixpoints, arithmetic/comparison builtins, derivation limit; stratified negation (Tarjan SCCs, offending cycle reported); `count/sum/min/max` head aggregates; provenance with `explain` proof trees; `whynot` (names the blocking literal per rule); magic-sets rewriting with answer verification; naive oracle + differential program fuzzer; `plan` viewer, bench harness, REPL.
 - **Verdict:** Shipped. 4/4 required + 4 stretch; adversarial review found 10 issues (worst: wildcard queries returned duplicate answers, and a 200 000-deep parenthesised expression overflowed the stack) — all fixed; 39/39 tests green incl. closure vs Floyd–Warshall, aggregates vs a Rust oracle, an independent proof checker over 300 random programs, 600-program differential fuzz (naive ≡ semi-naive ≡ magic, ~900 magic queries) and a `demo.sh` passing 14/14; magic sets cut same-generation work 349 525 → 1 032 tuples, a 1 200-node chain closure (720 k tuples) runs in ~0.35 s with full provenance.
+
+## 2026-12-15 — Podium
+- **What:** A from-scratch **skill-rating and tournament laboratory**, and the repo's first rating-systems / paired-comparison / tournament-design build. It rates any mix of head-to-head games, N-way races and team games with Elo, Glicko-2, TrueSkill and Bradley–Terry. It also predicts matches, runs Swiss / round-robin / knockout events with blossom-matching pairings, and measures which system actually predicts best.
+- **Stack:** Python 3 (stdlib only, zero dependencies); CLI (`podium`), self-contained HTML report; `unittest` suite and `demo.sh`.
+- **Features shipped:**
+  - Elo: K-factor, home advantage, teams, free-for-all split into pairwise games.
+  - Glicko-2: exact per Glickman 2012, with Illinois volatility solve and rating-period decay.
+  - TrueSkill: expectation propagation on a factor graph, for teams and N-way ties; match quality.
+  - Bradley–Terry: MM fit, prior pseudo-games, Fisher-information standard errors, MLE-existence check.
+  - Tournaments:
+    - Edmonds max-weight matching.
+    - Swiss with a 6-tier lexicographic weighting: no rematches or repeat byes, bye to the lowest score, FIDE absolute colour rule, score gaps, colour preferences, Dutch shape. One-round lookahead.
+    - Berger round robin with perfect colours, seeded knockout.
+    - Buchholz / Sonneborn–Berger with the FIDE virtual opponent; JSON state; export to a match file.
+  - Stretch: seeded drifting-skill simulator; one-step-ahead evaluator (log loss / Brier / accuracy / calibration / Kendall τ); tuner with a chronological holdout; HTML report (light/dark, tooltips); Monte Carlo tournament-format study.
+- **Verdict:** Shipped. 4/4 required and 4/4 stretch.
+  - Adversarial review (self plus an independent reviewer agent) found 20 issues, all fixed. The worst:
+    - Glicko-2 ignored home advantage in the home player's own update.
+    - The Swiss bye went to a winner in 17% of odd rounds.
+    - Greedy pairing forced rematches in 9/30 six-player, 4-round events.
+    - Calibration was biased because match files list the winner first.
+  - After the fixes: 0/2,400 misassigned byes, and 0 WWW/BBB in 5,700 non-maximal-length player-events.
+  - Tests: 69/69 green, covering published TrueSkill/Glicko-2 reference values and blossom vs brute force on 1,500 graphs. `demo.sh` passes 9/9, and 7/7 mutants are caught.
+  - Finding: on a simulated league, Bradley–Terry (log loss 0.611) beats Glicko-2 (0.620) ≈ TrueSkill (0.624), all ahead of Elo (0.640).
