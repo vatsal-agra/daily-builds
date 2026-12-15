@@ -167,6 +167,9 @@ def parse_side(text: str) -> tuple[str, ...]:
 def cmd_predict(args) -> int:
     log = load_log(args.file)
     a, b = parse_side(args.a), parse_side(args.b)
+    for side in (a, b):
+        if len(set(side)) != len(side):
+            raise CLIError(f"player appears twice in {'+'.join(side)!r}")
     if set(a) & set(b):
         raise CLIError("a player cannot be on both sides")
     systems = SYSTEMS if args.system == "all" else (args.system,)
@@ -256,6 +259,9 @@ def cmd_tourney(args) -> int:
         t.save(args.out)
         print(f"created {args.format} '{args.name}' with {len(players)} players, "
               f"{t.data['rounds_planned']} rounds -> {args.out}")
+        if args.format == "swiss" and t.data["rounds_planned"] > len(players) // 2 + 1:
+            print("note: a Swiss this long can paint itself into a corner; if a late round has no "
+                  "legal pairing, a rematch is made and flagged")
         return 0
     t = Tournament.load(args.state)
     if args.tcmd == "pair":
@@ -453,7 +459,8 @@ def build_parser() -> argparse.ArgumentParser:
     tn.add_argument("--format", "-f", choices=("swiss", "roundrobin", "knockout"), default="swiss")
     tn.add_argument("--rounds", "-r", type=positive(int), default=None)
     tn.add_argument("--name", default="Tournament")
-    tn.add_argument("--bye-points", type=nonneg, default=1.0)
+    tn.add_argument("--bye-points", type=nonneg, default=None,
+                    help="points for a Swiss bye: 0, 0.5 or 1 (default 1)")
     tn.add_argument("--out", "-o", required=True, help="tournament state file (JSON)")
     for name, helptext in (("pair", "pair the next round"), ("show", "show all rounds"),
                            ("standings", "current standings with tiebreaks")):

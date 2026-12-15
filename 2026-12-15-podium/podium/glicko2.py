@@ -102,8 +102,10 @@ class Glicko2(RatingSystem):
     def __init__(self, tau: float = 0.5, initial: float = 1500.0, rd: float = 350.0,
                  sigma: float = 0.06, home: float = 0.0) -> None:
         super().__init__()
-        if tau <= 0 or rd <= 0 or sigma <= 0:
-            raise ValueError("Glicko-2 tau, RD and volatility must be positive")
+        if not 1e-3 <= tau <= 10:
+            raise ValueError("Glicko-2 tau must be between 0.001 and 10 (Glickman suggests 0.3-1.2)")
+        if not (0 < rd <= 1000 and 0 < sigma <= 1):
+            raise ValueError("Glicko-2 RD must be in (0, 1000] and volatility in (0, 1]")
         if not math.isfinite(home) or abs(home) > 1000:
             raise ValueError("home advantage must be between -1000 and 1000 rating points")
         self.tau, self.initial, self.rd0, self.sigma0, self.home = tau, initial, rd, sigma, home
@@ -136,19 +138,17 @@ class Glicko2(RatingSystem):
                 a, b = m.teams[i][0], m.teams[j][0]
                 ra, rda, _ = self.get(a)
                 rb, rdb, _ = self.get(b)
-                if m.home == i:
-                    ra += self.home
-                elif m.home == j:
-                    rb += self.home
-                games.setdefault(a, []).append((rb, rdb, s))
-                games.setdefault(b, []).append((ra, rda, 1.0 - s))
+                # home advantage h: each player sees the opponent's rating shifted
+                # by the venue, i.e. a's view of b is rb - h if a is home, rb + h
+                # if b is home (equivalent to E(ra + h, rb) for the home side)
+                shift = self.home if m.home == j else (-self.home if m.home == i else 0.0)
+                games.setdefault(a, []).append((rb + shift, rdb, s))
+                games.setdefault(b, []).append((ra - shift, rda, 1.0 - s))
         players = set(self.state) | set(games) if self.decay_idle else set(games)
         new = {}
         for p in players:
             r, rd, sig = self.get(p)
             new[p] = rate(r, rd, sig, games.get(p, []), self.tau, self.rd0)
-        # home advantage was folded into opponents' ratings; a player's own
-        # rating is unaffected because rate() starts from self.get(p)
         self.state.update(new)
         self.count(matches)
         for p in games:

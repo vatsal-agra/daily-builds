@@ -84,7 +84,7 @@ class Tournament:
     @classmethod
     def create(cls, players: list[tuple[str, float]], fmt: str = "swiss",
                rounds: int | None = None, name: str = "Tournament",
-               bye_points: float = 1.0) -> "Tournament":
+               bye_points: float | None = None) -> "Tournament":
         if fmt not in FORMATS:
             raise TournamentError(f"unknown format {fmt!r}; choose from {', '.join(FORMATS)}")
         names = [p for p, _ in players]
@@ -96,6 +96,12 @@ class Tournament:
         if "BYE" in names:
             raise TournamentError("'BYE' is reserved")
         n = len(names)
+        if bye_points is None:
+            bye_points = 1.0 if fmt == "swiss" else 0.0
+        elif fmt != "swiss" and bye_points != 0:
+            raise TournamentError(f"--bye-points only applies to Swiss; in a {fmt} a bye is worth nothing")
+        if bye_points not in (0.0, 0.5, 1.0):
+            raise TournamentError("bye points must be 0, 0.5 or 1")
         seeded = sorted(players, key=lambda pr: (-pr[1], pr[0]))
         data = {
             "name": name, "format": fmt, "bye_points": bye_points,
@@ -107,7 +113,8 @@ class Tournament:
                 rounds = max(1, math.ceil(math.log2(n)))
             if not 1 <= rounds <= n - 1 + (n % 2):
                 raise TournamentError(
-                    f"a {n}-player Swiss can have 1..{n - 1 + (n % 2)} rounds without forced rematches")
+                    f"a {n}-player Swiss can have at most {n - 1 + (n % 2)} rounds "
+                    "(any more and someone must meet an opponent twice)")
         elif fmt == "roundrobin":
             data["schedule"] = berger_schedule([p["name"] for p in data["players"]])
             full = len(data["schedule"])
@@ -272,33 +279,78 @@ class Tournament:
         had_bye = {name: any(o is None for o, _, _ in hist[name]) for name in order}
 
         maxd = max(s2.values()) + 2
-        W2 = 4 * n * n * n + 1                      # > total of tier-4 terms
-        W3 = (2 * W2 + 4 * n * n) * n + 1           # > total of tiers 3+4
-        W4 = W3 * (maxd * maxd + 1) * n + 1         # > total of tiers 2..4
-        edges = []
-        for a in range(n):
-            for b in range(a + 1, n):
-                x, y = order[a], order[b]
-                d = s2[x] - s2[y]
-                px, py = pref[x], pref[y]
-                conflict = 0
-                if px * py > 0:
-                    conflict = 2 if min(abs(px), abs(py)) == 2 else 1
-                shape = 0
-                if s2[x] == s2[y]:
-                    g = group_size[s2[x]]
-                    shape = 4 * n * n - (2 * abs(rank[x] - rank[y]) - g) ** 2
-                w = ((0 if y in played[x] else 1) * W4 + (maxd * maxd - d * d) * W3
-                     + (2 - conflict) * W2 + shape)
-                edges.append((a, b, w))
-        if n % 2:
+        maxs = max(s2.values())
+        rounds_left = self.data["rounds_planned"] - len(self.rounds) - 1
+
+        def strong_clash(x: str, y: str) -> bool:
+            return pref[x] * pref[y] > 0 and abs(pref[x]) == 2 and abs(pref[y]) == 2
+
+        def build(forbidden: set) -> list[tuple[int, int, int]]:
+            # Per-edge tier values, most important first.  Every perfect matching
+            # has the same number of edges (and exactly one bye edge if n is odd),
+            # so summing each tier separately and stacking the tiers with
+            # multipliers larger than everything below gives a strict
+            # lexicographic optimum.
+            raw = []
             for a in range(n):
-                x = order[a]
-                d = s2[x]
-                w = ((0 if had_bye[x] else 1) * W4 + (maxd * maxd - d * d) * W3
-                     + 2 * W2 + rank[x])
-                edges.append((a, n, w))
-        mate = max_weight_matching(edges, maxcardinality=True)
+                for b in range(a + 1, n):
+                    x, y = order[a], order[b]
+                    d = s2[x] - s2[y]
+                    mild = 1 if pref[x] * pref[y] > 0 and not strong_clash(x, y) else 0
+                    shape = 0
+                    if s2[x] == s2[y]:
+                        g = group_size[s2[x]]
+                        shape = 4 * n * n - (2 * abs(rank[x] - rank[y]) - g) ** 2
+                    legal = y not in played[x] and frozenset((x, y)) not in forbidden
+                    raw.append((a, b, [int(legal), 0, int(not strong_clash(x, y)),
+                                       maxd * maxd - d * d, 1 - mild, shape]))
+            if n % 2:
+                for a in range(n):
+                    x = order[a]
+                    # bye: to someone without one, from the lowest score group,
+                    # lowest-ranked inside it
+                    raw.append((a, n, [int(not had_bye[x]), maxs - s2[x], 1, maxd * maxd, 1, rank[x]]))
+            ntiers = 6
+            mult = [1] * ntiers
+            for t in range(ntiers - 2, -1, -1):
+                below = sum(max(r[2][k] for r in raw) * mult[k] for k in range(t + 1, ntiers))
+                mult[t] = (n // 2 + 1) * below + 1
+            return [(a, b, sum(v * m for v, m in zip(vals, mult))) for a, b, vals in raw]
+
+        def feasible_next(mate: list[int]) -> bool:
+            """Can the round after this one still be paired without violations?"""
+            if rounds_left <= 0:
+                return True
+            used = {frozenset((order[a], order[mate[a]])) for a in range(n) if mate[a] < n}
+            bye_now = {order[a] for a in range(n) if mate[a] == n}
+            e = [(a, b, 1) for a in range(n) for b in range(a + 1, n)
+                 if order[b] not in played[order[a]] and frozenset((order[a], order[b])) not in used]
+            if n % 2:
+                e += [(a, n, 1) for a in range(n) if not had_bye[order[a]] and order[a] not in bye_now]
+            m2 = max_weight_matching(e, maxcardinality=True) if e else []
+            return len(e) > 0 and sum(1 for v in m2 if v >= 0) == n + n % 2
+
+        def clean(mate: list[int]) -> bool:
+            for a in range(n):
+                m = mate[a]
+                if m == n and had_bye[order[a]]:
+                    return False
+                if 0 <= m < n and order[m] in played[order[a]]:
+                    return False
+            return True
+
+        mate = max_weight_matching(build(set()), maxcardinality=True)
+        if clean(mate) and not feasible_next(mate):
+            # one-round lookahead: demote one pairing at a time and keep the best
+            # alternative that is still clean and leaves next round pairable
+            for a in range(n):
+                b = mate[a]
+                if not a < b < n:
+                    continue
+                alt = max_weight_matching(build({frozenset((order[a], order[b]))}), maxcardinality=True)
+                if clean(alt) and feasible_next(alt):
+                    mate = alt
+                    break
         games, byes, rematches, repeat_byes = [], [], 0, 0
         done = set()
         for a in range(n):
@@ -447,11 +499,29 @@ class Tournament:
             return self._knockout_standings()
         hist = self.history()
         scores = self.scores()
+        total_rounds = self.data["rounds_planned"]
+        # FIDE virtual opponent for an unplayed round R (Swiss bye):
+        #   Sv = score before R + (1 - points from the bye) + 0.5 * (rounds - R)
+        virtual: dict[str, list[tuple[float, float]]] = {n: [] for n in self.names}
+        running = {n: 0.0 for n in self.names}
+        for k, rnd in enumerate(self.rounds, 1):
+            bp = rnd.get("bye_points", self.data["bye_points"])
+            for bye in rnd.get("byes", []):
+                if self.fmt == "swiss":
+                    sv = running[bye] + (1.0 - bp) + 0.5 * (total_rounds - k)
+                    virtual[bye].append((sv, bp))
+            for g in rnd["games"]:
+                if g["result"] is not None:
+                    pw, pb = RESULTS[g["result"]]
+                    running[g["white"]] += pw
+                    running[g["black"]] += pb
+            for bye in rnd.get("byes", []):
+                running[bye] += bp
         rows = []
         for n, games in hist.items():
             real = [(o, p) for o, _, p in games if o is not None and p is not None]
-            buch = sum(scores[o] for o, _ in real)
-            sb = sum(scores[o] * p for o, p in real)
+            buch = sum(scores[o] for o, _ in real) + sum(sv for sv, _ in virtual[n])
+            sb = sum(scores[o] * p for o, p in real) + sum(sv * p for sv, p in virtual[n])
             rows.append(Standing(0, n, scores[n], len(real), sum(1 for _, p in real if p == 1),
                                  sum(1 for _, p in real if p == 0.5), sum(1 for _, p in real if p == 0),
                                  buch, sb, self.rating(n)))

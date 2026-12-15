@@ -177,6 +177,20 @@ class TestGlicko2(unittest.TestCase):
         with self.assertRaises(RatingError):
             Glicko2().fit(M.parse("a+b > c\n"))
 
+    def test_home_advantage_symmetric(self):
+        # review #1: the home player's own update must account for the venue too
+        a0 = Glicko2(home=0).fit(M.parse("*a > b\n"))
+        a1 = Glicko2(home=200).fit(M.parse("*a > b\n"))
+        gain0, gain1 = a0.get("a")[0] - 1500, a1.get("a")[0] - 1500
+        self.assertLess(gain1, gain0)                              # expected win -> smaller gain
+        self.assertAlmostEqual(gain1, 1500 - a1.get("b")[0], places=6)
+
+    def test_bad_tau_rejected(self):
+        # review #6: tiny tau used to hang the volatility bracket search
+        for tau in (1e-30, 1e-200, 1e300, 0):
+            with self.assertRaises(ValueError):
+                Glicko2(tau=tau)
+
     def test_extreme_home_no_overflow(self):
         g = Glicko2(home=1000).fit(M.parse("*a > b\n"))
         self.assertTrue(math.isfinite(g.get("a")[0]))
@@ -228,6 +242,12 @@ class TestTrueSkill(unittest.TestCase):
         (w,), (l,) = self.ts.rate([[Gaussian(0, 1)], [Gaussian(60, 1)]], [0, 1])
         self.assertTrue(0 < w.mu < 5 and 55 < l.mu < 60)
         self.assertTrue(math.isfinite(w.sigma) and w.sigma > 0)
+
+    def test_absurd_parameters_rejected(self):
+        # review #7: beta / dynamics of 1e200 overflowed
+        for kw in ({"beta": 1e200}, {"tau": 1e200}, {"beta": 0}):
+            with self.assertRaises(ValueError):
+                TrueSkill(**kw)
 
     def test_draw_with_zero_draw_probability_rejected(self):
         with self.assertRaises(RatingError):
@@ -380,6 +400,83 @@ class TestSwiss(unittest.TestCase):
         rnd = t.pair_next_round()
         for g in rnd["games"]:
             self.assertEqual(sc[g["white"]], sc[g["black"]])
+
+    def test_bye_goes_to_lowest_scorer(self):
+        # review #2: the bye went to a 1-point player while 0-pointers existed
+        t = Tournament.create([(x, 2000 - 10 * i) for i, x in enumerate("abcde")], "swiss", 3)
+        t.pair_next_round()
+        t.record("a", "c", "1-0")
+        t.record("b", "d", "1-0")
+        self.assertEqual(t.rounds[0]["byes"], ["e"])
+        self.assertEqual(t.pair_next_round()["byes"], ["d"])
+        rng = random.Random(0)
+        for n in (5, 7, 9, 11):
+            for seed in range(8):
+                t = Tournament.create(field(n, seed), "swiss")
+                while not t.is_finished():
+                    sc, h = t.scores(), t.history()
+                    elig = [p for p in t.names if not any(o is None for o, _, _ in h[p])]
+                    rnd = t.pair_next_round()
+                    self.assertEqual(sc[rnd["byes"][0]], min(sc[p] for p in elig))
+                    t.simulate_round(rng, draw_rate=0.3)
+
+    def test_lookahead_avoids_painting_into_corner(self):
+        # review #4: 6 players / 4 rounds used to force a rematch in ~1/3 of seeds
+        for seed in range(30):
+            t = Tournament.create([(f"p{i}", 2000 - 10 * i) for i in range(6)], "swiss", 4)
+            rng = random.Random(seed)
+            while not t.is_finished():
+                rnd = t.pair_next_round()
+                self.assertNotIn("rematches", rnd, seed)
+                t.simulate_round(rng, draw_rate=0.3)
+
+    def test_absolute_colour_rule(self):
+        # review #5: two players who both had White twice must not meet if avoidable
+        rng = random.Random(9)
+        for n in (6, 8, 10, 13):
+            for seed in range(10):
+                t = Tournament.create(field(n, seed), "swiss", n // 2 + 1)
+                while not t.is_finished():
+                    t.pair_next_round()
+                    t.simulate_round(rng, draw_rate=0.3)
+                for p, games in t.history().items():
+                    cols = "".join(c for _, c, _ in games if c in "WB")
+                    self.assertNotIn("WWW", cols, (n, seed, p))
+                    self.assertNotIn("BBB", cols, (n, seed, p))
+                    self.assertLessEqual(abs(cols.count("W") - cols.count("B")), 2)
+
+    def test_bye_points_validation(self):
+        # review #9: --bye-points was silently ignored for round robin
+        with self.assertRaises(TournamentError):
+            Tournament.create(field(5), "roundrobin", bye_points=1)
+        with self.assertRaises(TournamentError):
+            Tournament.create(field(5), "swiss", bye_points=0.3)
+        self.assertEqual(Tournament.create(field(5), "swiss", bye_points=0.5).data["bye_points"], 0.5)
+
+    def test_buchholz_virtual_opponent(self):
+        # review #10: a bye used to drop out of Buchholz entirely.  FIDE virtual
+        # opponent for a bye in round R: score before R + (1 - bye pts) + 0.5 (rounds - R)
+        t = Tournament.create([("a", 3), ("b", 2), ("c", 1)], "swiss", 3)
+        rng = random.Random(1)
+        before = {}
+        running = {p: 0.0 for p in "abc"}
+        while not t.is_finished():
+            rnd = t.pair_next_round()
+            (bye,) = rnd["byes"]
+            before[bye] = (running[bye], len(t.rounds))
+            t.simulate_round(rng)
+            for g in rnd["games"]:
+                pw, pb = {"1-0": (1, 0), "0-1": (0, 1), "1/2-1/2": (0.5, 0.5)}[g["result"]]
+                running[g["white"]] += pw
+                running[g["black"]] += pb
+            running[bye] += 1.0
+        sc = t.scores()
+        self.assertEqual(sc, running)
+        for s in t.standings():
+            opps = [o for o, _, _ in t.history()[s.name] if o]
+            score_before, k = before[s.name]
+            sv = score_before + (1 - 1.0) + 0.5 * (3 - k)
+            self.assertAlmostEqual(s.buchholz, sum(sc[o] for o in opps) + sv)
 
     def test_colour_balance(self):
         t = Tournament.create(field(10), "swiss", 7)

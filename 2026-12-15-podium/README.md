@@ -4,7 +4,8 @@ A from-scratch skill-rating and tournament laboratory in pure Python (stdlib onl
 Elo, Glicko-2, TrueSkill and Bradley–Terry, plus Swiss pairing done with a
 from-scratch Edmonds blossom matcher.
 
-**Status:** Phase 2 done — the four required features work end-to-end.
+**Status:** Phase 3 done: the four required features work end-to-end and an adversarial review
+(self plus an independent reviewer agent) found 20 issues, all fixed. See [REVIEW.md](REVIEW.md).
 See [PLAN.md](PLAN.md).
 
 ## Quick try

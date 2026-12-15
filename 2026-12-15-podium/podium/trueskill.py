@@ -254,8 +254,10 @@ class TrueSkill(RatingSystem):
         self.mu0, self.sigma0 = mu, sigma
         self.beta = sigma / 2 if beta is None else beta
         self.tau = sigma / 100 if tau is None else tau
-        if self.beta <= 0 or self.tau < 0:
-            raise ValueError("TrueSkill beta must be positive and tau non-negative")
+        if not (0 < self.beta <= 1e6 and 0 <= self.tau <= 1e6 and sigma <= 1e6
+                and math.isfinite(mu) and abs(mu) <= 1e9):
+            raise ValueError("TrueSkill beta must be in (0, 1e6], dynamics in [0, 1e6], "
+                             "sigma <= 1e6 and mu finite")
         self.draw_probability = draw_probability
         self.ratings: dict[str, Gaussian] = {}
         self.history: dict[str, list[tuple[int, float]]] = {}
