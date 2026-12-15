@@ -397,6 +397,9 @@ def cmd_tune(args) -> int:
               f"{r.best_holdout_loss:.4f}  [{verdict}]")
         if edge:
             print(f"  note: {', '.join(edge)} landed on the edge of the search grid")
+        if r.holdout_games < 50:
+            print(f"  caution: the holdout has only {r.holdout_games} predictions — too few to trust "
+                  "either verdict")
         print()
     return 0
 
@@ -426,7 +429,19 @@ def cmd_formats(args) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="podium", description="Skill ratings and tournaments, from scratch.")
+    p = argparse.ArgumentParser(
+        prog="podium", description="Skill ratings and tournaments, from scratch.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""examples:
+  podium rate examples/club.matches                    all four systems side by side
+  podium predict examples/doubles.matches ana+bo cy+dee
+  podium tourney new examples/players.txt -r 4 -o t.json && podium tourney pair t.json
+  podium simulate -o sim.matches --truth truth.json && podium evaluate sim.matches --truth truth.json
+  podium report sim.matches --truth truth.json -o report.html
+  podium formats --players 16
+
+match-file syntax: 'a > b' (a beat b), 'a = b' (tie), 'a > b = c > d' (race),
+'a+b > c+d' (teams), '*a > b' (a at home), 'a 2-1 b' (score), '@ label' (new period)""")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     r = sub.add_parser("rate", help="rate every player in a match file")

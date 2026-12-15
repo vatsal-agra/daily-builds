@@ -46,6 +46,7 @@ class TuneResult:
     default_holdout_loss: float
     best_holdout_loss: float
     evaluations: int
+    holdout_games: int = 0
 
 
 def tune(log: MatchLog, system: str, holdout: float = 0.3, burn_in: int = 0,
@@ -94,5 +95,6 @@ def tune(log: MatchLog, system: str, holdout: float = 0.3, burn_in: int = 0,
                     best_loss, current, improved = l, trial, True
         if not improved:
             break
+    hold_n = sum(len(m.teams) * (len(m.teams) - 1) // 2 for m in log.matches if m.period >= cut)
     return TuneResult(system, current, loss(default_params, tune_periods), best_loss,
-                      loss(default_params, hold_periods), loss(current, hold_periods), len(cache))
+                      loss(default_params, hold_periods), loss(current, hold_periods), len(cache), hold_n)
