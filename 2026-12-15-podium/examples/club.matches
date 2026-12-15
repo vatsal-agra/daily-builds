@@ -1,0 +1,38 @@
+# A small chess club ladder over four monthly rating periods.
+# '*' marks the player with the white pieces (modelled as "home").
+@ September
+*ada > ben
+*cleo = dmitri
+*ezra > finn
+*gia > hugo
+*ben > cleo
+*dmitri > ezra
+*finn = gia
+*hugo > ada
+@ October
+*ada > cleo
+*ben = dmitri
+*ezra > gia
+*finn > hugo
+*cleo > ezra
+*gia = ada
+*hugo = ben
+*dmitri > finn
+@ November
+*ada > dmitri
+*ben > ezra
+*cleo > finn
+*gia > hugo
+*ezra = ada
+*finn > ben
+*hugo > cleo
+*dmitri = gia
+@ December
+*ada > finn
+*cleo = gia
+*dmitri > hugo
+*ben > gia
+*ezra > hugo
+*finn = cleo
+*ada > ben
+*gia > ezra

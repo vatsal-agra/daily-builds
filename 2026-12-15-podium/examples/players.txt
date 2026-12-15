@@ -1,0 +1,12 @@
+# name  rating
+ada     1910
+ben     1840
+cleo    1795
+dmitri  1760
+ezra    1702
+finn    1655
+gia     1630
+hugo    1585
+ivy     1540
+jun     1490
+kai     1450

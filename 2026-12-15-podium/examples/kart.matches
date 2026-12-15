@@ -1,0 +1,11 @@
+# Free-for-all kart races: finishing order, '=' is a photo-finish tie.
+@ heat 1
+mo > lu > kai > jun > ivy > hal
+@ heat 2
+lu > mo > ivy > kai = jun > hal
+@ heat 3
+kai > mo > lu > hal > ivy > jun
+@ heat 4
+mo > kai > lu > jun > hal > ivy
+@ heat 5
+lu > mo = kai > ivy > jun > hal
