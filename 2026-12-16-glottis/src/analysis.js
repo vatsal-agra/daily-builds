@@ -146,19 +146,35 @@ export function pitchTrack(samples, sampleRate, { hopMs = 10, minHz = 50, maxHz 
     for (let i = 0; i < win; i++) e0 += samples[s + i] * samples[s + i];
     const rms = Math.sqrt(e0 / win);
     if (rms < globalE * 0.03) { out.push({ t: (s + win / 2) * 1000 / sampleRate, f0: 0, clarity: 0 }); continue; }
+    // frication is noise: a high zero-crossing rate (> ~3 kHz equivalent) means unvoiced
+    let zc = 0;
+    for (let i = 1; i < win; i++) if ((samples[s + i] >= 0) !== (samples[s + i - 1] >= 0)) zc++;
+    if (zc / win * sampleRate / 2 > 2500) { out.push({ t: (s + win / 2) * 1000 / sampleRate, f0: 0, clarity: 0 }); continue; }
+    // centre clipping (Sondhi 1968): keep only the peaks so formant ringing does not
+    // masquerade as periodicity
+    const span = win + maxLag + 1;
+    let pk = 0;
+    for (let i = 0; i < span; i++) pk = Math.max(pk, Math.abs(samples[s + i]));
+    const C = 0.3 * pk;
+    const y = new Float64Array(span);
+    for (let i = 0; i < span; i++) { const v = samples[s + i]; y[i] = v > C ? v - C : v < -C ? v + C : 0; }
+    let ey = 0;
+    for (let i = 0; i < win; i++) ey += y[i] * y[i];
     let best = 0, bestLag = 0;
     const nacf = new Float64Array(maxLag + 2);
     for (let lag = minLag; lag <= maxLag + 1; lag++) {
       let c = 0, e1 = 0;
-      for (let i = 0; i < win; i++) { c += samples[s + i] * samples[s + i + lag]; e1 += samples[s + i + lag] * samples[s + i + lag]; }
-      nacf[lag] = c / Math.sqrt(e0 * e1 + 1e-12);
+      for (let i = 0; i < win; i++) { c += y[i] * y[i + lag]; e1 += y[i + lag] * y[i + lag]; }
+      nacf[lag] = c / Math.sqrt(ey * e1 + 1e-12);
     }
     for (let lag = minLag + 1; lag <= maxLag; lag++) {
       if (nacf[lag] > nacf[lag - 1] && nacf[lag] >= nacf[lag + 1] && nacf[lag] > best) { best = nacf[lag]; bestLag = lag; }
     }
     // prefer the shortest lag whose peak is close to the best (avoids octave errors)
     for (let lag = minLag + 1; lag < bestLag; lag++) {
-      if (nacf[lag] > nacf[lag - 1] && nacf[lag] >= nacf[lag + 1] && nacf[lag] > 0.9 * best) { bestLag = lag; best = nacf[lag]; break; }
+      // only true sub-multiples (T0/2, T0/3…) count, not a formant's ringing period
+      const ratio = bestLag / lag;
+      if (nacf[lag] > nacf[lag - 1] && nacf[lag] >= nacf[lag + 1] && nacf[lag] > 0.9 * best && Math.abs(ratio - Math.round(ratio)) < 0.08) { bestLag = lag; best = nacf[lag]; break; }
     }
     let f0 = 0;
     if (best > threshold && bestLag > 0) {

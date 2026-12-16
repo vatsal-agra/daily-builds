@@ -147,6 +147,8 @@ export function durations(phrases, opts = {}) {
       else if (cPrev || cNext) pr *= 0.7;
     }
     let dur = min + (inh - min) * pr;
+    // emphasised syllables are lengthened as a whole, not just their compressible part
+    if (s.emph && s.sylStress >= 1) dur *= vowel ? 1.25 : 1.1;
     // Rule 11: aspiration lengthening of a stressed sonorant after a voiceless stop
     if (prev && ['P', 'T', 'K'].includes(prev.ph) && (vowel || P.cls === 'glide' || P.cls === 'liquid') && s.sylStress >= 1) dur += 25;
     // utterance/clause-final consonants after the vowel are much longer than Klatt's

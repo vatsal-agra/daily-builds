@@ -1,8 +1,7 @@
 # Glottis — a from-scratch text-to-speech engine
 
-> Status: **Phase 4 (stretch + polish) complete.** All six stretch features shipped:
-> analysis toolkit, browser playground, inline markup, voice presets, ASR intelligibility
-> harness, singing mode. Next: full verification suite (Phase 5).
+> Status: **Phase 5 (verification) complete.** 38 tests (feature, regression, CLI, server), all green;
+> 9/9 planted mutants killed; `./demo.sh --asr` exercises every feature. Next: ship (Phase 6).
 
 Glottis turns English text into speech using a rule-based front-end
 (normaliser, letter-to-sound rules, Klatt duration rules, intonation) and a Klatt
