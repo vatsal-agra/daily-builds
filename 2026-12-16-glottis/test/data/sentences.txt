@@ -1,0 +1,22 @@
+# Intelligibility test sentences. The first ten are from the public-domain
+# IEEE 1969 "Harvard sentences" (lists 1-2); the rest exercise everyday speech.
+The birch canoe slid on the smooth planks.
+Glue the sheet to the dark blue background.
+It's easy to tell the depth of a well.
+These days a chicken leg is a rare dish.
+Rice is often served in round bowls.
+The juice of lemons makes fine punch.
+The box was thrown beside the parked truck.
+The hogs were fed chopped corn and garbage.
+Four hours of steady work faced us.
+A large size in stockings is hard to sell.
+Hello, how are you today?
+Please call me tomorrow morning.
+The weather is very nice this afternoon.
+I would like a cup of coffee.
+Where is the nearest train station?
+My phone number is five five five, one two three four.
+We will meet at the library after lunch.
+Thank you very much for your help.
+The meeting starts at nine o'clock.
+Can you open the window please?
