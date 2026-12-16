@@ -1,8 +1,8 @@
 # Glottis — a from-scratch text-to-speech engine
 
-> Status: **Phase 3 (adversarial review) complete.** 27 issues found (14 by an independent
-> hostile reviewer) and fixed, each with a regression test; see [REVIEW.md](REVIEW.md).
-> Next: stretch features and polish (Phase 4).
+> Status: **Phase 4 (stretch + polish) complete.** All six stretch features shipped:
+> analysis toolkit, browser playground, inline markup, voice presets, ASR intelligibility
+> harness, singing mode. Next: full verification suite (Phase 5).
 
 Glottis turns English text into speech using a rule-based front-end
 (normaliser, letter-to-sound rules, Klatt duration rules, intonation) and a Klatt
@@ -14,7 +14,9 @@ JavaScript (Node ≥ 18). See [PLAN.md](PLAN.md) for the design.
 ```sh
 node bin/glottis.js say "Hello, world. Is this thing on?" -o hello.wav
 node bin/glottis.js phonemes "Dr. Smith paid \$3.50 on Jan. 5th, 1984."
-node bin/glottis.js voices
+node bin/glottis.js sing -f examples/twinkle.song -o twinkle.wav
+node bin/glottis.js spectrogram "Is it raining?" -o q.png
+node bin/glottis.js serve            # playground at http://localhost:8080/
 npm test
 ```
 

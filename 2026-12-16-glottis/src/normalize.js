@@ -7,6 +7,7 @@
 
 import { cardinal, ordinal, year, decimal, fraction, digitByDigit } from './numbers.js';
 import { LEXICON } from './lexicon.js';
+import { parsePhonemeString } from './g2p.js';
 
 const ABBREV = {
   mr: ['mister'], mrs: ['missus'], ms: ['miz'], dr: ['doctor'], prof: ['professor'], jr: ['junior'], sr: ['senior'],
@@ -40,12 +41,15 @@ function preclean(text) {
     .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
     .normalize('NFKC');
 }
-const SYMBOLS = { '&': ['and'], '@': ['at'], '+': ['plus'], '=': ['equals'], '%': ['percent'], '/': ['slash'], '#': ['number'], '°': ['degrees'], '×': ['times'] };
+const SYMBOLS = { '&': ['and'], '@': ['at'], '+': ['plus'], '=': ['equals'], '%': ['percent'], '/': ['slash'], '#': ['number'], '°': ['degrees'], '×': ['times'], '*': ['times'] };
 const CURRENCY = { $: ['dollar', 'dollars', 'cent', 'cents'], '£': ['pound', 'pounds', 'penny', 'pence'], '€': ['euro', 'euros', 'cent', 'cents'] };
 const WH = new Set(['who', 'what', 'when', 'where', 'why', 'how', 'which', 'whose', 'whom']);
 const SPLIT_BEFORE = new Set(['and', 'but', 'or', 'because', 'which', 'while', 'although', 'though', 'unless', 'whereas']);
 
 const TOKEN_RE = new RegExp([
+  /\[\[\s*(?<ck>[A-Za-z]+)\s*(?<cv>[^\]]*?)\s*\]\]/.source,
+  /\{(?<lit>[^{}]*)\}/.source,
+  /(?<star>\*(?=[\w{])|(?<=[\w}.!?,])\*)/.source,
   /(?<iso>\d{4})-(?<isom>\d{2})-(?<isod>\d{2})(?![\d-])/.source,
   /(?<chain>\d+(?:-\d+){2,})/.source,
   /(?<neg>-)?(?<cur>[$£€])\s?(?<amt>(?:\d{1,3}(?:,\d{3})+|\d+)?(?:\.\d+)?)(?:\s?(?<scale>thousand|million|billion|trillion)\b)?/.source,
@@ -57,7 +61,7 @@ const TOKEN_RE = new RegExp([
   /(?<dotted>(?:[A-Za-z]\.){2,})/.source,
   /(?<word>[A-Za-z]+(?:['’][A-Za-z]+)*)/.source,
   /(?<punct>\.{3}|…|[.,;:!?()[\]"—–])/.source,
-  /(?<sym>[&@+=%/#°×])/.source,
+  /(?<sym>[&@+=%/#°×*])/.source,
   /(?<other>\S)/.source,
 ].join('|'), 'gu');
 
@@ -138,7 +142,16 @@ export function normalize(text) {
   const shouting = letters.length >= 4 && letters === letters.toUpperCase() && (src.match(/[A-Za-z]+/g) || []).length >= 2;
   const phrases = [];
   let cur = [];
-  const push = (text, extra = {}) => { if (text) cur.push({ text: text.toLowerCase(), ...extra }); };
+  // markup state: *emphasis*, [[rate x]], [[pitch x]]
+  let emph = false, rateMul = 1, pitchMul = 1;
+  const push = (text, extra = {}) => {
+    if (!text) return;
+    const w = { text: text.toLowerCase(), ...extra };
+    if (emph) w.emph = true;
+    if (rateMul !== 1) w.rate = rateMul;
+    if (pitchMul !== 1) w.pitch = pitchMul;
+    cur.push(w);
+  };
   const pushWords = (ws) => ws.forEach((w) => (typeof w === 'string' ? push(w) : push(w.spell, { spell: true })));
   const breakPhrase = (boundary) => {
     if (cur.length === 0) {
@@ -155,7 +168,26 @@ export function normalize(text) {
     const m = toks[ti];
     const g = m.groups;
     const next = toks[ti + 1];
-    if (g.iso) {
+    if (g.ck) {
+      const key = g.ck.toLowerCase();
+      const val = Number(g.cv);
+      const need = (lo, hi) => {
+        if (!/^\d+(\.\d+)?$/.test(g.cv) || val < lo || val > hi) throw new Error(`[[${key} ${g.cv}]]: value must be a number from ${lo} to ${hi}`);
+      };
+      if (key === 'rate') { need(0.3, 4); rateMul = val; }
+      else if (key === 'pitch') { need(0.25, 4); pitchMul = val; }
+      else if (key === 'pause') {
+        need(0, 5000);
+        breakPhrase('comma');
+        if (phrases.length) phrases[phrases.length - 1].pauseMs = Math.max(phrases[phrases.length - 1].pauseMs ?? 0, val);
+      } else if (key === 'reset') { rateMul = 1; pitchMul = 1; emph = false; }
+      else throw new Error(`unknown markup [[${g.ck}]] (use rate, pitch, pause or reset)`);
+    } else if (g.lit !== undefined) {
+      const phones = parsePhonemeString(g.lit);
+      if (phones.length) push('{' + g.lit.trim() + '}', { phones, source: 'literal' });
+    } else if (g.star) {
+      emph = !emph;
+    } else if (g.iso) {
       const mo = Number(g.isom), d = Number(g.isod);
       if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) pushWords([MONTHS[mo - 1], ...ordinal(String(d)), ...numberWords(g.iso)]);
       else pushWords([...numberWords(g.iso), ...digitByDigit(g.isom), ...digitByDigit(g.isod)]);
@@ -242,7 +274,7 @@ export function normalize(text) {
       else if (p === '"') continue;
       else breakPhrase('comma');
     } else if (g.sym) {
-      if (g.sym === '/' || g.sym === '%' || g.sym === '+' || g.sym === '=' || g.sym === '&' || g.sym === '@' || g.sym === '°' || g.sym === '×') pushWords(SYMBOLS[g.sym]);
+      if (g.sym === '/' || g.sym === '%' || g.sym === '+' || g.sym === '=' || g.sym === '&' || g.sym === '@' || g.sym === '°' || g.sym === '×' || g.sym === '*') pushWords(SYMBOLS[g.sym]);
       else if (g.sym === '#' && next && next.groups.num) pushWords(SYMBOLS['#']);
     }
     // anything else (emoji, stray symbols) is silently dropped

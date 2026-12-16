@@ -17,6 +17,7 @@ export { G2P } from './g2p.js';
 export { VOICES, getVoice } from './voices.js';
 export { encodeWav, decodeWav } from './wav.js';
 export { toArpabet } from './phonemes.js';
+export { sing, parseSong } from './sing.js';
 
 const defaultG2P = new G2P();
 const MAX_CHARS = 20000;
@@ -80,12 +81,27 @@ export function speak(text, opts = {}) {
 
 /** Render pre-analysed phrases (also used by markup and singing). */
 export function renderPhrases(phrases, opts) {
-  const { voice, rate, pitch, sampleRate } = opts;
+  const { voice, rate, pitch } = opts;
   const nonEmpty = phrases.filter((p) => p.words.some((w) => w.phones && w.phones.length));
   const { segs, words } = durations(nonEmpty, { rate });
+  checkLength(segs);
+  const f0 = opts.f0Points || intonation(segs, nonEmpty, { f0: (opts.f0 ?? voice.f0) * pitch, range: opts.range ?? voice.range, monotone: voice.monotone });
+  return { ...renderSegments(segs, f0, opts), phrases: nonEmpty, words };
+}
+
+function checkLength(segs) {
   const totalMs = segs.reduce((a, s) => a + s.dur, 0);
   if (totalMs > MAX_AUDIO_MS) throw new Error(`output would be ${(totalMs / 60000).toFixed(0)} minutes of audio; the limit is ${MAX_AUDIO_MS / 60000} minutes (split the text)`);
-  const f0 = opts.f0Points || intonation(segs, nonEmpty, { f0: (opts.f0 ?? voice.f0) * pitch, range: opts.range ?? voice.range, monotone: voice.monotone });
+  return totalMs;
+}
+
+/**
+ * Lowest level: timed segments [{ph, dur, stress}] + F0 points [[ms, Hz]] → audio.
+ * opts: {voice (object), sampleRate, seed, noiseFloor}
+ */
+export function renderSegments(segs, f0, opts) {
+  const { voice, sampleRate } = opts;
+  const totalMs = checkLength(segs);
   const { frames } = makeFrames(segs, f0, voice, FRAME_MS);
   const samples = synthesize(frames, {
     sampleRate, seed: opts.seed ?? 1, jitter: voice.jitter, shimmer: voice.shimmer, source: voice.source,
@@ -94,7 +110,7 @@ export function renderPhrases(phrases, opts) {
   normalizeLevel(samples, 0.89);
   addNoiseFloor(samples, opts.noiseFloor ?? -66, (opts.seed ?? 1) + 7919);
   normalizeLevel(samples, 0.89); // exact peak after the floor is added
-  return { samples, sampleRate, phrases: nonEmpty, segs, words, f0, frames, durationMs: samples.length * 1000 / sampleRate, speechMs: totalMs };
+  return { samples, sampleRate, segs, f0, frames, durationMs: samples.length * 1000 / sampleRate, speechMs: totalMs };
 }
 
 /**

@@ -64,7 +64,7 @@ export function durations(phrases, opts = {}) {
           wordInitial: i === 0, wordFinal: i === w.phones.length - 1,
           lastSylOfWord: syl[i] === nSyl - 1,
           lastWordOfPhrase: wi === pw.length - 1,
-          func: !!w.func, emph: !!w.emph, noAccent: !!w.noAccent,
+          func: !!w.func, emph: !!w.emph, noAccent: !!w.noAccent, rateMul: w.rate || 1, pitchMul: w.pitch || 1,
           sylStress: 0,
         });
       });
@@ -76,7 +76,7 @@ export function durations(phrases, opts = {}) {
       }
       words.push({ text: w.text, first: wordStart, last: segs.length - 1 });
     });
-    const p = PAUSE_MS[phrase.boundary] ?? 0;
+    const p = phrase.pauseMs ?? PAUSE_MS[phrase.boundary] ?? 0;
     const isLast = pi === phrases.length - 1;
     if (isLast) segs.push({ ph: PAUSE, dur: TAIL_MS, stress: -1, boundary: phrase.boundary });
     else if (p > 0) segs.push({ ph: PAUSE, dur: p / Math.sqrt(rate), stress: -1, boundary: phrase.boundary });
@@ -156,7 +156,7 @@ export function durations(phrases, opts = {}) {
       if (cls === 'nasal' || cls === 'liquid' || cls === 'glide') dur *= 1.8;
       else if (cls === 'fric') dur *= 1.3;
     }
-    s.dur = dur / rate;
+    s.dur = dur / (rate * (s.rateMul || 1));
   }
   return { segs, words };
 }
@@ -241,5 +241,11 @@ export function intonation(segs, phrases, opts = {}) {
   if (all.length === 0) return [[0, base], [total, base]];
   if (all[0][0] > 0) all.unshift([0, all[0][1]]);
   all.push([total, all[all.length - 1][1]]);
-  return all.map(([a, b]) => [a, Math.max(40, b)]);
+  // [[pitch x]] markup scales the contour inside the words it covers
+  const pitchAt = (tm) => {
+    let lo = 0, hi = segs.length - 1;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (segs[mid].start <= tm) lo = mid; else hi = mid - 1; }
+    return segs[lo].pitchMul || 1;
+  };
+  return all.map(([a, b]) => [a, Math.max(40, b * pitchAt(a))]);
 }
