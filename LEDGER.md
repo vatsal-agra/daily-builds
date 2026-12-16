@@ -1013,3 +1013,28 @@
   - After the fixes: 0/2,400 misassigned byes, and 0 WWW/BBB in 5,700 non-maximal-length player-events.
   - Tests: 69/69 green, covering published TrueSkill/Glicko-2 reference values and blossom vs brute force on 1,500 graphs. `demo.sh` passes 9/9, and 7/7 mutants are caught.
   - Finding: on a simulated league, Bradley–Terry (log loss 0.611) beats Glicko-2 (0.620) ≈ TrueSkill (0.624), all ahead of Elo (0.640).
+
+## 2026-12-16 — Glottis
+- **What:** A from-scratch **rule-based text-to-speech engine** (the MITalk/DECtalk lineage), and the repo's first build that *talks*. Text goes through a normaliser, a lexicon, NRL-style letter-to-sound rules with stress, Klatt duration rules and an intonation model into a Klatt cascade/parallel formant synthesiser, and comes out as WAV. Same code in Node and the browser.
+- **Stack:** JavaScript (ES modules, Node ≥ 18, zero dependencies); CLI (`glottis`), static-served browser playground; `node:test`; Python + PocketSphinx used only as an offline intelligibility oracle.
+- **Features shipped:**
+  - Normaliser: numbers, money, dates, times, fractions, ½, ², phone digits, abbreviations, initialisms vs acronyms, camelCase, accent folding, sentence types.
+  - G2P: 456-word lexicon cross-checked against CMUdict; morphology; 360 letter-to-sound rules (66 % word accuracy / 9 % phone error on 3 000 common words); stress; weak forms.
+  - Prosody: Klatt-1979 durations; hat-pattern F0 with downstep, question and continuation rises, and micro-prosody.
+  - Klatt synthesiser: KLGLOTT88-style source, 6 cascade + 5 parallel formants, nasal pole/zero, bursts and VOT, Holmes locus transitions; 8–48 kHz, ~200× real time.
+  - Stretch, all six shipped:
+    - FFT/LPC/pitch analysis toolkit with PNG spectrograms.
+    - Browser playground: live spectrogram, F0 overlay, word highlighting.
+    - Markup: `*emph*`, `{ARPAbet}`, `[[rate]]` / `[[pitch]]` / `[[pause]]`.
+    - 6 voices.
+    - ASR intelligibility harness.
+    - Singing mode (`word:NOTE:BEATS`, vibrato, transposition).
+- **Verdict:** Shipped. 4/4 required + 6/6 stretch.
+  - Adversarial review: 27 issues, 14 of them from an independent reviewer agent, all fixed with regression tests. The worst:
+    - Digitally silent padding made PocketSphinx hear nothing at all; a −66 dBFS noise floor took sentence WER from 72 % to 46 %.
+    - 8 kHz output was 70–99 % near-Nyquist ringing.
+    - Hyphenated dates and phone numbers were read as "minus".
+    - Accented letters were deleted.
+  - Tests: 38/38 green, including LPC re-analysis proving formant/F0 targets; 9/9 mutants caught; `demo.sh` green.
+  - Intelligibility measured by an independent recogniser: 46 % sentence WER, 24 % digit WER, 55 % closed-set words (chance 1.7 %).
+  - Known weakness: final nasals in isolated words are heard as stops.
