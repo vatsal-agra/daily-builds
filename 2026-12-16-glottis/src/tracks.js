@@ -155,7 +155,7 @@ export function makeFrames(segs, f0points, voice = {}, frameMs = FRAME_MS) {
 
     // ---- source amplitudes for this sub-phase ------------------------------------
     const fr = sourceAt(segs, j, tIn);
-    if (fr.av > 0 && voice.breath) fr.ah = Math.max(fr.ah, voice.breath);
+    if (fr.av > 0 && voice.breath && P.cls !== 'nasal') fr.ah = Math.max(fr.ah, voice.breath - Math.max(0, 60 - fr.av));
     if (voice.whisper) { fr.ah = Math.max(fr.ah, fr.av > 0 ? fr.av - 2 : 0); fr.av = 0; B[0] += 80; }
 
     // nasal zero: cancels the fixed nasal pole except in/near nasals

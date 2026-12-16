@@ -111,7 +111,7 @@ const FRIC_GAIN = 0.42;
 export function synthesize(frames, opts = {}) {
   const fs = opts.sampleRate || 16000;
   const frameMs = opts.frameMs || FRAME_MS;
-  const spf = Math.round(fs * frameMs / 1000);
+  const spfExact = fs * frameMs / 1000; // may be fractional (11025 Hz); frames start at round(k·spfExact)
   const fixed = { ...DEFAULT_FIXED, ...(opts.fixed || {}) };
   const jitter = opts.jitter ?? 0.01;
   const shimmer = opts.shimmer ?? 0.04;
@@ -119,7 +119,7 @@ export function synthesize(frames, opts = {}) {
   const rand = rng(opts.seed ?? 1);
   const gauss = () => (rand() + rand() + rand() + rand() - 2) * 0.866; // ~N(0,1)
 
-  const n = frames.length * spf;
+  const n = Math.round(frames.length * spfExact);
   const out = new Float32Array(n);
   if (frames.length === 0) return out;
 
@@ -141,22 +141,27 @@ export function synthesize(frames, opts = {}) {
   for (let fi = 0; fi < frames.length; fi++) {
     const p0 = frames[fi];
     const p1 = frames[Math.min(fi + 1, frames.length - 1)];
+    const spf = Math.round((fi + 1) * spfExact) - Math.round(fi * spfExact);
     for (let s0 = 0; s0 < spf; s0 += UPDATE) {
       const t = s0 / spf;
       for (const k of keys) P[k] = p0[k] + (p1[k] - p0[k]) * t;
       // coefficient update
-      casc[0].setDC(P.f1, P.b1, fs);
-      casc[1].setDC(P.f2, P.b2, fs);
-      casc[2].setDC(P.f3, P.b3, fs);
-      casc[3].setDC(P.f4 ?? fixed.f4, P.b4 ?? fixed.b4, fs);
-      casc[4].setDC(Math.min(P.f5 ?? fixed.f5, fs * 0.45), P.b5 ?? fixed.b5, fs);
+      // every resonance is kept below 0.45·fs so low sample rates (8 kHz) stay stable
+      const ny = fs * 0.45;
+      casc[0].setDC(Math.min(P.f1, ny), P.b1, fs);
+      casc[1].setDC(Math.min(P.f2, ny), P.b2, fs);
+      casc[2].setDC(Math.min(P.f3, ny), P.b3, fs);
+      const f4 = P.f4 ?? fixed.f4, f5 = P.f5 ?? fixed.f5;
+      // above Nyquist a cascade formant is dropped (unity pass-through) instead of piling up at the band edge
+      if (f4 < fs * 0.4) casc[3].setDC(f4, P.b4 ?? fixed.b4, fs); else casc[3].setDC(0, ny, fs);
+      if (f5 < fs * 0.4) casc[4].setDC(f5, P.b5 ?? fixed.b5, fs); else casc[4].setDC(0, ny, fs);
       if (useR6) casc[5].setDC(P.f6 ?? fixed.f6, fixed.b6, fs);
       nzero.set(P.fnz, fixed.bnz, fs);
-      par[2].setPeak(P.f2, PAR_BW.b2, fs);
-      par[3].setPeak(P.f3, PAR_BW.b3, fs);
-      par[4].setPeak(P.f4 ?? fixed.f4, PAR_BW.b4, fs);
-      par[5].setPeak(Math.min(P.f5 ?? fixed.f5, fs * 0.45), PAR_BW.b5, fs);
-      par[6].setPeak(Math.min(P.f6 ?? fixed.f6, fs * 0.45), PAR_BW.b6, fs);
+      par[2].setPeak(Math.min(P.f2, ny), PAR_BW.b2, fs);
+      par[3].setPeak(Math.min(P.f3, ny), PAR_BW.b3, fs);
+      par[4].setPeak(Math.min(f4, ny), PAR_BW.b4, fs);
+      par[5].setPeak(Math.min(f5, ny), PAR_BW.b5, fs);
+      par[6].setPeak(Math.min(P.f6 ?? fixed.f6, ny), PAR_BW.b6, fs);
       const av = lin(P.av) * VOICE_GAIN;
       const ah = lin(P.ah) * ASP_GAIN;
       const af = lin(P.af) * FRIC_GAIN;

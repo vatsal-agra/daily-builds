@@ -1,7 +1,8 @@
 # Glottis — a from-scratch text-to-speech engine
 
-> Status: **Phase 2 (core build) complete.** All four required features work end-to-end.
-> Next: adversarial review (Phase 3).
+> Status: **Phase 3 (adversarial review) complete.** 27 issues found (14 by an independent
+> hostile reviewer) and fixed, each with a regression test; see [REVIEW.md](REVIEW.md).
+> Next: stretch features and polish (Phase 4).
 
 Glottis turns English text into speech using a rule-based front-end
 (normaliser, letter-to-sound rules, Klatt duration rules, intonation) and a Klatt
@@ -27,4 +28,4 @@ npm test
 | R4 Klatt cascade/parallel synthesiser (6 cascade + 5 parallel formants, nasal pole/zero, KLGLOTT88-style source, aspiration, frication) | ✅ LPC re-analysis confirms formant targets |
 
 Independent intelligibility check (PocketSphinx, offline, used only as a test oracle):
-sentence WER 43 %, digit WER 24 %, closed-set isolated words 53 % (chance 1.7 %).
+sentence WER 46 %, digit WER 24 %, closed-set isolated words 55 % (chance 1.7 %).

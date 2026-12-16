@@ -4,7 +4,7 @@
 //   const { samples, sampleRate } = speak('Hello, world!', { voice: 'female' });
 
 import { normalize } from './normalize.js';
-import { G2P, spell } from './g2p.js';
+import { G2P, spell, addSibilantSuffix } from './g2p.js';
 import { FUNCTION_WORDS, WEAK_FORMS } from './lexicon.js';
 import { parseArpabet, isVowel, toArpabet, PAUSE } from './phonemes.js';
 import { durations, intonation } from './prosody.js';
@@ -20,6 +20,7 @@ export { toArpabet } from './phonemes.js';
 
 const defaultG2P = new G2P();
 const MAX_CHARS = 20000;
+const MAX_AUDIO_MS = 30 * 60 * 1000;
 
 /**
  * Text → linguistic analysis: phrases with words, phones and sources.
@@ -31,22 +32,32 @@ export function analyze(text, opts = {}) {
   for (const ph of phrases) {
     ph.words.forEach((w, i) => {
       if (w.phones) { w.source = w.source || 'literal'; return; }
-      if (w.spell) { w.phones = spell(w.text); w.source = 'spelled'; return; }
-      const func = FUNCTION_WORDS.has(w.text) && !w.emph;
+      if (w.spell) {
+        w.phones = spell(w.text);
+        if (w.plural) w.phones = addSibilantSuffix(w.phones);
+        w.source = 'spelled';
+        return;
+      }
+      // a function word stranded at the end of a phrase keeps its full form ("looking AT")
+      const stranded = i === ph.words.length - 1 && ph.words.length > 1;
+      const func = FUNCTION_WORDS.has(w.text) && !w.emph && !stranded;
+      w.noAccent = FUNCTION_WORDS.has(w.text) && !w.emph; // full form when stranded, but still unaccented
       w.func = func;
       if (func && WEAK_FORMS[w.text] && opts.weakForms !== false) {
         w.phones = WEAK_FORMS[w.text].split(' ').map(parseArpabet);
         w.source = 'weak';
-        // "the" before a vowel → DH IY
-        if (w.text === 'the') {
-          const nx = ph.words[i + 1];
-          if (nx && /^[aeiou]/.test(nx.text) && !/^(u[nst]|eu|one|once)/.test(nx.text)) w.phones = [{ ph: 'DH', stress: -1 }, { ph: 'IY', stress: 0 }];
-        }
         return;
       }
       const r = g2p.pronounce(w.text);
       w.phones = r.phones;
       w.source = r.source;
+    });
+    // "the" before a vowel *sound* → DH IY ("the apple", "the hour", but "the U.S.", "the one")
+    ph.words.forEach((w, i) => {
+      const nx = ph.words[i + 1];
+      if (w.text === 'the' && w.source === 'weak' && nx && nx.phones && nx.phones.length && isVowel(nx.phones[0].ph)) {
+        w.phones = [{ ph: 'DH', stress: -1 }, { ph: 'IY', stress: 0 }];
+      }
     });
   }
   return { phrases };
@@ -72,15 +83,18 @@ export function renderPhrases(phrases, opts) {
   const { voice, rate, pitch, sampleRate } = opts;
   const nonEmpty = phrases.filter((p) => p.words.some((w) => w.phones && w.phones.length));
   const { segs, words } = durations(nonEmpty, { rate });
+  const totalMs = segs.reduce((a, s) => a + s.dur, 0);
+  if (totalMs > MAX_AUDIO_MS) throw new Error(`output would be ${(totalMs / 60000).toFixed(0)} minutes of audio; the limit is ${MAX_AUDIO_MS / 60000} minutes (split the text)`);
   const f0 = opts.f0Points || intonation(segs, nonEmpty, { f0: (opts.f0 ?? voice.f0) * pitch, range: opts.range ?? voice.range, monotone: voice.monotone });
-  const { frames, totalMs } = makeFrames(segs, f0, voice, FRAME_MS);
+  const { frames } = makeFrames(segs, f0, voice, FRAME_MS);
   const samples = synthesize(frames, {
     sampleRate, seed: opts.seed ?? 1, jitter: voice.jitter, shimmer: voice.shimmer, source: voice.source,
     fixed: voice.fixed,
   });
   normalizeLevel(samples, 0.89);
   addNoiseFloor(samples, opts.noiseFloor ?? -66, (opts.seed ?? 1) + 7919);
-  return { samples, sampleRate, phrases: nonEmpty, segs, words, f0, frames, durationMs: totalMs };
+  normalizeLevel(samples, 0.89); // exact peak after the floor is added
+  return { samples, sampleRate, phrases: nonEmpty, segs, words, f0, frames, durationMs: samples.length * 1000 / sampleRate, speechMs: totalMs };
 }
 
 /**

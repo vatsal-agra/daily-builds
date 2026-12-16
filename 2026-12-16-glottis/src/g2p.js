@@ -112,7 +112,7 @@ export class G2P {
 
 function lastPh(p) { return p.length ? p[p.length - 1].ph : ''; }
 
-function addSibilantSuffix(p) {
+export function addSibilantSuffix(p) {
   const l = lastPh(p);
   if (SIBILANT.has(l)) return [...p, { ph: 'IX', stress: 0 }, { ph: 'Z', stress: -1 }];
   if (VOICELESS.has(l)) return [...p, { ph: 'S', stress: -1 }];

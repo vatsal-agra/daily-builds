@@ -323,6 +323,8 @@ U[S] =S
  [THIS] =DH IH S
  [THEY]=DH EY
  [THERE]=DH EH R
+ [THERM]=TH ER M
+ [THERA]=TH EH R AH
 [THER]=DH ER
 [THEIR]=DH EH R
  [THAN] =DH AE N
@@ -585,7 +587,7 @@ export function assignStress(word, phones) {
       const pre = STRESS_PREFIXES_2SYL.find((p) => stem.startsWith(p) && stem.length > p.length + 2 && isC(stem[p.length]));
       // verbs-with-prefix pattern: be-GIN, re-PORT, a-BOUT (only when the 2nd syllable is heavy)
       const v2 = phones[vi[1]];
-      const heavy2 = LONG.has(v2) || vi[1] + 1 < phones.length; // long vowel or closed final syllable
+      const heavy2 = LONG.has(v2) || (vi[1] + 1 < phones.length && v2 !== 'AH'); // long vowel or closed final syllable (not syllabic -le/-en)
       target = pre && heavy2 && /^(BE|DE|RE|PRE|A|E|EX|CON|COM|TRANS|DIS|MIS|OB|AB|AD|PER)$/.test(pre) ? 1 : 0;
     } else {
       // Latin stress rule: penult if heavy, else antepenult

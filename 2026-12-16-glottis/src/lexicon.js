@@ -147,12 +147,15 @@ never N EH1 V ER0
 new N UW1
 no N OW1
 none N AH1 N
+nowhere N OW1 W EH2 R
 not N AA1 T
 nothing N AH1 TH IH0 NG
 now N AW1
 of AH1 V
 off AO1 F
 often AO1 F AH0 N
+ok OW2 K EY1
+okay OW2 K EY1
 old OW1 L D
 on AA1 N
 once W AH1 N S
@@ -205,6 +208,8 @@ study S T AH1 D IY0
 such S AH1 CH
 sure SH UH1 R
 synthesis S IH1 N TH AH0 S IH0 S
+synthesizer S IH1 N TH AH0 S AY2 Z ER0
+synthesiser S IH1 N TH AH0 S AY2 Z ER0
 talk T AO1 K
 than DH AE1 N
 thank TH AE1 NG K
@@ -236,6 +241,8 @@ touch T AH1 CH
 toward T AH0 W AO1 R D
 two T UW1
 under AH1 N D ER0
+understand AH2 N D ER0 S T AE1 N D
+understood AH2 N D ER0 S T UH1 D
 until AH0 N T IH1 L
 up AH1 P
 upon AH0 P AA1 N

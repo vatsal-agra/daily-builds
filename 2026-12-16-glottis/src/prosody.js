@@ -64,7 +64,7 @@ export function durations(phrases, opts = {}) {
           wordInitial: i === 0, wordFinal: i === w.phones.length - 1,
           lastSylOfWord: syl[i] === nSyl - 1,
           lastWordOfPhrase: wi === pw.length - 1,
-          func: !!w.func, emph: !!w.emph,
+          func: !!w.func, emph: !!w.emph, noAccent: !!w.noAccent,
           sylStress: 0,
         });
       });
@@ -102,7 +102,10 @@ export function durations(phrases, opts = {}) {
     const prev = segs[i - 1], next = segs[i + 1];
     // Rule 2: clause-final lengthening (vowel and post-vocalic consonants of the final syllable)
     if (s.clauseFinal) {
-      const afterVowel = vowel || segs.slice(0, i).reverse().find((x) => x.wordIdx === s.wordIdx && x.syl === s.syl && isVowel(x.ph));
+      let afterVowel = vowel;
+      for (let k = i - 1; !afterVowel && k >= 0 && segs[k].wordIdx === s.wordIdx; k--) {
+        if (segs[k].syl === s.syl && isVowel(segs[k].ph)) afterVowel = true;
+      }
       if (afterVowel) pr *= 1.4;
     }
     // Rule 3: non-phrase-final shortening of syllabic segments
@@ -184,7 +187,7 @@ export function intonation(segs, phrases, opts = {}) {
     const endHz = base * 0.88;
     const baseline = (tm) => startHz + (endHz - startHz) * Math.min(1, Math.max(0, (tm - t0) / span));
     // accented vowels: primary-stressed vowels of content words (or emphasised words)
-    const accents = ss.filter((s) => isVowel(s.ph) && ((s.stress === 1 && !s.func) || (s.emph && s.stress >= 1)));
+    const accents = ss.filter((s) => isVowel(s.ph) && ((s.stress === 1 && !s.func && !s.noAccent) || (s.emph && s.stress >= 1)));
     pts.push([t0, baseline(t0)]);
     let strength = ph.type === 'exclaim' ? 0.4 : 0.3;
     accents.forEach((a, k) => {
@@ -216,12 +219,13 @@ export function intonation(segs, phrases, opts = {}) {
   pts.sort((a, b) => a[0] - b[0]);
   // micro-prosody: F0 is raised briefly after voiceless obstruents, lowered after voiced ones
   const interp = (tm) => {
+    if (!pts.length) return base;
     if (tm <= pts[0][0]) return pts[0][1];
-    for (let i = 1; i < pts.length; i++) if (tm <= pts[i][0]) {
-      const [a, ha] = pts[i - 1], [b, hb] = pts[i];
-      return b > a ? ha + (hb - ha) * (tm - a) / (b - a) : hb;
-    }
-    return pts[pts.length - 1][1];
+    if (tm >= pts[pts.length - 1][0]) return pts[pts.length - 1][1];
+    let lo = 0, hi = pts.length - 1; // binary search: first point with time ≥ tm
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (pts[mid][0] < tm) lo = mid + 1; else hi = mid; }
+    const [a, ha] = pts[lo - 1], [b, hb] = pts[lo];
+    return b > a ? ha + (hb - ha) * (tm - a) / (b - a) : hb;
   };
   const micro = [];
   for (let i = 1; i < segs.length; i++) {
