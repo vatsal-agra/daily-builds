@@ -30,4 +30,3 @@ func RandomKey(rng *rand.Rand, m4 bool, pairs int) Key {
 	}
 	return k
 }
-

@@ -31,6 +31,7 @@ type Report struct {
 	Checked   int // confirmed stops sent to the checking machine
 	Survivors int // stops with at least one ring setting surviving crib extension
 	Passes    int // 1, or 2 when the double-step pass was needed
+	DragTotal int // non-crashing crib positions (when dragging)
 	Elapsed   time.Duration
 }
 
@@ -83,6 +84,7 @@ func Break(cipher, crib string, opt BreakOptions) (Report, error) {
 			}
 			menus = append(menus, c.Menu)
 		}
+		rep.DragTotal = len(all)
 		logf("dragging: %d non-crashing positions, trying the best %d", len(all), len(menus))
 	}
 	var lastErr error
@@ -140,6 +142,9 @@ func Break(cipher, crib string, opt BreakOptions) (Report, error) {
 	if len(rep.Solutions) == 0 {
 		if lastErr != nil && rep.Checked == 0 {
 			return rep, lastErr
+		}
+		if opt.CribPos < 0 && rep.DragTotal > len(menus) {
+			return rep, fmt.Errorf("no key found at the %d strongest of %d possible crib positions (raise MaxPositions / --max-positions to try more, or give the position)", len(menus), rep.DragTotal)
 		}
 		return rep, errors.New("no stop survived the checking machine (wrong crib or wrong position?)")
 	}
