@@ -124,6 +124,11 @@ func New(k Key) (*Machine, error) {
 		return nil, fmt.Errorf("unknown reflector %q (have A, B, C, B-THIN, C-THIN)", k.Reflector)
 	}
 	thin := strings.HasSuffix(strings.ToUpper(k.Reflector), "THIN")
+	if k.Greek != "" {
+		if spec, ok := Rotors[strings.ToUpper(k.Greek)]; !ok || !spec.Greek {
+			return nil, fmt.Errorf("the first of four wheels must be a Greek wheel (BETA or GAMMA), not %q", k.Greek)
+		}
+	}
 	if k.Greek == "" && thin {
 		return nil, errors.New("thin reflectors need a Greek wheel (BETA or GAMMA): use an M4 key")
 	}

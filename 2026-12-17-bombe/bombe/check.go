@@ -17,6 +17,18 @@ type Solution struct {
 	Stop      Stop
 	FromCrib  int  // stecker pairs (incl. self-steckers) deduced from the crib
 	CribOK    bool // decrypt reproduces the whole crib at its position
+	Confident bool // reads as language AND enough text beyond the crib to judge
+}
+
+// MinJudge is how many letters beyond the crib a decrypt needs before its
+// n-gram score means anything: on shorter texts the plugboard hill-climb
+// can make almost anything look English.
+const MinJudge = 40
+
+// IsConfident reports whether a decrypt of n letters with a crib of c
+// letters and the given trigram score should be called readable.
+func IsConfident(score float64, n, c int) bool {
+	return n-c >= MinJudge && score > Confident
 }
 
 // Candidate is a (stop, ring setting, start position) combination that
@@ -48,7 +60,7 @@ func offsetsInto(k enigma.Key, out []int) {
 
 // perStop bounds how many ring/start candidates one stop may contribute
 // (the best-scoring ones); weak menus otherwise flood the checker.
-const perStop = 4
+const perStop = 8
 
 // keepBest inserts c into list (sorted by descending score), dropping
 // duplicates of an identical decrypt score and keeping at most n entries.
@@ -102,15 +114,18 @@ func Candidates(cipher, crib string, m menu.Menu, st Stop) ([]Candidate, error) 
 	// The Bombe only constrains the core offsets AFTER each key press of the
 	// window. Hypothesis "no movement at middle offset M" also covers a real
 	// machine whose middle wheel sat at M-1 and stepped on the very first key
-	// press, so both pre-window states are tried (dm).
+	// press, so those pre-window states are tried too (pre).
 	for rr := 0; rr < 26; rr++ {
 		for mr := 0; mr < 26; mr++ {
-			for dm := 0; dm <= 1; dm++ {
-				if dm == 1 && st.Turnover != 0 {
-					continue
-				}
+			for pre := 0; pre < 3; pre++ {
+				// pre 0: the window starts at the core offsets themselves; pre 1:
+				// the middle wheel sat one behind and stepped on key press 1; pre
+				// 2: middle and left sat one behind and double-stepped on press 1.
+				dl0, dm0 := [3]int{0, 0, 1}[pre], [3]int{0, 1, 1}[pre]
+				// (every pre-state is checked below against the cores the
+				// Bombe actually used after each press)
 				rings := [3]int{0, mr, rr}
-				w := [3]int{st.Core[0], (st.Core[1] - dm + mr + 26) % 26, (st.Core[2] + rr) % 26}
+				w := [3]int{(st.Core[0] - dl0 + 26) % 26, (st.Core[1] - dm0 + mr + 26) % 26, (st.Core[2] + rr) % 26}
 				core := func(q [3]int) int {
 					return idx((q[0]-rings[0]+26)%26, (q[1]-rings[1]+26)%26, (q[2]-rings[2]+26)%26) * 26
 				}
@@ -119,11 +134,8 @@ func Candidates(cipher, crib string, m menu.Menu, st Stop) ([]Candidate, error) 
 				p := w
 				for s := 1; s <= span; s++ {
 					p = enigma.StepPositions(midN, rightN, p)
-					wantMid := st.Core[1]
-					if st.Turnover > 0 && s >= st.Turnover {
-						wantMid++
-					}
-					if core(p) != idx(st.Core[0], wantMid, st.Core[2]+s)*26 {
+					dl, dmv := shift(st.Steps, st.DoubleAt, s)
+					if core(p) != idx(st.Core[0]+dl, st.Core[1]+dmv, st.Core[2]+s)*26 {
 						ok = false
 						break
 					}
@@ -201,6 +213,7 @@ func Finish(cipher, crib string, cribPos int, c Candidate) (Solution, error) {
 	sol.Plaintext = mach.Encrypt(cipher)
 	sol.Score = ngram.English.TrigramScore(ngram.ToIdx(sol.Plaintext))
 	sol.CribOK = cribPos+len(crib) <= len(sol.Plaintext) && sol.Plaintext[cribPos:cribPos+len(crib)] == crib
+	sol.Confident = IsConfident(sol.Score, len(sol.Plaintext), len(crib))
 	if !sol.CribOK {
 		return sol, errors.New("decrypt does not reproduce the crib")
 	}
@@ -274,7 +287,6 @@ func extend(seed [26]int, crib, ct []byte, pos int, perms []int, table []byte) (
 			n++
 		}
 	}
-	// Enigma plugboards had at most 13 cables; more than 13 pairs is impossible.
 	return plug, n, true
 }
 

@@ -17,6 +17,6 @@ func BenchmarkScan(b *testing.B) {
 	t, _ := enigma.ScramblerTable([3]string{"I", "II", "III"}, refl)
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		s.scan(t, 0)
+		s.scan(t, hyp{})
 	}
 }

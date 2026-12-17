@@ -30,7 +30,9 @@ type Config struct {
 	Reflectors []string    // default: just "B"
 	Greek      string      // M4: Greek wheel (BETA/GAMMA); requires thin reflectors
 	GreekCores []int       // M4: Greek wheel core offsets to try (default all 26)
-	Turnover   bool        // also test "middle wheel steps inside the menu" hypotheses
+	Turnover   bool        // also test "middle wheel steps inside the menu" hypotheses (from the fast wheel's notches)
+	DoubleStep bool        // also test "...and then double-steps with the left wheel" (needs Turnover)
+	OnlyDouble bool        // test only the double-step hypotheses (a second pass after a failed run)
 	NoDiagonal bool        // disable Welchman's diagonal board (for experiments)
 	Workers    int         // goroutines (default GOMAXPROCS)
 	Progress   func(done, total int64)
@@ -45,7 +47,8 @@ type Stop struct {
 	Greek     string
 	GreekCore int
 	Core      [3]int // core offsets (window - ring) before the menu's first key press
-	Turnover  int    // 0: middle wheel static over the menu; k: it steps on key press k
+	Steps     uint32 // key presses (bit s = press s, 1-based) on which the middle wheel steps
+	DoubleAt  int    // press on which middle and left double-step (0: none)
 	Lit       int    // test-register wires lit by the initial hypothesis
 	Stecker   int    // confirmed stecker partner of the test letter
 	CribPos   int    // message index of the crib this stop came from
@@ -67,7 +70,24 @@ type job struct {
 	refl  string
 	greek string
 	gcore int
-	hyp   int
+	hyp   hyp
+}
+
+// hyp is a wheel-motion hypothesis over the menu window.
+type hyp struct {
+	steps uint32 // bit s set: the middle wheel steps on key press s (s >= 2)
+	dbl   int    // key press on which the middle wheel double-steps, carrying the left (0: none)
+}
+
+// shift returns how far the left and middle wheels have moved (relative to
+// the core offsets of the hypothesis) after key press st (1-based).
+func shift(steps uint32, dbl int, st int) (dl, dm int) {
+	dm = bits.OnesCount32(steps & (uint32(1)<<uint(st+1) - 1))
+	if dbl > 0 && st >= dbl {
+		dm++
+		dl++
+	}
+	return
 }
 
 // Run searches every configured wheel order / reflector for the menu.
@@ -76,6 +96,9 @@ func Run(m menu.Menu, cfg Config) (Result, error) {
 	res := Result{Menu: m, DiagonalOff: cfg.NoDiagonal}
 	if len(m.Edges) == 0 {
 		return res, errors.New("empty menu")
+	}
+	if span := m.Edges[len(m.Edges)-1].Offset - m.Start + 1; span > 26 {
+		return res, fmt.Errorf("menu spans %d key presses; at most 26 are supported (the wheel-motion model covers one revolution of the fast wheel)", span)
 	}
 	if len(cfg.Orders) == 0 {
 		cfg.Orders = enigma.WheelOrders(enigma.StandardRotors)
@@ -123,11 +146,11 @@ func Run(m menu.Menu, cfg Config) (Result, error) {
 			return res, fmt.Errorf("wheel order %v repeats a wheel", j.order)
 		}
 	}
-	hyps := hypotheses(m, cfg.Turnover)
-	// one job per (wheel order, reflector, greek, turnover hypothesis) so even
+	// one job per (wheel order, reflector, greek, motion hypothesis) so even
 	// a single wheel order keeps every core busy
 	var hjobs []job
 	for _, j := range jobs {
+		hyps := hypotheses(m, enigma.NotchMask(j.order[2]), cfg.Turnover, cfg.DoubleStep, cfg.OnlyDouble)
 		for _, k := range hyps {
 			j.hyp = k
 			hjobs = append(hjobs, j)
@@ -156,7 +179,7 @@ func Run(m menu.Menu, cfg Config) (Result, error) {
 			var tkey job
 			for j := range ch {
 				tk := j
-				tk.hyp = 0
+				tk.hyp = hyp{}
 				if table == nil || tk != tkey {
 					refl, _ := enigma.ReflectorWiring(j.refl, j.greek, j.gcore)
 					table, _ = enigma.ScramblerTable(j.order, refl)
@@ -208,16 +231,48 @@ func Run(m menu.Menu, cfg Config) (Result, error) {
 	return res, nil
 }
 
-// hypotheses lists the middle-wheel turnover hypotheses for a menu: 0 (no
-// movement) and, when enabled, k = 2..span (the middle wheel steps on the
-// k-th key press counted from the window start; k = 1 is identical to
-// "no movement" at the next middle position, so it is never repeated).
-func hypotheses(m menu.Menu, turnover bool) []int {
-	h := []int{0}
-	if turnover {
-		span := m.Edges[len(m.Edges)-1].Offset - m.Start + 1
-		for k := 2; k <= span; k++ {
-			h = append(h, k)
+// hypotheses lists the wheel-motion hypotheses for a menu, derived from
+// the fast (right) wheel's actual carry notches: for each of the 26 phases of
+// the right wheel's ring relative to its core offset, the set of key presses
+// on which the middle wheel steps. Naval wheels VI–VIII carry twice per
+// revolution, so a window can hold two steps. A step on press 1 is folded
+// into the core offset (the search covers every middle offset anyway), and
+// duplicate sets are merged. With double, each step on press s is also tried
+// followed by a double step (middle + left) on press s+1 — the rare case of
+// the middle wheel landing on its own notch.
+func hypotheses(m menu.Menu, fastNotch uint32, turnover, double, onlyDouble bool) []hyp {
+	span := m.Edges[len(m.Edges)-1].Offset - m.Start + 1
+	if !turnover {
+		return []hyp{{}}
+	}
+	seen := map[hyp]bool{}
+	var h []hyp
+	add := func(x hyp) {
+		if !seen[x] {
+			seen[x] = true
+			h = append(h, x)
+		}
+	}
+	if !onlyDouble {
+		add(hyp{})
+	}
+	for p := 0; p < 26; p++ {
+		var raw uint32
+		for st := 1; st <= span; st++ {
+			if fastNotch&(1<<uint((p+st-1)%26)) != 0 {
+				raw |= 1 << uint(st)
+			}
+		}
+		norm := raw &^ 2
+		if !onlyDouble {
+			add(hyp{steps: norm})
+		}
+		if double || onlyDouble {
+			for st := 1; st < span; st++ {
+				if raw&(1<<uint(st)) != 0 {
+					add(hyp{steps: norm, dbl: st + 1})
+				}
+			}
 		}
 	}
 	return h
@@ -263,7 +318,7 @@ func newSearcher(m menu.Menu, diag bool) *searcher {
 func idx(l, m, r int) int { return ((l%26)*26+(m%26))*26 + r%26 }
 
 // scan tests all 17,576 core positions for one turnover hypothesis k.
-func (s *searcher) scan(table []byte, k int) ([]Stop, int64) {
+func (s *searcher) scan(table []byte, h hyp) ([]Stop, int64) {
 	s.table = table
 	var out []Stop
 	var raw int64
@@ -271,11 +326,8 @@ func (s *searcher) scan(table []byte, k int) ([]Stop, int64) {
 		for mid := 0; mid < 26; mid++ {
 			for r := 0; r < 26; r++ {
 				for i, st := range s.steps {
-					mm := mid
-					if k > 0 && st >= k {
-						mm++
-					}
-					s.off[i] = int32(idx(l, mm, r+st) * 26)
+					dl, dm := shift(h.steps, h.dbl, st)
+					s.off[i] = int32(idx(l+dl, mid+dm, r+st) * 26)
 				}
 				lit := s.propagate(s.input, true)
 				if lit == 26 {
@@ -299,7 +351,7 @@ func (s *searcher) scan(table []byte, k int) ([]Stop, int64) {
 					if s.propagate(c, false) != 1 || !s.consistent() {
 						continue
 					}
-					out = append(out, Stop{Core: [3]int{l, mid, r}, Turnover: k, Lit: lit, Stecker: c})
+					out = append(out, Stop{Core: [3]int{l, mid, r}, Steps: h.steps, DoubleAt: h.dbl, Lit: lit, Stecker: c})
 				}
 			}
 		}
@@ -373,11 +425,8 @@ func Steckers(m menu.Menu, st Stop) ([26]int, error) {
 	}
 	s := newSearcher(m, true)
 	for i, stp := range s.steps {
-		mm := st.Core[1]
-		if st.Turnover > 0 && stp >= st.Turnover {
-			mm++
-		}
-		s.off[i] = int32(idx(st.Core[0], mm, st.Core[2]+stp) * 26)
+		dl, dm := shift(st.Steps, st.DoubleAt, stp)
+		s.off[i] = int32(idx(st.Core[0]+dl, st.Core[1]+dm, st.Core[2]+stp) * 26)
 	}
 	s.table = table
 	s.propagate(st.Stecker, false)
@@ -395,7 +444,7 @@ func Steckers(m menu.Menu, st Stop) ([26]int, error) {
 func sortStops(st []Stop) {
 	// deterministic order regardless of goroutine scheduling
 	key := func(a Stop) string {
-		return fmt.Sprintf("%s|%s|%s|%02d|%02d%02d%02d|%02d|%02d", a.Reflector, a.Greek, a.Order, a.GreekCore, a.Core[0], a.Core[1], a.Core[2], a.Turnover, a.Stecker)
+		return fmt.Sprintf("%s|%s|%s|%02d|%02d%02d%02d|%08x|%02d|%02d", a.Reflector, a.Greek, a.Order, a.GreekCore, a.Core[0], a.Core[1], a.Core[2], a.Steps, a.DoubleAt, a.Stecker)
 	}
 	sort.SliceStable(st, func(i, j int) bool { return key(st[i]) < key(st[j]) })
 }

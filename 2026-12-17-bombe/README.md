@@ -1,6 +1,6 @@
 # Bombe — Enigma cryptanalysis lab
 
-> Status: **Phase 2 (core build) complete.** See [PLAN.md](PLAN.md).
+> Status: **Phase 3 (adversarial review) complete** — 18 findings fixed, see [REVIEW.md](REVIEW.md). Plan: [PLAN.md](PLAN.md).
 
 A from-scratch, historically exact Enigma simulator (Enigma I / M3 / M4) and
 a simulation of the **Turing–Welchman Bombe** with Welchman's diagonal board
@@ -14,8 +14,8 @@ third-party dependencies.
 go build -o bombe ./cmd/bombe
 ./bombe demo --seed 3                     # random key → encrypt → break it
 ./bombe encrypt --rotors II-IV-V --rings BUL --pos BLA --plug "AV BS CG DL FU HZ IN KM OW RX" "attack at dawn"
-./bombe drag  --crib WETTERVORHERSAGE CIPHERTEXT...
-./bombe break --crib WETTERVORHERSAGE --at 0 CIPHERTEXT...
+./bombe drag  --crib WEATHERREPORTFORTHE CIPHERTEXT...
+./bombe break --crib WEATHERREPORTFORTHE --at 0 CIPHERTEXT...
 ```
 
 ## Required features (done)
@@ -35,7 +35,7 @@ go build -o bombe ./cmd/bombe
 Progress:
 - [x] Phase 1 — plan
 - [x] Phase 2 — core build
-- [ ] Phase 3 — adversarial review
+- [x] Phase 3 — adversarial review (REVIEW.md)
 - [ ] Phase 4 — stretch + polish
 - [ ] Phase 5 — verification
 - [ ] Phase 6 — ship

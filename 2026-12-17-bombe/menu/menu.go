@@ -154,6 +154,13 @@ func (m *Menu) analyse() {
 	m.EstStops = 17576 * math.Min(1, 26*math.Pow(26, -float64(loops)))
 }
 
+// DefaultLen is the default longest menu window; MaxLen is the longest the
+// Bombe's wheel-motion model supports (one revolution of the fast wheel).
+const (
+	DefaultLen = 20
+	MaxLen     = 26
+)
+
 // Best picks the menu window (at most maxLen letters) with the most loops in
 // the test letter's component, then the most letters, then the shortest
 // window (fewer middle-wheel turnover hypotheses).
@@ -161,7 +168,13 @@ func Best(cipher, crib string, pos, maxLen int) (Menu, error) {
 	if len(crib) == 0 {
 		return Menu{}, errors.New("empty crib")
 	}
-	if maxLen <= 0 || maxLen > len(crib) {
+	if maxLen <= 0 {
+		maxLen = DefaultLen
+	}
+	if maxLen > MaxLen {
+		maxLen = MaxLen
+	}
+	if maxLen > len(crib) {
 		maxLen = len(crib)
 	}
 	var best Menu
@@ -232,6 +245,6 @@ func (m Menu) Describe() string {
 	for _, e := range m.Edges {
 		fmt.Fprintf(&b, "  %3d  %c-%c\n", e.Offset, 'A'+e.A, 'A'+e.B)
 	}
-	fmt.Fprintf(&b, "Turing estimate (no diagonal board): ~%.0f false stops per wheel order\n", m.EstStops)
+	fmt.Fprintf(&b, "Turing estimate (no diagonal board): ~%.0f false stops per wheel order per wheel-motion hypothesis\n", m.EstStops)
 	return b.String()
 }

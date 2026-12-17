@@ -68,17 +68,52 @@ func main() {
 	}
 }
 
+// positionals holds each flag set's non-flag arguments.
+var positionals = map[*flag.FlagSet][]string{}
+
+// parse parses flags anywhere on the command line (Go's flag package stops
+// at the first non-flag, which would silently turn "TEXT --rotors II-IV-V"
+// into plaintext). A literal "--" ends flag parsing.
+func parse(fs *flag.FlagSet, args []string) error {
+	var pos []string
+	for {
+		if err := fs.Parse(args); err != nil {
+			return err
+		}
+		rest := fs.Args()
+		if len(rest) == 0 {
+			break
+		}
+		if rest[0] == "--" {
+			pos = append(pos, rest[1:]...)
+			break
+		}
+		pos = append(pos, rest[0])
+		args = rest[1:]
+	}
+	positionals[fs] = pos
+	return nil
+}
+
 // readText collects the text operand: positional args joined, "-" for
-// stdin, or --file.
+// stdin, or --file (never a mixture).
 func readText(fs *flag.FlagSet, file string) (string, error) {
+	rest := positionals[fs]
 	if file != "" {
+		if len(rest) > 0 {
+			return "", errors.New("give the text either with --file or as arguments, not both")
+		}
 		b, err := os.ReadFile(file)
 		if err != nil {
 			return "", err
 		}
 		return string(b), nil
 	}
-	rest := fs.Args()
+	for _, r := range rest {
+		if r == "-" && len(rest) > 1 {
+			return "", errors.New(`"-" (read stdin) cannot be combined with other text arguments`)
+		}
+	}
 	if len(rest) == 1 && rest[0] == "-" || len(rest) == 0 {
 		st, _ := os.Stdin.Stat()
 		if len(rest) == 0 && st != nil && st.Mode()&os.ModeCharDevice != 0 {

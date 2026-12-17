@@ -8,6 +8,7 @@ import (
 	"math/rand"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"bombe/bombe"
@@ -29,7 +30,7 @@ func cmdEncrypt(args []string, w io.Writer) error {
 	key := keyFlags(fs)
 	file := fs.String("file", "", "read text from a file")
 	raw := fs.Bool("raw", false, "print without five-letter grouping")
-	if err := fs.Parse(args); err != nil {
+	if err := parse(fs, args); err != nil {
 		return err
 	}
 	k, err := key()
@@ -74,6 +75,12 @@ func addCrib(fs *flag.FlagSet, needAt bool) cribArgs {
 }
 
 func (c cribArgs) load(fs *flag.FlagSet) (string, string, error) {
+	if *c.maxLen < 2 || *c.maxLen > menu.MaxLen {
+		return "", "", fmt.Errorf("--menu-len must be 2..%d (the Bombe models one revolution of the fast wheel)", menu.MaxLen)
+	}
+	if *c.at < -1 {
+		return "", "", errors.New("--at must be a message index (0 or more), or -1 to drag the crib")
+	}
 	crib := menu.Clean(*c.crib)
 	if crib == "" {
 		return "", "", errors.New("--crib is required and must contain letters")
@@ -93,7 +100,7 @@ func cmdDrag(args []string, w io.Writer) error {
 	fs := flag.NewFlagSet("drag", flag.ContinueOnError)
 	c := addCrib(fs, false)
 	top := fs.Int("top", 15, "positions to list")
-	if err := fs.Parse(args); err != nil {
+	if err := parse(fs, args); err != nil {
 		return err
 	}
 	ct, crib, err := c.load(fs)
@@ -121,7 +128,7 @@ func cmdDrag(args []string, w io.Writer) error {
 func cmdMenu(args []string, w io.Writer) error {
 	fs := flag.NewFlagSet("menu", flag.ContinueOnError)
 	c := addCrib(fs, true)
-	if err := fs.Parse(args); err != nil {
+	if err := parse(fs, args); err != nil {
 		return err
 	}
 	ct, crib, err := c.load(fs)
@@ -140,6 +147,7 @@ func cmdMenu(args []string, w io.Writer) error {
 type bombeArgs struct {
 	orders, refl, greek *string
 	noTurn, noDiag      *bool
+	double              *bool
 	workers             *int
 	quiet               *bool
 }
@@ -149,7 +157,8 @@ func addBombe(fs *flag.FlagSet) bombeArgs {
 		orders:  fs.String("orders", "army", `wheel orders: "army" (60 of I-V), "naval" (336 of I-VIII) or a list "I-II-III,IV-V-I"`),
 		refl:    fs.String("reflectors", "B", `reflectors to try, e.g. "B,C" (M4: B-THIN,C-THIN)`),
 		greek:   fs.String("greek", "", "M4: Greek wheel BETA or GAMMA (searches its 26 positions)"),
-		noTurn:  fs.Bool("no-turnover", false, "assume the middle wheel does not step inside the menu (faster)"),
+		noTurn:  fs.Bool("no-turnover", false, "assume the middle wheel does not step inside the menu (faster, misses ~half of real keys)"),
+		double:  fs.Bool("double-step", false, "also test double-step hypotheses in the first pass (break does a second pass automatically)"),
 		noDiag:  fs.Bool("no-diagonal", false, "disable Welchman's diagonal board"),
 		workers: fs.Int("workers", 0, "parallel workers (default: all CPUs)"),
 		quiet:   fs.Bool("quiet", false, "no progress output"),
@@ -157,7 +166,7 @@ func addBombe(fs *flag.FlagSet) bombeArgs {
 }
 
 func (b bombeArgs) config(w io.Writer) (bombe.Config, error) {
-	cfg := bombe.Config{Turnover: !*b.noTurn, NoDiagonal: *b.noDiag, Workers: *b.workers}
+	cfg := bombe.Config{Turnover: !*b.noTurn, DoubleStep: *b.double && !*b.noTurn, NoDiagonal: *b.noDiag, Workers: *b.workers}
 	switch strings.ToLower(*b.orders) {
 	case "army", "":
 		cfg.Orders = enigma.WheelOrders(enigma.StandardRotors)
@@ -194,8 +203,10 @@ func (b bombeArgs) config(w io.Writer) (bombe.Config, error) {
 		if s, ok := enigma.Rotors[cfg.Greek]; !ok || !s.Greek {
 			return cfg, fmt.Errorf("unknown Greek wheel %q (BETA or GAMMA)", *b.greek)
 		}
-		if *b.refl == "B" {
+		if strings.EqualFold(strings.TrimSpace(*b.refl), "B") {
 			cfg.Reflectors = []string{"B-THIN"}
+		} else if strings.EqualFold(strings.TrimSpace(*b.refl), "C") {
+			cfg.Reflectors = []string{"C-THIN"}
 		}
 		for _, r := range cfg.Reflectors {
 			if !strings.HasSuffix(r, "THIN") {
@@ -211,7 +222,10 @@ func (b bombeArgs) config(w io.Writer) (bombe.Config, error) {
 	}
 	if !*b.quiet {
 		last := time.Now()
+		var mu sync.Mutex
 		cfg.Progress = func(done, total int64) {
+			mu.Lock()
+			defer mu.Unlock()
 			if time.Since(last) > 500*time.Millisecond || done == total {
 				last = time.Now()
 				fmt.Fprintf(os.Stderr, "\r  bombe %5.1f%%  (%d/%d)", 100*float64(done)/float64(total), done, total)
@@ -231,7 +245,7 @@ func cmdRun(args []string, w io.Writer) error {
 	c := addCrib(fs, true)
 	b := addBombe(fs)
 	limit := fs.Int("show", 40, "stops to print")
-	if err := fs.Parse(args); err != nil {
+	if err := parse(fs, args); err != nil {
 		return err
 	}
 	ct, crib, err := c.load(fs)
@@ -259,8 +273,17 @@ func cmdRun(args []string, w io.Writer) error {
 			break
 		}
 		turn := "none"
-		if s.Turnover > 0 {
-			turn = fmt.Sprintf("key %d", s.Turnover)
+		var ks []string
+		for st := 2; st <= 26; st++ {
+			if s.Steps&(1<<uint(st)) != 0 {
+				ks = append(ks, fmt.Sprint(st))
+			}
+		}
+		if len(ks) > 0 {
+			turn = "key " + strings.Join(ks, ",")
+		}
+		if s.DoubleAt > 0 {
+			turn += fmt.Sprintf(" dbl@%d", s.DoubleAt)
 		}
 		g := ""
 		if s.Greek != "" {
@@ -274,21 +297,44 @@ func cmdRun(args []string, w io.Writer) error {
 
 func printSolution(w io.Writer, rep bombe.Report, crib string) {
 	best := rep.Solutions[0]
+	conf := "readable English"
+	switch {
+	case len(best.Plaintext)-len(crib) < bombe.MinJudge:
+		conf = fmt.Sprintf("UNVERIFIED: under %d letters beyond the crib, too little text to judge — check by eye", bombe.MinJudge)
+	case !best.Confident:
+		conf = "LOW CONFIDENCE: the decrypt does not read as English — check it by eye"
+	}
+	if rep.Passes > 1 {
+		fmt.Fprintln(w, "(found on the double-step pass)")
+	}
 	fmt.Fprintf(w, "\nKEY RECOVERED (%d stops checked, %d survived the crib on the checking machine, %.1fs)\n",
 		rep.Checked, rep.Survivors, rep.Elapsed.Seconds())
 	fmt.Fprintf(w, "  %s\n", best.Key)
 	fmt.Fprintf(w, "  (left ring fixed at A: ring settings are recovered up to the equivalence the cipher cannot distinguish)\n")
-	fmt.Fprintf(w, "  crib at %d verified, %d plugboard letters deduced from the crib, rest by hill-climbing; trigram score %.3f\n\n",
-		best.Stop.CribPos, best.FromCrib, best.Score)
+	fmt.Fprintf(w, "  crib at %d verified, %d plugboard letters deduced from the crib, rest by hill-climbing; trigram score %.3f (%s)\n\n",
+		best.Stop.CribPos, best.FromCrib, best.Score, conf)
 	fmt.Fprintln(w, groups(best.Plaintext, 10))
 	if len(rep.Solutions) > 1 {
 		fmt.Fprintf(w, "\n%d weaker alternative(s):\n", len(rep.Solutions)-1)
 		for _, s := range rep.Solutions[1:] {
-			pt := s.Plaintext
-			if len(pt) > 60 {
-				pt = pt[:60] + "…"
+			diff, first := 0, -1
+			for i := range s.Plaintext {
+				if i < len(best.Plaintext) && s.Plaintext[i] != best.Plaintext[i] {
+					diff++
+					if first < 0 {
+						first = i
+					}
+				}
 			}
-			fmt.Fprintf(w, "  %.3f  %s\n         %s\n", s.Score, s.Key, pt)
+			from := first - 10
+			if from < 0 {
+				from = 0
+			}
+			to := from + 50
+			if to > len(s.Plaintext) {
+				to = len(s.Plaintext)
+			}
+			fmt.Fprintf(w, "  %.3f  %s\n         differs from the best in %d letters, from position %d: …%s…\n", s.Score, s.Key, diff, first, s.Plaintext[from:to])
 		}
 	}
 }
@@ -298,7 +344,7 @@ func cmdBreak(args []string, w io.Writer) error {
 	c := addCrib(fs, false)
 	b := addBombe(fs)
 	maxPos := fs.Int("max-positions", 8, "crib positions to try when dragging")
-	if err := fs.Parse(args); err != nil {
+	if err := parse(fs, args); err != nil {
 		return err
 	}
 	ct, crib, err := c.load(fs)
@@ -329,7 +375,7 @@ func cmdDemo(args []string, w io.Writer) error {
 	fs := flag.NewFlagSet("demo", flag.ContinueOnError)
 	seed := fs.Int64("seed", 0, "random seed (0: time-based)")
 	quiet := fs.Bool("quiet", false, "no progress output")
-	if err := fs.Parse(args); err != nil {
+	if err := parse(fs, args); err != nil {
 		return err
 	}
 	if *seed == 0 {
@@ -357,6 +403,7 @@ func cmdDemo(args []string, w io.Writer) error {
 		fmt.Fprintln(w, "\n✔ plaintext and plugboard match the secret key exactly")
 	} else {
 		fmt.Fprintln(w, "\n✘ recovered key differs from the secret key")
+		return errors.New("demo failed to recover the key")
 	}
 	return nil
 }
@@ -381,10 +428,4 @@ func randomArmyKey(rng *rand.Rand, pairs int) enigma.Key {
 // placeholders wired in later phases
 func cmdSolve(args []string, w io.Writer) error {
 	return errors.New("solve: ciphertext-only attack is not built yet")
-}
-func cmdExperiment(args []string, w io.Writer) error {
-	return errors.New("experiment: not built yet")
-}
-func cmdServe(args []string, w io.Writer) error {
-	return errors.New("serve: web UI is not built yet")
 }

@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bombe lab</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <div class="logo" aria-hidden="true"><span></span><span></span><span></span></div>
+    <div>
+      <h1>Bombe lab</h1>
+      <p class="sub">Enigma I / M3 / M4 &middot; Turing–Welchman Bombe &middot; ciphertext-only attack</p>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="enigma" class="active">Enigma</button>
+    <button role="tab" data-tab="bombe">Bombe</button>
+    <button role="tab" data-tab="solve">Ciphertext only</button>
+  </nav>
+</header>
+
+<main>
+<!-- ======================= ENIGMA ======================= -->
+<section id="tab-enigma" class="tab active">
+  <div class="grid2">
+    <div class="panel">
+      <h2>Machine settings</h2>
+      <div class="settings">
+        <label>Model
+          <select id="model"><option value="m3">Enigma I / M3</option><option value="m4">M4 (naval)</option></select>
+        </label>
+        <label>Reflector <select id="reflector"></select></label>
+        <label class="greek-only">Greek wheel <select id="greek"><option>BETA</option><option>GAMMA</option></select></label>
+      </div>
+      <div class="wheels" id="wheels"></div>
+      <label class="plugline">Plugboard
+        <input id="plug" spellcheck="false" placeholder="e.g. AV BS CG DL FU HZ IN KM OW RX">
+      </label>
+      <div id="plugboard" class="plugboard" aria-label="plugboard: click two letters to connect them"></div>
+      <p class="hint" id="settingsMsg"></p>
+    </div>
+
+    <div class="panel machine">
+      <div class="windows" id="windows" aria-live="polite"></div>
+      <div class="lampboard" id="lampboard"></div>
+      <div class="keyboard" id="keyboard"></div>
+      <p class="hint">Type on your keyboard or click the keys. Backspace removes the last letter (the wheels roll back).</p>
+    </div>
+  </div>
+
+  <div class="panel tape">
+    <div class="tape-head">
+      <h2>Tape</h2>
+      <div class="btns">
+        <button id="clearTape" class="ghost">Clear</button>
+        <button id="toBombe">Send ciphertext to the Bombe &rarr;</button>
+      </div>
+    </div>
+    <div class="tape-row"><span class="tl">in</span><code id="tapeIn" class="tapetext">&nbsp;</code></div>
+    <div class="tape-row"><span class="tl">out</span><code id="tapeOut" class="tapetext lit">&nbsp;</code></div>
+    <textarea id="pasteText" rows="2" placeholder="…or paste text here and press Encipher"></textarea>
+    <div class="btns"><button id="encipherPaste" class="ghost">Encipher pasted text</button></div>
+  </div>
+</section>
+
+<!-- ======================= BOMBE ======================= -->
+<section id="tab-bombe" class="tab">
+  <div class="grid2">
+    <div class="panel">
+      <h2>Intercept</h2>
+      <label>Ciphertext
+        <textarea id="cipher" rows="5" spellcheck="false" placeholder="Paste an Enigma ciphertext (letters only are used)"></textarea>
+      </label>
+      <label>Crib (guessed plaintext)
+        <input id="crib" spellcheck="false" placeholder="e.g. WEATHERREPORTFORTHE">
+      </label>
+      <div class="btns">
+        <button id="randomMsg" class="ghost">Random intercept</button>
+        <button id="drag">Drag crib</button>
+      </div>
+      <p class="hint" id="dragMsg"></p>
+      <div class="dragwrap"><table id="dragTable" class="drag"></table></div>
+    </div>
+
+    <div class="panel">
+      <h2>Menu <span class="pill" id="menuPill"></span></h2>
+      <svg id="menuSvg" viewBox="0 0 420 360" role="img" aria-label="menu graph"></svg>
+      <p class="hint" id="menuStats">Drag a crib and pick a position to see its menu: letters are cables, each crib letter is a scrambler joining two of them. Loops are what make the Bombe stop rarely.</p>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="runbar">
+      <label>Wheel orders
+        <select id="orders"><option value="army">All 60 (I–V)</option><option value="custom">Custom…</option></select>
+      </label>
+      <input id="ordersCustom" class="hidden" placeholder="II-V-III, I-II-III">
+      <label>Reflectors <select id="refls"><option value="B">B</option><option value="B,C">B and C</option></select></label>
+      <label class="check"><input type="checkbox" id="turnover" checked> middle-wheel turnover hypotheses</label>
+      <span class="spacer"></span>
+      <button id="runBombe" class="big">Run the Bombe</button>
+      <button id="cancelBombe" class="ghost hidden">Cancel</button>
+    </div>
+    <div id="bombeRun" class="run hidden">
+      <div class="drums" id="drums"></div>
+      <div class="progress"><div id="bombeBar"></div></div>
+      <p class="hint" id="bombeStatus"></p>
+      <pre id="bombeLog" class="log"></pre>
+    </div>
+    <div id="bombeResult" class="result hidden"></div>
+  </div>
+</section>
+
+<!-- ======================= SOLVE ======================= -->
+<section id="tab-solve" class="tab">
+  <div class="panel">
+    <h2>Ciphertext-only attack</h2>
+    <p class="hint">No crib at all: every wheel order and start position is ranked by the index of coincidence, the right-hand ring is searched, then the plugboard is hill-climbed on English trigram statistics. Needs a long message (several hundred letters) and works best with few plugboard cables — exactly the regime where it historically worked.</p>
+    <label>Ciphertext
+      <textarea id="solveCipher" rows="7" spellcheck="false" placeholder="Paste at least 150 letters (400+ recommended)"></textarea>
+    </label>
+    <div class="btns">
+      <button id="solveRandom" class="ghost">Random long intercept (6 cables)</button>
+      <button id="runSolve" class="big">Attack</button>
+      <button id="cancelSolve" class="ghost hidden">Cancel</button>
+    </div>
+    <div id="solveRun" class="run hidden">
+      <div class="progress"><div id="solveBar"></div></div>
+      <p class="hint" id="solveStatus"></p>
+    </div>
+    <div id="solveResult" class="result hidden"></div>
+  </div>
+</section>
+</main>
+
+<footer>Everything runs on your machine. Wheel wirings are the published historical tables.</footer>
+<script src="app.js"></script>
+</body>
+</html>

@@ -155,3 +155,23 @@ func TestParseErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Historical compatibility: an M4 with the Greek wheel Beta at A (ring A)
+// and the thin B reflector behaves exactly like an M3 with UKW-B — which let
+// the M4 talk to three-wheel shore stations.
+func TestM4BetaThinBEqualsM3B(t *testing.T) {
+	rng := rand.New(rand.NewSource(44))
+	for i := 0; i < 100; i++ {
+		k := RandomKey(rng, false, rng.Intn(11))
+		k.Reflector = "B"
+		m4 := k
+		m4.Reflector, m4.Greek, m4.GreekRing, m4.GreekPos = "B-THIN", "BETA", 0, 0
+		var b strings.Builder
+		for j := 0; j < 200; j++ {
+			b.WriteByte(byte('A' + rng.Intn(26)))
+		}
+		if MustNew(k).Encrypt(b.String()) != MustNew(m4).Encrypt(b.String()) {
+			t.Fatal("M4 Beta-A/thin-B differs from M3/B")
+		}
+	}
+}
