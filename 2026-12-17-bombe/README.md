@@ -1,7 +1,8 @@
 # Bombe — an Enigma cryptanalysis lab
 
-> Status: **Phase 5 (verification) complete** — `demo.sh` and the full test
-> suite are green. Plan: [PLAN.md](PLAN.md) · Review: [REVIEW.md](REVIEW.md)
+> Status: **shipped** (all 6 phases). 4/4 required + 4/4 stretch features;
+> `demo.sh` 15/15 and the full test suite green.
+> Plan: [PLAN.md](PLAN.md) · Review: [REVIEW.md](REVIEW.md)
 
 A from-scratch, historically exact **Enigma** simulator (Enigma I, M3 and the
 four-rotor naval M4) together with the machinery Bletchley Park used to break

@@ -1038,3 +1038,27 @@
   - Tests: 38/38 green, including LPC re-analysis proving formant/F0 targets; 9/9 mutants caught; `demo.sh` green.
   - Intelligibility measured by an independent recogniser: 46 % sentence WER, 24 % digit WER, 55 % closed-set words (chance 1.7 %).
   - Known weakness: final nasals in isolated words are heard as stops.
+
+## 2026-12-17 — Bombe
+- **What:** A from-scratch **Enigma cryptanalysis lab**, and the repo's first classical-cryptanalysis build. It has a historically exact Enigma I/M3/M4 simulator and a simulation of the **Turing–Welchman Bombe** with Welchman's diagonal board. The **checking machine** step turns a Bombe stop into the full key (wheel order, rings, start position, plugboard) from just a ciphertext and a guessed crib. It also ships a cribless ciphertext-only attack and a browser UI.
+- **Stack:** Go 1.24, standard library only. The UI is vanilla HTML/CSS/JS embedded in the binary. `py-enigma` serves as the independent test oracle. N-gram tables come from three Gutenberg novels; test plaintext is a held-out Dickens passage.
+- **Features shipped:**
+  - Enigma simulator: wheels I–VIII, Beta/Gamma, UKW-A/B/C and thin B/C, rings, plugboard, double-stepping. It matches py-enigma on 4,300 vectors with 0 mismatches. An M4 with Beta at A and thin B behaves exactly like an M3 with UKW-B.
+  - Crib dragging and menus: no-self-encipherment filter, cycle-rank loops, test-component strength ranking, Turing's false-stop estimate.
+  - Bombe: 60 wheel orders × 17,576 positions, with bitmask wire propagation and the diagonal board. Middle-wheel motion hypotheses are derived from the fast wheel's real notches (VI–VIII carry twice). A double-step second pass runs automatically. Multi-core.
+  - Checking machine: stecker propagation, ring-setting enumeration, walk-back that inverts the double step, crib-wide contradiction elimination, plugboard completion by trigram hill-climbing, and re-verification on a fresh machine.
+  - Stretch, all four shipped:
+    - Ciphertext-only attack (IoC wheel search, ring search, plugboard climb): 7/10 exact at 500 letters with 6 cables.
+    - Browser UI: playable Enigma with lampboard and plugboard, Bombe console with menu graph and live progress, ciphertext-only tab.
+    - M4 Bombe: Greek wheel searched as 26 virtual reflectors.
+    - Diagonal-board experiment: 13–379× fewer stops with the board.
+- **Verdict:** Shipped. 4/4 required + 4/4 stretch.
+  - A 19-letter crib over all 60 wheel orders (20 M hypotheses) gave 2 stops, both at the true position, and the exact key came back in ~33 s.
+  - Adversarial review: 18 findings, 13 of them from an independent reviewer agent, all fixed with regression tests. The worst:
+    - Two middle-wheel steps inside one menu (naval wheels) made the Bombe miss the key.
+    - Double steps inside the window were not modelled.
+    - "Readable" was printed for overfit garbage on short texts.
+    - Flags placed after the text were silently eaten as plaintext.
+  - Bugs found while building: the true stecker hid behind a false hypothesis that closed on one wire (soundness), and weak menus caused an OOM.
+  - Tests: Go suite green, including soundness over 55 random keys (including two-step windows), end-to-end breaks, M4, and the HTTP API. `demo.sh` 15/15.
+  - Known limits: English-only language model. The cribless attack fails when the plugboard cables E/T/S/N.
