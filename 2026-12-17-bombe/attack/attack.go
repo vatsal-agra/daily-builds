@@ -53,6 +53,12 @@ type cand struct {
 	ioc   float64
 }
 
+// phases are the right-ring settings tried in the wheel search. Measured:
+// trying {0, 9, 18} cost 3x and solved no extra keys (the failures are keys
+// whose plugboard hides the frequent letters, which kills the IoC signal),
+// so one phase is used; stage 2 and the final refinement fix the ring.
+var phases = []int{0}
+
 // MinLength is the shortest message the attack will attempt; below a few
 // hundred letters the IoC signal through a plugboard is too weak.
 const MinLength = 150
@@ -71,10 +77,10 @@ func Solve(cipher string, opt Options) (Result, error) {
 		opt.Reflectors = []string{"B"}
 	}
 	if opt.Keep <= 0 {
-		opt.Keep = 200
+		opt.Keep = 3000
 	}
 	if opt.Climb <= 0 {
-		opt.Climb = 12
+		opt.Climb = 25
 	}
 	if opt.Workers <= 0 {
 		opt.Workers = runtime.GOMAXPROCS(0)
@@ -92,7 +98,7 @@ func Solve(cipher string, opt Options) (Result, error) {
 			jobs = append(jobs, job{o, r})
 		}
 	}
-	total := int64(len(jobs)) * 17576
+	total := int64(len(jobs)) * 17576 * int64(len(phases))
 	var done atomic.Int64
 	var mu sync.Mutex
 	var pool []cand
@@ -115,16 +121,24 @@ func Solve(cipher string, opt Options) (Result, error) {
 				}
 				var local []cand
 				for p := 0; p < 17576 && !cancelled(); p++ {
-					k := enigma.Key{Reflector: j.refl, Rotors: j.order, Positions: [3]int{p / 676, p / 26 % 26, p % 26}, Plugboard: enigma.IdentityPlugboard()}
-					ioc := ngram.IoC(decrypt(buf, ct, k, table, &k.Plugboard))
-					local = keep(local, cand{order: j.order, refl: j.refl, table: table, key: k, ioc: ioc}, opt.Keep)
+					// The right ring decides where the middle wheel turns over.
+					var bestK enigma.Key
+					bestIoC := -1.0
+					for _, rr := range phases {
+						k := enigma.Key{Reflector: j.refl, Rotors: j.order, Rings: [3]int{0, 0, rr},
+							Positions: [3]int{p / 676, p / 26 % 26, (p%26 + rr) % 26}, Plugboard: enigma.IdentityPlugboard()}
+						if ioc := ngram.IoC(decrypt(buf, ct, k, table, &k.Plugboard)); ioc > bestIoC {
+							bestK, bestIoC = k, ioc
+						}
+					}
+					local = keep(local, cand{order: j.order, refl: j.refl, table: table, key: bestK, ioc: bestIoC}, opt.Keep)
 				}
 				mu.Lock()
 				for _, c := range local {
 					pool = keep(pool, c, opt.Keep)
 				}
 				mu.Unlock()
-				d := done.Add(17576)
+				d := done.Add(17576 * int64(len(phases)))
 				if opt.Progress != nil {
 					opt.Progress("wheels", d, total)
 				}
@@ -150,10 +164,11 @@ func Solve(cipher string, opt Options) (Result, error) {
 		c := &pool[i]
 		best := c.key
 		bestIoC := c.ioc
-		for rr := 1; rr < 26; rr++ {
+		coreR := (c.key.Positions[2] - c.key.Rings[2] + 26) % 26
+		for rr := 0; rr < 26; rr++ {
 			k := c.key
 			k.Rings[2] = rr
-			k.Positions[2] = (c.key.Positions[2] + rr) % 26
+			k.Positions[2] = (coreR + rr) % 26
 			if v := ngram.IoC(decrypt(buf, ct, k, c.table, &k.Plugboard)); v > bestIoC {
 				best, bestIoC = k, v
 			}
@@ -260,20 +275,27 @@ func climb(ct []byte, k enigma.Key, table []byte, start enigma.Plugboard, fit fu
 	}
 }
 
-// refineRings searches the middle and right ring settings (holding the core
-// offsets fixed) with the plugboard in place, scoring by trigrams.
+// refineRings searches the middle and right ring settings with the
+// plugboard in place, scoring by trigrams. The wheel search fixed the core
+// offsets only up to the timing of turnovers, so the left and middle core
+// offsets are also allowed to move by one in either direction (a double step
+// placed one revolution early or late shows up exactly like that).
 func refineRings(ct []byte, k enigma.Key, table []byte) enigma.Key {
 	buf := make([]byte, len(ct))
 	best := k
 	bestScore := ngram.English.TrigramScore(decrypt(buf, ct, k, table, &k.Plugboard))
 	core := [3]int{(k.Positions[0] - k.Rings[0] + 26) % 26, (k.Positions[1] - k.Rings[1] + 26) % 26, (k.Positions[2] - k.Rings[2] + 26) % 26}
-	for mr := 0; mr < 26; mr++ {
-		for rr := 0; rr < 26; rr++ {
-			t := k
-			t.Rings = [3]int{0, mr, rr}
-			t.Positions = [3]int{core[0], (core[1] + mr) % 26, (core[2] + rr) % 26}
-			if s := ngram.English.TrigramScore(decrypt(buf, ct, t, table, &t.Plugboard)); s > bestScore {
-				best, bestScore = t, s
+	for dl := -1; dl <= 1; dl++ {
+		for dm := -1; dm <= 1; dm++ {
+			for mr := 0; mr < 26; mr++ {
+				for rr := 0; rr < 26; rr++ {
+					t := k
+					t.Rings = [3]int{0, mr, rr}
+					t.Positions = [3]int{(core[0] + dl + 26) % 26, (core[1] + dm + mr + 26) % 26, (core[2] + rr) % 26}
+					if s := ngram.English.TrigramScore(decrypt(buf, ct, t, table, &t.Plugboard)); s > bestScore {
+						best, bestScore = t, s
+					}
+				}
 			}
 		}
 	}

@@ -1,6 +1,6 @@
 # Bombe — Enigma cryptanalysis lab
 
-> Status: **Phase 3 (adversarial review) complete** — 18 findings fixed, see [REVIEW.md](REVIEW.md). Plan: [PLAN.md](PLAN.md).
+> Status: **Phase 4 (stretch + polish) complete** — all 4 stretch features shipped. Review: [REVIEW.md](REVIEW.md). Plan: [PLAN.md](PLAN.md).
 
 A from-scratch, historically exact Enigma simulator (Enigma I / M3 / M4) and
 a simulation of the **Turing–Welchman Bombe** with Welchman's diagonal board
@@ -32,10 +32,23 @@ go build -o bombe ./cmd/bombe
    ring-setting recovery, walk-back to the message start, plugboard
    completion, verified decrypt.
 
+## Stretch features (done)
+
+5. **Ciphertext-only attack** (`bombe solve`) — IoC wheel search over all
+   1,054,560 order/position pairs, ring search, plugboard hill-climb; 7/10
+   keys recovered exactly from 500 letters with 6 cables (measured).
+6. **Browser UI** (`bombe serve`) — playable Enigma with lampboard, stepping
+   windows and a clickable plugboard; Bombe console with crib dragging, menu
+   graph (loops highlighted), live progress and recovered key; ciphertext-only tab.
+7. **M4 Bombe** (`--greek BETA|GAMMA`) — Greek wheel + thin reflector searched
+   as 26 virtual reflectors.
+8. **Diagonal-board experiment** (`bombe experiment`) — same menus with and
+   without Welchman's board: 13–379× fewer stops.
+
 Progress:
 - [x] Phase 1 — plan
 - [x] Phase 2 — core build
 - [x] Phase 3 — adversarial review (REVIEW.md)
-- [ ] Phase 4 — stretch + polish
+- [x] Phase 4 — stretch + polish
 - [ ] Phase 5 — verification
 - [ ] Phase 6 — ship

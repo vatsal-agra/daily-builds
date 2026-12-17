@@ -184,8 +184,16 @@ async function retype(text) {
 }
 
 let lampTimer = null;
-async function press(c) {
-  if (state.pending) return;
+// Key presses are queued so fast typing never drops a letter.
+const keyQueue = [];
+function press(c) {
+  keyQueue.push(c);
+  if (!state.pending) drainKeys();
+}
+async function drainKeys() {
+  while (keyQueue.length) await pressNow(keyQueue.shift());
+}
+async function pressNow(c) {
   state.pending = true;
   const k = $("key-" + c);
   k && k.classList.add("down");
@@ -226,7 +234,7 @@ document.addEventListener("keydown", (e) => {
   if (!$("tab-enigma").classList.contains("active")) return;
   const t = e.target.tagName;
   if (t === "INPUT" || t === "TEXTAREA" || t === "SELECT" || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === "Backspace") { e.preventDefault(); if (state.text) retype(state.text.slice(0, -1)); return; }
+  if (e.key === "Backspace") { e.preventDefault(); if (state.text && !state.pending) retype(state.text.slice(0, -1)); return; }
   const c = e.key.toUpperCase();
   if (c.length === 1 && c >= "A" && c <= "Z") { e.preventDefault(); press(c); }
 });
@@ -306,7 +314,7 @@ function drawMenu(m, preview) {
     g.append(mk("circle", { cx: pos[l][0], cy: pos[l][1], r: 15 }), mk("text", { x: pos[l][0], y: pos[l][1] }, l));
     svg.append(g);
   }
-  $("menuStats").textContent = `${m.len}-letter window at message ${m.start}–${m.start + m.len - 1}: ${m.letters} letters, ${m.components} component(s), ${m.loops} loop(s) (${m.testLoops} through test letter ${m.test}). Orange edges lie on loops. Turing's estimate without the diagonal board: ~${Math.round(m.estStops)} false stops per wheel order.`;
+  $("menuStats").textContent = `${m.len}-letter window at message ${m.start}–${m.start + m.len - 1}: ${m.letters} letters, ${m.components} component(s), ${m.loops} loop(s) (${m.testLoops} through test letter ${m.test}). Orange edges lie on loops. Turing's estimate without the diagonal board: ${m.estStops < 1 ? "under one false stop" : "~" + Math.round(m.estStops) + " false stops"} per wheel order and motion hypothesis.`;
 }
 function isBridge(edges, skip) {
   // Is edge `skip` a bridge? (remove it and see whether its ends disconnect)
@@ -402,7 +410,12 @@ function showBreak(j) {
   res.append(el("div", { class: "btns" }, el("button", { onclick: () => loadKey(best.key) }, "Load this key into the Enigma")));
   if (r.solutions.length > 1) {
     const alts = el("div", { class: "alts" }, "Weaker alternatives: ");
-    r.solutions.slice(1).forEach((s) => alts.append(el("div", {}, el("code", {}, s.keyText), ` (score ${s.score.toFixed(2)}) ${s.plaintext.slice(0, 40)}…`)));
+    r.solutions.slice(1).forEach((s) => {
+      let diff = 0, first = -1;
+      for (let i = 0; i < s.plaintext.length; i++) if (s.plaintext[i] !== best.plaintext[i]) { diff++; if (first < 0) first = i; }
+      const from = Math.max(0, first - 8);
+      alts.append(el("div", {}, el("code", {}, s.keyText), ` — score ${s.score.toFixed(2)}, differs in ${diff} letters from position ${first}: …${s.plaintext.slice(from, from + 40)}…`));
+    });
     res.append(alts);
   }
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bombe/attack"
 	"errors"
 	"flag"
 	"fmt"
@@ -425,7 +426,55 @@ func randomArmyKey(rng *rand.Rand, pairs int) enigma.Key {
 	return k
 }
 
-// placeholders wired in later phases
 func cmdSolve(args []string, w io.Writer) error {
-	return errors.New("solve: ciphertext-only attack is not built yet")
+	fs := flag.NewFlagSet("solve", flag.ContinueOnError)
+	file := fs.String("file", "", "read the ciphertext from a file")
+	quiet := fs.Bool("quiet", false, "no progress output")
+	orders := fs.String("orders", "army", `wheel orders: "army" or a list "I-II-III,IV-V-I"`)
+	if err := parse(fs, args); err != nil {
+		return err
+	}
+	text, err := readText(fs, *file)
+	if err != nil {
+		return err
+	}
+	ct := enigma.Clean(text)
+	f, no := false, ""
+	b := bombeArgs{orders: orders, refl: new(string), greek: &no, noTurn: &f, noDiag: &f, double: &f, workers: new(int), quiet: new(bool)}
+	*b.refl = "B"
+	*b.quiet = true
+	cfg, err := b.config(w)
+	if err != nil {
+		return err
+	}
+	opt := attack.Options{Orders: cfg.Orders}
+	if !*quiet {
+		var mu sync.Mutex
+		last := time.Now()
+		opt.Progress = func(stage string, done, total int64) {
+			mu.Lock()
+			defer mu.Unlock()
+			if time.Since(last) > 400*time.Millisecond || done == total {
+				last = time.Now()
+				fmt.Fprintf(os.Stderr, "\r  %-10s %5.1f%%", stage, 100*float64(done)/float64(total))
+				if done == total {
+					fmt.Fprintln(os.Stderr)
+				}
+			}
+		}
+	}
+	fmt.Fprintf(w, "ciphertext-only attack on %d letters (no crib)\n", len(ct))
+	res, err := attack.Solve(ct, opt)
+	if err != nil {
+		return err
+	}
+	conf := "readable English"
+	if !bombe.IsConfident(res.Score, len(res.Plaintext), 0) {
+		conf = "NO CONVINCING DECRYPT — the message may be too short or have too many plugboard cables for a cribless attack; try the Bombe with a crib"
+	}
+	fmt.Fprintf(w, "\nbest key  %s\n  IoC %.4f, trigram score %.3f (%s), %.1fs\n\n%s\n", res.Key, res.IoC, res.Score, conf, res.Elapsed.Seconds(), groups(res.Plaintext, 10))
+	if !bombe.IsConfident(res.Score, len(res.Plaintext), 0) {
+		return errors.New("no convincing decrypt")
+	}
+	return nil
 }

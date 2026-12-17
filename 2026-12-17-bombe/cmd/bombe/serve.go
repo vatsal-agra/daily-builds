@@ -203,6 +203,14 @@ func (s *server) handleDrag(w http.ResponseWriter, r *http.Request) {
 // /api/random: a fresh demo message under a random key.
 func (s *server) handleRandom(w http.ResponseWriter, r *http.Request) {
 	rng := rand.New(rand.NewSource(time.Now().UnixNano()))
+	if r.URL.Query().Get("long") != "" {
+		// ciphertext-only demo: a long message and few cables, the regime
+		// in which a cribless attack is realistic
+		k := randomArmyKey(rng, 6)
+		plain := enigma.Clean(longMessages[rng.Intn(len(longMessages))])
+		writeJSON(w, 200, map[string]any{"key": keyToJSON(k), "plain": plain, "cipher": enigma.MustNew(k).Encrypt(plain)})
+		return
+	}
 	k := randomArmyKey(rng, 10)
 	plain := enigma.Clean(demoMessages[rng.Intn(len(demoMessages))])
 	writeJSON(w, 200, map[string]any{"key": keyToJSON(k), "plain": plain, "cipher": enigma.MustNew(k).Encrypt(plain), "crib": plain[:20], "cribPos": 0})

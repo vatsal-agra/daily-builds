@@ -299,3 +299,28 @@ func TestBreakTwoCarriesNavalWheel(t *testing.T) {
 		t.Fatalf("expected a two-step hypothesis, got %+v", rep.Solutions[0].Stop)
 	}
 }
+
+// M4: the Greek wheel never moves, so Greek wheel + thin reflector act as
+// one of 26 "virtual reflectors"; the Bombe searches all of them.
+func TestBreakM4(t *testing.T) {
+	rng := rand.New(rand.NewSource(1945))
+	plain := passage(t, rng, 180)
+	k, err := enigma.ParseKey("B-THIN", "BETA-II-IV-I", "HAQX", "RCSD", "AT BL DF GJ HM NW OP QY RZ VX")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ct := enigma.MustNew(k).Encrypt(plain)
+	rep, err := Break(ct, plain[10:32], BreakOptions{CribPos: 10, Config: Config{Greek: "BETA", Reflectors: []string{"B-THIN"},
+		Orders: [][3]string{{"II", "IV", "I"}, {"IV", "II", "I"}}, Turnover: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	best := rep.Solutions[0]
+	if best.Plaintext != plain || best.Key.Plugboard != k.Plugboard || best.Key.Greek != "BETA" {
+		t.Fatalf("got %s / %s", best.Key, best.Plaintext[:40])
+	}
+	// the recovered (equivalent) key must decrypt identically on a fresh M4
+	if enigma.MustNew(best.Key).Encrypt(ct) != plain {
+		t.Fatal("recovered M4 key does not decrypt")
+	}
+}

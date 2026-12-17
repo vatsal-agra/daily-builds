@@ -19,6 +19,12 @@ usage:
   bombe run     --crib WORDS --at N [CIPHER]  run the Bombe only and list confirmed stops
   bombe break   --crib WORDS [--at N] [CIPHER] full attack: menu → Bombe → checking machine → key
   bombe demo    [--seed N]                    encrypt a message under a random key, then break it
+  bombe solve   [CIPHER | -]                  ciphertext-only attack (no crib; long messages, few cables)
+  bombe experiment [--trials N]               false stops with vs without Welchman's diagonal board
+  bombe serve   [--addr HOST:PORT]            browser UI (Enigma, Bombe, ciphertext-only)
+
+Bombe flags (run/break): --orders army|naval|I-II-III,...  --reflectors B,C
+  --greek BETA|GAMMA (M4)  --no-turnover  --double-step  --menu-len N  --quiet
 
 key flags (encrypt):
   --reflector B|C|A|B-THIN|C-THIN   --rotors I-II-III (or BETA-I-II-III for M4)
