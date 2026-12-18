@@ -1,0 +1,6 @@
+; deliberately breaks the rules: asymmetric, a 2-letter entry, an unchecked cell, a cut-off region
+#...#
+....#
+##.##
+.#...
+.#...

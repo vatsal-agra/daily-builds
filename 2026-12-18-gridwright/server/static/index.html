@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gridwright studio</title>
+<meta name="description" content="A crossword construction studio: design a grid, check the rules, autofill it from a scored wordlist, write clues, export .puz/.ipuz, or play it.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 24 24" aria-hidden="true" class="logo"><rect x="1" y="1" width="22" height="22" rx="2"/><path d="M8.3 1v22M15.7 1v22M1 8.3h22M1 15.7h22"/><rect class="blk" x="8.3" y="8.3" width="7.4" height="7.4"/><rect class="blk" x="1" y="15.7" width="7.3" height="7.3"/><rect class="blk" x="15.7" y="1" width="7.3" height="7.3"/></svg>
+    <div>
+      <h1>Gridwright</h1>
+      <input id="title" class="title-in" placeholder="Untitled puzzle" aria-label="Puzzle title" maxlength="80">
+    </div>
+  </div>
+  <nav class="modes" role="tablist" aria-label="Mode" hidden data-stretch>
+    <button id="m-build" role="tab" aria-selected="true" class="on">Build</button>
+    <button id="m-play" role="tab" aria-selected="false">Play</button>
+  </nav>
+</header>
+
+<section class="toolbar" id="buildbar" aria-label="Construction tools">
+  <div class="grp">
+    <label for="size">Size</label>
+    <select id="size">
+      <option value="5">5 × 5</option><option value="7">7 × 7</option><option value="9">9 × 9</option>
+      <option value="11">11 × 11</option><option value="13">13 × 13</option><option value="15" selected>15 × 15</option>
+      <option value="21">21 × 21</option>
+    </select>
+    <button id="b-new" title="Start a blank grid of this size">New</button>
+    <button id="b-gen" hidden data-stretch title="Generate a random rule-valid block pattern">Generate pattern</button>
+  </div>
+  <div class="grp">
+    <label class="chk"><input type="checkbox" id="sym" checked> Symmetry</label>
+    <label for="minscore">Min score <output id="minv">35</output></label>
+    <input type="range" id="minscore" min="0" max="80" step="5" value="35">
+  </div>
+  <div class="grp">
+    <button id="b-fill" class="primary" title="Autofill every empty cell (Ctrl+Enter)">Autofill</button>
+    <button id="b-fillsel" title="Autofill only the selected entry">Fill entry</button>
+    <button id="b-clear" title="Remove autofilled letters, keep your own">Clear auto</button>
+    <button id="b-undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
+    <button id="b-redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷</button>
+  </div>
+  <div class="grp" hidden data-stretch>
+    <button id="b-export" title="Download .puz / .ipuz / text">Export</button>
+    <label class="btn" title="Open a .puz, .ipuz or text grid">Import<input type="file" id="f-import" accept=".puz,.ipuz,.json,.txt" hidden></label>
+  </div>
+</section>
+
+<section class="toolbar" id="playbar" aria-label="Play tools" hidden>
+  <div class="grp"><span class="timer" id="timer">0:00</span><button id="p-pause">Pause</button></div>
+  <div class="grp">
+    <span class="lbl">Check</span><button data-check="cell">Cell</button><button data-check="word">Word</button><button data-check="grid">Grid</button>
+  </div>
+  <div class="grp">
+    <span class="lbl">Reveal</span><button data-reveal="cell">Cell</button><button data-reveal="word">Word</button><button data-reveal="grid">Grid</button>
+  </div>
+  <div class="grp"><button id="p-reset">Reset</button></div>
+</section>
+
+<main class="work">
+  <div class="board-wrap">
+    <div class="cluebar" id="cluebar"><b id="cb-num"></b><span id="cb-text"></span></div>
+    <div class="board" id="board" tabindex="0" aria-label="Crossword grid"></div>
+    <p class="hint" id="hint">Type letters · <kbd>.</kbd> or right-click toggles a block · <kbd>Enter</kbd> switches direction · <kbd>Tab</kbd> next entry</p>
+    <div class="status" id="status" role="status" aria-live="polite"></div>
+  </div>
+
+  <aside class="side">
+    <nav class="tabs" role="tablist" aria-label="Panels">
+      <button data-tab="cands" class="on">Candidates</button>
+      <button data-tab="clues">Clues</button>
+      <button data-tab="check">Rules <span class="badge" id="issue-badge"></span></button>
+      <button data-tab="quality" hidden data-stretch>Quality</button>
+    </nav>
+
+    <div class="panel" id="tab-cands">
+      <div class="slot-head"><b id="cand-slot">—</b><code id="cand-pat"></code></div>
+      <p class="meta" id="cand-meta">Select an entry to see words that fit.</p>
+      <ol class="cands" id="cands"></ol>
+    </div>
+
+    <div class="panel" id="tab-clues" hidden>
+      <div class="byline"><input id="author" placeholder="Author" aria-label="Author" maxlength="60"></div>
+      <div class="clue-cols"><div><h3>Across</h3><ol id="clues-a" class="clues"></ol></div><div><h3>Down</h3><ol id="clues-d" class="clues"></ol></div></div>
+    </div>
+
+    <div class="panel" id="tab-check" hidden>
+      <div class="stats" id="stats"></div>
+      <ul class="issues" id="issues"></ul>
+    </div>
+
+    <div class="panel" id="tab-quality" hidden>
+      <div id="quality"><p class="meta">Fill the grid to see a quality report.</p></div>
+    </div>
+  </aside>
+</main>
+
+<dialog id="dlg-export">
+  <form method="dialog">
+    <h2>Export</h2>
+    <p class="meta" id="exp-note"></p>
+    <div class="exp-btns">
+      <button type="button" data-fmt="puz" class="primary">Across Lite .puz</button>
+      <button type="button" data-fmt="ipuz">ipuz (JSON)</button>
+      <button type="button" data-fmt="txt">Text grid</button>
+    </div>
+    <button value="close" class="close">Close</button>
+  </form>
+</dialog>
+
+<dialog id="dlg-done">
+  <form method="dialog">
+    <h2>Solved!</h2>
+    <p id="done-msg"></p>
+    <button value="close" class="primary">Nice</button>
+  </form>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
