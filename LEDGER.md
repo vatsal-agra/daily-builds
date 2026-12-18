@@ -1062,3 +1062,32 @@
   - Bugs found while building: the true stecker hid behind a false hypothesis that closed on one wire (soundness), and weak menus caused an OOM.
   - Tests: Go suite green, including soundness over 55 random keys (including two-step windows), end-to-end breaks, M4, and the HTTP API. `demo.sh` 15/15.
   - Known limits: English-only language model. The cribless attack fails when the plugboard cables E/T/S/N.
+
+## 2026-12-18 — Gridwright
+- **What:** A from-scratch **crossword construction studio**, and the repo's first puzzle-*construction* build (earlier puzzle entries all solve puzzles) and first built on natural-language words. You design a grid, check it against the American rules, and autofill it from a 120k-word scored list with a constraint solver. The solver shows which words fit an entry without breaking crossings and *proves* when a grid can't be filled, naming the dead entry. Then you clue it, export `.puz`/`.ipuz`, or play it in the browser.
+- **Stack:** Go 1.24, standard library only. The studio is vanilla HTML/CSS/JS embedded in the binary. The wordlist is derived from wordfreq (CC BY-SA 4.0). puzpy is the independent `.puz` oracle; Playwright drives the end-to-end tests.
+- **Features shipped:**
+  - Wordlist engine: per-(position, letter) bitsets, score-sorted buckets, and entry normalisation.
+  - Rule checker: symmetry, connectivity, minimum length, unchecked cells, duplicates and density, with the offending cells.
+  - CSP autofill:
+    - AC-3 with cached letter masks.
+    - dom/wdeg slot choice and lookahead value ordering.
+    - No duplicates (including entries completed by crossings), a minimum score, restarts and cancellation.
+    - Unfillability proofs and dead-slot diagnosis.
+    - Subset fill that isolates dead slots elsewhere.
+  - Web studio: symmetric editing, a live candidate panel with crossing viability and ghost preview, autofill of the grid or one entry, undo/redo, clues, rules panel, dark mode and phone support.
+  - Stretch, all four shipped:
+    - Pattern generator with test-fill screening.
+    - `.puz` export/import with all checksums (verified by puzpy) and ipuz export/import.
+    - Play mode with check, reveal and a timer.
+    - Fill-quality analyzer: histogram, weakest entries, Scrabble value, pangram, shared stems.
+- **Verdict:** Shipped. 4/4 required + 4/4 stretch.
+  - A standard 78-word 15×15 fills in about 30 ms at minimum score 40.
+  - Adversarial review: 17 findings, 14 of them from an independent reviewer agent, all fixed with regression tests. The worst:
+    - "Fill entry" could create duplicate words through crossings.
+    - One typo anywhere blanked the candidate panel.
+    - A slow autofill result was merged into an edited grid.
+    - Undo after resizing crashed the board.
+  - Propagation is about 2× faster after profiling.
+  - Tests: `go test ./...` green, including a brute-force oracle over 300 random wordlists and a race-clean API. `demo.sh` passes 21/21 plus a 20-check browser e2e.
+  - Known limit: a single-word (no phrases) list makes open 21×21s and wide-open themelesses hard; the generator screens patterns for this.
