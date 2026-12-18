@@ -1,6 +1,6 @@
 # Gridwright — crossword construction studio
 
-> Status: **Phase 4 (stretch + polish) complete.** All 4 stretch features shipped: pattern generator, .puz/.ipuz export+import, play mode, quality analyzer. Review: [REVIEW.md](REVIEW.md). See [PLAN.md](PLAN.md).
+> Status: **Phase 5 (verification) complete:** `go test ./...` and `./demo.sh` (21 checks, plus 20 browser checks) are green. All 4 required and 4 stretch features shipped. Review: [REVIEW.md](REVIEW.md), plan: [PLAN.md](PLAN.md).
 
 Gridwright is a from-scratch crossword construction studio: grid editor, rule checker,
 CSP autofill over a scored wordlist, and clue editing. Go 1.24, standard library only.
