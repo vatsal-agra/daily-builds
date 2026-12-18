@@ -74,9 +74,14 @@ const letters = () => S.mode === 'play' ? S.play.cells : S.cells;
 const pattern = s => s.cells.map(i => letters()[i] || '?').join('');
 
 // ---------- history ----------
-function snapshot() { return {cells: S.cells.slice(), auto: S.auto.slice(), clues: {...S.clues}}; }
+function snapshot() { return {w: S.w, h: S.h, cells: S.cells.slice(), auto: S.auto.slice(), clues: {...S.clues}}; }
 function pushUndo() { undo.push(snapshot()); if (undo.length > 300) undo.shift(); redo.length = 0; }
-function restore(snap) { S.cells = snap.cells; S.auto = snap.auto; S.clues = snap.clues; changed(); }
+function restore(snap) {
+  if (snap.w !== S.w || snap.h !== S.h) { S.w = snap.w; S.h = snap.h; board.innerHTML = ''; $('#size').value = S.w; }
+  S.cells = snap.cells; S.auto = snap.auto; S.clues = snap.clues;
+  if (S.sel >= S.cells.length) S.sel = 0;
+  S.dead.clear(); S.play = null; changed();
+}
 function doUndo() { if (!undo.length) return; redo.push(snapshot()); restore(undo.pop()); }
 function doRedo() { if (!redo.length) return; undo.push(snapshot()); restore(redo.pop()); }
 
@@ -150,18 +155,24 @@ function status(msg, kind = '') { const el = $('#status'); el.textContent = msg;
 
 // ---------- candidates ----------
 let candSeq = 0, candTimer = 0;
-function scheduleCands() { clearTimeout(candTimer); candTimer = setTimeout(loadCands, 180); }
+function scheduleCands() {
+  clearTimeout(candTimer); candTimer = setTimeout(loadCands, 180);
+  const s = curSlot();
+  if (!s || s.key !== S.candKey || pattern(s) !== $('#cand-pat').textContent) { S.candKey = null; $('#cands').classList.add('stale'); }
+}
 async function loadCands() {
   const s = curSlot(), ol = $('#cands');
   if (S.mode !== 'build') return;
   if (!s) { $('#cand-slot').textContent = '—'; $('#cand-pat').textContent = ''; $('#cand-meta').textContent = 'Select a white cell to see words that fit.'; ol.innerHTML = ''; return; }
   $('#cand-slot').textContent = slotName(s); $('#cand-pat').textContent = pattern(s);
-  const seq = ++candSeq;
+  const seq = ++candSeq, key = s.key;
   try {
     const r = await api('/api/candidates', {grid: gridText(), slot: s.id, minScore: S.minScore, limit: 150});
     if (seq !== candSeq) return;
+    S.candKey = key;
     let meta = `${r.total.toLocaleString()} word${r.total === 1 ? '' : 's'} match · ${r.viableN.toLocaleString()} fit the crossings`;
-    if (!r.consistent && r.dead) meta = `⚠ Grid is stuck elsewhere: ${r.dead.reason}`;
+    if (r.excluded?.length) meta += ` · ignoring ${r.excluded.map(d => d.name).join(', ')} (nothing fits there)`;
+    if (!r.consistent && r.dead) meta = `Every word conflicts: ${r.dead.reason}`;
     if (r.total === 0) meta = S.minScore > 0 ? `No word scoring ${S.minScore}+ fits ${r.pattern}. Try lowering the minimum score.` : `No word in the list fits ${r.pattern}.`;
     $('#cand-meta').textContent = meta;
     let html = '', sep = false;
@@ -170,7 +181,7 @@ async function loadCands() {
       html += `<li tabindex="0" data-w="${esc(c.word)}" class="${c.viable ? '' : 'nv'}" title="score ${c.score}${c.viable ? ` · crossing flexibility ${c.flex} · tightest crossing ${c.tightest}` : ' · would leave a crossing with no words'}">
         <span class="w">${esc(c.word)}</span><span class="bar"><i style="width:${Math.min(100, c.score)}%"></i></span><span class="fx">${!c.viable ? '✕' : c.tightest ? c.flex : '—'}</span></li>`;
     }
-    ol.innerHTML = html;
+    ol.innerHTML = html; ol.classList.remove('stale');
   } catch (e) { if (seq === candSeq) { $('#cand-meta').textContent = 'Could not load candidates: ' + e.message; ol.innerHTML = ''; } }
 }
 $('#cands').addEventListener('click', e => { const li = e.target.closest('li[data-w]'); if (li) placeWord(li.dataset.w); });
@@ -182,12 +193,12 @@ $('#cands').addEventListener('mouseover', e => {
 });
 $('#cands').addEventListener('mouseleave', () => { S.ghost = null; renderBoard(); });
 function placeWord(w) {
-  const s = curSlot(); if (!s || w.length !== s.cells.length) return;
+  const s = curSlot(); if (!s || w.length !== s.cells.length || s.key !== S.candKey) return;
   pushUndo();
   s.cells.forEach((i, k) => { S.cells[i] = w[k]; S.auto[i] = false; });
   S.ghost = null; S.dead.clear();
   status(`Placed ${w} at ${slotName(s)}.`);
-  changed();
+  changed(); focusGrid();
 }
 
 // ---------- rules check ----------
@@ -279,7 +290,7 @@ function erase() {
 
 board.addEventListener('mousedown', e => {
   const c = e.target.closest('.cell'); if (!c) return;
-  e.preventDefault(); board.focus();
+  e.preventDefault(); focusGrid();
   const i = +c.dataset.i;
   if (S.mode === 'build' && (e.button === 2 || e.ctrlKey || e.metaKey)) { toggleBlock(i); return; }
   if (S.cells[i] === '#') { S.sel = i; selChanged(); return; }
@@ -288,7 +299,7 @@ board.addEventListener('mousedown', e => {
   selChanged();
 });
 board.addEventListener('contextmenu', e => { if (S.mode === 'build') e.preventDefault(); });
-board.addEventListener('keydown', e => {
+function onKey(e) {
   if (e.ctrlKey || e.metaKey) {
     if (e.key.toLowerCase() === 'z' && S.mode === 'build') { e.preventDefault(); e.shiftKey ? doRedo() : doUndo(); }
     else if (e.key.toLowerCase() === 'y' && S.mode === 'build') { e.preventDefault(); doRedo(); }
@@ -304,11 +315,25 @@ board.addEventListener('keydown', e => {
   else if (k === 'Tab') { e.preventDefault(); nextSlot(e.shiftKey ? -1 : 1); }
   else if (k === 'Enter') { e.preventDefault(); if (slotAt(S.sel, 1 - S.dir)) { S.dir = 1 - S.dir; selChanged(); } }
   else if (k === 'Escape') { S.ghost = null; renderBoard(); }
-});
-// Mobile: a hidden input would be needed for soft keyboards; a tap-to-type bar keeps it simple.
+}
+board.addEventListener('keydown', onKey);
+// Keys pressed while focus is elsewhere on the page (a candidate, a button)
+// still edit the grid, unless the user is typing into a form field.
 document.addEventListener('keydown', e => {
-  if (document.activeElement === document.body && /^[a-zA-Z]$/.test(e.key) && !e.ctrlKey && !e.metaKey) { board.focus(); }
+  if (e.defaultPrevented || e.target === board || e.target === kbd || e.target.closest('input,textarea,select,dialog')) return;
+  if (/^[a-zA-Z]$/.test(e.key) || e.key === 'Backspace' || e.key.startsWith('Arrow')) { onKey(e); board.focus(); }
 });
+// Touch devices: a hidden input summons the soft keyboard.
+const kbd = $('#kbd');
+const touchy = matchMedia('(pointer: coarse)').matches;
+kbd.addEventListener('beforeinput', e => {
+  e.preventDefault();
+  if (e.inputType && e.inputType.startsWith('delete')) { erase(); return; }
+  for (const ch of (e.data || '')) if (/[a-zA-Z]/.test(ch)) typeLetter(ch.toUpperCase());
+});
+kbd.addEventListener('keydown', e => { if (!/^[a-zA-Z]$/.test(e.key)) onKey(e); });
+const focusGrid = () => (touchy ? kbd : board).focus({preventScroll: true});
+$('#b-block').onclick = () => { if (S.mode === 'build') toggleBlock(S.sel); focusGrid(); };
 
 // ---------- change propagation ----------
 let saveTimer = 0;
@@ -326,8 +351,10 @@ async function autofill(only) {
   if (!empty) { status('Nothing to fill — every white cell already has a letter.'); btns.forEach(b => b.disabled = false); return; }
   status(only ? `Filling ${slotName(curSlot())}…` : `Filling ${empty} empty cells…`);
   try {
-    const r = await api('/api/fill', {grid: gridText(), minScore: S.minScore, timeoutMs: 30000, seed: Math.floor(Math.random() * 1e9), only});
+    const sent = gridText();
+    const r = await api('/api/fill', {grid: sent, minScore: S.minScore, timeoutMs: 30000, seed: Math.floor(Math.random() * 1e9), only});
     const res = r.result;
+    if (gridText() !== sent) { status('The grid changed while the fill was running, so the result was discarded. Run Autofill again.', 'err'); return; }
     S.dead.clear();
     if (res.status === 'filled') {
       pushUndo();
@@ -336,7 +363,8 @@ async function autofill(only) {
         const i = y * S.w + x;
         if (/[A-Z]/.test(ch) && !S.cells[i]) { S.cells[i] = ch; S.auto[i] = true; }
       }));
-      status(`Filled in ${(res.elapsedMs / 1000).toFixed(2)} s · ${res.nodes.toLocaleString()} search nodes · average word score ${res.avgScore.toFixed(1)}, lowest ${res.minScore}.`, 'ok');
+      const skipped = res.excluded?.length ? ` Skipped ${res.excluded.map(d => d.name).join(', ')}: nothing fits there.` : '';
+      status(`Filled in ${(res.elapsedMs / 1000).toFixed(2)} s · ${res.nodes.toLocaleString()} search nodes · average word score ${res.avgScore.toFixed(1)}, lowest ${res.minScore}.${skipped}`, 'ok');
       changed();
     } else {
       (res.dead || []).forEach(d => L.slots[d.slotId]?.cells.forEach(c => S.dead.add(c)));
@@ -374,18 +402,21 @@ $('#b-gen').onclick = async () => {
 };
 $('#title').oninput = e => { S.title = e.target.value; save(); };
 $('#author').oninput = e => { S.author = e.target.value; save(); };
+let clueUndo = false;
 $('#clues-a').parentElement.parentElement.addEventListener('input', e => {
   const k = e.target.dataset.key; if (!k) return;
+  if (!clueUndo) { pushUndo(); clueUndo = true; }
   S.clues[k] = e.target.value; renderBoard(); clearTimeout(saveTimer); saveTimer = setTimeout(save, 400);
 });
 $('#tab-clues').addEventListener('focusin', e => {
+  clueUndo = false;
   const li = e.target.closest('li[data-slot]'); if (!li) return;
   const s = L.slots[+li.dataset.slot]; S.dir = s.dir; S.sel = s.cells[0]; renderBoard(); highlightClue(); scheduleCands();
 });
 $('#tab-clues').addEventListener('click', e => {
   if (S.mode !== 'play') return;
   const li = e.target.closest('li[data-slot]'); if (!li) return;
-  const s = L.slots[+li.dataset.slot]; S.dir = s.dir; S.sel = s.cells.find(i => !S.play.cells[i]) ?? s.cells[0]; selChanged(); board.focus();
+  const s = L.slots[+li.dataset.slot]; S.dir = s.dir; S.sel = s.cells.find(i => !S.play.cells[i]) ?? s.cells[0]; selChanged(); focusGrid();
 });
 
 // tabs
@@ -424,7 +455,7 @@ const quality = {
 };
 $('#quality').addEventListener('click', e => {
   const li = e.target.closest('li[data-slot]'); if (!li || !L.slots[+li.dataset.slot]) return;
-  const s = L.slots[+li.dataset.slot]; S.dir = s.dir; S.sel = s.cells[0]; selChanged(); board.focus();
+  const s = L.slots[+li.dataset.slot]; S.dir = s.dir; S.sel = s.cells[0]; selChanged(); focusGrid();
 });
 
 // ---------- export / import ----------
@@ -480,7 +511,7 @@ function setMode(m) {
   $$('.tabs button').forEach(b => { b.hidden = m === 'play' && b.dataset.tab !== 'clues'; });
   if (m === 'play') $('.tabs button[data-tab=clues]').click(); else $('.tabs button[data-tab=cands]').click();
   status(m === 'play' ? 'Play mode — solve your puzzle. Letters you typed in Build mode are hidden.' : '');
-  renderClues(); renderBoard(); board.focus();
+  renderClues(); renderBoard(); focusGrid();
 }
 $('#m-build').onclick = () => setMode('build');
 $('#m-play').onclick = () => setMode('play');
@@ -500,17 +531,17 @@ $$('[data-check]').forEach(b => b.onclick = () => {
   let bad = 0;
   scope(b.dataset.check).forEach(i => { if (S.cells[i] === '#' || !P.cells[i]) return; if (P.cells[i] !== solAt(i)) { P.wrong.add(i); bad++; } else P.good.add(i); });
   status(bad ? `${bad} wrong letter${bad > 1 ? 's' : ''} marked.` : 'Everything checked is correct.', bad ? 'err' : 'ok');
-  renderBoard(); board.focus();
+  renderBoard(); focusGrid();
 });
 $$('[data-reveal]').forEach(b => b.onclick = () => {
   const P = S.play; if (!P || P.paused) return;
   scope(b.dataset.reveal).forEach(i => { if (S.cells[i] === '#') return; if (P.cells[i] !== solAt(i)) { P.cells[i] = solAt(i); P.revealed.add(i); P.wrong.delete(i); } });
-  renderBoard(); checkSolved(); board.focus();
+  renderBoard(); checkSolved(); focusGrid();
 });
 $('#p-reset').onclick = () => {
   const P = S.play; if (!P) return;
   Object.assign(P, {cells: S.cells.map(c => c === '#' ? '#' : ''), wrong: new Set(), revealed: new Set(), good: new Set(), elapsed: 0, start: Date.now(), paused: false, done: false});
-  $('#p-pause').textContent = 'Pause'; status('Puzzle reset.'); renderBoard(); board.focus();
+  $('#p-pause').textContent = 'Pause'; status('Puzzle reset.'); renderBoard(); focusGrid();
 };
 function checkSolved() {
   const P = S.play; if (!P || P.done) return;
@@ -529,10 +560,13 @@ function save() {
 function boot() {
   let st = null;
   try { st = JSON.parse(localStorage.getItem('gridwright') || 'null'); } catch {}
-  if (st && st.cells && st.cells.length === st.w * st.h) {
-    S.w = st.w; S.h = st.h; S.cells = st.cells; S.auto = st.auto || Array(st.cells.length).fill(false);
-    S.clues = st.clues || {}; S.title = st.title || ''; S.author = st.author || '';
-    S.sym = st.sym !== false; S.minScore = st.minScore ?? 35;
+  const valid = st && Number.isInteger(st.w) && Number.isInteger(st.h) && st.w >= 3 && st.h >= 3 && st.w <= 25 && st.h <= 25 &&
+    Array.isArray(st.cells) && st.cells.length === st.w * st.h && st.cells.every(c => c === '#' || c === '' || /^[A-Z]$/.test(c));
+  if (st && !valid) { try { localStorage.removeItem('gridwright'); } catch {} }
+  if (valid) {
+    S.w = st.w; S.h = st.h; S.cells = st.cells; S.auto = Array.isArray(st.auto) && st.auto.length === st.cells.length ? st.auto.map(Boolean) : Array(st.cells.length).fill(false);
+    S.clues = st.clues && typeof st.clues === 'object' ? Object.fromEntries(Object.entries(st.clues).filter(([, v]) => typeof v === 'string')) : {}; S.title = st.title || ''; S.author = st.author || '';
+    S.sym = st.sym !== false; S.minScore = Number.isInteger(st.minScore) && st.minScore >= 0 && st.minScore <= 80 ? st.minScore : 35;
     S.sel = Math.max(0, S.cells.findIndex(c => c !== '#'));
   } else {
     loadText(STARTER); S.title = 'Sample 15×15 pattern';
@@ -540,7 +574,7 @@ function boot() {
   $('#title').value = S.title; $('#author').value = S.author; $('#sym').checked = S.sym;
   $('#minscore').value = S.minScore; $('#minv').textContent = S.minScore;
   $('#size').value = [5, 7, 9, 11, 13, 15, 21].includes(S.w) ? S.w : 15;
-  changed(); board.focus();
+  changed(); focusGrid();
 }
 boot();
 }

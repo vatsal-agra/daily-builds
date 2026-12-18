@@ -13,8 +13,8 @@ import (
 	"unicode"
 )
 
-// MaxLen is the longest entry the index keeps (a 21x21 Sunday grid).
-const MaxLen = 21
+// MaxLen is the longest entry the index keeps (matches grid.MaxSize).
+const MaxLen = 25
 
 // DefaultScore is assigned to entries listed without a score.
 const DefaultScore = 50
@@ -71,6 +71,8 @@ func Normalize(raw string) (string, bool) {
 			b.WriteRune(u)
 		case u == ' ' || u == '-' || u == '\'' || u == '.' || u == '’' || u == '_' || u == ',' || u == '!' || u == '?' || u == '&' || u == '/':
 			// dropped: multi-word phrases are written solid in crosswords
+		case u == 'ß' || r == 'ß':
+			b.WriteString("SS")
 		default:
 			f, ok := fold[u]
 			if !ok || f == 0 {
@@ -105,14 +107,17 @@ func Load(r io.Reader) (*List, error) {
 		}
 		raw, scoreStr, hasScore := strings.Cut(line, ";")
 		score := DefaultScore
-		if hasScore {
+		if hasScore && strings.TrimSpace(scoreStr) != "" {
 			v, err := strconv.Atoi(strings.TrimSpace(scoreStr))
 			if err != nil {
 				warn("line %d: bad score %q", st.Lines, scoreStr)
 				continue
 			}
-			if v < 0 {
-				v = 0
+			if v < 0 || v > 100 {
+				if len(st.Warnings) < 10 {
+					st.Warnings = append(st.Warnings, fmt.Sprintf("line %d: score %d clamped to 0..100", st.Lines, v))
+				}
+				v = max(0, min(100, v))
 			}
 			score = v
 		}
@@ -232,8 +237,8 @@ func (b *Bucket) PatternSet(pattern string, minScore int) Bitset {
 	return set
 }
 
-// Match returns up to limit words matching pattern ('?', '.', '_' or ' ' are
-// wildcards; letters are case-insensitive) in descending score order.
+// Match returns up to limit words matching pattern ('?', '.', '_' or '*' are
+// one-letter wildcards; letters are case-insensitive) in descending score order.
 // limit <= 0 means no limit.
 func (l *List) Match(pattern string, minScore, limit int) ([]Word, int, error) {
 	p, err := NormalizePattern(pattern)

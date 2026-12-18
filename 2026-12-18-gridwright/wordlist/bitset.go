@@ -128,3 +128,15 @@ func PrefixBitset(n, k int) Bitset {
 	copy(b, FullBitset(k))
 	return b
 }
+
+// CountUpTo counts set bits but stops early once the count reaches limit.
+func (b Bitset) CountUpTo(limit int) int {
+	n := 0
+	for _, w := range b {
+		n += bits.OnesCount64(w)
+		if n >= limit {
+			return n
+		}
+	}
+	return n
+}

@@ -33,6 +33,7 @@ type Options struct {
 	Quality         float64       // weight of word score vs. crossing flexibility
 	Only            []int         // fill only these slot IDs (nil = every incomplete slot)
 	AllowDuplicates bool
+	Cancel          <-chan struct{} // closing it stops the fill (e.g. request context)
 }
 
 // Defaults fills zero fields with defaults.
@@ -89,13 +90,51 @@ type Result struct {
 	Nodes    int        `json:"nodes"`
 	Attempts int        `json:"attempts"`
 	Elapsed  float64    `json:"elapsedMs"`
-	AvgScore float64    `json:"avgScore"`
+	AvgScore float64    `json:"avgScore"` // over entries the fill wrote (not pre-filled ones)
 	MinScore int        `json:"minScore"`
 	Dead     []Dead     `json:"dead,omitempty"`
+	Excluded []Dead     `json:"excluded,omitempty"` // dead slots outside the requested subset, left unfilled
 	Message  string     `json:"message"`
 }
 
 type crossing struct{ pos, other, opos int }
+
+// exact marks a cached letter mask as exact; without it the mask is only an
+// upper bound (domains only ever shrink, so a stale mask is still a superset).
+const exact = uint32(1) << 31
+
+// state is one search node: slot domains plus cached per-position letter masks.
+type state struct {
+	dom  []wordlist.Bitset
+	mask [][]uint32
+}
+
+func (st *state) copyFrom(o *state) {
+	for i, d := range o.dom {
+		if d != nil {
+			st.dom[i].CopyFrom(d)
+			copy(st.mask[i], o.mask[i])
+		}
+	}
+}
+
+func (st *state) clone() *state {
+	c := &state{dom: make([]wordlist.Bitset, len(st.dom)), mask: make([][]uint32, len(st.mask))}
+	for i, d := range st.dom {
+		if d != nil {
+			c.dom[i] = d.Clone()
+			c.mask[i] = append([]uint32(nil), st.mask[i]...)
+		}
+	}
+	return c
+}
+
+// shrunk invalidates slot id's cached masks after its domain changed.
+func (st *state) shrunk(id int) {
+	for p := range st.mask[id] {
+		st.mask[id][p] &^= exact
+	}
+}
 
 type solver struct {
 	g        *grid.Grid
@@ -107,27 +146,31 @@ type solver struct {
 	isVar    []bool
 	target   []bool
 	cross    [][]crossing
+	excluded []Dead // dead slots set aside so the rest of the grid stays usable
 	nodes    int
 	budget   int
 	abort    bool
 	timeout  bool
+	cancel   bool
 	deadline time.Time
 	fail     []int
 	rng      *rand.Rand
 	jitter   float64
 	scratch  map[int]wordlist.Bitset
 	inQ      []bool
-	levels   [][]wordlist.Bitset
+	levels   []*state
 }
 
 func newSolver(g *grid.Grid, wl *wordlist.List, opt Options) (*solver, error) {
+	if g == nil {
+		return nil, fmt.Errorf("no grid")
+	}
 	s := &solver{g: g, L: g.Layout(), wl: wl, opt: opt, scratch: map[int]wordlist.Bitset{}}
 	s.slots = s.L.Slots
 	n := len(s.slots)
 	s.bk = make([]*wordlist.Bucket, n)
 	s.isVar = make([]bool, n)
 	s.target = make([]bool, n)
-	s.cross = make([][]crossing, n)
 	s.fail = make([]int, n)
 	s.inQ = make([]bool, n)
 	for id, sl := range s.slots {
@@ -144,23 +187,27 @@ func newSolver(g *grid.Grid, wl *wordlist.List, opt Options) (*solver, error) {
 	} else {
 		copy(s.target, s.isVar)
 	}
+	s.buildCross()
+	return s, nil
+}
+
+func (s *solver) buildCross() {
+	s.cross = make([][]crossing, len(s.slots))
 	for id, sl := range s.slots {
 		if !s.isVar[id] {
 			continue
 		}
 		for p, cell := range sl.Cells {
-			if g.IsLetter(cell) {
+			if s.g.IsLetter(cell) {
 				continue // fixed letter: a unary constraint, already in the pattern
 			}
 			o := s.L.CellSlots[cell][1-int(sl.Dir)]
 			if o < 0 || !s.isVar[o] {
 				continue
 			}
-			op := indexOf(s.slots[o].Cells, cell)
-			s.cross[id] = append(s.cross[id], crossing{p, o, op})
+			s.cross[id] = append(s.cross[id], crossing{p, o, indexOf(s.slots[o].Cells, cell)})
 		}
 	}
-	return s, nil
 }
 
 func indexOf(a []int, v int) int {
@@ -172,70 +219,107 @@ func indexOf(a []int, v int) int {
 	return -1
 }
 
-// initial domains from patterns; returns culprit slot if one is empty.
-func (s *solver) initDomains() ([]wordlist.Bitset, int) {
-	dom := make([]wordlist.Bitset, len(s.slots))
+// initState builds domains from the slot patterns; returns a slot whose
+// domain is empty, or -1.
+func (s *solver) initState() (*state, int) {
+	st := &state{dom: make([]wordlist.Bitset, len(s.slots)), mask: make([][]uint32, len(s.slots))}
 	culprit := -1
 	for id, sl := range s.slots {
 		if !s.isVar[id] {
 			continue
 		}
+		st.mask[id] = make([]uint32, sl.Len)
+		for p := range st.mask[id] {
+			st.mask[id][p] = 1<<26 - 1
+		}
 		if s.bk[id] == nil {
-			dom[id] = wordlist.Bitset{}
+			st.dom[id] = wordlist.Bitset{}
 			if culprit < 0 {
 				culprit = id
 			}
 			continue
 		}
-		dom[id] = s.bk[id].PatternSet(s.g.Pattern(sl), s.opt.MinScore)
-		if !dom[id].Any() && culprit < 0 {
+		st.dom[id] = s.bk[id].PatternSet(s.g.Pattern(sl), s.opt.MinScore)
+		if !st.dom[id].Any() && culprit < 0 {
 			culprit = id
 		}
 	}
-	if culprit >= 0 {
-		return dom, culprit
+	if culprit >= 0 || s.opt.AllowDuplicates {
+		return st, culprit
 	}
-	if !s.opt.AllowDuplicates {
-		// Words already complete in the grid may not be reused.
-		for id, sl := range s.slots {
-			if s.isVar[id] {
-				continue
-			}
-			w := s.g.Pattern(sl)
-			for t := range s.slots {
-				if s.isVar[t] && s.slots[t].Len == sl.Len && s.bk[t] != nil {
-					if k := s.bk[t].Index(w); k >= 0 {
-						dom[t].Clear(k)
-						if !dom[t].Any() && culprit < 0 {
-							culprit = t
-						}
+	// Words already complete in the grid may not be reused.
+	for id, sl := range s.slots {
+		if s.isVar[id] {
+			continue
+		}
+		w := s.g.Pattern(sl)
+		for t := range s.slots {
+			if s.isVar[t] && s.slots[t].Len == sl.Len && s.bk[t] != nil {
+				if k := s.bk[t].Index(w); k >= 0 && st.dom[t].Has(k) {
+					st.dom[t].Clear(k)
+					if !st.dom[t].Any() && culprit < 0 {
+						culprit = t
 					}
 				}
 			}
 		}
 	}
-	return dom, culprit
+	return st, culprit
 }
 
-// letterMask returns the set of letters (bit c = 'A'+c) that slot id's domain
-// allows at position p.
-func (s *solver) letterMask(dom []wordlist.Bitset, id, p int) uint32 {
-	d := dom[id]
-	b := s.bk[id]
-	var m uint32
-	if d.Count() <= 48 {
-		d.ForEach(func(k int) bool {
-			m |= 1 << (b.Words[k].Text[p] - 'A')
-			return m != (1<<26)-1
-		})
-		return m
+// prepare builds the initial arc-consistent state. A dead slot for which
+// isolate returns true is set aside (recorded in s.excluded) so the rest of
+// the grid can still be worked on; any other dead slot is returned.
+func (s *solver) prepare(isolate func(id int) bool) (*state, int) {
+	for {
+		st, culprit := s.initState()
+		if culprit < 0 {
+			var all []int
+			for id := range s.slots {
+				if s.isVar[id] {
+					all = append(all, id)
+				}
+			}
+			culprit = s.propagate(st, all)
+		}
+		if culprit < 0 {
+			return st, -1
+		}
+		if !isolate(culprit) {
+			return st, culprit
+		}
+		d := s.describe(culprit, 0)
+		s.excluded = append(s.excluded, d)
+		s.isVar[culprit], s.target[culprit] = false, false
+		s.buildCross()
 	}
-	for c := 0; c < 26; c++ {
-		if d.Intersects(b.Pos[p][c]) {
-			m |= 1 << uint(c)
+}
+
+// letterMask returns the letters (bit c = 'A'+c) slot id's domain allows at
+// position p, using and refreshing the cache in st.
+func (s *solver) letterMask(st *state, id, p int) uint32 {
+	m := st.mask[id][p]
+	if m&exact != 0 {
+		return m &^ exact
+	}
+	d := st.dom[id]
+	b := s.bk[id]
+	var out uint32
+	if d.CountUpTo(32) < 32 {
+		d.ForEach(func(k int) bool {
+			out |= 1 << (b.Words[k].Text[p] - 'A')
+			return true
+		})
+	} else {
+		for mm := m; mm != 0; mm &= mm - 1 { // only letters still possible
+			c := bits.TrailingZeros32(mm)
+			if d.Intersects(b.Pos[p][c]) {
+				out |= 1 << uint(c)
+			}
 		}
 	}
-	return m
+	st.mask[id][p] = out | exact
+	return out
 }
 
 func (s *solver) scratchFor(id int) wordlist.Bitset {
@@ -250,7 +334,7 @@ func (s *solver) scratchFor(id int) wordlist.Bitset {
 
 // propagate enforces arc consistency starting from the queued slots.
 // It returns the slot whose domain was wiped out, or -1.
-func (s *solver) propagate(dom []wordlist.Bitset, queue []int) int {
+func (s *solver) propagate(st *state, queue []int) int {
 	for _, q := range queue {
 		s.inQ[q] = true
 	}
@@ -264,8 +348,8 @@ func (s *solver) propagate(dom []wordlist.Bitset, queue []int) int {
 		queue = queue[1:]
 		s.inQ[id] = false
 		for _, x := range s.cross[id] {
-			m := s.letterMask(dom, id, x.pos)
-			mt := s.letterMask(dom, x.other, x.opos)
+			m := s.letterMask(st, id, x.pos)
+			mt := s.letterMask(st, x.other, x.opos)
 			if mt&^m == 0 {
 				continue // every letter the crossing allows is still supported
 			}
@@ -277,8 +361,9 @@ func (s *solver) propagate(dom []wordlist.Bitset, queue []int) int {
 			for mm := m & mt; mm != 0; mm &= mm - 1 {
 				sc.Or(pos[bits.TrailingZeros32(mm)])
 			}
-			dom[x.other].And(sc)
-			if !dom[x.other].Any() {
+			st.dom[x.other].And(sc)
+			st.shrunk(x.other)
+			if !st.dom[x.other].Any() {
 				return x.other
 			}
 			if !s.inQ[x.other] {
@@ -296,11 +381,11 @@ type cand struct {
 }
 
 // order returns the candidate words for slot id, best first.
-func (s *solver) order(dom []wordlist.Bitset, id int, assigned []int) []int {
+func (s *solver) order(st *state, id int, assigned []int) []int {
 	b := s.bk[id]
 	var top []cand
 	var rest []int
-	dom[id].ForEach(func(k int) bool {
+	st.dom[id].ForEach(func(k int) bool {
 		if len(top) < s.opt.Lookahead {
 			top = append(top, cand{k: k})
 		} else {
@@ -317,7 +402,7 @@ func (s *solver) order(dom []wordlist.Bitset, id int, assigned []int) []int {
 			if assigned[x.other] >= 0 {
 				continue
 			}
-			n := dom[x.other].AndCount(s.bk[x.other].Pos[x.opos][w[x.pos]-'A'])
+			n := st.dom[x.other].AndCount(s.bk[x.other].Pos[x.opos][w[x.pos]-'A'])
 			if n == 0 {
 				dead = true
 				break
@@ -344,13 +429,13 @@ func (s *solver) order(dom []wordlist.Bitset, id int, assigned []int) []int {
 // pick chooses the next slot by dom/wdeg: smallest domain relative to how
 // often the slot has been wiped out so far (weights persist across restarts,
 // steering later attempts at the grid's real bottleneck first).
-func (s *solver) pick(dom []wordlist.Bitset, assigned []int) int {
+func (s *solver) pick(st *state, assigned []int) int {
 	best, bestV := -1, math.Inf(1)
 	for id := range s.slots {
 		if !s.target[id] || assigned[id] >= 0 {
 			continue
 		}
-		n := dom[id].Count()
+		n := st.dom[id].CountUpTo(1 << 30)
 		if n == 1 {
 			return id // forced: assign immediately
 		}
@@ -362,47 +447,86 @@ func (s *solver) pick(dom []wordlist.Bitset, assigned []int) int {
 	return best
 }
 
-func (s *solver) search(dom []wordlist.Bitset, assigned []int, depth int) bool {
-	id := s.pick(dom, assigned)
-	if id < 0 {
+// leafOK checks the no-duplicates rule over every entry the assignment
+// completes, including non-target slots completed only through crossings
+// (possible when filling a subset of slots).
+func (s *solver) leafOK(assigned []int) bool {
+	if s.opt.AllowDuplicates {
 		return true
 	}
-	if depth >= len(s.levels) {
-		lv := make([]wordlist.Bitset, len(dom))
-		for i, d := range dom {
-			if d != nil {
-				lv[i] = d.Clone()
+	cells := append([]byte(nil), s.g.Cells...)
+	for id, k := range assigned {
+		if k >= 0 {
+			w := s.bk[id].Words[k].Text
+			for p, c := range s.slots[id].Cells {
+				cells[c] = w[p]
 			}
 		}
-		s.levels = append(s.levels, lv)
+	}
+	seen := map[string]bool{}
+	buf := make([]byte, 0, 32)
+	for _, sl := range s.slots {
+		buf = buf[:0]
+		for _, c := range sl.Cells {
+			if cells[c] < 'A' || cells[c] > 'Z' {
+				buf = nil
+				break
+			}
+			buf = append(buf, cells[c])
+		}
+		if buf == nil {
+			buf = make([]byte, 0, 32)
+			continue
+		}
+		if seen[string(buf)] {
+			return false
+		}
+		seen[string(buf)] = true
+	}
+	return true
+}
+
+func (s *solver) search(st *state, assigned []int, depth int) bool {
+	id := s.pick(st, assigned)
+	if id < 0 {
+		return s.leafOK(assigned)
+	}
+	if depth >= len(s.levels) {
+		s.levels = append(s.levels, st.clone())
 	}
 	nd := s.levels[depth]
-	for _, k := range s.order(dom, id, assigned) {
+	for _, k := range s.order(st, id, assigned) {
 		s.nodes++
 		if s.nodes > s.budget {
 			s.abort = true
 			return false
 		}
-		if s.nodes&127 == 0 && time.Now().After(s.deadline) {
-			s.abort, s.timeout = true, true
-			return false
-		}
-		for i, d := range dom {
-			if d != nil {
-				nd[i].CopyFrom(d)
+		if s.nodes&127 == 0 {
+			if time.Now().After(s.deadline) {
+				s.abort, s.timeout = true, true
+				return false
+			}
+			select {
+			case <-s.opt.Cancel:
+				s.abort, s.cancel = true, true
+				return false
+			default:
 			}
 		}
-		for i := range nd[id] {
-			nd[id][i] = 0
+		nd.copyFrom(st)
+		for i := range nd.dom[id] {
+			nd.dom[id][i] = 0
 		}
-		nd[id].Set(k)
+		nd.dom[id].Set(k)
+		nd.shrunk(id)
 		queue := []int{id}
 		culprit := -1
 		if !s.opt.AllowDuplicates {
 			for t := range s.slots {
-				if t != id && s.isVar[t] && s.slots[t].Len == s.slots[id].Len && nd[t].Has(k) {
-					nd[t].Clear(k)
-					if !nd[t].Any() {
+				if t != id && s.isVar[t] && s.slots[t].Len == s.slots[id].Len && nd.dom[t].Has(k) {
+					nd.dom[t].Clear(k)
+					nd.shrunk(t)
+					if !nd.dom[t].Any() {
 						culprit = t
 						break
 					}
@@ -419,12 +543,6 @@ func (s *solver) search(dom []wordlist.Bitset, assigned []int, depth int) bool {
 		}
 		assigned[id] = k
 		if s.search(nd, assigned, depth+1) {
-			// copy the solution's domains up so the caller sees them
-			for i, d := range nd {
-				if d != nil {
-					dom[i].CopyFrom(d)
-				}
-			}
 			return true
 		}
 		assigned[id] = -1
@@ -448,20 +566,13 @@ func Fill(g *grid.Grid, wl *wordlist.List, opt Options) (*Result, error) {
 	finish := func() *Result {
 		res.Nodes = s.nodes
 		res.Elapsed = float64(time.Since(start).Microseconds()) / 1000
-		res.Entries, res.AvgScore, res.MinScore = entries(res.Grid, s.slots, wl, s.isVar)
+		res.Entries, res.AvgScore, res.MinScore = entries(res.Grid, s.slots, wl, s.isVarOrig(g))
+		res.Excluded = s.excluded
 		return res
 	}
 
-	dom, culprit := s.initDomains()
-	if culprit < 0 {
-		var all []int
-		for id := range s.slots {
-			if s.isVar[id] {
-				all = append(all, id)
-			}
-		}
-		culprit = s.propagate(dom, all)
-	}
+	// When filling a subset, a dead slot outside it must not block the fill.
+	st, culprit := s.prepare(func(id int) bool { return opt.Only != nil && !s.target[id] })
 	if culprit >= 0 {
 		res.Status = Unfillable
 		res.Dead = []Dead{s.describe(culprit, 0)}
@@ -488,12 +599,7 @@ func Fill(g *grid.Grid, wl *wordlist.List, opt Options) (*Result, error) {
 		if attempt > 0 {
 			s.jitter = math.Min(0.5+0.25*float64(attempt), 3)
 		}
-		work := make([]wordlist.Bitset, len(dom))
-		for i, d := range dom {
-			if d != nil {
-				work[i] = d.Clone()
-			}
-		}
+		work := st.clone()
 		assigned := make([]int, len(s.slots))
 		for i := range assigned {
 			assigned[i] = -1
@@ -512,13 +618,17 @@ func Fill(g *grid.Grid, wl *wordlist.List, opt Options) (*Result, error) {
 			res.Message = fmt.Sprintf("filled in %d attempt(s), %d nodes", res.Attempts, s.nodes)
 			return finish(), nil
 		}
-		if !s.abort {
+		switch {
+		case !s.abort:
 			res.Status = Unfillable
 			res.Dead = s.hotspots(3)
 			res.Message = "exhaustive search found no fill with this wordlist and minimum score"
 			return finish(), nil
-		}
-		if s.timeout {
+		case s.cancel:
+			res.Status = GaveUp
+			res.Message = "cancelled"
+			return finish(), nil
+		case s.timeout:
 			res.Status = GaveUp
 			res.Dead = s.hotspots(3)
 			res.Message = fmt.Sprintf("no fill found within %v (%d attempts, %d nodes); try a lower minimum score, fewer constraints, or more time", opt.Timeout, res.Attempts, s.nodes)
@@ -526,6 +636,15 @@ func Fill(g *grid.Grid, wl *wordlist.List, opt Options) (*Result, error) {
 		}
 		budget *= 1.6
 	}
+}
+
+// isVarOrig reports which slots were incomplete in the input grid.
+func (s *solver) isVarOrig(g *grid.Grid) []bool {
+	out := make([]bool, len(s.slots))
+	for id, sl := range s.slots {
+		out[id] = !g.Complete(sl)
+	}
+	return out
 }
 
 // describe explains why slot id has an empty domain.
@@ -578,10 +697,12 @@ func entries(g *grid.Grid, slots []grid.Slot, wl *wordlist.List, isVar []bool) (
 			if w, ok := wl.Lookup(e.Word); ok {
 				e.Score, e.InList = w.Score, true
 			}
-			tot += e.Score
-			n++
-			if e.Score < min {
-				min = e.Score
+			if !e.Fixed {
+				tot += e.Score
+				n++
+				if e.Score < min {
+					min = e.Score
+				}
 			}
 		}
 		out = append(out, e)

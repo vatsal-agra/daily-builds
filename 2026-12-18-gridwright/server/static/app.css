@@ -164,3 +164,6 @@ dialog .close{margin-top:4px}
   .board{width:100%}
 }
 @media (prefers-reduced-motion:no-preference){.cell{transition:background-color .08s}}
+
+.kbd{position:fixed;bottom:0;left:0;width:1px;height:1px;opacity:0;border:0;padding:0;font-size:16px}
+.cands.stale{opacity:.4;pointer-events:none}

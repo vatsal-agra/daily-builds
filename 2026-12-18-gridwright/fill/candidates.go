@@ -28,10 +28,11 @@ type CandidateReport struct {
 	Slot       grid.Slot   `json:"slot"`
 	Name       string      `json:"name"`
 	Pattern    string      `json:"pattern"`
-	Total      int         `json:"total"`      // words matching the pattern
-	ViableN    int         `json:"viableN"`    // of which survive arc consistency
-	Consistent bool        `json:"consistent"` // false: grid already has a dead slot
-	Dead       *Dead       `json:"dead,omitempty"`
+	Total      int         `json:"total"`              // words matching the pattern
+	ViableN    int         `json:"viableN"`            // of which survive arc consistency
+	Consistent bool        `json:"consistent"`         // false: grid already has a dead slot
+	Dead       *Dead       `json:"dead,omitempty"`     // this slot cannot be filled at all
+	Excluded   []Dead      `json:"excluded,omitempty"` // other dead slots, ignored for this report
 	Candidates []Candidate `json:"candidates"`
 }
 
@@ -55,21 +56,15 @@ func Candidates(g *grid.Grid, wl *wordlist.List, id int, opt Options, limit int)
 	patSet := b.PatternSet(rep.Pattern, opt.MinScore)
 	rep.Total = patSet.Count()
 
-	dom, culprit := s.initDomains()
-	if culprit < 0 {
-		var all []int
-		for t := range s.slots {
-			if s.isVar[t] {
-				all = append(all, t)
-			}
-		}
-		culprit = s.propagate(dom, all)
-	}
+	// Dead slots elsewhere are set aside so they do not hide this slot's options.
+	st, culprit := s.prepare(func(t int) bool { return t != id })
+	rep.Excluded = s.excluded
 	if culprit >= 0 {
 		rep.Consistent = false
 		d := s.describe(culprit, 0)
 		rep.Dead = &d
 	}
+	dom := st.dom
 	var out []Candidate
 	patSet.ForEach(func(k int) bool {
 		w := b.Words[k]

@@ -23,9 +23,11 @@ BLOCK_ROT13 = """
 shpx fuvg phag avttre avttn snttbg snt qlxr xvxr fcvp puvax jrgonpx tbbx
 ergneq ergneqf jubber fyhg ovgpu ovgpurf gjng pbpx qvpx chffl jnaxre
 gbffre fuvgf shpxf shpxre shpxvat zbgureshpxre nffubyr nffubyrf ancr
-prqb encr encrq encvat encvfg gvgf ovnapuv obbovr qvyqb chffvrf pbbpure
+prqb encr encrq encvat encvfg gvgf ovnapuv obbovr qvyqb chffvrf pbbpure wvmm phz phzfubg pyvg pyvgf fcrez frzra betnfz betnfzf
 """.split()
 BLOCK = {codecs.decode(w, "rot13") for w in BLOCK_ROT13}
+# Tokenizer fragments of contractions ("didn't" -> "didn"), never real entries.
+BLOCK |= set("didn doesn isn wasn weren aren hasn haven hadn couldn wouldn shouldn mustn needn mightn ain".split())
 
 
 def main(whl):

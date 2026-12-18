@@ -1,6 +1,6 @@
 # Gridwright — crossword construction studio
 
-> Status: **Phase 2 (core build) complete.** Required features 1–4 work end to end. See [PLAN.md](PLAN.md).
+> Status: **Phase 3 (adversarial review) complete.** 17 findings fixed, see [REVIEW.md](REVIEW.md). See [PLAN.md](PLAN.md).
 
 Gridwright is a from-scratch crossword construction studio: grid editor, rule checker,
 CSP autofill over a scored wordlist, and clue editing. Go 1.24, standard library only.
@@ -22,3 +22,9 @@ go build -o gridwright ./cmd/gridwright
 2. **Rule checker.** Symmetry, connectivity, minimum length, unchecked cells, density, duplicates.
 3. **Autofill.** AC-3 over crossings, dom/wdeg slot choice, lookahead value ordering, no duplicates, restarts, dead-slot diagnosis. A standard 15×15 fills in about 30 ms at minimum score 40.
 4. **Web studio.** Grid editing with symmetry, live candidate panel with crossing viability, autofill (whole grid or one entry), undo/redo, clue editor, rules panel.
+
+## Tests
+
+```sh
+go test ./...   # wordlist, grid rules, fill (incl. a 300-case brute-force oracle), regressions from REVIEW.md
+```

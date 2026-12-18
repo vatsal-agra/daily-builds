@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"runtime"
 	"strconv"
 	"time"
 
@@ -28,11 +29,29 @@ type Server struct {
 	WLName  string
 	MaxFill time.Duration
 	mux     *http.ServeMux
+	slots   chan struct{} // limits concurrent CPU-heavy searches
 }
+
+// acquire waits (up to 5 s) for a search slot; false means the server is busy.
+func (s *Server) acquire(r *http.Request) bool {
+	t := time.NewTimer(5 * time.Second)
+	defer t.Stop()
+	select {
+	case s.slots <- struct{}{}:
+		return true
+	case <-r.Context().Done():
+		return false
+	case <-t.C:
+		return false
+	}
+}
+
+func (s *Server) release() { <-s.slots }
 
 // New builds the HTTP handler.
 func New(wl *wordlist.List, name string) *Server {
-	s := &Server{WL: wl, WLName: name, MaxFill: 60 * time.Second, mux: http.NewServeMux()}
+	s := &Server{WL: wl, WLName: name, MaxFill: 60 * time.Second, mux: http.NewServeMux(),
+		slots: make(chan struct{}, max(1, runtime.NumCPU()))}
 	sub, _ := fs.Sub(static, "static")
 	s.mux.Handle("GET /", http.FileServer(http.FS(sub)))
 	s.mux.HandleFunc("GET /api/info", s.info)
@@ -215,7 +234,12 @@ func (s *Server) fill(w http.ResponseWriter, r *http.Request) {
 			timeout = s.MaxFill
 		}
 	}
-	res, err := fill.Fill(g, s.WL, fill.Options{MinScore: req.MinScore, Timeout: timeout, Seed: req.Seed, Only: req.Only})
+	if !s.acquire(r) {
+		fail(w, http.StatusServiceUnavailable, "server is busy with other fills; try again shortly")
+		return
+	}
+	defer s.release()
+	res, err := fill.Fill(g, s.WL, fill.Options{MinScore: req.MinScore, Timeout: timeout, Seed: req.Seed, Only: req.Only, Cancel: r.Context().Done()})
 	if err != nil {
 		fail(w, 400, "%v", err)
 		return

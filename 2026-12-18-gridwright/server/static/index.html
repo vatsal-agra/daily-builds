@@ -41,6 +41,7 @@
     <input type="range" id="minscore" min="0" max="80" step="5" value="35">
   </div>
   <div class="grp">
+    <button id="b-block" title="Toggle a block on the selected cell (. key)">Block</button>
     <button id="b-fill" class="primary" title="Autofill every empty cell (Ctrl+Enter)">Autofill</button>
     <button id="b-fillsel" title="Autofill only the selected entry">Fill entry</button>
     <button id="b-clear" title="Remove autofilled letters, keep your own">Clear auto</button>
@@ -68,6 +69,7 @@
   <div class="board-wrap">
     <div class="cluebar" id="cluebar"><b id="cb-num"></b><span id="cb-text"></span></div>
     <div class="board" id="board" tabindex="0" aria-label="Crossword grid"></div>
+    <input id="kbd" class="kbd" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-label="Type into the grid">
     <p class="hint" id="hint">Type letters · <kbd>.</kbd> or right-click toggles a block · <kbd>Enter</kbd> switches direction · <kbd>Tab</kbd> next entry</p>
     <div class="status" id="status" role="status" aria-live="polite"></div>
   </div>

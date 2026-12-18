@@ -23,14 +23,15 @@ type Issue struct {
 
 // Stats summarises a grid's shape.
 type Stats struct {
-	Width, Height int
-	Blocks        int     `json:"blocks"`
-	White         int     `json:"white"`
-	Filled        int     `json:"filled"`
-	Words         int     `json:"words"`
-	AvgLen        float64 `json:"avgLen"`
-	MaxWords      int     `json:"maxWords"`
-	MaxBlocks     int     `json:"maxBlocks"`
+	Width     int     `json:"width"`
+	Height    int     `json:"height"`
+	Blocks    int     `json:"blocks"`
+	White     int     `json:"white"`
+	Filled    int     `json:"filled"`
+	Words     int     `json:"words"`
+	AvgLen    float64 `json:"avgLen"`
+	MaxWords  int     `json:"maxWords"`
+	MaxBlocks int     `json:"maxBlocks"`
 }
 
 // Report is the result of Check.
@@ -150,11 +151,14 @@ func (g *Grid) Check(rules Rules) Report {
 		add("unchecked", Error, unchecked, "%d white cell(s) are unchecked (belong to only one entry)", len(unchecked))
 	}
 
-	// Density conventions.
-	if st.Blocks > st.MaxBlocks {
+	// Density conventions only mean something for standard-size grids;
+	// minis are judged on the hard rules alone.
+	if g.W < 11 || g.H < 11 {
+		st.MaxWords, st.MaxBlocks = 0, 0
+	} else if st.Blocks > st.MaxBlocks {
 		add("block-count", Warning, nil, "%d blocks is above the conventional maximum of %d (1/6 of the grid)", st.Blocks, st.MaxBlocks)
 	}
-	if st.Words > st.MaxWords {
+	if st.MaxWords > 0 && st.Words > st.MaxWords {
 		add("word-count", Warning, nil, "%d entries is above the conventional maximum of %d for a %dx%d themed grid", st.Words, st.MaxWords, g.W, g.H)
 	}
 
