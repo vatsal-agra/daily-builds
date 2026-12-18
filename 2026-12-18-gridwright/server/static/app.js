@@ -145,7 +145,10 @@ function highlightClue() {
 
 // ---------- API ----------
 async function api(path, body, opts = {}) {
-  const res = await fetch(path, body === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  let res;
+  try { res = await fetch(path, body === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}); }
+  catch { throw new Error('cannot reach the Gridwright server — is `gridwright serve` still running?'); }
+  if (res.status === 503) throw new Error('the server is busy with other fills; try again in a moment');
   if (opts.raw) { if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText); return res; }
   const data = await res.json().catch(() => ({error: `server returned ${res.status}`}));
   if (!res.ok) throw new Error(data.error || res.statusText);
@@ -395,7 +398,9 @@ $('#b-gen').onclick = async () => {
   try {
     const r = await api('/api/generate', {width: n, height: n, seed: Math.floor(Math.random() * 1e9), minScore: S.minScore});
     pushUndo(); loadText(r.grid.trim().split('\n')); board.innerHTML = '';
-    status(`Generated a ${n}×${n} pattern with ${r.blocks} blocks and ${r.words} entries${r.fillable ? ' — a test fill succeeded, so it is fillable' : ''}.`, 'ok');
+    if (S.title === 'Sample 15×15 pattern') { S.title = ''; $('#title').value = ''; }
+    status(`Generated a ${n}×${n} pattern with ${r.blocks} blocks and ${r.words} entries — ` +
+      (r.fillable ? 'a test fill succeeded, so it can be filled.' : `test fills of ${r.tries} pattern(s) timed out, so this one may be hard to fill.`), r.fillable ? 'ok' : '');
     changed();
   } catch (e) { status('Generate failed: ' + e.message, 'err'); }
   finally { btn.disabled = false; }
@@ -508,6 +513,7 @@ function setMode(m) {
   $('#m-build').setAttribute('aria-selected', m === 'build'); $('#m-play').setAttribute('aria-selected', m === 'play');
   $('#buildbar').hidden = m !== 'build'; $('#playbar').hidden = m !== 'play';
   $('#hint').hidden = m !== 'build';
+  $('.byline').hidden = m !== 'build';
   $$('.tabs button').forEach(b => { b.hidden = m === 'play' && b.dataset.tab !== 'clues'; });
   if (m === 'play') $('.tabs button[data-tab=clues]').click(); else $('.tabs button[data-tab=cands]').click();
   status(m === 'play' ? 'Play mode — solve your puzzle. Letters you typed in Build mode are hidden.' : '');
@@ -547,7 +553,9 @@ function checkSolved() {
   const P = S.play; if (!P || P.done) return;
   if (S.cells.every((c, i) => c === '#' || P.cells[i] === c)) {
     P.elapsed += Date.now() - P.start; P.done = true;
-    $('#done-msg').textContent = `You solved it in ${fmtTime(P.elapsed)}${P.revealed.size ? ` with ${P.revealed.size} revealed square${P.revealed.size > 1 ? 's' : ''}` : ''}.`;
+    const all = S.cells.filter(c => c !== '#').length;
+    $('#dlg-done h2').textContent = P.revealed.size === 0 ? 'Solved!' : P.revealed.size === all ? 'Revealed' : 'Finished';
+    $('#done-msg').textContent = P.revealed.size === all ? 'Every square was revealed. Reset to try it for real.' : `You solved it in ${fmtTime(P.elapsed)}${P.revealed.size ? ` with ${P.revealed.size} revealed square${P.revealed.size > 1 ? 's' : ''}` : ''}.`;
     $('#dlg-done').showModal();
   } else if (P.cells.every(c => c)) status('The grid is full, but something is not right yet.', 'err');
 }

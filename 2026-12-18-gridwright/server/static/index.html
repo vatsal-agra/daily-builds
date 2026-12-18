@@ -18,7 +18,7 @@
       <input id="title" class="title-in" placeholder="Untitled puzzle" aria-label="Puzzle title" maxlength="80">
     </div>
   </div>
-  <nav class="modes" role="tablist" aria-label="Mode" hidden data-stretch>
+  <nav class="modes" role="tablist" aria-label="Mode">
     <button id="m-build" role="tab" aria-selected="true" class="on">Build</button>
     <button id="m-play" role="tab" aria-selected="false">Play</button>
   </nav>
@@ -33,7 +33,7 @@
       <option value="21">21 × 21</option>
     </select>
     <button id="b-new" title="Start a blank grid of this size">New</button>
-    <button id="b-gen" hidden data-stretch title="Generate a random rule-valid block pattern">Generate pattern</button>
+    <button id="b-gen" title="Generate a random rule-valid block pattern">Generate pattern</button>
   </div>
   <div class="grp">
     <label class="chk"><input type="checkbox" id="sym" checked> Symmetry</label>
@@ -48,7 +48,7 @@
     <button id="b-undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
     <button id="b-redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷</button>
   </div>
-  <div class="grp" hidden data-stretch>
+  <div class="grp">
     <button id="b-export" title="Download .puz / .ipuz / text">Export</button>
     <label class="btn" title="Open a .puz, .ipuz or text grid">Import<input type="file" id="f-import" accept=".puz,.ipuz,.json,.txt" hidden></label>
   </div>
@@ -79,7 +79,7 @@
       <button data-tab="cands" class="on">Candidates</button>
       <button data-tab="clues">Clues</button>
       <button data-tab="check">Rules <span class="badge" id="issue-badge"></span></button>
-      <button data-tab="quality" hidden data-stretch>Quality</button>
+      <button data-tab="quality">Quality</button>
     </nav>
 
     <div class="panel" id="tab-cands">

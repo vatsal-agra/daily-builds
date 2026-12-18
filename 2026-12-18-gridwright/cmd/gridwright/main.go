@@ -27,6 +27,10 @@ commands:
   match <pattern>        list words matching a pattern (? = blank), e.g. match C?O?S
   check <grid.txt>       check a grid against American-style construction rules
   fill  <grid.txt>       autofill a grid (keeps letters already placed)
+  gen   <size>           generate a symmetric, rule-valid, test-filled block pattern
+  analyze <grid.txt>     fill-quality report for a (partly) filled grid
+  export <grid.txt>      write .puz / .ipuz (clues from -clues FILE: lines like "1A: Clue")
+  show  <file>           print the grid and clues of a .puz / .ipuz / text file
   serve                  run the web studio (default http://127.0.0.1:8080)
 
 common flags:
@@ -51,6 +55,14 @@ func main() {
 		err = cmdFill(args)
 	case "serve":
 		err = cmdServe(args)
+	case "gen":
+		err = cmdGen(args)
+	case "analyze":
+		err = cmdAnalyze(args)
+	case "export":
+		err = cmdExport(args)
+	case "show":
+		err = cmdShow(args)
 	case "-h", "--help", "help":
 		fmt.Println(usage)
 		return

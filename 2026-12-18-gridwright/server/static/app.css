@@ -167,3 +167,5 @@ dialog .close{margin-top:4px}
 
 .kbd{position:fixed;bottom:0;left:0;width:1px;height:1px;opacity:0;border:0;padding:0;font-size:16px}
 .cands.stale{opacity:.4;pointer-events:none}
+.grp label.btn{font-size:15px;color:var(--ink)}
+.cands li.sep,.meta{overflow-wrap:anywhere}

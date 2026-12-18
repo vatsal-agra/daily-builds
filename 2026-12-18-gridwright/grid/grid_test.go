@@ -74,4 +74,3 @@ func TestCheck(t *testing.T) {
 		t.Error("all-block grid")
 	}
 }
-

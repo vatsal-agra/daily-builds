@@ -23,6 +23,9 @@ import (
 //go:embed static
 var static embed.FS
 
+// fillList is the wordlist type the fill engine takes.
+type fillList = *wordlist.List
+
 // Server holds the shared, read-only wordlist.
 type Server struct {
 	WL      *wordlist.List
@@ -59,6 +62,7 @@ func New(wl *wordlist.List, name string) *Server {
 	s.mux.HandleFunc("POST /api/check", s.check)
 	s.mux.HandleFunc("POST /api/candidates", s.candidates)
 	s.mux.HandleFunc("POST /api/fill", s.fill)
+	s.registerExtras()
 	return s
 }
 
