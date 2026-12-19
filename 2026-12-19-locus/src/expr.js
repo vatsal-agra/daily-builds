@@ -2,6 +2,8 @@
 // variables and other dimensions, e.g. `w/2`, `sqrt(a^2 + b^2)`, `k7 * 1.5`.
 // Trigonometric functions work in degrees (the unit angle dimensions use).
 
+import { CONSTRAINTS } from './constraints.js';
+
 export class ExprError extends Error {}
 
 const FUNCS = {
@@ -71,7 +73,7 @@ export function parse(src) {
         const args = [];
         if (peek().t !== ')') { args.push(expr()); while (peek().t === ',') { pos++; args.push(expr()); } }
         eat(')');
-        const f = FUNCS[tk.v];
+        const f = Object.hasOwn(FUNCS, tk.v) ? FUNCS[tk.v] : null;
         if (!f) throw new ExprError(`unknown function "${tk.v}"`);
         if (f[0] !== args.length) throw new ExprError(`${tk.v}() takes ${f[0]} argument${f[0] > 1 ? 's' : ''}, got ${args.length}`);
         return { call: tk.v, args };
@@ -87,7 +89,7 @@ export function parse(src) {
 }
 
 export function identifiers(ast, out = new Set()) {
-  if (ast.id && !(ast.id in CONSTS)) out.add(ast.id);
+  if (ast.id && !Object.hasOwn(CONSTS, ast.id)) out.add(ast.id);
   if (ast.args) ast.args.forEach((a) => identifiers(a, out));
   if (ast.a) identifiers(ast.a, out);
   if (ast.b) identifiers(ast.b, out);
@@ -97,7 +99,7 @@ export function identifiers(ast, out = new Set()) {
 
 export function evaluate(ast, lookup) {
   if ('num' in ast) return ast.num;
-  if (ast.id) return ast.id in CONSTS ? CONSTS[ast.id] : lookup(ast.id);
+  if (ast.id) return Object.hasOwn(CONSTS, ast.id) ? CONSTS[ast.id] : lookup(ast.id);
   if (ast.neg) return -evaluate(ast.neg, lookup);
   if (ast.call) return FUNCS[ast.call][1](...ast.args.map((a) => evaluate(a, lookup)));
   const a = evaluate(ast.a, lookup), b = evaluate(ast.b, lookup);
@@ -121,6 +123,7 @@ export function applyExpressions(sketch) {
   try {
     for (const [name, src] of sketch.variables) {
       if (!VAR_NAME.test(name)) throw new ExprError(`invalid variable name "${name}"`);
+      if (Object.hasOwn(CONSTS, name) || Object.hasOwn(FUNCS, name)) throw new ExprError(`"${name}" is a built-in name; pick another variable name`);
       if (sketch.constraints.has(name) || sketch.entities.has(name)) throw new ExprError(`variable "${name}" clashes with a sketch id`);
       nodes.set(name, { ast: parseWith(src, `variable ${name}`) });
     }
@@ -155,9 +158,12 @@ export function applyExpressions(sketch) {
     for (const node of nodes.values()) {
       if (!node.c) continue;
       const v = values.get(node.c.id);
-      if (v < 0 && node.c.kind !== 'angle') throw new ExprError(`dimension ${node.c.id} = ${node.c.expr} evaluates to a negative length (${v})`);
-      node.c.value = v;
+      const def = CONSTRAINTS[node.c.kind];
+      if (v < 0 && def.value === 'length') throw new ExprError(`dimension ${node.c.id} = ${node.c.expr} evaluates to a negative length (${v})`);
+      if (v === 0 && def.positive) throw new ExprError(`dimension ${node.c.id} = ${node.c.expr} evaluates to zero, but a ${def.label.toLowerCase()} must be greater than zero`);
     }
+    // all validated: only now write (so a failure leaves every value untouched)
+    for (const node of nodes.values()) if (node.c) node.c.value = values.get(node.c.id);
   } catch (err) {
     return { ok: false, error: err.message };
   }

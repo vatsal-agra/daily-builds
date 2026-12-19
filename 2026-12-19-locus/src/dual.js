@@ -37,6 +37,13 @@ export function sqrt(a) {
   return lin(a, d, constant(0), 0, s);
 }
 
+// atan2(y, x) with gradient (x dy − y dx) / (x² + y²)
+export function atan2(y, x) {
+  y = lift(y); x = lift(x);
+  const r2 = x.v * x.v + y.v * y.v || 1e-300;
+  return lin(y, x.v / r2, x, -y.v / r2, Math.atan2(y.v, x.v));
+}
+
 // --- 2D vector helpers over pairs [x, y] of Duals ---
 export const vsub = (p, q) => [sub(p[0], q[0]), sub(p[1], q[1])];
 export const vadd = (p, q) => [add(p[0], q[0]), add(p[1], q[1])];

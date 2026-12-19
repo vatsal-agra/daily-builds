@@ -5,7 +5,7 @@
 // (or dimensionless sines for angular ones) so no single kind dominates.
 
 import {
-  sub, add, mul, div, scale, norm, cross, dot, vsub, vadd, vscale, constant,
+  sub, add, mul, div, scale, norm, cross, dot, vsub, vadd, vscale, constant, atan2,
 } from './dual.js';
 
 const CIRC = ['circle', 'arc'];
@@ -17,6 +17,13 @@ function signedDist(p, a, b) {
 }
 
 const sign = (v) => (v < 0 ? -1 : 1);
+
+// map an angle Dual in (−π, π] into (−π/2, π/2] (period π: a line has no direction)
+function wrapHalfTurn(a) {
+  if (a.v > Math.PI / 2) return sub(a, Math.PI);
+  if (a.v <= -Math.PI / 2) return add(a, Math.PI);
+  return a;
+}
 
 export const CONSTRAINTS = {
   coincident: {
@@ -36,18 +43,25 @@ export const CONSTRAINTS = {
     label: 'Vertical', sigs: [['line'], ['point', 'point']],
     eqs: (k, c) => { const [a, b] = k.ends(c.refs); return [sub(a[0], b[0])]; },
   },
+  // Parallel / perpendicular use the angle between the lines wrapped into
+  // (−90°, 90°]. The textbook sin/cos residuals have a zero gradient exactly
+  // where the constraint is most violated (sin at 90°), so Gauss–Newton
+  // could not rotate a perpendicular line to parallel; atan2 has slope 1
+  // everywhere (the jump at ±90° is a harmless branch cut: both sides point
+  // toward the root).
   parallel: {
     label: 'Parallel', sigs: [['line', 'line']],
     eqs: (k, c) => {
       const u = k.dir(c.refs[0]), w = k.dir(c.refs[1]);
-      return [div(cross(u, w), mul(norm(u), norm(w)))];
+      return [wrapHalfTurn(atan2(cross(u, w), dot(u, w)))];
     },
   },
   perpendicular: {
     label: 'Perpendicular', sigs: [['line', 'line']],
     eqs: (k, c) => {
       const u = k.dir(c.refs[0]), w = k.dir(c.refs[1]);
-      return [div(dot(u, w), mul(norm(u), norm(w)))];
+      // angle(u, w) − 90°  ==  atan2(−dot, cross)
+      return [wrapHalfTurn(atan2(scale(dot(u, w), -1), cross(u, w)))];
     },
   },
   collinear: {
@@ -59,7 +73,7 @@ export const CONSTRAINTS = {
     },
   },
   distance: {
-    label: 'Distance', value: 'length', sigs: [['point', 'point']],
+    label: 'Distance', value: 'length', positive: true, zeroHint: 'use Coincident for zero distance', sigs: [['point', 'point']],
     eqs: (k, c) => { const [p, q] = c.refs.map(k.P); return [sub(norm(vsub(q, p)), k.val(c))]; },
   },
   hdistance: {
@@ -73,7 +87,7 @@ export const CONSTRAINTS = {
     eqs: (k, c) => { const [a, b] = k.ends(c.refs); return [sub(scale(sub(b[1], a[1]), c.side), k.val(c))]; },
   },
   length: {
-    label: 'Length', value: 'length', sigs: [['line']],
+    label: 'Length', value: 'length', positive: true, zeroHint: 'a zero-length line is degenerate', sigs: [['line']],
     eqs: (k, c) => [sub(norm(k.dir(c.refs[0])), k.val(c))],
   },
   equal: {
@@ -85,21 +99,25 @@ export const CONSTRAINTS = {
     },
   },
   radius: {
-    label: 'Radius', value: 'length', sigs: [[CIRC]],
+    label: 'Radius', value: 'length', positive: true, sigs: [[CIRC]],
     eqs: (k, c) => [sub(k.R(c.refs[0]), k.val(c))],
   },
   diameter: {
-    label: 'Diameter', value: 'length', sigs: [[CIRC]],
+    label: 'Diameter', value: 'length', positive: true, sigs: [[CIRC]],
     eqs: (k, c) => [sub(scale(k.R(c.refs[0]), 2), k.val(c))],
   },
   angle: {
-    // sin(phi - theta) where phi is the angle from line 1 to line 2
+    // (phi − theta) wrapped to (−π, π], where phi is the signed angle from
+    // line 1 to line 2. Unlike sin(phi − theta) this has a single root, so a
+    // 194° dimension can never be "satisfied" by a 14° configuration.
     label: 'Angle', value: 'angle', sigs: [['line', 'line']],
     eqs: (k, c) => {
       const u = k.dir(c.refs[0]), w = k.dir(c.refs[1]);
       const th = (k.val(c) * Math.PI) / 180;
-      const num = sub(scale(cross(u, w), Math.cos(th)), scale(dot(u, w), Math.sin(th)));
-      return [div(num, mul(norm(u), norm(w)))];
+      const cr = cross(u, w), dt = dot(u, w);
+      const sn = sub(scale(cr, Math.cos(th)), scale(dt, Math.sin(th))); // |u||w| sin(phi − theta)
+      const cs = add(scale(dt, Math.cos(th)), scale(cr, Math.sin(th))); // |u||w| cos(phi − theta)
+      return [atan2(sn, cs)];
     },
   },
   pointOnLine: {

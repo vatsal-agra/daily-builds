@@ -1,6 +1,7 @@
 # Locus — parametric 2D constraint sketcher
 
-> Status: **Phase 2 (core build) complete** — the four required features work end to end.
+> Status: **Phase 3 (adversarial review) complete** — 20 findings (incl. an independent
+> hostile review) fixed and regression-tested; see [REVIEW.md](REVIEW.md).
 > See [PLAN.md](PLAN.md) for the design.
 
 A from-scratch geometric-constraint solver (the kernel inside every CAD
@@ -29,3 +30,10 @@ node --test tests/*.test.js
   smart dimension tool with inline editing (numbers or expressions); live
   drag-solving; conflict rejection with an explanation; undo/redo; JSON
   save/open; SVG/DXF export; five example sketches.
+
+## Hardening from the adversarial review
+Angle dimensions have a single root (no silent 180° flips); parallel and
+perpendicular no longer stall; radii can never go negative; a conflicting
+sketch can always be repaired; opened files are validated (ids, extras,
+types); restarts can't teleport geometry; large selections no longer freeze
+the UI. Full list in [REVIEW.md](REVIEW.md).

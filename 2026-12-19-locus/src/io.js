@@ -6,6 +6,7 @@ function arcAngles(sketch, a) {
   const a0 = Math.atan2(sy - cy, sx - cx), a1 = Math.atan2(ey - cy, ex - cx);
   let sweep = a1 - a0;
   while (sweep <= 0) sweep += 2 * Math.PI;
+  if (sweep < 1e-9 || sweep > 2 * Math.PI - 1e-9) sweep = 2 * Math.PI; // start == end: a full turn
   return { cx, cy, r: Math.hypot(sx - cx, sy - cy), a0, a1, sweep };
 }
 export { arcAngles };
@@ -45,6 +46,10 @@ export function toSVG(sketch, opts = {}) {
       out.push(`<circle cx="${f(X(cx))}" cy="${f(Y(cy))}" r="${f(sketch.radius(e.id))}"/>`);
     } else if (e.type === 'arc') {
       const { cx, cy, r, a0, sweep } = arcAngles(sketch, e);
+      if (sweep >= 2 * Math.PI - 1e-9) { // start == end: a full turn (one SVG arc cannot draw it)
+        out.push(`<circle cx="${f(X(cx))}" cy="${f(Y(cy))}" r="${f(r)}"/>`);
+        continue;
+      }
       const [sx, sy] = [cx + r * Math.cos(a0), cy + r * Math.sin(a0)];
       const [ex, ey] = [cx + r * Math.cos(a0 + sweep), cy + r * Math.sin(a0 + sweep)];
       // CCW in y-up is sweep-flag 0 after the y flip
@@ -78,6 +83,7 @@ export function toDXF(sketch, opts = {}) {
     } else if (e.type === 'arc') {
       const { cx, cy, r, a0, sweep } = arcAngles(sketch, e);
       const deg = (a) => ((a * 180) / Math.PI + 360) % 360;
+      if (sweep >= 2 * Math.PI - 1e-9) { g(0, 'CIRCLE'); g(8, 'SKETCH'); g(10, cx); g(20, cy); g(30, 0); g(40, r); continue; }
       g(0, 'ARC'); g(8, 'SKETCH'); g(10, cx); g(20, cy); g(30, 0); g(40, r); g(50, deg(a0)); g(51, deg(a0 + sweep));
     }
   }

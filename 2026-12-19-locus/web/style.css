@@ -152,10 +152,44 @@ kbd {
 /* --- side panel --- */
 .panel {
   grid-area: panel; background: var(--bg2); border-left: 1px solid var(--line); padding: 10px;
-  display: flex; flex-direction: column; gap: 10px; overflow: hidden;
+  display: flex; flex-direction: column; gap: 10px; overflow-y: auto;
 }
+details.card > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+details.card > summary::-webkit-details-marker { display: none; }
+details.card > summary::before { content: '▸'; color: var(--ink-dim); font-size: 10px; transition: transform .15s; }
+details.card[open] > summary::before { transform: rotate(90deg); }
+details.card > summary h3 { margin: 0; }
+details.card[open] > summary { margin-bottom: 8px; }
+.var-list { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.var-list li { display: grid; grid-template-columns: auto 1fr auto auto; gap: 6px; align-items: center; font: 12px var(--mono); }
+.var-list li b { color: #b7a2ff; }
+.var-list li input { min-width: 0; }
+.var-list li .vval { color: var(--ink-dim); }
+.var-list li.bad input { border-color: var(--conflict); }
+.var-form { display: grid; grid-template-columns: 70px auto 1fr auto; gap: 6px; align-items: center; }
+.var-form span { color: var(--ink-dim); }
+.panel input, .panel select {
+  background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; font: 12px var(--mono); color: var(--ink); width: 100%;
+}
+.panel input:focus, .panel select:focus { outline: none; border-color: var(--accent); }
+.panel button.primary, .var-form button, .btns button {
+  background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: 12px;
+}
+.panel button.primary { background: #13304a; border-color: var(--accent); color: #d4ecff; }
+.btns button:hover, .var-form button:hover { border-color: var(--accent); }
+.btns button:disabled { opacity: .4; cursor: default; }
+.note { margin: 6px 0 0; font-size: 11px; color: var(--ink-dim); }
+.note code { font: 11px var(--mono); color: #b7a2ff; }
+.locus-form { display: flex; flex-direction: column; gap: 6px; }
+.locus-form label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--ink-dim); }
+.row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+.btns { display: flex; gap: 6px; }
+.loc-info { font: 11px var(--mono); color: var(--ink-dim); white-space: pre-line; }
+.loc-info .warn { color: var(--redundant); }
+.dead-pt { fill: none; stroke: var(--conflict); stroke-width: 1.5; }
+.struct { font: 11px var(--mono); color: var(--ink-dim); margin-top: 6px; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; }
-.card.grow { flex: 1; min-height: 120px; display: flex; flex-direction: column; overflow: hidden; }
+.card.grow { flex: 1 0 220px; min-height: 220px; display: flex; flex-direction: column; overflow: hidden; }
 .card h3 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--ink-dim); font-weight: 600; }
 .count { color: var(--ink); margin-left: 4px; }
 .dof { display: flex; align-items: baseline; gap: 8px; }

@@ -7,6 +7,9 @@ import { solve, drag } from '../src/solver.js';
 import { analyze } from '../src/analysis.js';
 import { toSVG, toDXF, bounds, arcAngles } from '../src/io.js';
 import { EXAMPLES, loadExample } from '../src/examples.js';
+import { traceLocus } from '../src/locus.js';
+import { structure } from '../src/structure.js';
+import { VAR_NAME, applyExpressions } from '../src/expr.js';
 
 // ------------------------------------------------------------------ state
 let sketch = new Sketch();
@@ -27,6 +30,9 @@ let glyphBoxes = []; // {id, x, y, w, h}
 let editing = null; // constraint id being edited
 let spaceDown = false;
 let lastSolve = null;
+let trace = null; // last locus trace result
+let anim = null; // running animation {raf, saved}
+let locusPrefill = null; // example-provided tracer settings
 
 const $ = (s) => document.querySelector(s);
 const svg = $('#canvas');
@@ -83,10 +89,10 @@ function restore(json) { sketch = Sketch.fromJSON(JSON.parse(json)); }
 
 function describe(id) {
   const c = sketch.constraints.get(id);
-  if (c) return `${CONSTRAINTS[c.kind].label} (${id})`;
+  if (c) return `${CONSTRAINTS[c.kind].label} (${esc(id)})`;
   const e = sketch.entities.get(id);
-  if (e) return `${e.type} ${id}`;
-  return id;
+  if (e) return `${e.type} ${esc(id)}`;
+  return esc(id);
 }
 
 function flash(ids) {
@@ -99,7 +105,10 @@ function flash(ids) {
 // Run a sketch edit as one undoable transaction: mutate, solve, and on failure
 // roll back with an explanation of which constraints are in conflict.
 function commit(label, fn, opts = {}) {
+  stopAnim(); // never snapshot an animation frame
+  const wasBroken = sketch.entities.size > 0 && analysis.status === 'conflicting';
   const before = snapshot();
+  const beforeIds = new Set(sketch.constraints.keys());
   const prevRedundant = new Set(analysis.redundant.map((r) => r.culprit));
   let result;
   try {
@@ -112,15 +121,28 @@ function commit(label, fn, opts = {}) {
   }
   const rep = solve(sketch);
   lastSolve = rep;
+  if (!rep.ok && (wasBroken || opts.allowFail)) {
+    // The sketch was already unsolvable (e.g. a conflicting file was opened)
+    // or this is a removal: rejecting would lock the user out of repairing
+    // it, so keep the edit and report the remaining problem instead.
+    undoStack.push(before);
+    redoStack = [];
+    invalidateTrace();
+    refresh();
+    if (!opts.silent) toast(`${label} applied — the sketch still does not solve: ${rep.error ?? rep.failed.find((f) => f.reason)?.reason ?? 'conflicting constraints remain'}`, 'warn');
+    return result ?? true;
+  }
   if (!rep.ok) {
-    let msg = rep.error ?? `${label}: the solver could not satisfy every constraint`;
+    let msg = rep.error ?? rep.failed.find((f) => f.reason)?.reason ?? `${label}: the solver could not satisfy every constraint`;
+    if (!rep.error && rep.failed.some((f) => f.reason)) msg = `${label} rejected — ${msg}`;
     let culprits = [];
     if (!rep.error) {
       const trial = sketch.clone();
       solve(trial, { keepOnFail: true });
       const a = analyze(trial);
       culprits = [...new Set(a.conflicting.flatMap((g) => g.constraints))].filter((id) => trial.constraints.has(id));
-      if (culprits.length) msg = `${label} rejected — it conflicts with ${culprits.filter((id) => before.includes(`"${id}"`)).map(describe).join(', ') || 'the existing constraints'}`;
+      const others = culprits.filter((id) => beforeIds.has(id) && !(opts.target && id === opts.target));
+      if (culprits.length) msg = `${label} rejected — it conflicts with ${others.map(describe).join(', ') || 'the existing constraints'}`;
     }
     restore(before);
     refresh();
@@ -130,6 +152,7 @@ function commit(label, fn, opts = {}) {
   undoStack.push(before);
   if (undoStack.length > 300) undoStack.shift();
   redoStack = [];
+  invalidateTrace();
   refresh();
   const fresh = analysis.redundant.filter((r) => r.culprit && !prevRedundant.has(r.culprit));
   if (fresh.length && !opts.silent) {
@@ -138,8 +161,14 @@ function commit(label, fn, opts = {}) {
   return result ?? true;
 }
 
+function invalidateTrace() {
+  stopAnim();
+  if (trace) { trace = null; $('#locInfo').textContent = 'Geometry changed — trace again.'; }
+}
+
 function undo() {
   if (!undoStack.length) return toast('Nothing to undo');
+  invalidateTrace();
   redoStack.push(snapshot());
   restore(undoStack.pop());
   pending = null;
@@ -148,6 +177,7 @@ function undo() {
 }
 function redo() {
   if (!redoStack.length) return toast('Nothing to redo');
+  invalidateTrace();
   undoStack.push(snapshot());
   restore(redoStack.pop());
   pruneSelection();
@@ -282,6 +312,8 @@ function permutations(arr) {
   return arr.flatMap((x, i) => permutations([...arr.slice(0, i), ...arr.slice(i + 1)]).map((p) => [x, ...p]));
 }
 function ordered(kind, ids) {
+  // every signature has at most 3 entities: never permute a large selection (n! blow-up)
+  if (ids.length > 3) return null;
   for (const perm of permutations(ids)) {
     if (matchSignature(kind, perm.map((id) => sketch.entity(id).type))) return perm;
   }
@@ -331,7 +363,8 @@ function plan(btn, sel) {
         const e = sketch.entity(id);
         if (e.type === 'point') pts.add(id);
         else if (e.type === 'line') { pts.add(e.a); pts.add(e.b); }
-        else pts.add(e.c);
+        else if (e.type === 'arc') { pts.add(e.c); pts.add(e.s); pts.add(e.e); }
+        else pts.add(e.c); // circle: pins the centre (add a radius/diameter dimension to lock its size)
       }
       const already = new Set([...sketch.constraints.values()].filter((c) => c.kind === 'fixed').map((c) => c.refs[0]));
       const todo = [...pts].filter((p) => !already.has(p));
@@ -364,7 +397,7 @@ const HELP = {
   midpoint: 'select a point and a line', parallel: 'select two or more lines', perpendicular: 'select two lines',
   equal: 'select lines, or circles/arcs', tangent: 'select a line + circle/arc, or two circles/arcs',
   concentric: 'select two circles/arcs', collinear: 'select two lines', symmetric: 'select two points and a line',
-  fixed: 'select points (or lines/circles) that are not already fixed',
+  fixed: 'select points, lines or arcs (circles: pins the centre) that are not already fixed',
 };
 
 // --------------------------------------------------------------- drawing
@@ -477,7 +510,7 @@ function deleteSelection() {
   const ids = [...selection];
   commit('Delete', () => {
     for (const id of ids) if (sketch.entities.has(id) || sketch.constraints.has(id)) sketch.remove(id);
-  });
+  }, { allowFail: true });
   selection = new Set();
   pruneSelection();
   refresh();
@@ -631,6 +664,10 @@ function renderGrid() {
 
 function arcPath(e) {
   const { cx, cy, r, a0, sweep } = arcAngles(sketch, e);
+  if (sweep >= 2 * Math.PI - 1e-9) { // start == end: full turn, drawn as two half arcs
+    const [px1, py1] = S(cx + r, cy), [px2, py2] = S(cx - r, cy), R = r * view.scale;
+    return `M${px1} ${py1} A${R} ${R} 0 1 0 ${px2} ${py2} A${R} ${R} 0 1 0 ${px1} ${py1}`;
+  }
   const [sx, sy] = S(cx + r * Math.cos(a0), cy + r * Math.sin(a0));
   const [ex, ey] = S(cx + r * Math.cos(a0 + sweep), cy + r * Math.sin(a0 + sweep));
   const R = r * view.scale;
@@ -660,9 +697,33 @@ function render() {
     pts.push(`<circle class="${cls(e.id, 'pt')}" data-id="${e.id}" cx="${x}" cy="${y}" r="3.6"/>`);
   }
   layers.geom.innerHTML = g.join('') + pts.join('');
+  renderTrace();
   renderAnnotations();
   renderOverlay();
   $('#empty').hidden = sketch.entities.size > 0 || pending != null;
+}
+
+function renderTrace() {
+  if (!trace) { layers.trace.innerHTML = ''; return; }
+  const out = [];
+  for (const seg of trace.segments) {
+    if (seg.length < 2) continue;
+    out.push(`<polyline class="trace" points="${seg.map(([x, y]) => S(x, y).join(',')).join(' ')}"/>`);
+  }
+  const samples = trace.samples;
+  for (const d of trace.dead) {
+    // mark where the mechanism stops: last reachable sample before each dead run
+    for (const i of [d.fromIndex - 1, d.toIndex + 1]) {
+      const q = samples[i];
+      if (q?.ok) { const [x, y] = S(q.x, q.y); out.push(`<circle class="dead-pt" cx="${x}" cy="${y}" r="5"/>`); }
+    }
+  }
+  if (anim?.index != null && samples[anim.index]?.ok) {
+    const q = samples[anim.index];
+    const [x, y] = S(q.x, q.y);
+    out.push(`<circle class="trace-pt" cx="${x}" cy="${y}" r="4.5"/>`);
+  }
+  layers.trace.innerHTML = out.join('');
 }
 
 function glyphAnchor(id, slot) {
@@ -829,6 +890,15 @@ function renderPanel() {
     diag.push(`<div class="item redundant">${describe(g.culprit)} is implied by ${cs.map(describe).join(', ') || 'the geometry'}<button data-remove="${g.culprit}">remove</button></div>`);
   }
   $('#diagList').innerHTML = diag.join('');
+  if (sketch.entities.size) {
+    const st = structure(sketch);
+    const parts = [`structure: ${st.blocks.length} rigid block${st.blocks.length === 1 ? '' : 's'}, largest ${st.largestBlock} eq · structural DOF ${st.structuralDof}`];
+    if (st.overdetermined.owners.length) parts.push(`structurally over-determined: ${st.overdetermined.owners.filter((id) => sketch.constraints.has(id)).join(' ')}`);
+    else if (st.structuralDof !== a.dof && a.status !== 'conflicting') parts.push(`geometric redundancy: numeric DOF ${a.dof} vs structural ${st.structuralDof}`);
+    $('#structInfo').textContent = parts.join('\n');
+  } else $('#structInfo').textContent = '';
+  renderVars();
+  renderLocusControls();
 
   // selection
   const sel = [...selection];
@@ -873,6 +943,133 @@ function renderPanel() {
   updateHint();
 }
 
+// --------------------------------------------------------------- variables
+function renderVars() {
+  const values = variableValues();
+  $('#varCount').textContent = sketch.variables.size || '';
+  $('#varList').innerHTML = [...sketch.variables].map(([name, src]) => {
+    const v = values?.get(name);
+    return `<li data-var="${esc(name)}"><b>${esc(name)}</b><input value="${esc(src)}" data-varexpr="${esc(name)}" aria-label="expression for ${esc(name)}"><span class="vval">${v != null ? '= ' + fmt(v) : ''}</span><button class="del" data-vardel="${esc(name)}" title="Delete variable">×</button></li>`;
+  }).join('');
+}
+function variableValues() {
+  const r = applyExpressions(sketch.clone());
+  return r.ok ? r.values : null;
+}
+
+$('#varForm').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const name = $('#varName').value.trim(), expr = $('#varExpr').value.trim();
+  if (!VAR_NAME.test(name)) return toast('Variable names start with a letter or _ and contain only letters, digits and _', 'warn');
+  if (sketch.variables.has(name)) return toast(`"${name}" already exists — edit it in the list`, 'warn');
+  if (sketch.entities.has(name) || sketch.constraints.has(name)) return toast(`"${name}" is already used as a sketch id`, 'warn');
+  if (!expr) return toast('Give the variable a value or expression', 'warn');
+  if (commit(`Variable ${name}`, () => sketch.variables.set(name, expr))) { $('#varName').value = ''; $('#varExpr').value = ''; $('#varName').focus(); }
+});
+$('#varList').addEventListener('change', (ev) => {
+  const inp = ev.target.closest('[data-varexpr]');
+  if (!inp) return;
+  const name = inp.dataset.varexpr, expr = inp.value.trim();
+  if (!expr) { toast('Expression cannot be empty — use × to delete the variable', 'warn'); renderVars(); return; }
+  commit(`Variable ${name}`, () => sketch.variables.set(name, expr));
+});
+$('#varList').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-vardel]');
+  if (b) commit(`Delete ${b.dataset.vardel}`, () => sketch.variables.delete(b.dataset.vardel));
+});
+
+// ------------------------------------------------------------ locus tracer
+function renderLocusControls() {
+  const dSel = $('#locDriver'), pSel = $('#locPoint');
+  const dims = [...sketch.constraints.values()].filter((c) => CONSTRAINTS[c.kind].value && c.expr == null);
+  const prevD = dSel.value || locusPrefill?.driver;
+  dSel.innerHTML = dims.length
+    ? dims.map((c) => `<option value="${c.id}">${c.id} · ${CONSTRAINTS[c.kind].label} ${fmt(c.value)}${c.kind === 'angle' ? '°' : ''}</option>`).join('')
+    : '<option value="">(add a dimension to drive)</option>';
+  if (dims.some((c) => c.id === prevD)) dSel.value = prevD;
+  const pts = [...sketch.entities.values()].filter((e) => e.type === 'point');
+  const selPt = [...selection].find((id) => sketch.entities.get(id)?.type === 'point');
+  const prevP = selPt ?? (pSel.value || locusPrefill?.point);
+  pSel.innerHTML = pts.length ? pts.map((e) => `<option value="${e.id}">${e.id} (${sketch.point(e.id).map(fmt).join(', ')})</option>`).join('') : '<option value="">(no points)</option>';
+  if (pts.some((e) => e.id === prevP)) pSel.value = prevP;
+  if (dSel.value && dSel.value !== dSel.dataset.last) {
+    dSel.dataset.last = dSel.value;
+    fillRange(dSel.value);
+  }
+  $('#locTrace').disabled = !dims.length || !pts.length;
+  $('#locPlay').disabled = !dims.length || !pts.length;
+  $('#locPlay').textContent = anim ? '■ Stop' : '▶ Animate';
+}
+function fillRange(id) {
+  const c = sketch.constraints.get(id);
+  if (!c) return;
+  if (locusPrefill && locusPrefill.driver === id) {
+    $('#locFrom').value = locusPrefill.from; $('#locTo').value = locusPrefill.to; $('#locSteps').value = locusPrefill.steps;
+  } else if (c.kind === 'angle') { $('#locFrom').value = 0; $('#locTo').value = 360; }
+  else { $('#locFrom').value = fmt(c.value * 0.5); $('#locTo').value = fmt(c.value * 1.5); }
+}
+$('#locDriver').addEventListener('change', () => { $('#locDriver').dataset.last = $('#locDriver').value; fillRange($('#locDriver').value); });
+
+function runTrace() {
+  stopAnim();
+  const opts = { driver: $('#locDriver').value, point: $('#locPoint').value, from: Number($('#locFrom').value), to: Number($('#locTo').value), steps: Number($('#locSteps').value) };
+  if ([opts.from, opts.to, opts.steps].some((v) => !Number.isFinite(v)) || $('#locFrom').value === '' || $('#locTo').value === '') { toast('Locus: from, to and steps must be numbers', 'warn'); return null; }
+  try {
+    const t0 = performance.now();
+    trace = traceLocus(sketch, opts);
+    const ms = performance.now() - t0;
+    const lines = [`${trace.samples.filter((q) => q.ok).length}/${trace.samples.length} positions reachable · ${ms.toFixed(0)} ms`,
+      `path length ${fmt(trace.pathLength)}${trace.closed ? ' · closed curve' : ` · ${trace.segments.length} segment(s)`}`];
+    const warn = [];
+    for (const d of trace.dead) warn.push(`dead range ${fmt(d.from)} … ${fmt(d.to)}`);
+    for (const j of trace.jumps) warn.push(`branch jump at ${fmt(j.value)}`);
+    $('#locInfo').innerHTML = esc(lines.join('\n')) + (warn.length ? `\n<span class="warn">${esc(warn.join('\n'))}</span>` : '');
+    render();
+    return trace;
+  } catch (err) {
+    trace = null;
+    $('#locInfo').textContent = '';
+    toast(`Locus: ${err.message}`, 'error');
+    render();
+    return null;
+  }
+}
+function stopAnim() {
+  if (!anim) return;
+  cancelAnimationFrame(anim.raf);
+  sketch.params = anim.saved;
+  const dc = sketch.constraints.get(anim.driver);
+  if (dc) dc.value = anim.savedValue;
+  anim = null;
+  analysis = analyze(sketch);
+  render();
+  renderLocusControls();
+}
+function playAnim() {
+  if (anim) { stopAnim(); return; }
+  if (!trace && !runTrace()) return;
+  const frames = trace.frames;
+  const order = frames.map((f, i) => i).filter((i) => frames[i]);
+  if (order.length < 2) return toast('Nothing to animate: fewer than two reachable positions', 'warn');
+  const dc = sketch.constraints.get(trace.driver);
+  anim = { saved: sketch.params.slice(), driver: trace.driver, savedValue: dc?.value, index: null, raf: 0, t0: performance.now() };
+  const period = Math.min(6000, Math.max(2000, order.length * 25));
+  const tick = (now) => {
+    if (!anim) return;
+    const k = Math.floor(((now - anim.t0) % period) / period * order.length);
+    anim.index = order[k];
+    sketch.params = frames[order[k]].slice();
+    if (dc) dc.value = trace.samples[order[k]].value; // keep the driving dimension's label in step
+    render();
+    anim.raf = requestAnimationFrame(tick);
+  };
+  anim.raf = requestAnimationFrame(tick);
+  renderLocusControls();
+}
+$('#locTrace').addEventListener('click', () => { runTrace(); svg.focus(); });
+$('#locPlay').addEventListener('click', () => { playAnim(); svg.focus(); });
+$('#locClear').addEventListener('click', () => { stopAnim(); trace = null; $('#locInfo').textContent = ''; render(); svg.focus(); });
+
 // ------------------------------------------------------- dimension editing
 function startEdit(id) {
   const c = sketch.constraints.get(id);
@@ -903,7 +1100,7 @@ function finishEdit(apply) {
     const ok = commit(`Set ${CONSTRAINTS[c.kind].label}`, () => {
       const cc = sketch.constraints.get(id);
       if (isNum) { delete cc.expr; sketch.setValue(id, Number(text)); } else cc.expr = text;
-    });
+    }, { target: id });
     if (!ok) { inp.classList.add('bad'); inp.focus(); return; }
   }
   editing = null;
@@ -924,6 +1121,7 @@ function updateMouse(ev) {
 svg.addEventListener('contextmenu', (ev) => ev.preventDefault());
 
 svg.addEventListener('pointerdown', (ev) => {
+  if (anim && ev.button === 0) stopAnim();
   if (editing) finishEdit(true);
   updateMouse(ev);
   svg.focus();
@@ -1011,7 +1209,7 @@ svg.addEventListener('pointerup', (ev) => {
   }
   if (p.mode === 'drag') {
     if (p.moved) {
-      if (snapshot() !== p.before) { undoStack.push(p.before); redoStack = []; }
+      if (snapshot() !== p.before) { undoStack.push(p.before); redoStack = []; if (!sketch.constraints.has(p.id)) invalidateTrace(); }
       refresh();
     } else if (!p.shift && selection.size > 1 && selection.has(p.id)) {
       selection = new Set([p.id]);
@@ -1074,6 +1272,7 @@ window.addEventListener('keydown', (ev) => {
   }
   const mod = ev.ctrlKey || ev.metaKey;
   const key = ev.key.toLowerCase();
+  if (pointer && (key === 'z' || key === 'y') && mod) { ev.preventDefault(); return; } // not mid-gesture
   if (mod && key === 'z') { ev.preventDefault(); ev.shiftKey ? redo() : undo(); return; }
   if (mod && key === 'y') { ev.preventDefault(); redo(); return; }
   if (mod && key === 's') { ev.preventDefault(); action('save'); return; }
@@ -1108,7 +1307,14 @@ function download(name, text, type) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function loadSketch(s, msg) {
+function loadSketch(s, msg, prefill = null) {
+  invalidateTrace();
+  trace = null;
+  $('#locInfo').textContent = '';
+  locusPrefill = prefill;
+  $('#locDriver').dataset.last = '';
+  $('#locDriver').value = '';
+  if (prefill) $('#locusCard').open = true;
   undoStack.push(snapshot());
   redoStack = [];
   sketch = s;
@@ -1123,6 +1329,7 @@ function loadSketch(s, msg) {
 }
 
 function action(act) {
+  stopAnim();
   switch (act) {
     case 'new':
       if (!sketch.entities.size) return;
@@ -1132,15 +1339,17 @@ function action(act) {
     case 'save': download('sketch.locus.json', JSON.stringify(sketch.toJSON(), null, 2), 'application/json'); toast('Saved sketch.locus.json', 'ok'); break;
     case 'svg':
       if (!sketch.entities.size) return toast('Nothing to export yet', 'warn');
-      download('sketch.svg', toSVG(sketch), 'image/svg+xml'); toast('Exported sketch.svg', 'ok'); break;
+      download('sketch.svg', toSVG(sketch, { trace: tracePts() }), 'image/svg+xml'); toast('Exported sketch.svg', 'ok'); break;
     case 'dxf':
       if (!sketch.entities.size) return toast('Nothing to export yet', 'warn');
-      download('sketch.dxf', toDXF(sketch), 'application/dxf'); toast('Exported sketch.dxf', 'ok'); break;
-    case 'undo': undo(); break;
-    case 'redo': redo(); break;
+      download('sketch.dxf', toDXF(sketch, { trace: tracePts() }), 'application/dxf'); toast('Exported sketch.dxf', 'ok'); break;
+    case 'undo': if (!pointer) undo(); break;
+    case 'redo': if (!pointer) redo(); break;
     case 'fit': fitView(); break;
   }
 }
+
+function tracePts() { return trace ? trace.samples.filter((q) => q.ok).map((q) => [q.x, q.y]) : []; }
 
 function fitView() {
   const b = bounds(sketch);
@@ -1164,8 +1373,8 @@ $('#fileInput').addEventListener('change', async (ev) => {
   }
 });
 
-document.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => action(b.dataset.act)));
-document.querySelectorAll('[data-tool]').forEach((b) => b.addEventListener('click', () => setTool(b.dataset.tool)));
+document.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => { action(b.dataset.act); if (b.dataset.act !== 'open') svg.focus(); }));
+document.querySelectorAll('[data-tool]').forEach((b) => b.addEventListener('click', () => { setTool(b.dataset.tool); svg.focus(); }));
 
 const exSel = $('#examples');
 for (const [k, ex] of Object.entries(EXAMPLES)) exSel.insertAdjacentHTML('beforeend', `<option value="${k}">${esc(ex.title)}</option>`);
@@ -1173,19 +1382,19 @@ exSel.addEventListener('change', () => {
   const k = exSel.value;
   exSel.value = '';
   if (!k) return;
-  try { loadSketch(loadExample(k), `Loaded “${EXAMPLES[k].title}”`); } catch (err) { toast(err.message, 'error'); }
+  try { loadSketch(loadExample(k), `Loaded “${EXAMPLES[k].title}”`, EXAMPLES[k].locus ?? null); } catch (err) { toast(err.message, 'error'); }
   svg.focus();
 });
 
 $('#cbuttons').innerHTML = CBUTTONS.map((b) => `<button data-cbtn="${b.k}" title="${b.label}${b.key ? ` (${b.key.toUpperCase()})` : ''} — ${HELP[b.k]}"><i>${b.sym}</i><span>${b.label}</span>${b.key ? `<kbd>${b.key.toUpperCase()}</kbd>` : '<span></span>'}</button>`).join('');
 $('#cbuttons').addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-cbtn]');
-  if (b && !b.disabled) applyButton(b.dataset.cbtn);
+  if (b && !b.disabled) { applyButton(b.dataset.cbtn); if (!editing) svg.focus(); }
 });
 
 $('#consList').addEventListener('click', (ev) => {
   const del = ev.target.closest('[data-del]');
-  if (del) { commit('Delete constraint', () => sketch.remove(del.dataset.del)); selection.delete(del.dataset.del); refresh(); return; }
+  if (del) { commit('Delete constraint', () => sketch.remove(del.dataset.del), { allowFail: true }); selection.delete(del.dataset.del); refresh(); return; }
   const li = ev.target.closest('[data-cid]');
   if (!li) return;
   const id = li.dataset.cid;
@@ -1205,7 +1414,7 @@ $('#consList').addEventListener('mouseover', (ev) => {
 $('#consList').addEventListener('mouseleave', () => { hoverIds = new Set(); render(); });
 $('#diagList').addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-remove]');
-  if (b) { commit('Remove constraint', () => sketch.remove(b.dataset.remove)); }
+  if (b) { commit('Remove constraint', () => sketch.remove(b.dataset.remove), { allowFail: true }); }
 });
 $('#dimEdit').addEventListener('blur', () => { if (editing) finishEdit(true); });
 
@@ -1216,7 +1425,8 @@ window.locus = {
   get view() { return view; },
   get selection() { return [...selection]; },
   toScreen: (x, y) => { const r = svg.getBoundingClientRect(); const [sx, sy] = S(x, y); return [sx + r.left, sy + r.top]; },
-  load: (name) => loadSketch(loadExample(name), `Loaded ${name}`),
+  load: (name) => loadSketch(loadExample(name), `Loaded ${name}`, EXAMPLES[name].locus ?? null),
+  get trace() { return trace; },
 };
 
 setTool('select');

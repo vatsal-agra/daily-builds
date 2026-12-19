@@ -67,12 +67,42 @@
     <div class="dof"><span id="dofNum">0</span><span id="dofLabel">DOF</span></div>
     <div id="statusText" class="status-text">Empty sketch</div>
     <dl id="statsList" class="stats"></dl>
+    <div id="structInfo" class="struct"></div>
     <div id="diagList" class="diag"></div>
   </section>
   <section class="card" id="selCard">
     <h3>Selection</h3>
     <div id="selInfo" class="sel-info">Nothing selected</div>
   </section>
+  <details class="card" id="varCard">
+    <summary><h3>Variables <span id="varCount" class="count"></span></h3></summary>
+    <ul id="varList" class="var-list"></ul>
+    <form id="varForm" class="var-form" autocomplete="off">
+      <input id="varName" placeholder="name" aria-label="variable name" spellcheck="false">
+      <span>=</span>
+      <input id="varExpr" placeholder="expression, e.g. 40 or w/2" aria-label="variable expression" spellcheck="false">
+      <button type="submit" title="Add variable">+</button>
+    </form>
+    <p class="note">Use names in any dimension, e.g. <code>w/2</code>; dimensions can reference each other by id (<code>k12*2</code>).</p>
+  </details>
+  <details class="card" id="locusCard">
+    <summary><h3>Locus tracer</h3></summary>
+    <div class="locus-form">
+      <label>Drive <select id="locDriver"></select></label>
+      <label>Trace point <select id="locPoint"></select></label>
+      <div class="row3">
+        <label>from <input id="locFrom" type="number" step="any"></label>
+        <label>to <input id="locTo" type="number" step="any"></label>
+        <label>steps <input id="locSteps" type="number" min="2" max="2000" value="180"></label>
+      </div>
+      <div class="btns">
+        <button id="locTrace" class="primary">Trace</button>
+        <button id="locPlay" title="Animate the mechanism">▶ Animate</button>
+        <button id="locClear">Clear</button>
+      </div>
+      <div id="locInfo" class="loc-info"></div>
+    </div>
+  </details>
   <section class="card grow" id="consCard">
     <h3>Constraints <span id="consCount" class="count"></span></h3>
     <ul id="consList" class="cons-list"></ul>

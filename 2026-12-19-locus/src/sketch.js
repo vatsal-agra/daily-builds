@@ -22,7 +22,16 @@ export class Sketch {
     this.nextId = 1;
   }
 
-  _id(kind) { return PREFIX[kind] + this.nextId++; }
+  _id(kind) {
+    let id;
+    do { id = PREFIX[kind] + this.nextId++; } while (this.entities.has(id) || this.constraints.has(id));
+    return id;
+  }
+  _checkId(id) {
+    if (typeof id !== 'string' || !ID_RE.test(id)) throw new SketchError(`invalid id ${JSON.stringify(id)} (ids are letters, digits, _ or -, starting with a letter or _)`);
+    if (this.entities.has(id) || this.constraints.has(id)) throw new SketchError(`duplicate id "${id}"`);
+    return id;
+  }
   _param(v) {
     if (!Number.isFinite(v)) throw new SketchError(`non-finite coordinate ${v}`);
     this.params.push(v);
@@ -41,28 +50,28 @@ export class Sketch {
   }
 
   addPoint(x, y, id) {
-    id = id ?? this._id('point');
+    id = id != null ? this._checkId(id) : this._id('point');
     this.entities.set(id, { id, type: 'point', x: this._param(x), y: this._param(y) });
     return id;
   }
   addLine(a, b, id) {
     this._expect(a, 'point'); this._expect(b, 'point');
     if (a === b) throw new SketchError('a line needs two distinct points');
-    id = id ?? this._id('line');
+    id = id != null ? this._checkId(id) : this._id('line');
     this.entities.set(id, { id, type: 'line', a, b });
     return id;
   }
   addCircle(c, r, id) {
     this._expect(c, 'point');
     if (!(r > 0)) throw new SketchError(`circle radius must be positive, got ${r}`);
-    id = id ?? this._id('circle');
+    id = id != null ? this._checkId(id) : this._id('circle');
     this.entities.set(id, { id, type: 'circle', c, r: this._param(r) });
     return id;
   }
   addArc(c, s, e, id) {
     this._expect(c, 'point'); this._expect(s, 'point'); this._expect(e, 'point');
     if (new Set([c, s, e]).size !== 3) throw new SketchError('an arc needs three distinct points');
-    id = id ?? this._id('arc');
+    id = id != null ? this._checkId(id) : this._id('arc');
     this.entities.set(id, { id, type: 'arc', c, s, e });
     return id;
   }
@@ -80,7 +89,7 @@ export class Sketch {
       throw new SketchError(`${def.label} needs (${want}), got (${types.join(', ') || 'nothing'})`);
     }
     if (new Set(refs).size !== refs.length) throw new SketchError(`${def.label}: the same entity was selected twice`);
-    const c = { id: extra.id ?? this._id('constraint'), kind, refs: [...refs], ...extra };
+    const c = { id: extra.id != null ? this._checkId(extra.id) : this._id('constraint'), kind, refs: [...refs], ...sanitizeExtras(kind, extra) };
     delete c.expr;
     if (def.value) {
       if (extra.expr != null) c.expr = String(extra.expr);
@@ -245,6 +254,8 @@ export class Sketch {
       }
     }
     for (const [name, expr] of Object.entries(data.variables ?? {})) s.variables.set(name, String(expr));
+    if (data.constraints != null && !Array.isArray(data.constraints)) throw new SketchError('"constraints" must be an array');
+    if (data.variables != null && (typeof data.variables !== 'object' || Array.isArray(data.variables))) throw new SketchError('"variables" must be an object');
     for (const c of data.constraints ?? []) {
       if (!c || typeof c.id !== 'string') throw new SketchError('constraint without a string id');
       if (seen.has(c.id)) throw new SketchError(`duplicate id "${c.id}"`);
@@ -254,10 +265,29 @@ export class Sketch {
       s.addConstraint(kind, refs, value, extra);
     }
     let maxId = 0;
-    for (const id of seen) { const n = parseInt(id.slice(1), 10); if (n > maxId) maxId = n; }
-    s.nextId = Math.max(Number(data.nextId) || 1, maxId + 1);
+    for (const id of seen) { const n = parseInt(id.slice(1), 10); if (n > maxId && n < 1e12) maxId = n; }
+    const want = Number(data.nextId);
+    s.nextId = Math.max(Number.isSafeInteger(want) && want > 0 && want < 1e12 ? want : 1, maxId + 1);
     return s;
   }
+}
+
+const ID_RE = /^[A-Za-z_][A-Za-z0-9_-]{0,63}$/;
+
+// Keep only well-formed optional fields; anything malformed is dropped so the
+// constraint's init() recomputes it from the geometry.
+function sanitizeExtras(kind, extra) {
+  const out = {};
+  const fin = (v) => typeof v === 'number' && Number.isFinite(v);
+  if (extra.expr != null) out.expr = String(extra.expr);
+  if (extra.side != null) {
+    const ok = kind === 'tangent' ? [1, -1, -2] : [1, -1];
+    if (ok.includes(extra.side)) out.side = extra.side;
+  }
+  if (Array.isArray(extra.at) && extra.at.length === 2 && extra.at.every(fin)) out.at = [...extra.at];
+  if (fin(extra.offset)) out.offset = extra.offset;
+  if (fin(extra.labelAngle)) out.labelAngle = extra.labelAngle;
+  return out;
 }
 
 function num(v, id) {
@@ -269,7 +299,7 @@ function checkValue(def, value) {
   const v = Number(value);
   if (!Number.isFinite(v)) throw new SketchError(`${def.label} value must be a finite number, got "${value}"`);
   if (def.value === 'length' && v < 0) throw new SketchError(`${def.label} must not be negative`);
-  if ((def.label === 'Radius' || def.label === 'Diameter') && v <= 0) throw new SketchError(`${def.label} must be positive`);
+  if (def.positive && v <= 0) throw new SketchError(`${def.label} must be greater than zero${def.zeroHint ? ` (${def.zeroHint})` : ''}`);
   return v;
 }
 

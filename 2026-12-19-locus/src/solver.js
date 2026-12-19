@@ -54,7 +54,11 @@ function solveComponent(sketch, x, comp, opts) {
   const k = params.length;
   const col = new Map(params.map((p, j) => [p, j]));
   const w = params.map((p) => opts.weights?.get(p) ?? 1);
-  const tol = opts.tol * sceneScale(x, params);
+  const scale = sceneScale(x, params);
+  const tol = opts.tol * scale;
+  // Bound each step to a fraction of the scene: re-linearising often makes
+  // large rotations follow an arc instead of stretching lines along a tangent.
+  const maxStep = opts.maxStep === 'auto' ? 0.1 * scale : opts.maxStep;
   let lambda = 1e-12;
   let evals = 0;
   const evaluate = (xv) => { evals++; return sketch.equations(xv, owners); };
@@ -115,9 +119,9 @@ function solveComponent(sketch, x, comp, opts) {
         dx = choleskySolve(A, g);
       }
       if (!dx) { lambda = Math.max(lambda * 10, 1e-9); continue; }
-      if (opts.maxStep < Infinity) {
+      if (maxStep < Infinity) {
         let big = 0; for (const v of dx) big = Math.max(big, Math.abs(v));
-        if (big > opts.maxStep) { const f = opts.maxStep / big; for (let c = 0; c < k; c++) dx[c] *= f; }
+        if (big > maxStep) { const f = maxStep / big; for (let c = 0; c < k; c++) dx[c] *= f; }
       }
       const xn = x.slice();
       params.forEach((p, j) => (xn[p] = x[p] + dx[j]));
@@ -138,10 +142,40 @@ function solveComponent(sketch, x, comp, opts) {
   return { ok: maxF <= tol, iterations: iter, residual: maxF, owners, evals };
 }
 
+// Gauss–Newton can stall at a local minimum of ‖F‖² even when a solution
+// exists. On failure we retry from a few deterministically jittered starts of
+// growing size, with bounded steps, and keep the solution that moves the
+// sketch least — rejecting any that moves it by more than the scene's size
+// (a "solution" that teleports geometry is worse than an honest failure).
+function solveWithRestarts(sketch, x, comp, o) {
+  const x0 = x.slice();
+  let res = solveComponent(sketch, x, comp, o);
+  if (res.ok || !o.restarts) return res;
+  const scale = sceneScale(x0, comp.params);
+  let seed = 0x9e3779b9 ^ comp.params.length;
+  const rand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296 - 0.5; };
+  let best = null;
+  for (let r = 0; r < o.restarts; r++) {
+    const mag = scale * [0.01, 0.04, 0.12, 0.25][r % 4];
+    const xt = x0.slice();
+    for (const p of comp.params) xt[p] = x0[p] + rand() * mag;
+    const rt = solveComponent(sketch, xt, comp, { ...o, maxStep: o.maxStep === 'auto' ? 0.1 * scale : Math.min(o.maxStep, 0.25 * scale) });
+    if (!rt.ok) continue;
+    let move = 0;
+    for (const p of comp.params) move = Math.max(move, Math.abs(xt[p] - x0[p]));
+    if (move > scale) continue;
+    if (!best || move < best.move) best = { move, xt, rt };
+    if (r < 1) break; // the gentlest jitter worked: good enough
+  }
+  if (!best) return res;
+  for (const p of comp.params) x[p] = best.xt[p];
+  return best.rt;
+}
+
 // Solve the sketch in place. On failure the sketch is left untouched unless
 // opts.keepOnFail is set. Returns a report.
 export function solve(sketch, opts = {}) {
-  const o = { tol: 1e-10, maxIter: 100, maxStep: Infinity, ...opts };
+  const o = { tol: 1e-10, maxIter: 150, maxStep: 'auto', restarts: 4, ...opts };
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const exprReport = applyExpressions(sketch);
   if (!exprReport.ok) {
@@ -150,7 +184,16 @@ export function solve(sketch, opts = {}) {
   const x = sketch.params.slice();
   const eqs = sketch.equations(x);
   const comps = components(sketch, eqs);
-  const results = comps.map((c) => solveComponent(sketch, x, c, o));
+  const results = comps.map((c) => solveWithRestarts(sketch, x, c, o));
+  // A circle radius is a free parameter, and tangency/point-on-circle
+  // residuals are satisfiable with r < 0 (the solver happily passes through
+  // zero). A negative radius is not a circle: treat it as a failure.
+  for (const e of sketch.entities.values()) {
+    if (e.type === 'circle' && !(x[e.r] > 0)) {
+      const comp = results.find((r) => [...r.owners].some((ow) => eqs.some((q) => q.owner === ow && q.g.has(e.r))));
+      results.push({ ok: false, iterations: 0, residual: Math.abs(x[e.r]), owners: comp ? comp.owners : new Set([e.id]), reason: `radius of ${e.id} would become ${x[e.r] <= 0 ? 'non-positive' : 'invalid'}` });
+    }
+  }
   const ok = results.every((r) => r.ok);
   if (ok || o.keepOnFail) sketch.params = x;
   const t1 = typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -159,7 +202,7 @@ export function solve(sketch, opts = {}) {
     components: comps.length,
     iterations: results.reduce((a, r) => Math.max(a, r.iterations), 0),
     residual: results.reduce((a, r) => Math.max(a, r.residual), 0),
-    failed: results.filter((r) => !r.ok).map((r) => ({ owners: [...r.owners], residual: r.residual })),
+    failed: results.filter((r) => !r.ok).map((r) => ({ owners: [...r.owners], residual: r.residual, ...(r.reason ? { reason: r.reason } : {}) })),
     timeMs: t1 - t0,
   };
 }
@@ -171,7 +214,8 @@ export function drag(sketch, targets, opts = {}) {
   const backup = sketch.params.slice();
   const weights = new Map();
   for (const [p, v] of targets) { sketch.params[p] = v; weights.set(p, opts.weight ?? 1e4); }
-  const rep = solve(sketch, { ...opts, weights });
+  // no restarts while dragging: a jittered restart could make the sketch jump
+  const rep = solve(sketch, { restarts: 0, ...opts, weights });
   if (!rep.ok) sketch.params = backup;
   return rep;
 }

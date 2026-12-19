@@ -20,6 +20,17 @@ export function analyze(sketch, opts = {}) {
   const J = zeros(m, n);
   eqs.forEach((e, i) => { for (const [p, d] of e.g) if (col.has(p)) J[i][col.get(p)] = d; });
   const F = eqs.map((e) => e.r);
+  // Non-finite residuals/derivatives (e.g. parallel to a zero-length line)
+  // mean the constraint is undefined at this configuration: report those
+  // owners as conflicting and keep the linear algebra finite.
+  const broken = new Set();
+  eqs.forEach((e, i) => {
+    let bad = !Number.isFinite(F[i]);
+    for (let j = 0; j < n; j++) if (!Number.isFinite(J[i][j])) { bad = true; J[i][j] = 0; }
+    if (bad) { broken.add(e.owner); F[i] = 0; }
+  });
+  const order = new Map([...sketch.constraints.keys(), ...sketch.entities.keys()].map((id, i) => [id, i]));
+  const idOrder = (a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0);
 
   const { rank } = m ? rref(J, n, relTol) : { rank: 0 };
   const dof = n - rank;
@@ -64,7 +75,11 @@ export function analyze(sketch, opts = {}) {
       else { if (!seen.has('r' + key)) redundant.push(entry); seen.add('r' + key); }
     }
   }
-  const maxResidual = F.reduce((a, b) => Math.max(a, Math.abs(b)), 0);
+  if (broken.size) {
+    const group = [...broken].sort(idOrder);
+    conflicting.push({ constraints: group, culprit: group.filter((id) => sketch.constraints.has(id)).pop(), degenerate: true });
+  }
+  const maxResidual = broken.size ? Infinity : F.reduce((a, b) => Math.max(a, Math.abs(b)), 0);
   let status;
   if (conflicting.length || maxResidual > fTol) status = 'conflicting';
   else if (redundant.length) status = dof === 0 ? 'over-constrained (redundant)' : 'redundant';
@@ -75,4 +90,3 @@ export function analyze(sketch, opts = {}) {
   };
 }
 
-const idOrder = (a, b) => parseInt(a.slice(1), 10) - parseInt(b.slice(1), 10);
