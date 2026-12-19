@@ -1402,13 +1402,16 @@ $('#consList').addEventListener('click', (ev) => {
   const li = ev.target.closest('[data-cid]');
   if (!li) return;
   const id = li.dataset.cid;
+  // the first click re-renders the list, so a native dblclick never reaches
+  // the same element: detect the double click ourselves
+  const now = performance.now();
+  const dbl = listClick.id === id && now - listClick.t < 450;
+  listClick = { id, t: now };
   selection = ev.shiftKey ? new Set([...selection, id]) : new Set([id]);
   refresh();
+  if (dbl && !ev.shiftKey) startEdit(id);
 });
-$('#consList').addEventListener('dblclick', (ev) => {
-  const li = ev.target.closest('[data-cid]');
-  if (li) startEdit(li.dataset.cid);
-});
+let listClick = { id: null, t: 0 };
 $('#consList').addEventListener('mouseover', (ev) => {
   const li = ev.target.closest('[data-cid]');
   const c = li && sketch.constraints.get(li.dataset.cid);

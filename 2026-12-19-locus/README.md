@@ -1,8 +1,7 @@
 # Locus — parametric 2D constraint sketcher
 
-> Status: **Phase 4 (stretch + polish) complete** — all four stretch features shipped:
-> structural (Dulmage–Mendelsohn) analysis, variables/expressions, locus tracer with
-> animation, and a CLI with SVG/DXF export.
+> Status: **Phase 5 (verification) complete** — `./demo.sh` exercises every feature;
+> 48 tests (unit, review regressions, CLI/server, 11-scenario headless-browser e2e) green.
 > See [PLAN.md](PLAN.md) for the design.
 
 A from-scratch geometric-constraint solver (the kernel inside every CAD
@@ -52,3 +51,14 @@ the UI. Full list in [REVIEW.md](REVIEW.md).
 - **CLI**: `node cli.js solve|analyze|trace|export|set|examples`.
 - **Polish**: keyboard-shortcut overlay (`?`), responsive phone layout,
   conflicting sketches stay repairable, toasts explain every refusal.
+
+## Verification (Phase 5)
+- `./demo.sh` — 16 CLI checks covering every feature, then the whole suite.
+- `npm test` / `node --test tests/*.test.js` — 48 tests: finite-difference
+  Jacobian check of every constraint kind, solver/DOF/redundancy/conflict
+  cases, structural decomposition, expressions, locus (frame-by-frame
+  verification against linkage geometry), SVG/DXF format checks, 11 review
+  regressions, CLI + server, and an 11-scenario Playwright walkthrough of the
+  real UI. The e2e pass caught one more UX bug: double-clicking a constraint
+  in the list never opened the editor, because the first click re-rendered the
+  list. It is fixed.

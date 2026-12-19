@@ -5,7 +5,7 @@
   "type": "module",
   "bin": { "locus": "./cli.js" },
   "scripts": {
-    "test": "node --test tests/",
+    "test": "node --test tests/*.test.js",
     "serve": "node serve.js"
   },
   "license": "MIT"
