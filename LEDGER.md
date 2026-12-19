@@ -1091,3 +1091,18 @@
   - Propagation is about 2× faster after profiling.
   - Tests: `go test ./...` green, including a brute-force oracle over 300 random wordlists and a race-clean API. `demo.sh` passes 21/21 plus a 20-check browser e2e.
   - Known limit: a single-word (no phrases) list makes open 21×21s and wide-open themelesses hard; the generator screens patterns for this.
+
+## 2026-12-19 — Locus
+- **What:** A from-scratch **parametric 2D geometric-constraint sketcher**: the solver kernel inside every CAD sketcher, plus a browser sketcher and a linkage locus tracer. It is the repo's first CAD / geometric-constraint-solving build. Points, lines, circles and arcs are pinned down by 24 constraint kinds. Every residual is written once over forward-mode dual numbers, so all Jacobians are exact and checked against finite differences. A weighted minimum-norm Levenberg–Marquardt solver moves an under-constrained sketch as little as possible, and dragged geometry is "heavy" so the rest yields to it. DOF diagnostics come from honest linear algebra: DOF = n − rank J, fully-constrained entities from the null space, and redundant versus conflicting constraint groups (with the culprit) from the left null space. A Hopcroft–Karp + Dulmage–Mendelsohn structural decomposition exposes over-determined parts and rigid solve blocks. Parametric expressions and variables drive dimensions. A continuation-based locus tracer draws four-bar coupler curves, finds dead ranges, and animates the mechanism.
+- **Stack:** Vanilla JavaScript ES modules with zero dependencies (Node 22 and the browser), SVG UI, node:test, Playwright for e2e.
+- **Features shipped:** All 4 required (constraint library + exact AD Jacobians; min-norm LM solver with drag-solving, components, bounded restarts and positive radii; DOF/redundancy/conflict analysis; interactive web sketcher with draw tools, snapping, auto-H/V, smart dimensions, inline expression editing, undo/redo, save/open) and all 4 stretch (DM structural analysis; variables + expressions with cycle detection; locus tracer with dead-range and branch-jump detection and animation; SVG/DXF R12 export + CLI `solve|analyze|trace|export|set|examples`). Also a help overlay and a phone layout.
+- **Verdict:** Solid, and genuinely useful as a mechanism-design toy. A two-pass adversarial review (my own probes and fuzzing, plus an independent hostile code reviewer) fixed 20 findings. The serious ones:
+  - stored XSS through ids in opened files;
+  - an n! permutation freeze when selecting ≥10 entities;
+  - the textbook `sin(φ−θ)` angle residual silently solving a 194° crank as 14°, caught when the locus tracer "reached" physically impossible angles;
+  - parallel/perpendicular stalling at their stationary point, fixed with wrapped-atan2 residuals;
+  - radii going negative through tangency;
+  - a conflicting file locking the user out of repairs;
+  - restart jitter teleporting geometry.
+
+  A Phase 5 browser test caught one more bug (double-clicking a list row never opened the editor). 48/48 tests are green, including an 11-scenario headless-Chromium walkthrough, and `demo.sh` passes 16/16 feature checks. Known limitation: Newton converges only linearly near singular (degenerate) poses, so some edge cases report an honest failure instead of a solution.
