@@ -1,0 +1,12 @@
+{
+  "name": "locus",
+  "version": "1.0.0",
+  "description": "Parametric 2D geometric-constraint sketcher: solver, DOF diagnostics, web UI, locus tracer",
+  "type": "module",
+  "bin": { "locus": "./cli.js" },
+  "scripts": {
+    "test": "node --test tests/",
+    "serve": "node serve.js"
+  },
+  "license": "MIT"
+}

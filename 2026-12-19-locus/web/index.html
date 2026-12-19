@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Locus — constraint sketcher</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b1622'/%3E%3Cpath d='M6 24 L16 8 L26 24 Z' fill='none' stroke='%2367e8a5' stroke-width='2.5' stroke-linejoin='round'/%3E%3Ccircle cx='16' cy='8' r='3' fill='%23ffb454'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo">◭</span> Locus <small>parametric sketcher</small></div>
+  <div class="actions">
+    <button data-act="new" title="New sketch">New</button>
+    <select id="examples" title="Load an example"><option value="">Examples…</option></select>
+    <button data-act="open" title="Open .json (Ctrl+O)">Open</button>
+    <button data-act="save" title="Save .json (Ctrl+S)">Save</button>
+    <button data-act="svg" title="Export SVG">SVG</button>
+    <button data-act="dxf" title="Export DXF (R12)">DXF</button>
+    <span class="sep"></span>
+    <button data-act="undo" title="Undo (Ctrl+Z)">↶</button>
+    <button data-act="redo" title="Redo (Ctrl+Shift+Z)">↷</button>
+    <button data-act="fit" title="Fit view (0)">⤢</button>
+    <input type="file" id="fileInput" accept=".json,application/json" hidden>
+  </div>
+  <div id="statusPill" class="pill">—</div>
+</header>
+
+<nav class="tools" id="tools">
+  <div class="group-label">Draw</div>
+  <button data-tool="select" title="Select / drag (S, Esc)"><i>⬉</i><span>Select</span><kbd>S</kbd></button>
+  <button data-tool="point" title="Point (P)"><i>•</i><span>Point</span><kbd>P</kbd></button>
+  <button data-tool="line" title="Line / polyline (L)"><i>╱</i><span>Line</span><kbd>L</kbd></button>
+  <button data-tool="rect" title="Rectangle (R)"><i>▭</i><span>Rect</span><kbd>R</kbd></button>
+  <button data-tool="circle" title="Circle (C)"><i>◯</i><span>Circle</span><kbd>C</kbd></button>
+  <button data-tool="arc" title="Arc: centre, start, end (A)"><i>◠</i><span>Arc</span><kbd>A</kbd></button>
+  <div class="group-label">Constrain</div>
+  <div class="cgrid" id="cbuttons"></div>
+</nav>
+
+<main id="stage">
+  <svg id="canvas" tabindex="0" aria-label="Sketch canvas">
+    <defs>
+      <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0 1 L10 5 L0 9 z" class="arrowhead"/>
+      </marker>
+    </defs>
+    <g id="gridLayer"></g>
+    <g id="traceLayer"></g>
+    <g id="geomLayer"></g>
+    <g id="annoLayer"></g>
+    <g id="overlayLayer"></g>
+  </svg>
+  <div id="hint" class="hint"></div>
+  <div id="coords" class="coords"></div>
+  <input id="dimEdit" class="dim-edit" hidden spellcheck="false" autocomplete="off">
+  <div id="empty" class="empty">
+    <h2>Sketch something, then pin it down.</h2>
+    <p>Draw with <kbd>L</kbd> line, <kbd>R</kbd> rectangle, <kbd>C</kbd> circle, <kbd>A</kbd> arc.
+       Select geometry and press a constraint key — <kbd>H</kbd> horizontal, <kbd>D</kbd> dimension…</p>
+    <p>Or load an <b>example</b> from the top bar.</p>
+  </div>
+</main>
+
+<aside class="panel" id="panel">
+  <section class="card" id="statusCard">
+    <div class="dof"><span id="dofNum">0</span><span id="dofLabel">DOF</span></div>
+    <div id="statusText" class="status-text">Empty sketch</div>
+    <dl id="statsList" class="stats"></dl>
+    <div id="diagList" class="diag"></div>
+  </section>
+  <section class="card" id="selCard">
+    <h3>Selection</h3>
+    <div id="selInfo" class="sel-info">Nothing selected</div>
+  </section>
+  <section class="card grow" id="consCard">
+    <h3>Constraints <span id="consCount" class="count"></span></h3>
+    <ul id="consList" class="cons-list"></ul>
+  </section>
+</aside>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
