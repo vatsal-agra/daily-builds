@@ -1280,6 +1280,8 @@ window.addEventListener('keydown', (ev) => {
   if (mod && key === 'a') { ev.preventDefault(); selection = new Set(sketch.entities.keys()); refresh(); return; }
   if (mod) return;
   if (ev.key === ' ') { spaceDown = true; ev.preventDefault(); return; }
+  if (ev.key === '?') { toggleHelp(); return; }
+  if (ev.key === 'Escape' && !$('#help').hidden) { toggleHelp(false); return; }
   if (ev.key === 'Escape') {
     if (pending) pending = null;
     else if (tool !== 'select') setTool('select');
@@ -1346,6 +1348,7 @@ function action(act) {
     case 'undo': if (!pointer) undo(); break;
     case 'redo': if (!pointer) redo(); break;
     case 'fit': fitView(); break;
+    case 'help': toggleHelp(); break;
   }
 }
 
@@ -1357,7 +1360,8 @@ function fitView() {
   const bw = Math.max(b.x1 - b.x0, 1), bh = Math.max(b.y1 - b.y0, 1);
   view.cx = (b.x0 + b.x1) / 2;
   view.cy = (b.y0 + b.y1) / 2;
-  view.scale = Math.max(0.05, Math.min(60, Math.min((w - 160) / bw, (h - 140) / bh)));
+  const mx = Math.min(180, w * 0.3), my = Math.min(150, h * 0.3);
+  view.scale = Math.max(0.05, Math.min(60, Math.min((w - mx) / bw, (h - my) / bh)));
   render();
 }
 
@@ -1417,6 +1421,19 @@ $('#diagList').addEventListener('click', (ev) => {
   if (b) { commit('Remove constraint', () => sketch.remove(b.dataset.remove), { allowFail: true }); }
 });
 $('#dimEdit').addEventListener('blur', () => { if (editing) finishEdit(true); });
+
+// ------------------------------------------------------------------ help
+function toggleHelp(force) {
+  const h = $('#help');
+  h.hidden = force != null ? !force : !h.hidden;
+  if (!h.hidden) h.querySelector('button').focus(); else svg.focus();
+}
+$('#helpCols').innerHTML = [
+  ['Draw', [['S / Esc', 'select & drag'], ['P', 'point'], ['L', 'line (polyline; Esc ends)'], ['R', 'rectangle'], ['C', 'circle'], ['A', 'arc: centre, start, end']]],
+  ['Constrain (on selection)', CBUTTONS.filter((b) => b.key).map((b) => [b.key.toUpperCase(), b.label])],
+  ['Edit & view', [['Delete', 'remove selection'], ['Enter / dbl-click', 'edit a dimension (number or expression)'], ['Ctrl+Z / Ctrl+Shift+Z', 'undo / redo'], ['Ctrl+A', 'select all'], ['Ctrl+S / Ctrl+O', 'save / open'], ['wheel', 'zoom'], ['right / middle drag, Space+drag', 'pan'], ['0', 'fit view'], ['?', 'this help']]],
+].map(([title, rows]) => `<div><h4>${title}</h4><dl>${rows.map(([k, v]) => `<dt><kbd>${esc(k)}</kbd></dt><dd>${esc(v)}</dd>`).join('')}</dl></div>`).join('');
+$('#help').addEventListener('click', (ev) => { if (ev.target.id === 'help' || ev.target.closest('[data-close]')) toggleHelp(false); });
 
 // test / console hook
 window.locus = {

@@ -95,7 +95,14 @@ function cmdAnalyze({ pos, flags }) {
   if (st.overdetermined.owners.length) console.log(`structurally over-determined: ${st.overdetermined.owners.join(' ')} (${st.overdetermined.excess} excess equation(s))`);
   if (st.structuralDof !== a.dof) console.log(`note: numeric DOF ${a.dof} ≠ structural DOF ${st.structuralDof} — the difference is geometric redundancy the graph cannot see`);
   console.log('solve order (rigid blocks):');
-  st.blocks.forEach((b, i) => console.log(`  ${String(i + 1).padStart(2)}. ${b.owners.join(' ')}`));
+  // consecutive blocks from the same constraint (e.g. a Fixed point's x and y) are shown once
+  const rows = [];
+  for (const b of st.blocks) {
+    const key = b.owners.join(' ');
+    if (rows.length && rows[rows.length - 1].key === key) rows[rows.length - 1].n++;
+    else rows.push({ key, n: 1, eqs: b.equations });
+  }
+  rows.forEach((r, i) => console.log(`  ${String(i + 1).padStart(2)}. ${r.key}${r.n > 1 ? `  (×${r.n})` : ''}`));
   return rep.ok ? 0 : 2;
 }
 

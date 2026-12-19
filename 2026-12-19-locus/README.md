@@ -1,7 +1,8 @@
 # Locus — parametric 2D constraint sketcher
 
-> Status: **Phase 3 (adversarial review) complete** — 20 findings (incl. an independent
-> hostile review) fixed and regression-tested; see [REVIEW.md](REVIEW.md).
+> Status: **Phase 4 (stretch + polish) complete** — all four stretch features shipped:
+> structural (Dulmage–Mendelsohn) analysis, variables/expressions, locus tracer with
+> animation, and a CLI with SVG/DXF export.
 > See [PLAN.md](PLAN.md) for the design.
 
 A from-scratch geometric-constraint solver (the kernel inside every CAD
@@ -37,3 +38,17 @@ perpendicular no longer stall; radii can never go negative; a conflicting
 sketch can always be repaired; opened files are validated (ids, extras,
 types); restarts can't teleport geometry; large selections no longer freeze
 the UI. Full list in [REVIEW.md](REVIEW.md).
+
+## Stretch features (Phase 4)
+- **Structural analysis** (`src/structure.js`): Hopcroft–Karp matching +
+  Dulmage–Mendelsohn decomposition → structural rank/DOF, structurally
+  over-determined constraints, rigid blocks in solve order. Shown in the status
+  card and `locus analyze`.
+- **Variables & expressions**: a Variables panel; any dimension can be
+  `w/2`, `sqrt(a^2+b^2)` or `k12*1.5`; cycles, unknown names, built-in clashes,
+  negative/zero results are reported clearly.
+- **Locus tracer**: pick a driving dimension and a point, sweep, see the curve,
+  animate the mechanism; dead ranges and branch jumps flagged.
+- **CLI**: `node cli.js solve|analyze|trace|export|set|examples`.
+- **Polish**: keyboard-shortcut overlay (`?`), responsive phone layout,
+  conflicting sketches stay repairable, toasts explain every refusal.

@@ -21,6 +21,7 @@
     <button data-act="undo" title="Undo (Ctrl+Z)">↶</button>
     <button data-act="redo" title="Redo (Ctrl+Shift+Z)">↷</button>
     <button data-act="fit" title="Fit view (0)">⤢</button>
+    <button data-act="help" title="Keyboard shortcuts (?)">?</button>
     <input type="file" id="fileInput" accept=".json,application/json" hidden>
   </div>
   <div id="statusPill" class="pill">—</div>
@@ -109,6 +110,14 @@
   </section>
 </aside>
 
+<div id="help" class="help" hidden role="dialog" aria-modal="true" aria-label="Keyboard shortcuts">
+  <div class="help-box">
+    <div class="help-head"><h3>Locus — shortcuts</h3><button data-close aria-label="Close">×</button></div>
+    <div class="help-cols" id="helpCols"></div>
+    <p class="help-foot">Blue geometry still has freedom; green is fully constrained. Amber = redundant, red = conflicting.
+      Dimensions accept expressions over variables and other dimensions (<code>w/2</code>, <code>k12*1.5</code>).</p>
+  </div>
+</div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script type="module" src="app.js"></script>
 </body>
