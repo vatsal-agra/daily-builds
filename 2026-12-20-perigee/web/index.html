@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Perigee mission control</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='7' fill='%2338bdf8'/%3E%3Cellipse cx='16' cy='16' rx='14' ry='5' fill='none' stroke='%23fbbf24' stroke-width='2' transform='rotate(-25 16 16)'/%3E%3C/svg%3E">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="6.5" class="b-earth"/><ellipse cx="16" cy="16" rx="14" ry="5" class="b-orbit" transform="rotate(-25 16 16)"/><circle cx="28.2" cy="10.4" r="2.2" class="b-sat"/></svg>
+    <div><div class="b-name">Perigee</div><div class="b-sub">SGP4 / SDP4 mission control</div></div>
+  </div>
+  <div class="clock">
+    <div class="clock-time" id="clockTime">--:--:--</div>
+    <div class="clock-date"><span id="clockDate">----</span> <span class="utc">UTC</span> <span id="clockRate" class="rate"></span></div>
+  </div>
+  <div class="timectl" role="group" aria-label="Simulation clock">
+    <button data-step="-3600" title="Back 1 hour">−1h</button>
+    <button data-step="-600" title="Back 10 minutes">−10m</button>
+    <button id="playBtn" class="primary" title="Play / pause (space)">❚❚</button>
+    <select id="speedSel" title="Playback speed">
+      <option value="1">1×</option><option value="10">10×</option><option value="60">60×</option>
+      <option value="300">300×</option><option value="1800">1800×</option>
+    </select>
+    <button data-step="600" title="Forward 10 minutes">+10m</button>
+    <button data-step="3600" title="Forward 1 hour">+1h</button>
+    <button id="nowBtn" title="Jump to the real current time">Now</button>
+    <button id="epochBtn" title="Jump to the selected satellite's element-set epoch">Epoch</button>
+    <input id="timeInput" type="datetime-local" step="1" title="Set the clock (UTC)">
+  </div>
+  <button id="themeBtn" class="icon" title="Toggle light / dark">◐</button>
+</header>
+
+<div id="banner" class="banner" hidden></div>
+
+<main class="layout">
+  <section class="mapcol">
+    <div class="mapwrap">
+      <canvas id="map" aria-label="World map with satellite positions"></canvas>
+      <div id="tooltip" class="tooltip" hidden></div>
+      <div class="maplegend">
+        <span><i class="dot leo"></i>LEO</span><span><i class="dot meo"></i>MEO</span>
+        <span><i class="dot geo"></i>GEO</span><span><i class="dot heo"></i>HEO/GTO</span>
+        <span><i class="ring"></i>stale TLE</span>
+        <label class="chk"><input type="checkbox" id="labelsChk" checked> labels</label>
+      </div>
+      <div class="maphint">Click a satellite to select it · click empty map to move the observer</div>
+    </div>
+    <div class="readout" id="readout">
+      <div class="ro-head">
+        <div><div class="ro-name" id="roName">No satellite selected</div>
+          <div class="ro-sub" id="roSub"></div></div>
+        <div class="ro-badges" id="roBadges"></div>
+      </div>
+      <div class="ro-grid" id="roGrid"></div>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="sats" class="active">Satellites</button>
+      <button role="tab" data-tab="passes">Passes</button>
+      <button role="tab" data-tab="observer">Observer</button>
+      <button role="tab" data-tab="import">Import</button>
+    </nav>
+
+    <div class="tab active" id="tab-sats">
+      <input id="satSearch" type="search" placeholder="Search name or catalog number…" autocomplete="off">
+      <div class="listhead"><span>Satellite</span><span>Elev</span></div>
+      <ul id="satList" class="satlist"></ul>
+      <div id="satEmpty" class="empty" hidden>No satellites match.</div>
+    </div>
+
+    <div class="tab" id="tab-passes">
+      <div class="passctl">
+        <label>Window <select id="passDays"><option value="1">1 day</option><option value="2" selected>2 days</option><option value="3">3 days</option><option value="7">7 days</option></select></label>
+        <label>Mask <select id="passMask"><option value="0">0°</option><option value="10" selected>10°</option><option value="20">20°</option><option value="30">30°</option></select></label>
+        <label>Downlink <input id="passFreq" type="number" min="0" step="0.001" placeholder="MHz"></label>
+        <label class="chk"><input type="checkbox" id="visOnly"> visible only</label>
+      </div>
+      <div id="passStatus" class="status"></div>
+      <div class="passtable-wrap"><table class="passtable"><thead><tr><th>Rise (UTC)</th><th>Max el</th><th>Dur</th><th>Sky</th></tr></thead><tbody id="passBody"></tbody></table></div>
+      <div class="skywrap">
+        <canvas id="sky" width="300" height="300" aria-label="Sky plot of the selected pass"></canvas>
+        <div class="skyinfo" id="skyInfo">Select a pass to see its path across your sky.</div>
+      </div>
+      <canvas id="doppler" class="doppler" width="320" height="110" hidden></canvas>
+    </div>
+
+    <div class="tab" id="tab-observer">
+      <label class="field">City <input id="cityInput" list="cityList" placeholder="Type a city…" autocomplete="off"></label>
+      <datalist id="cityList"></datalist>
+      <div class="row3">
+        <label class="field">Latitude ° <input id="obsLat" type="number" step="0.0001" min="-90" max="90"></label>
+        <label class="field">Longitude ° <input id="obsLon" type="number" step="0.0001" min="-180" max="180"></label>
+        <label class="field">Altitude m <input id="obsAlt" type="number" step="1" min="-500" max="100000"></label>
+      </div>
+      <button id="obsApply" class="primary wide">Set observer</button>
+      <div id="obsMsg" class="status"></div>
+      <p class="note">Positions use WGS-84 geodetic coordinates. You can also click anywhere on the map.</p>
+    </div>
+
+    <div class="tab" id="tab-import">
+      <p class="note">Paste two-line or three-line element sets (e.g. from CelesTrak or Space-Track). Each one is checksum-verified; bad entries are reported and skipped.</p>
+      <textarea id="tleText" spellcheck="false" placeholder="ISS (ZARYA)&#10;1 25544U 98067A   08264.51782528 -.00002182  00000-0 -11606-4 0  2927&#10;2 25544  51.6416 247.4627 0006703 130.5360 325.0288 15.72125391563537"></textarea>
+      <div class="importctl">
+        <label class="chk"><input type="checkbox" id="replaceChk"> replace catalog</label>
+        <label class="chk"><input type="checkbox" id="noCkChk"> skip checksums</label>
+        <button id="importBtn" class="primary">Load</button>
+      </div>
+      <div id="importMsg" class="status"></div>
+    </div>
+  </aside>
+</main>
+<div id="toast" class="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

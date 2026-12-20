@@ -1,5 +1,21 @@
 # Perigee
 
-A satellite tracker written from scratch: a TLE parser, an SGP4/SDP4 orbit propagator, observer geometry and pass prediction, and a mission-control web UI.
+A satellite tracker written from scratch in pure Python (standard library only): a TLE parser, an SGP4/SDP4 orbit propagator, observer geometry and pass prediction, and a mission-control web UI.
 
-**Status:** Phase 1 (plan) done. See [PLAN.md](PLAN.md) for the concept, architecture and feature list.
+**Status:** Phase 2 (core build) done. See [PLAN.md](PLAN.md) for the design.
+
+## What works so far
+
+- **TLE ingest** (`perigee/tle.py`): 2- and 3-line formats, checksums, assumed-decimal fields, Alpha-5 catalog numbers, and errors that give the exact line/column/field.
+- **SGP4 + SDP4** (`perigee/sgp4.py`): matches the official Vallado verification set (666 state vectors from 33 element sets) to a worst case of 0.115 mm, and hits the same error codes at the same times (`python3 -m perigee verify`).
+- **Observer geometry and passes** (`frames.py`, `sun.py`, `passes.py`): TEME → ECEF → WGS-84, look angles, footprints, and rise/culminate/set search. Each pass is classified as visible, daylight or eclipsed using a solar ephemeris and a conical Earth-shadow model. Rise/set times agree with skyfield to within 0.16 s.
+- **Mission-control UI** (`python3 -m perigee serve`, then open http://127.0.0.1:8642): map with day/night shading, ground tracks, footprints, a pass table, a sky plot, Doppler, and TLE import.
+
+## Quick start
+
+```bash
+python3 -m perigee verify
+python3 -m perigee info
+python3 -m perigee passes --tle data/iss-2008.tle --sat ISS --lat 51.5074 --lon -0.1278 --days 1
+python3 -m perigee serve
+```
