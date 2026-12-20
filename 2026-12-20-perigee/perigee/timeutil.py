@@ -85,7 +85,25 @@ def gmst(jd_whole: float, jd_frac: float = 0.0) -> float:
     return temp
 
 
+MIN_YEAR, MAX_YEAR = 1957, 2056     # the span TLE two-digit years can express
+MIN_UNIX = -386380800.0             # 1957-10-04 (Sputnik 1)
+MAX_UNIX = 2745964800.0             # 2057-01-01
+
+
+def check_unix_range(ts: float, what: str = "time") -> float:
+    if not math.isfinite(ts) or not MIN_UNIX <= ts <= MAX_UNIX:
+        raise ValueError(f"{what} must be between 1957-10-04 and 2056-12-31 (the TLE era), got {ts!r}")
+    return ts
+
+
 def parse_time(text: str):
+    """Like `_parse_time`, but rejects instants outside 1957..2056."""
+    jd, fr = _parse_time(text)
+    check_unix_range(jd_to_unix(jd, fr), f"time {text!r}")
+    return jd, fr
+
+
+def _parse_time(text: str):
     """Parse a user-supplied instant into (whole, fraction) JD.
 
     Accepts ISO-8601 (`2026-12-20T03:15:00Z`, `2026-12-20 03:15`,
@@ -111,10 +129,21 @@ def parse_time(text: str):
             base = base + timedelta(seconds=sign * qty * unit)
         return datetime_to_jd(base)
     if low.startswith("jd:"):
-        v = float(s[3:])
+        try:
+            v = float(s[3:])
+        except ValueError:
+            raise ValueError(f"bad Julian date {text!r}") from None
+        if not math.isfinite(v):
+            raise ValueError(f"bad Julian date {text!r}")
         return normalize_jd(math.floor(v - 0.5) + 0.5, v - (math.floor(v - 0.5) + 0.5))
     if low.startswith("unix:"):
-        return unix_to_jd(float(s[5:]))
+        try:
+            v = float(s[5:])
+        except ValueError:
+            raise ValueError(f"bad unix time {text!r}") from None
+        if not math.isfinite(v):
+            raise ValueError(f"bad unix time {text!r}")
+        return unix_to_jd(v)
     iso = s.replace("z", "Z")
     if iso.endswith("Z"):
         iso = iso[:-1] + "+00:00"

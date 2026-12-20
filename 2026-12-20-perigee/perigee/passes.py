@@ -6,7 +6,7 @@ import math
 from dataclasses import dataclass, field
 
 from .frames import Observer, teme_to_ecef, ecef_to_geodetic, look_angles, footprint, doppler
-from .sgp4 import Satrec, SGP4Error
+from .sgp4 import Satrec, SGP4Error, ERROR_MESSAGES as ERROR_TEXT
 from .sun import sun_position, shadow, sun_elevation
 from .timeutil import normalize_jd, format_jd, jd_to_unix
 
@@ -81,7 +81,8 @@ class Pass:
     ends_truncated: bool = False
     visibility: str = "daylight"         # visible | daylight | eclipsed
     visible_from: PassEvent | None = None
-    visible_to: PassEvent | None = None
+    visible_to: PassEvent | None = None      # first visible window; see visible_windows for all
+    visible_windows: list = field(default_factory=list)
     track: list = field(default_factory=list)   # [(unix, az, el, range, range_rate, sunlit)]
 
     @property
@@ -96,10 +97,11 @@ class Pass:
             "visibility": self.visibility,
             "visible_from": self.visible_from.to_dict() if self.visible_from else None,
             "visible_to": self.visible_to.to_dict() if self.visible_to else None,
+            "visible_windows": [{"from": a.to_dict(), "to": b.to_dict()} for a, b in self.visible_windows],
             "track": [{"t": t, "az": round(a, 2), "el": round(e, 2), "range_km": round(rg, 1),
-                       "range_rate_km_s": round(rr, 4), "sunlit": sl,
+                       "range_rate_km_s": round(rr, 4), "sunlit": sl, "visible": vis,
                        **({"doppler_hz": round(doppler(freq_hz, rr) - freq_hz, 1)} if freq_hz else {})}
-                      for t, a, e, rg, rr, sl in self.track],
+                      for t, a, e, rg, rr, sl, vis in self.track],
         }
         return d
 
@@ -114,6 +116,7 @@ class PassFinder:
         period = sat.period_minutes
         # sample often enough that a pass can't hide between samples; tighter for LEO
         self.step_s = max(20.0, min(600.0, period * 60.0 / 120.0))
+        self.stopped: str | None = None   # why the search ended early (decay), if it did
 
     def _look(self, jd, fr):
         r, v = self.sat.at(jd, fr)
@@ -162,13 +165,35 @@ class PassFinder:
             raise ValueError(f"search window must be between 0 and 60 days, got {duration_days}")
         total_s = duration_days * SEC_PER_DAY
         step = self.step_s
+        self.stopped = None
         times, vals = [], []
         t = 0.0
         while True:
             try:
                 v = self._el(*_jd_add(jd, fr, t))
-            except SGP4Error:
-                total_s = t - step if times else 0.0
+            except SGP4Error as e:
+                # pin the failure down to ~1 s between the last good sample and this one
+                lo, hi = (times[-1] if times else None), t
+                if lo is None:
+                    # already failing at the window start: bracket from the epoch if it works there
+                    t_ep = -self.sat.minutes_since_epoch(jd, fr) * 60.0
+                    if t_ep < t:
+                        try:
+                            self.sat.propagate(0.0)
+                            lo = t_ep
+                        except SGP4Error:
+                            pass
+                while lo is not None and hi - lo > 1.0:
+                    mid = 0.5 * (lo + hi)
+                    try:
+                        self._el(*_jd_add(jd, fr, mid))
+                        lo = mid
+                    except SGP4Error as e2:
+                        hi, e = mid, e2
+                when = "already before the search window, at" if hi < 0 else "at"
+                self.stopped = (f"propagation stopped {when} {format_jd(*_jd_add(jd, fr, hi))} UTC: "
+                                f"{ERROR_TEXT.get(e.code, 'SGP4 error')} (code {e.code}); "
+                                "passes after this time cannot be predicted")
                 break
             times.append(t)
             vals.append(v)
@@ -230,25 +255,31 @@ class PassFinder:
         return passes
 
     def _classify(self, p: Pass, ta, tl, jd, fr, npts):
-        n = max(8, npts)
-        vis_start = vis_end = None
-        any_sunlit = any_dark = False
+        # enough samples to resolve twilight windows on long (GEO / HEO) passes too
+        n = int(max(8, npts, min(720, (tl - ta) / 120.0)))
+        runs = []          # contiguous [start, end] PassEvent pairs where the pass is naked-eye visible
+        any_dark = False
+        in_run = False
         for k in range(n + 1):
             ts = ta + (tl - ta) * k / n
             j, f = _jd_add(jd, fr, ts)
             (az, el, rng, rr), r = self._look(j, f)
             sunlit = shadow(r, sun_position(j, f)) != "umbra"
             dark = sun_elevation(self.obs, j, f) < DARK_SKY_SUN_EL
-            any_sunlit |= sunlit
             any_dark |= dark
-            p.track.append((jd_to_unix(j, f), az, el, rng, rr, sunlit))
-            if sunlit and dark:
-                if vis_start is None:
-                    vis_start = PassEvent(j, f, az, el, rng)
-                vis_end = PassEvent(j, f, az, el, rng)
-        if vis_start is not None:
+            vis = sunlit and dark
+            p.track.append((jd_to_unix(j, f), az, el, rng, rr, sunlit, vis))
+            if vis:
+                ev = PassEvent(j, f, az, el, rng)
+                if in_run:
+                    runs[-1][1] = ev
+                else:
+                    runs.append([ev, ev])
+            in_run = vis
+        p.visible_windows = [(a, b) for a, b in runs]
+        if runs:
             p.visibility = "visible"
-            p.visible_from, p.visible_to = vis_start, vis_end
+            p.visible_from, p.visible_to = runs[0]
         elif any_dark:
             p.visibility = "eclipsed"
         else:

@@ -33,6 +33,7 @@ function toast(msg, err = false) {
   clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), 3200);
 }
 const pad = (n) => String(n).padStart(2, "0");
+const fx = (v, d = 1) => (typeof v === "number" && Number.isFinite(v) ? v.toFixed(d) : "—");
 function fmtUTC(ms, withDate = true) {
   const d = new Date(ms);
   const t = `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
@@ -60,14 +61,17 @@ function setSim(ms, { quiet = false } = {}) {
   const min = Date.UTC(1957, 9, 4), max = Date.UTC(2056, 11, 31);   // TLE two-digit year range
   S.simMs = Math.min(max, Math.max(min, ms));
   S.posAt = 0;          // force a refresh
+  // a jump makes the highlighted pass irrelevant: move to the current/next one
+  if (S.passes.length) { S.selPass = S.passes.find((p) => p.los.t * 1000 >= S.simMs) || S.selPass; renderPasses(); }
   if (!quiet) syncTimeInput();
 }
 function syncTimeInput() {
   const d = new Date(S.simMs);
-  $("timeInput").value = `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
+  if (document.activeElement !== $("timeInput")) { $("timeInput").value = fmtUTC(S.simMs); $("timeInput").classList.remove("bad"); }
 }
 function updateClock() {
   const d = new Date(S.simMs);
+  if (Math.floor(S.simMs / 1000) !== updateClock.lastSec) { updateClock.lastSec = Math.floor(S.simMs / 1000); syncTimeInput(); }
   $("clockTime").textContent = fmtUTC(S.simMs, false);
   $("clockDate").textContent = `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
   $("clockRate").textContent = S.playing ? (S.speed === 1 ? "▶ live rate" : `▶ ${S.speed}×`) : "❚❚ paused";
@@ -78,8 +82,13 @@ async function loadCatalog(selectKeep = true) {
   const data = await api(`/api/catalog?t=${S.simMs / 1000}`);
   S.catalog = data.satellites;
   S.bySat = new Map(S.catalog.map((s) => [s.satnum, s]));
-  if (!selectKeep || !S.bySat.has(S.selected)) S.selected = null;
-  renderList();
+  if (!selectKeep || !S.bySat.has(S.selected)) {
+    if (S.selected !== null) {
+      S.selected = null; S.track = null; S.trackKey = ""; S.passes = []; S.selPass = null; S.passKey = "";
+      $("passStatus").className = "status"; $("passStatus").textContent = "";
+    }
+  }
+  renderList(); renderPasses(); renderReadout();
 }
 async function refreshPositions() {
   if (S.posInflight) return;
@@ -96,8 +105,9 @@ async function refreshPositions() {
 }
 async function refreshTrack(force = false) {
   if (S.selected === null) { S.track = null; return; }
-  const key = `${S.selected}|${S.observer.lat}|${S.observer.lon}|${$("passMask").value}`;
   const sat = S.bySat.get(S.selected);
+  const key = `${S.selected}|${sat ? sat.epoch_unix : ""}|${S.observer.lat}|${S.observer.lon}|${$("passMask").value}`;
+  if (!force && performance.now() < (S.trackRetryAt || 0)) return;   // back off after a failure
   const stale = !S.track || Math.abs(S.simMs - S.trackAt) > Math.max(60e3, (sat ? sat.period_min : 90) * 60e3 / 40);
   if (!force && key === S.trackKey && !stale) return;
   if (refreshTrack.busy) return;
@@ -108,14 +118,17 @@ async function refreshTrack(force = false) {
     if (d.satnum !== S.selected) return;
     S.track = d; S.trackKey = key; S.trackAt = at;
     renderReadout();
-  } catch (e) { toast(e.message, true); S.trackAt = at; }
-  finally { refreshTrack.busy = false; }
+  } catch (e) {
+    toast(e.message, true);
+    S.track = null; S.trackKey = key; S.trackAt = at; S.trackRetryAt = performance.now() + 5000;
+  } finally { refreshTrack.busy = false; }
 }
 async function refreshPasses(force = false) {
   if (S.selected === null) { S.passes = []; renderPasses(); return; }
   const days = +$("passDays").value, mask = +$("passMask").value;
   const freq = parseFloat($("passFreq").value);
-  const key = `${S.selected}|${S.observer.lat}|${S.observer.lon}|${S.observer.alt}|${days}|${mask}|${freq || 0}`;
+  const selSat = S.bySat.get(S.selected);
+  const key = `${S.selected}|${selSat ? selSat.epoch_unix : ""}|${S.observer.lat}|${S.observer.lon}|${S.observer.alt}|${days}|${mask}|${freq || 0}`;
   const w = S.passWindow;
   const outside = !w || S.simMs < w[0] || S.simMs > w[1] - 3600e3 * 6;
   if (!force && key === S.passKey && !outside) return;
@@ -137,6 +150,7 @@ async function refreshPasses(force = false) {
     renderPasses();
   } catch (e) {
     $("passStatus").className = "status err"; $("passStatus").textContent = e.message;
+    S.passes = []; S.selPass = null; renderPasses();
     S.passKey = key; S.passWindow = [start, start + days * 86400e3];
   } finally { S.passInflight = false; }
 }
@@ -149,7 +163,7 @@ function renderList() {
     <li data-sat="${s.satnum}" class="${s.satnum === S.selected ? "sel" : ""}">
       <i class="dot" style="background:${classColor(s.orbit_class)}"></i>
       <div><div class="nm">${esc(s.name)}</div>
-        <div class="meta">${s.satnum_str} · ${s.orbit_class} · ${s.period_min.toFixed(0)} min${isStale(s) ? " · <span title='element set far from clock'>stale</span>" : ""}</div></div>
+        <div class="meta">${s.satnum_str} · ${s.orbit_class} · ${fx(s.period_min, 0)} min${isStale(s) ? " · <span title='element set far from clock'>stale</span>" : ""}</div></div>
       <div class="el" data-el="${s.satnum}">—</div>
     </li>`).join("");
   $("satEmpty").hidden = items.length > 0 || S.catalog.length === 0;
@@ -162,18 +176,25 @@ function renderListElevations() {
     const p = S.positions.get(+el.dataset.el);
     if (!p) { el.textContent = "—"; el.className = "el"; continue; }
     if (p.error) { el.textContent = "decayed"; el.className = "el err"; el.title = p.error; continue; }
-    el.textContent = `${p.el >= 0 ? "+" : ""}${p.el.toFixed(0)}°`;
+    el.textContent = `${p.el >= 0 ? "+" : ""}${fx(p.el, 0)}°`;
     el.className = "el" + (p.el > 0 ? " up" : "");
     el.title = p.el > 0 ? "above your horizon" : "below your horizon";
   }
 }
 function select(satnum) {
   if (S.selected === satnum) return;
-  S.selected = satnum; S.track = null; S.trackKey = ""; S.selPass = null; S.passKey = "";
+  S.selected = satnum; S.track = null; S.trackKey = ""; S.trackRetryAt = 0;
+  S.passes = []; S.selPass = null; S.passKey = ""; S.passWindow = null;
+  $("passStatus").className = "status"; $("passStatus").textContent = ""; renderPasses();
   store.set("selected", satnum);
   for (const li of document.querySelectorAll("#satList li")) li.classList.toggle("sel", +li.dataset.sat === satnum);
-  const li = document.querySelector(`#satList li[data-sat="${satnum}"]`);
-  if (li) li.scrollIntoView({ block: "nearest" });
+  // keep the selected row visible inside its own scroll box only; never scroll the page
+  const li = document.querySelector(`#satList li[data-sat="${satnum}"]`), box = $("tab-sats");
+  if (li && box.scrollHeight > box.clientHeight) {
+    const top = li.offsetTop - box.offsetTop, bottom = top + li.offsetHeight;
+    if (top < box.scrollTop) box.scrollTop = top - 8;
+    else if (bottom > box.scrollTop + box.clientHeight) box.scrollTop = bottom - box.clientHeight + 8;
+  }
   renderReadout(); refreshTrack(true); refreshPasses(true);
 }
 
@@ -200,16 +221,16 @@ function renderReadout() {
   if (!p) { $("roGrid").innerHTML = ""; return; }
   if (p.error) {
     $("roGrid").innerHTML = `<div class="cell" style="grid-column:1/-1"><div class="k">Propagation stopped</div><div class="v" style="font-size:13px;color:var(--bad)">${esc(p.error)}</div></div>` +
-      cell("Period", sat.period_min.toFixed(1), "min") + cell("Perigee", sat.perigee_km.toFixed(0), "km") + cell("Apogee", sat.apogee_km.toFixed(0), "km");
+      cell("Period", fx(sat.period_min, 1), "min") + cell("Perigee", fx(sat.perigee_km, 0), "km") + cell("Apogee", fx(sat.apogee_km, 0), "km");
     return;
   }
-  const lat = `${Math.abs(p.lat).toFixed(3)}° ${p.lat >= 0 ? "N" : "S"}`, lon = `${Math.abs(p.lon).toFixed(3)}° ${p.lon >= 0 ? "E" : "W"}`;
-  let html = cell("Latitude", lat) + cell("Longitude", lon) + cell("Altitude", p.alt_km.toFixed(1), "km") +
-    cell("Speed", p.speed_km_s.toFixed(3), "km/s") + cell("Azimuth", p.az.toFixed(1), "°") +
-    cell("Elevation", `<span style="color:${p.el > 0 ? "var(--good)" : "inherit"}">${p.el.toFixed(1)}</span>`, "°") +
-    cell("Range", p.range_km.toFixed(0), "km") + cell("Range rate", p.range_rate_km_s.toFixed(3), "km/s") +
-    cell("Period", sat.period_min.toFixed(1), "min") + cell("Incl.", sat.inclination.toFixed(2), "°") +
-    cell("Perigee", sat.perigee_km.toFixed(0), "km") + cell("Apogee", sat.apogee_km.toFixed(0), "km");
+  const lat = `${fx(Math.abs(p.lat), 3)}° ${p.lat >= 0 ? "N" : "S"}`, lon = `${fx(Math.abs(p.lon), 3)}° ${p.lon >= 0 ? "E" : "W"}`;
+  let html = cell("Latitude", lat) + cell("Longitude", lon) + cell("Altitude", fx(p.alt_km, 1), "km") +
+    cell("Speed", fx(p.speed_km_s, 3), "km/s") + cell("Azimuth", fx(p.az, 1), "°") +
+    cell("Elevation", `<span style="color:${p.el > 0 ? "var(--good)" : "inherit"}">${fx(p.el, 1)}</span>`, "°") +
+    cell("Range", fx(p.range_km, 0), "km") + cell("Range rate", fx(p.range_rate_km_s, 3), "km/s") +
+    cell("Period", fx(sat.period_min, 1), "min") + cell("Incl.", fx(sat.inclination, 2), "°") +
+    cell("Perigee", fx(sat.perigee_km, 0), "km") + cell("Apogee", fx(sat.apogee_km, 0), "km");
   const freq = parseFloat($("passFreq").value);
   if (freq > 0) html += cell("Doppler", ((-p.range_rate_km_s / 299792.458) * freq * 1e6 / 1000).toFixed(2), "kHz");
   if (S.track && S.track.footprint_deg) html += cell("Footprint", (S.track.footprint_deg * 111.2).toFixed(0), "km rad.");
@@ -324,7 +345,9 @@ function drawObserver(w, h) {
 function drawSats(w, h) {
   const r = Math.max(3, w / 380), fs = Math.round(Math.max(10, w / 120));
   mctx.font = `600 ${fs}px Inter, system-ui, sans-serif`;
-  const sel = [];
+  const sel = [], placed = [];
+  const sp = S.positions.get(S.selected);
+  if (sp && !sp.error) placed.push([px(sp.lon, w) - 4, py(sp.lat, h) - r * 2.5 - fs * 1.3, px(sp.lon, w) + w / 6, py(sp.lat, h) + r * 2]);
   for (const sat of S.catalog) {
     const p = S.positions.get(sat.satnum);
     if (!p || p.error) continue;
@@ -333,7 +356,16 @@ function drawSats(w, h) {
     mctx.globalAlpha = isStale(sat) ? 0.75 : 1;
     if (isStale(sat)) { mctx.strokeStyle = col; mctx.lineWidth = 1.5; mctx.beginPath(); mctx.arc(x, y, r, 0, 2 * Math.PI); mctx.stroke(); }
     else { mctx.fillStyle = col; mctx.beginPath(); mctx.arc(x, y, r, 0, 2 * Math.PI); mctx.fill(); }
-    if (S.labels) { mctx.fillStyle = cssVar("--text"); mctx.globalAlpha = 0.7; mctx.fillText(sat.name, x + r + 3, y + fs * 0.35); }
+    if (S.labels) {
+      // greedy label placement: try right, left, above, below; skip if all collide
+      const tw = mctx.measureText(sat.name).width;
+      const opts = [[x + r + 3, y + fs * 0.35], [x - r - 3 - tw, y + fs * 0.35], [x - tw / 2, y - r - 3], [x - tw / 2, y + r + fs]];
+      const spot = opts.find(([lx, ly]) => lx >= 0 && lx + tw <= w && !placed.some((b) => lx < b[2] && lx + tw > b[0] && ly - fs < b[3] && ly > b[1]));
+      if (spot) {
+        placed.push([spot[0] - 2, spot[1] - fs - 1, spot[0] + tw + 2, spot[1] + 3]);
+        mctx.fillStyle = cssVar("--text"); mctx.globalAlpha = 0.7; mctx.fillText(sat.name, spot[0], spot[1]);
+      }
+    }
     mctx.globalAlpha = 1;
   }
   for (const [sat, p, x, y, col] of sel) {
@@ -377,7 +409,7 @@ map.addEventListener("mousemove", (ev) => {
   const hit = satAt(ev), tip = $("tooltip");
   if (!hit.sat) { tip.hidden = true; map.style.cursor = "crosshair"; return; }
   const p = S.positions.get(hit.sat.satnum), rect = map.getBoundingClientRect();
-  tip.innerHTML = `<b>${esc(hit.sat.name)}</b> · ${p.alt_km.toFixed(0)} km · el ${p.el.toFixed(1)}°`;
+  tip.innerHTML = `<b>${esc(hit.sat.name)}</b> · ${fx(p.alt_km, 0)} km · el ${fx(p.el)}°`;
   tip.style.left = `${Math.min(ev.clientX - rect.left + 14, rect.width - 200)}px`; tip.style.top = `${ev.clientY - rect.top + 12}px`;
   tip.hidden = false; map.style.cursor = "pointer";
 });
@@ -391,7 +423,7 @@ function renderPasses() {
   $("passBody").innerHTML = list.length ? list.map((p) => {
     const i = S.passes.indexOf(p);
     const cls = [p === S.selPass ? "sel" : "", p.aos.t <= nowS && nowS <= p.los.t ? "now" : ""].join(" ");
-    return `<tr data-i="${i}" class="${cls}"><td>${p.aos.utc.slice(5, 16)}${p.starts_in_progress ? "*" : ""}</td><td>${p.max_el.toFixed(0)}°</td><td>${fmtDur(p.duration_s)}</td><td><span class="vis ${p.visibility}">${p.visibility}</span></td></tr>`;
+    return `<tr data-i="${i}" class="${cls}"><td>${p.aos.utc.slice(5, 16)}${p.starts_in_progress ? "*" : ""}</td><td>${fx(p.max_el, 0)}°</td><td>${fmtDur(p.duration_s)}</td><td><span class="vis ${p.visibility}">${p.visibility}</span></td></tr>`;
   }).join("") : `<tr><td colspan="4" class="empty">${S.selected === null ? "Select a satellite first." : visOnly ? "No naked-eye passes in this window." : "No passes in this window."}</td></tr>`;
   drawSky();
 }
@@ -419,16 +451,17 @@ function drawSky() {
   // visibility is decided server-side; colours encode it per sample
   const colVis = cssVar("--accent2"), colDay = cssVar("--accent"), colDark = cssVar("--muted");
   sctx.lineWidth = Math.max(2.5, s / 90); sctx.lineCap = "round";
-  const visFrom = p.visible_from ? p.visible_from.t : Infinity, visTo = p.visible_to ? p.visible_to.t : -Infinity;
   for (let i = 1; i < p.track.length; i++) {
     const a = p.track[i - 1], b = p.track[i];
-    const inVis = a.t >= visFrom && b.t <= visTo;
+    const inVis = a.visible && b.visible;
     sctx.strokeStyle = inVis ? colVis : !b.sunlit ? colDark : colDay;
     const [x1, y1] = skyXY(a.az, a.el, cx, cy, R), [x2, y2] = skyXY(b.az, b.el, cx, cy, R);
     sctx.beginPath(); sctx.moveTo(x1, y1); sctx.lineTo(x2, y2); sctx.stroke();
   }
   const mark = (ev, txt) => { const [x, y] = skyXY(ev.az, ev.el, cx, cy, R); sctx.fillStyle = cssVar("--text"); sctx.beginPath(); sctx.arc(x, y, s / 70, 0, 2 * Math.PI); sctx.fill(); sctx.fillText(txt, x, y - s / 26); };
-  mark(p.aos, "rise"); mark(p.los, "set");
+  const longPass = p.duration_s > 6 * 3600;
+  if (!p.starts_in_progress && !longPass) mark(p.aos, "rise");
+  if (!p.ends_truncated && !longPass) mark(p.los, "set");
   const [tx, ty] = skyXY(p.tca.az, p.tca.el, cx, cy, R); sctx.fillStyle = cssVar("--good"); sctx.beginPath(); sctx.arc(tx, ty, s / 60, 0, 2 * Math.PI); sctx.fill();
   const nowS = S.simMs / 1000, cur = S.positions.get(S.selected);
   if (cur && !cur.error && nowS >= p.aos.t && nowS <= p.los.t && cur.el > -1) {
@@ -436,9 +469,15 @@ function drawSky() {
     sctx.strokeStyle = "#fff"; sctx.lineWidth = 2; sctx.fillStyle = cssVar("--bad");
     sctx.beginPath(); sctx.arc(x, y, s / 45, 0, 2 * Math.PI); sctx.fill(); sctx.stroke();
   }
-  const visTxt = p.visibility === "visible" ? `naked-eye visible ${p.visible_from.utc.slice(11, 19)}–${p.visible_to.utc.slice(11, 19)}` :
-    p.visibility === "eclipsed" ? "in Earth's shadow (not visible)" : "daylight pass (radio only)";
-  $("skyInfo").innerHTML = `<b>${p.aos.utc.slice(0, 16)}</b> · rise ${p.aos.az.toFixed(0)}° → max ${p.max_el.toFixed(1)}° at ${p.tca.az.toFixed(0)}° → set ${p.los.az.toFixed(0)}°<br>${visTxt} · closest ${p.tca.range_km.toFixed(0)} km`;
+  const multiDay = p.los.utc.slice(0, 10) !== p.aos.utc.slice(0, 10);
+  const stamp = (ev) => (multiDay ? ev.utc.slice(5, 16) : ev.utc.slice(11, 19));
+  const wins = p.visible_windows || [];
+  const visTxt = p.visibility === "visible"
+    ? `naked-eye visible ${wins.slice(0, 3).map((w) => `${stamp(w.from)}–${stamp(w.to)}`).join(", ")}${wins.length > 3 ? ` (+${wins.length - 3} more)` : ""}`
+    : p.visibility === "eclipsed" ? "in Earth's shadow (not visible)" : "daylight pass (radio only)";
+  const start = p.starts_in_progress ? `already up at window start (az ${fx(p.aos.az, 0)}°)` : `rises at az ${fx(p.aos.az, 0)}°`;
+  const end = p.ends_truncated ? `still up at window end (az ${fx(p.los.az, 0)}°)` : `sets at az ${fx(p.los.az, 0)}°`;
+  $("skyInfo").innerHTML = `<b>${p.aos.utc.slice(0, 16)}</b> · ${start} → peaks at el ${fx(p.max_el)}° (az ${fx(p.tca.az, 0)}°) → ${end}<br>${visTxt} · closest ${fx(p.tca.range_km, 0)} km`;
   drawDoppler(p);
 }
 function drawDoppler(p) {
@@ -453,7 +492,7 @@ function drawDoppler(p) {
   x.strokeStyle = cssVar("--line"); x.beginPath(); x.moveTo(padL, (H - padB) / 2); x.lineTo(W, (H - padB) / 2); x.stroke();
   x.fillStyle = cssVar("--muted"); x.font = `${10 * dpr}px ui-monospace, monospace`; x.textAlign = "right";
   x.fillText(`+${(m / 1000).toFixed(1)}k`, padL - 4, 10 * dpr); x.fillText(`−${(m / 1000).toFixed(1)}k`, padL - 4, H - padB); x.fillText("0 Hz", padL - 4, (H - padB) / 2 + 3 * dpr);
-  x.textAlign = "left"; x.fillText("Doppler shift over the pass", padL + 4, H - 3 * dpr);
+  x.textAlign = "right"; x.fillText(`Doppler at ${$("passFreq").value} MHz`, W - 4 * dpr, 10 * dpr);
   x.strokeStyle = cssVar("--accent"); x.lineWidth = 2 * dpr; x.beginPath();
   p.track.forEach((t, i) => { const X = padL + ((t.t - t0) / (t1 - t0 || 1)) * (W - padL - 4), Y = (H - padB) / 2 - (t.doppler_hz / m) * ((H - padB) / 2 - 4 * dpr); i ? x.lineTo(X, Y) : x.moveTo(X, Y); });
   x.stroke();
@@ -464,7 +503,9 @@ $("passBody").addEventListener("click", (ev) => {
 });
 $("passBody").addEventListener("dblclick", (ev) => {
   const tr = ev.target.closest("tr[data-i]"); if (!tr) return;
-  const p = S.passes[+tr.dataset.i]; setSim(p.aos.t * 1000 - 60e3); toast("Clock moved to 1 minute before rise");
+  const p = S.passes[+tr.dataset.i];
+  if (p.starts_in_progress) { setSim(p.tca.t * 1000); toast("Pass was already in progress: clock moved to its peak"); }
+  else { setSim(p.aos.t * 1000 - 60e3); toast("Clock moved to 1 minute before rise"); }
 });
 ["passDays", "passMask"].forEach((id) => $(id).addEventListener("change", () => { refreshPasses(true); refreshTrack(true); }));
 $("passFreq").addEventListener("change", () => {
@@ -517,7 +558,7 @@ $("importBtn").addEventListener("click", async () => {
     if (r.errors.length) lines.push(`${r.errors.length} problem${r.errors.length > 1 ? "s" : ""}:`, ...r.errors.map((e) => "• " + e));
     msg.className = "status " + (r.errors.length && !(r.added + r.updated) ? "err" : "ok"); msg.textContent = lines.join("\n");
     await loadCatalog(true);
-    if (r.added + r.updated > 0) { S.posAt = 0; maybeStaleBanner(); }
+    if (r.added + r.updated > 0) { S.posAt = 0; maybeStaleBanner(); refreshTrack(true); refreshPasses(true); }
   } catch (e) { msg.className = "status err"; msg.textContent = e.message; }
   finally { $("importBtn").disabled = false; }
 });
@@ -542,18 +583,27 @@ $("epochBtn").addEventListener("click", () => {
   if (!s) { toast("Select a satellite first", true); return; }
   setSim(s.epoch_unix * 1000); toast(`Clock set to ${s.name}'s epoch`);
 });
-$("timeInput").addEventListener("change", () => {
-  const v = $("timeInput").value;
-  if (!v) return;
-  const ms = Date.parse(v + "Z");
-  if (!Number.isFinite(ms)) { toast("Could not read that date/time", true); syncTimeInput(); return; }
-  setSim(ms, { quiet: true });
+function parseUTC(text) {
+  const m = text.trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?)?\s*(?:Z|UTC)?$/i);
+  if (!m) return NaN;
+  const [y, mo, d, h = 0, mi = 0, se = 0] = m.slice(1).map((v) => (v === undefined ? undefined : +v));
+  if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 || se > 59) return NaN;
+  const ms = Date.UTC(y, mo - 1, d, h, mi, se);
+  return new Date(ms).getUTCDate() === d ? ms : NaN;    // rejects 2006-02-30
+}
+$("timeInput").addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape") { ev.target.blur(); syncTimeInput(); }
+  if (ev.key !== "Enter") return;
+  const ms = parseUTC($("timeInput").value);
+  if (!Number.isFinite(ms)) { $("timeInput").classList.add("bad"); toast("Use UTC like 2006-06-26 03:15:00", true); return; }
+  $("timeInput").classList.remove("bad"); $("timeInput").blur(); setSim(ms);
 });
+$("timeInput").addEventListener("blur", () => setTimeout(syncTimeInput, 0));
 $("labelsChk").checked = S.labels;
 $("labelsChk").addEventListener("change", () => { S.labels = $("labelsChk").checked; store.set("labels", S.labels); });
 $("themeBtn").addEventListener("click", () => {
   const cur = document.documentElement.dataset.theme === "light" ? "dark" : "light";
-  document.documentElement.dataset.theme = cur; store.set("theme", cur); base = null; renderList(); renderPasses();
+  document.documentElement.dataset.theme = cur; store.set("theme", cur); base = null; themeIcon(); renderList(); renderPasses();
 });
 document.addEventListener("keydown", (ev) => {
   if (ev.target.closest("input, textarea, select")) return;
@@ -596,10 +646,12 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+function themeIcon() { $("themeBtn").textContent = document.documentElement.dataset.theme === "light" ? "☾" : "☀"; }
 async function init() {
   const theme = store.get("theme", null);
   if (theme) document.documentElement.dataset.theme = theme;
   else if (window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches) document.documentElement.dataset.theme = "light";
+  themeIcon();
   fillObserverForm();
   try {
     const [land, cities] = await Promise.all([api("/land-110m.json"), api("/cities.json")]);
@@ -619,12 +671,14 @@ async function init() {
     }
   }
   syncTimeInput();
-  await loadCatalog(true);
+  try { await loadCatalog(true); } catch (e) { toast(e.message, true); }
   const want = store.get("selected", null);
   const leo = S.catalog.find((s) => s.orbit_class === "LEO" && !s.init_error && !isStale(s));
   const pick = (want !== null && S.bySat.has(want)) ? want : leo ? leo.satnum : S.catalog[0] && S.catalog[0].satnum;
-  await refreshPositions();
-  if (pick !== undefined && pick !== null) select(pick);
-  requestAnimationFrame(frame);
+  try {
+    await refreshPositions();
+    if (pick !== undefined && pick !== null) select(pick);
+  } catch (e) { toast(e.message, true); }
+  requestAnimationFrame(frame);     // the clock and map must run even if something above failed
 }
 init();

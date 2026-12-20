@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from .sgp4 import Satrec, ERROR_MESSAGES
-from .tle import TLE, TLEError, parse_catalog, format_satnum
+from .tle import TLE, TLEError, parse_catalog, format_satnum, parse_satnum
 from .timeutil import format_jd, jd_to_unix
 
 
@@ -56,8 +56,18 @@ class Catalog:
         k = str(key).strip()
         if not k:
             raise KeyError("empty satellite name")
-        if k.isdigit() and int(k) in self._sats:
-            return self._sats[int(k)]
+        if k.isdigit():
+            # a number means a catalog number: never fall back to fuzzy name matching
+            if int(k) in self._sats:
+                return self._sats[int(k)]
+            raise KeyError(f"no satellite with catalog number {int(k)}")
+        if len(k) == 5 and k[0].isalpha() and k[1:].isdigit():
+            try:
+                n = parse_satnum(k)
+            except ValueError:
+                n = None
+            if n in self._sats:
+                return self._sats[n]
         exact = [s for s in self._sats.values() if s.name.lower() == k.lower()]
         if len(exact) == 1:
             return exact[0]
@@ -97,7 +107,10 @@ class Catalog:
 def orbit_class(sat: Satrec) -> str:
     p, e = sat.period_minutes, sat.ecco
     if e > 0.5:
-        return "HEO" if p > 600 else "GTO"
+        # Molniya/Tundra-style HEO are high-inclination 12 h / 24 h orbits; low-inclination
+        # ~10 h orbits with a perigee in LEO and apogee near GEO altitude are transfer orbits.
+        incl = sat.tle.inclination
+        return "HEO" if (incl >= 50.0 and p >= 600) or p >= 1000 else "GTO"
     if 1400 <= p <= 1480 and e < 0.05:
         return "GEO"
     if p < 128:

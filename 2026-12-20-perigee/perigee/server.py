@@ -15,7 +15,7 @@ from .frames import Observer, footprint
 from .passes import state, ground_track, PassFinder
 from .sgp4 import SGP4Error
 from .sun import terminator, subsolar_point
-from .timeutil import unix_to_jd
+from .timeutil import unix_to_jd, check_unix_range
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web")
 MAX_BODY = 2_000_000
@@ -44,6 +44,25 @@ def _float(q, key, default=None, lo=None, hi=None):
     if (lo is not None and v < lo) or (hi is not None and v > hi):
         raise ApiError(f"parameter '{key}'={v:g} is outside {lo:g}..{hi:g}")
     return v
+
+
+def _time(q):
+    t = _float(q, "t", time.time())
+    try:
+        return check_unix_range(t, "parameter 't'")
+    except ValueError as e:
+        raise ApiError(str(e)) from None
+
+
+def _bool(body, key):
+    v = body.get(key, False)
+    if isinstance(v, bool):
+        return v
+    if v in (0, 1, None):
+        return bool(v)
+    if isinstance(v, str) and v.lower() in ("true", "false", "1", "0", ""):
+        return v.lower() in ("true", "1")
+    raise ApiError(f"'{key}' must be true or false, got {v!r}")
 
 
 def _observer(q, required=True):
@@ -82,7 +101,7 @@ class App:
 
     # GET /api/catalog
     def catalog_list(self, q):
-        now = _float(q, "t", time.time())
+        now = _time(q)
         return {"satellites": [self.catalog.summary(s, now) for s in self.catalog]}
 
     # POST /api/catalog  {text, replace}
@@ -91,8 +110,8 @@ class App:
         if not isinstance(text, str):
             raise ApiError("body must be JSON with a 'text' field containing TLEs")
         with self.lock:
-            res = self.catalog.load_text(text, replace=bool(body.get("replace")),
-                                         verify_checksum=not body.get("ignore_checksum"))
+            res = self.catalog.load_text(text, replace=_bool(body, "replace"),
+                                         verify_checksum=not _bool(body, "ignore_checksum"))
         return res
 
     # DELETE /api/catalog?sat=N
@@ -104,7 +123,7 @@ class App:
 
     # GET /api/positions?t=&lat=&lon=&alt=
     def positions(self, q):
-        t = _float(q, "t", time.time())
+        t = _time(q)
         jd, fr = unix_to_jd(t)
         obs = _observer(q, required=False)
         out = []
@@ -118,6 +137,8 @@ class App:
                                 range_rate_km_s=st["range_rate_km_s"])
             except SGP4Error as e:
                 item["error"] = str(e)
+            if any(isinstance(v, float) and not math.isfinite(v) for v in item.values()):
+                item = {"satnum": s.satnum, "name": s.name, "error": "propagation produced non-finite values"}
             out.append(item)
         sub = subsolar_point(jd, fr)
         return {"t": t, "subsolar": sub, "satellites": out}
@@ -125,7 +146,7 @@ class App:
     # GET /api/track?sat=&t=&lat..&mask=
     def track(self, q):
         s = self._sat(q)
-        t = _float(q, "t", time.time())
+        t = _time(q)
         jd, fr = unix_to_jd(t)
         obs = _observer(q, required=False)
         period = s.period_minutes
@@ -147,27 +168,24 @@ class App:
     def passes(self, q):
         s = self._sat(q)
         obs = _observer(q)
-        t = _float(q, "t", time.time())
+        t = _time(q)
         days = _float(q, "days", 2.0, 0.01, 30.0)
         min_el = _float(q, "min_el", 0.0, -5.0, 89.0)
         freq = _float(q, "freq", 0.0, 0.0, 1e12)
         jd, fr = unix_to_jd(t)
         try:
-            found = PassFinder(s, obs, min_el).find(jd, fr, days)
+            finder = PassFinder(s, obs, min_el)
+            found = finder.find(jd, fr, days)
         except ValueError as e:
             raise ApiError(str(e)) from None
-        note = None
-        try:
-            s.at(jd, fr)
-        except SGP4Error as e:
-            note = str(e)
+        note = finder.stopped
         return {"satnum": s.satnum, "name": s.name, "observer": obs.to_dict(), "min_el": min_el,
                 "days": days, "note": note,
                 "passes": [p.to_dict(freq * 1e6 if freq else None) for p in found]}
 
     # GET /api/sun?t=
     def sun(self, q):
-        t = _float(q, "t", time.time())
+        t = _time(q)
         jd, fr = unix_to_jd(t)
         sub, pts = terminator(jd, fr)
         return {"subsolar": sub, "terminator": pts}
@@ -220,7 +238,12 @@ def make_handler(app: App):
             self._send(200, data, STATIC_TYPES.get(os.path.splitext(full)[1], "application/octet-stream"))
 
         def _body(self):
-            n = int(self.headers.get("Content-Length") or 0)
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                raise ApiError("Content-Length must be a non-negative integer") from None
+            if n < 0:
+                raise ApiError("Content-Length must be a non-negative integer")
             if n > MAX_BODY:
                 raise ApiError(f"request body too large ({n} bytes, max {MAX_BODY})", 413)
             raw = self.rfile.read(n) if n else b""

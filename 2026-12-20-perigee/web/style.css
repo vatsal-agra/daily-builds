@@ -91,7 +91,8 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 .timectl { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .timectl button { font-family: var(--mono); font-size: 12px; }
 #playBtn { min-width: 42px; }
-#timeInput { font: 12px var(--mono); }
+#timeInput { font: 12px var(--mono); width: 172px; }
+#timeInput.bad { border-color: var(--bad); }
 
 .banner {
   margin: 12px 18px 0; padding: 10px 14px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--accent2) 50%, transparent);
@@ -149,8 +150,9 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 .tabs { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--line); }
 .tabs button { border: 0; border-radius: 0; background: none; padding: 11px 4px; color: var(--muted); font-weight: 600; font-size: 13px; border-bottom: 2px solid transparent; }
 .tabs button.active { color: var(--text); border-bottom-color: var(--accent); }
-.tab { display: none; padding: 12px; overflow: auto; min-height: 0; flex: 1; }
+.tab { display: none; padding: 12px; overflow: auto; min-height: 0; flex: 1; position: relative; }
 .tab.active { display: flex; flex-direction: column; gap: 10px; }
+.tab > * { flex-shrink: 0; }
 #satSearch { width: 100%; }
 .listhead { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; padding: 0 8px; }
 .satlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -212,7 +214,10 @@ textarea { width: 100%; min-height: 220px; font: 11.5px/1.5 var(--mono); resize:
   .clock { margin-left: 0; text-align: left; }
 }
 @media (max-width: 600px) {
-  .topbar { padding: 10px 12px; gap: 10px; }
+  .topbar { padding: 10px 12px; gap: 10px; position: relative; }
+  .brand .b-sub { display: none; }
+  #themeBtn { position: absolute; right: 12px; top: 10px; }
+  .timectl button, .timectl select { padding: 5px 7px; }
   .layout { padding: 12px; }
   .banner { margin: 10px 12px 0; }
   .maphint { display: none; }

@@ -102,7 +102,8 @@ def ecef_to_geodetic(r):
         lat = new
     sp = math.sin(lat)
     n = WGS84_A / math.sqrt(1.0 - WGS84_E2 * sp * sp)
-    h = p / math.cos(lat) - n
+    # well-conditioned at every latitude (p/cos(lat) - n loses precision near the poles)
+    h = p * math.cos(lat) + z * sp - n * (1.0 - WGS84_E2 * sp * sp)
     return lat * DEG, lon * DEG, h
 
 

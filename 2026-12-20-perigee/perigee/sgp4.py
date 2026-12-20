@@ -245,6 +245,7 @@ class Satrec:
                               ds["nm"], nodem)
                 for k, v in res.items():
                     setattr(self, k, v)
+                self._ds_state = (self.atime, self.xli, self.xni)
 
             # coefficients for the full (non-simplified) drag model
             if self.isimp != 1:
@@ -274,6 +275,10 @@ class Satrec:
         t = float(tsince)
         if not math.isfinite(t):
             raise ValueError(f"time since epoch must be finite, got {tsince!r}")
+        if abs(t) > 1.0e8:
+            # ~190 years: far outside any meaningful use, and the deep-space resonance
+            # integrator's cost grows linearly with |t|
+            raise ValueError(f"time since epoch {t:g} min is beyond +/-1e8 minutes")
 
         # secular gravity and atmospheric drag
         xmdf = self.mo + self.mdot * t
@@ -305,8 +310,11 @@ class Satrec:
         inclm = self.inclo
         if self.method == "d":
             tc = t
-            (self.atime, em, argpm, inclm, self.xli, mm, self.xni, nodem, dndt, nm) = _dspace(
+            (atime, em, argpm, inclm, xli, mm, xni, nodem, dndt, nm) = _dspace(
                 self, t, tc, em, argpm, inclm, mm, nodem, nm)
+            # one attribute, one atomic store: concurrent callers (the threaded server)
+            # always see a consistent integrator checkpoint
+            self._ds_state = (atime, xli, xni)
 
         if nm <= 0.0:
             raise SGP4Error(2, t)
@@ -878,7 +886,7 @@ def _dspace(s: Satrec, t, tc, em, argpm, inclm, mm, nodem, nm):
     nodem = nodem + s.dnodt * t
     mm = mm + s.dmdt * t
 
-    atime, xli, xni = s.atime, s.xli, s.xni
+    atime, xli, xni = s._ds_state      # consistent snapshot (see Satrec.propagate)
     ft = 0.0
     if s.irez != 0:
         # restart from epoch if the request goes backwards past the integrator state

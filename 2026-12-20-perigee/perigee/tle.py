@@ -176,9 +176,12 @@ def _num(line: str, lineno: int, a: int, b: int, name: str, kind=float, tle_name
             return kind(0)
         raise TLEError("field is blank", lineno, (a, b), name, tle_name)
     try:
-        return kind(s)
+        v = kind(s)
     except ValueError:
         raise TLEError(f"expected a number, got {raw!r}", lineno, (a, b), name, tle_name) from None
+    if kind is float and not math.isfinite(v):
+        raise TLEError(f"expected a finite number, got {raw!r}", lineno, (a, b), name, tle_name)
+    return v
 
 
 def parse_tle(line1: str, line2: str, name: str = "", verify_checksum: bool = True,

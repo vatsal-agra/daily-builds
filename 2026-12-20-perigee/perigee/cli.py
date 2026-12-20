@@ -81,6 +81,16 @@ def _table(rows, headers):
     return "\n".join(out)
 
 
+def _csvnum(key, v):
+    if not isinstance(v, float):
+        return str(v)
+    if key == "unix":
+        return f"{v:.3f}"
+    if key in ("lat", "lon", "az", "el"):
+        return f"{v:.6f}"
+    return f"{v:.9f}".rstrip("0").rstrip(".") if "." in f"{v:.9f}" else f"{v:.9f}"
+
+
 def cmd_info(args):
     cat = _load(args.tle)
     sats = [_sat(cat, args.sat)] if args.sat else list(cat)
@@ -158,7 +168,7 @@ def cmd_propagate(args):
             keys = list(rows[0].keys())
             print(",".join(keys))
             for r in rows:
-                print(",".join(f"{r[k]:.9f}" if isinstance(r[k], float) else str(r[k]) for k in keys))
+                print(",".join(_csvnum(k, r[k]) for k in keys))
     else:
         tab = []
         for r in rows:
@@ -186,22 +196,29 @@ def cmd_passes(args):
         passes = finder.find(jd, fr, args.days)
     except ValueError as e:
         raise CliError(str(e)) from None
+    stopped = finder.stopped
     if args.visible_only:
         passes = [p for p in passes if p.visibility == "visible"]
     freq = args.freq * 1e6 if args.freq else None
     if args.json:
-        print(json.dumps([p.to_dict(freq) for p in passes], indent=1))
+        print(json.dumps({"passes": [p.to_dict(freq) for p in passes], "stopped": stopped}, indent=1))
         return
     print(f"{sat.name} ({sat.satnum}) over {obs.lat:.4f}, {obs.lon:.4f}, {obs.alt_m:.0f} m — "
           f"{args.days:g} days from {format_jd(jd, fr, False)} UTC, mask {args.min_el:g}°")
+    if stopped:
+        print(f"note: {stopped}")
     if not passes:
-        print("no passes found")
+        print("no passes found" + (" with naked-eye visibility" if args.visible_only else ""))
         return
+
+    def same_day(ev, ref):
+        u = ev.to_dict()["utc"]
+        return u[11:] if u[:10] == ref.to_dict()["utc"][:10] else u[5:]   # add MM-DD when the date changes
     rows = []
     for p in passes:
         rows.append((p.aos.to_dict()["utc"] + ("*" if p.starts_in_progress else ""),
-                     f"{p.aos.az:5.1f}", p.tca.to_dict()["utc"][11:], f"{p.tca.el:5.1f}", f"{p.tca.az:5.1f}",
-                     p.los.to_dict()["utc"][11:] + ("*" if p.ends_truncated else ""), f"{p.los.az:5.1f}",
+                     f"{p.aos.az:5.1f}", same_day(p.tca, p.aos), f"{p.tca.el:5.1f}", f"{p.tca.az:5.1f}",
+                     same_day(p.los, p.aos) + ("*" if p.ends_truncated else ""), f"{p.los.az:5.1f}",
                      f"{p.duration_s / 60:5.1f}", p.visibility))
     print(_table(rows, ["rise (UTC)", "az", "culminate", "max el", "az", "set", "az", "min", "sky"]))
     if any(p.starts_in_progress or p.ends_truncated for p in passes):

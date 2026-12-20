@@ -2,7 +2,7 @@
 
 A satellite tracker written from scratch in pure Python (standard library only): a TLE parser, an SGP4/SDP4 orbit propagator, observer geometry and pass prediction, and a mission-control web UI.
 
-**Status:** Phase 2 (core build) done. See [PLAN.md](PLAN.md) for the design.
+**Status:** Phase 3 (adversarial review) done: 9 own findings plus 12 from an independent reviewer, all fixed with regression tests ([REVIEW.md](REVIEW.md)). See [PLAN.md](PLAN.md) for the design.
 
 ## What works so far
 
