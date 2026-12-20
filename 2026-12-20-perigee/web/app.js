@@ -132,7 +132,8 @@ async function refreshPasses(force = false) {
   const w = S.passWindow;
   const outside = !w || S.simMs < w[0] || S.simMs > w[1] - 3600e3 * 6;
   if (!force && key === S.passKey && !outside) return;
-  if (S.passInflight) return;
+  if (S.passInflight) { if (key !== S.passInflightKey || force) S.passPending = true; return; }   // re-run when done
+  S.passInflightKey = key;
   S.passInflight = true;
   const start = S.simMs - 3600e3;                    // include a pass that is in progress
   $("passStatus").className = "status"; $("passStatus").textContent = "Searching…";
@@ -152,7 +153,10 @@ async function refreshPasses(force = false) {
     $("passStatus").className = "status err"; $("passStatus").textContent = e.message;
     S.passes = []; S.selPass = null; renderPasses();
     S.passKey = key; S.passWindow = [start, start + days * 86400e3];
-  } finally { S.passInflight = false; }
+  } finally {
+    S.passInflight = false;
+    if (S.passPending) { S.passPending = false; refreshPasses(true); }
+  }
 }
 
 // ---------------------------------------------------------------- satellites list

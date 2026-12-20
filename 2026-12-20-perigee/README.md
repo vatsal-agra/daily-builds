@@ -2,7 +2,7 @@
 
 A satellite tracker written from scratch in pure Python (standard library only): a TLE parser, an SGP4/SDP4 orbit propagator, observer geometry and pass prediction, and a mission-control web UI.
 
-**Status:** Phase 4 (stretch + polish) done. Stretch features shipped: SDP4 deep-space propagation, conjunction screening (CLI, API and UI tab), a radio Doppler planner, and CSV/JSON ephemeris export. Phase 3 (adversarial review) is also done: 9 own findings plus 12 from an independent reviewer, all fixed with regression tests ([REVIEW.md](REVIEW.md)). See [PLAN.md](PLAN.md) for the design.
+**Status:** Phase 5 (verification) done: 75 unit/integration tests, `demo.sh` with 25 end-to-end checks (including a 26-check headless-Chromium UI walkthrough), all green. Phase 4 (stretch + polish) is also done. Stretch features shipped: SDP4 deep-space propagation, conjunction screening (CLI, API and UI tab), a radio Doppler planner, and CSV/JSON ephemeris export. Phase 3 (adversarial review) is also done: 9 own findings plus 12 from an independent reviewer, all fixed with regression tests ([REVIEW.md](REVIEW.md)). See [PLAN.md](PLAN.md) for the design.
 
 ## What works so far
 

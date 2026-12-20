@@ -136,7 +136,7 @@ def cmd_propagate(args):
         raise CliError("end time is before start time")
     if args.step <= 0:
         raise CliError("--step must be positive")
-    n = int(span_s // args.step) + 1
+    n = int(span_s / args.step + 1e-6) + 1   # tolerate float round-off in the span
     if n > 200000:
         raise CliError(f"{n} output rows requested; increase --step or shorten the span (max 200000)")
     obs = _observer(args) if args.lat is not None else None

@@ -113,3 +113,14 @@ class TestServer(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestConjunctionEndpoint(TestServer):
+    def test_conjunctions(self):
+        d = self.get(f"/api/conjunctions?sat=28057&t={self.T}&days=2&threshold=500")
+        self.assertTrue(d["conjunctions"])
+        c = d["conjunctions"][0]
+        for k in ("tca_unix", "miss_km", "radial_km", "in_track_km", "cross_track_km", "rel_speed_km_s"):
+            self.assertIn(k, c)
+        self.assertIn("days", self.get(f"/api/conjunctions?sat=28057&days=99", 400)["error"])
+        self.assertIn("threshold", self.get(f"/api/conjunctions?sat=28057&threshold=0", 400)["error"])
