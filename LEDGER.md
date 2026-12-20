@@ -1106,3 +1106,32 @@
   - restart jitter teleporting geometry.
 
   A Phase 5 browser test caught one more bug (double-clicking a list row never opened the editor). 48/48 tests are green, including an 11-scenario headless-Chromium walkthrough, and `demo.sh` passes 16/16 feature checks. Known limitation: Newton converges only linearly near singular (degenerate) poses, so some edge cases report an honest failure instead of a solution.
+
+## 2026-12-20 — Perigee
+- **What:** A from-scratch **satellite tracker built on SGP4/SDP4**, the analytical propagator that NORAD two-line element sets are fitted against. It is the repo's first build on real operational orbital data. Parts:
+  - a TLE parser and validator;
+  - SGP4 + SDP4 (drag, lunar-solar perturbations, 12 h/24 h resonance integrator, Lyddane);
+  - observer geometry and a rise/peak/set pass finder that classifies each pass as visible, daylight or eclipsed;
+  - conjunction screening;
+  - a mission-control web UI.
+- **Stack:** Python 3 standard library only (propagator, geometry, CLI, `http.server` JSON API); vanilla JS + canvas UI with Natural Earth coastlines; unittest; Playwright/Chromium for UI checks. skyfield was used only as a dev-time oracle.
+- **Features shipped:**
+  - All 4 required:
+    - TLE ingest with located errors, checksums, Alpha-5 numbers and implied-exponent fields;
+    - SGP4 matching all 666 official Vallado verification vectors (worst 0.115 mm) and the reference error codes `[1,1,6,6,4,3,6]`;
+    - geometry and passes: GMST/TEME→ECEF/WGS-84, look angles, footprints, ground tracks, bisection/golden-section events, conical-shadow visibility with per-night windows, and decay detection;
+    - a web UI with a terminator map, tracks, pass table, polar sky plot, Doppler, clock control, city/observer picker, TLE import, light/dark themes and a phone layout.
+  - All 4 stretch: SDP4 deep space; conjunction screening (shell filter, range-rate roots, RIC miss vectors, stale-TLE guard) in the CLI, API and UI; a Doppler planner; CSV/JSON ephemeris export.
+- **Verdict:** The strongest-verified build in a while: the propagator is proven against the official test set to a tenth of a millimetre. Rise/set times agree with skyfield to within 0.4 s for LEO/MEO, polar and antimeridian observers. For Molniya/GTO they disagree, and checking showed *skyfield's* event finder misses rises there, so those passes are tested against a dense brute-force scan instead.
+
+  Two-pass adversarial review (my probes, plus an independent hostile reviewer) fixed 21 findings. The serious ones:
+  - decayed satellites "resurrected" as billion-km orbits once SGP4's drag polynomial goes negative (the reference code has the same behaviour; now reported as error 6);
+  - a NaN mean motion that slipped past validation and killed the UI;
+  - an unbounded `t` parameter that pinned a CPU core in the deep-space integrator;
+  - silent decay mid-pass-search;
+  - stale passes after re-import;
+  - a 60 req/s retry storm;
+  - merged GEO visibility windows;
+  - polar altitude precision loss.
+
+  Phase 5 caught two more bugs: a pass refresh dropped while a request was in flight, and a CLI off-by-one in row counts. 75 tests green; `demo.sh` passes 25/25, including a 26-check headless-Chromium walkthrough. Limitation: the sandbox couldn't reach CelesTrak, so the bundled catalog is historical (2006/2008). Paste current TLEs to track live.
