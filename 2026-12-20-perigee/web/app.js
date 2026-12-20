@@ -195,7 +195,7 @@ function select(satnum) {
     if (top < box.scrollTop) box.scrollTop = top - 8;
     else if (bottom > box.scrollTop + box.clientHeight) box.scrollTop = bottom - box.clientHeight + 8;
   }
-  renderReadout(); refreshTrack(true); refreshPasses(true);
+  renderReadout(); refreshTrack(true); refreshPasses(true); renderConj();
 }
 
 // ---------------------------------------------------------------- readout
@@ -348,6 +348,21 @@ function drawSats(w, h) {
   const sel = [], placed = [];
   const sp = S.positions.get(S.selected);
   if (sp && !sp.error) placed.push([px(sp.lon, w) - 4, py(sp.lat, h) - r * 2.5 - fs * 1.3, px(sp.lon, w) + w / 6, py(sp.lat, h) + r * 2]);
+  const cs = S.conjSel;
+  if (cs && S.conjFor === S.selected && Math.abs(S.simMs / 1000 - cs.tca_unix) < 600) {
+    const a = S.positions.get(S.selected), b = S.positions.get(cs.secondary_satnum);
+    if (a && b && !a.error && !b.error) {
+      const ax = px(a.lon, w), ay = py(a.lat, h), bx = px(b.lon, w), by = py(b.lat, h);
+      mctx.strokeStyle = cssVar("--bad"); mctx.lineWidth = 2; mctx.setLineDash([4, 3]);
+      if (Math.abs(a.lon - b.lon) < 180) { mctx.beginPath(); mctx.moveTo(ax, ay); mctx.lineTo(bx, by); mctx.stroke(); }
+      mctx.setLineDash([]); mctx.beginPath(); mctx.arc(bx, by, r * 3, 0, 2 * Math.PI); mctx.stroke();
+      const lbl = `${cs.secondary} · ${fx(cs.miss_km, cs.miss_km < 10 ? 2 : 0)} km at TCA`;
+      mctx.font = `600 ${fs}px Inter, system-ui, sans-serif`; mctx.fillStyle = cssVar("--bad");
+      const tw = mctx.measureText(lbl).width;
+      mctx.fillText(lbl, Math.min(Math.max(4, bx - tw / 2), w - tw - 4), by + r * 3 + fs * 1.2);
+      placed.push([bx - tw / 2 - 2, by + r * 3, bx + tw / 2 + 2, by + r * 3 + fs * 1.5]);
+    }
+  }
   for (const sat of S.catalog) {
     const p = S.positions.get(sat.satnum);
     if (!p || p.error) continue;
@@ -514,6 +529,45 @@ $("passFreq").addEventListener("change", () => {
   refreshPasses(true); renderReadout();
 });
 $("visOnly").addEventListener("change", renderPasses);
+
+// ---------------------------------------------------------------- conjunction screening
+S.conj = []; S.conjSel = null; S.conjFor = null;
+async function runScreen() {
+  const sat = S.bySat.get(S.selected);
+  if (!sat) { $("conjStatus").className = "status err"; $("conjStatus").textContent = "Select a satellite first."; return; }
+  const days = +$("conjDays").value, thr = +$("conjThr").value;
+  $("conjBtn").disabled = true; $("conjStatus").className = "status"; $("conjStatus").textContent = `Screening ${sat.name}…`;
+  try {
+    const d = await api(`/api/conjunctions?sat=${sat.satnum}&t=${S.simMs / 1000}&days=${days}&threshold=${thr}`);
+    if (d.satnum !== S.selected) return;
+    S.conj = d.conjunctions; S.conjSel = null; S.conjFor = d.satnum;
+    const count = (k) => d.report.filter((r) => r.status === k).length;
+    const errs = d.report.filter((r) => r.status === "error");
+    let msg = `${d.conjunctions.length} approach${d.conjunctions.length === 1 ? "" : "es"} under ${thr} km in ${days} d · ${count("screened")} screened, ${count("filtered")} filtered by orbit shell`;
+    if (count("stale")) msg += `, ${count("stale")} stale TLE${count("stale") > 1 ? "s" : ""} skipped`;
+    if (errs.length) msg += ` · ${errs.length} stopped (decayed)`;
+    if (d.primary_age_days > 30) msg = `⚠ ${sat.name}'s TLE is ${fmtAge(d.primary_age_days).replace(" old", "")} from this window: results are not meaningful. ` + msg;
+    $("conjStatus").className = "status" + (d.primary_age_days > 30 ? " err" : "");
+    $("conjStatus").textContent = msg;
+  } catch (e) { S.conj = []; $("conjStatus").className = "status err"; $("conjStatus").textContent = e.message; }
+  finally { $("conjBtn").disabled = false; renderConj(); }
+}
+function renderConj() {
+  if (S.conjFor !== null && S.conjFor !== S.selected) { S.conj = []; S.conjSel = null; S.conjFor = null; $("conjStatus").textContent = ""; }
+  $("conjBody").innerHTML = S.conj.length ? S.conj.map((c, i) => `<tr data-i="${i}" class="${c === S.conjSel ? "sel" : ""}">
+      <td>${c.tca_utc.slice(5, 19)}</td><td class="obj" title="${esc(c.secondary)}">${esc(c.secondary)}</td><td>${fx(c.miss_km, c.miss_km < 10 ? 2 : 0)} km</td><td>${fx(c.rel_speed_km_s, 1)}</td></tr>`).join("")
+    : `<tr><td colspan="4" class="empty">${S.conjFor === null ? "Run a screen to list close approaches." : "No close approaches in this window."}</td></tr>`;
+  const c = S.conjSel;
+  $("conjDetail").textContent = c ? `${c.secondary} at ${c.tca_utc} UTC\nmiss ${fx(c.miss_km, 3)} km at ${fx(c.rel_speed_km_s, 3)} km/s, primary altitude ${fx(c.primary_alt_km, 0)} km\nradial ${fx(c.radial_km, 3)} · in-track ${fx(c.in_track_km, 3)} · cross-track ${fx(c.cross_track_km, 3)} km` : "";
+}
+$("conjBtn").addEventListener("click", runScreen);
+$("conjBody").addEventListener("click", (ev) => {
+  const tr = ev.target.closest("tr[data-i]"); if (!tr) return;
+  S.conjSel = S.conj[+tr.dataset.i];
+  if (S.playing) togglePlay();
+  setSim(S.conjSel.tca_unix * 1000);
+  renderConj(); toast(`Clock set to the closest approach with ${S.conjSel.secondary}`);
+});
 
 // ---------------------------------------------------------------- observer
 function setObserver(o) {

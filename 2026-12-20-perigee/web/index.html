@@ -63,6 +63,7 @@
     <nav class="tabs" role="tablist">
       <button role="tab" data-tab="sats" class="active">Satellites</button>
       <button role="tab" data-tab="passes">Passes</button>
+      <button role="tab" data-tab="conj">Screening</button>
       <button role="tab" data-tab="observer">Observer</button>
       <button role="tab" data-tab="import">Import</button>
     </nav>
@@ -88,6 +89,18 @@
         <div class="skyinfo" id="skyInfo">Select a pass to see its path across your sky.</div>
       </div>
       <canvas id="doppler" class="doppler" width="320" height="110" hidden></canvas>
+    </div>
+
+    <div class="tab" id="tab-conj">
+      <p class="note">Find close approaches between the selected satellite and every other object in the catalog (apogee/perigee pre-filter, range-rate root finding, miss vector in the primary's radial / in-track / cross-track frame).</p>
+      <div class="passctl">
+        <label>Window <select id="conjDays"><option value="1">1 day</option><option value="3" selected>3 days</option><option value="7">7 days</option></select></label>
+        <label>Threshold <select id="conjThr"><option value="10">10 km</option><option value="25">25 km</option><option value="100">100 km</option><option value="500" selected>500 km</option><option value="2000">2000 km</option></select></label>
+      </div>
+      <button id="conjBtn" class="primary wide">Screen selected satellite</button>
+      <div id="conjStatus" class="status"></div>
+      <div class="passtable-wrap"><table class="passtable"><thead><tr><th>Closest approach (UTC)</th><th>Object</th><th>Miss</th><th>v<sub>rel</sub></th></tr></thead><tbody id="conjBody"><tr><td colspan="4" class="empty">Run a screen to list close approaches.</td></tr></tbody></table></div>
+      <div id="conjDetail" class="status"></div>
     </div>
 
     <div class="tab" id="tab-observer">

@@ -183,6 +183,23 @@ class App:
                 "days": days, "note": note,
                 "passes": [p.to_dict(freq * 1e6 if freq else None) for p in found]}
 
+    # GET /api/conjunctions?sat=&t=&days=&threshold=
+    def conjunctions(self, q):
+        from .conjunction import screen
+        s = self._sat(q)
+        t = _time(q)
+        days = _float(q, "days", 3.0, 0.01, 14.0)
+        thr = _float(q, "threshold", 25.0, 0.01, 5000.0)
+        jd, fr = unix_to_jd(t)
+        try:
+            found, report = screen(s, list(self.catalog), jd, fr, days, thr)
+        except ValueError as e:
+            raise ApiError(str(e)) from None
+        from .conjunction import primary_age_days
+        return {"satnum": s.satnum, "name": s.name, "days": days, "threshold_km": thr,
+                "primary_age_days": round(primary_age_days(s, jd, fr, days), 2),
+                "conjunctions": [c.to_dict() for c in found], "report": report}
+
     # GET /api/sun?t=
     def sun(self, q):
         t = _time(q)
@@ -193,7 +210,8 @@ class App:
 
 def make_handler(app: App):
     routes_get = {"/api/catalog": app.catalog_list, "/api/positions": app.positions,
-                  "/api/track": app.track, "/api/passes": app.passes, "/api/sun": app.sun}
+                  "/api/track": app.track, "/api/passes": app.passes, "/api/sun": app.sun,
+                  "/api/conjunctions": app.conjunctions}
 
     extra = getattr(app, "extra_get", {})
     routes_get.update(extra)

@@ -254,6 +254,41 @@ def cmd_look(args):
     print(_table(rows, ["catnr", "name", "az", "el", "range km", "alt km", "light"]))
 
 
+def cmd_conj(args):
+    from .conjunction import screen
+    cat = _load(args.tle)
+    sat = _sat(cat, args.sat)
+    jd, fr = _start(args, sat)
+    try:
+        found, report = screen(sat, list(cat), jd, fr, args.days, args.threshold)
+    except ValueError as e:
+        raise CliError(str(e)) from None
+    if args.json:
+        print(json.dumps({"conjunctions": [c.to_dict() for c in found], "report": report}, indent=1))
+        return
+    print(f"close approaches to {sat.name} ({sat.satnum}) within {args.threshold:g} km, "
+          f"{args.days:g} days from {format_jd(jd, fr, False)} UTC")
+    from .conjunction import primary_age_days
+    age = primary_age_days(sat, jd, fr, args.days)
+    if age > 30:
+        print(f"warning: {sat.name}'s element set is {age:.0f} days from this window; results are not meaningful")
+    n = {k: sum(1 for r in report if r["status"] == k) for k in ("screened", "filtered", "stale")}
+    print(f"{n['screened']} objects screened, {n['filtered']} skipped by the apogee/perigee filter"
+          + (f", {n['stale']} skipped as stale (epoch > 30 days from the window)" if n["stale"] else ""))
+    for r in report:
+        if r["status"] == "error":
+            print(f"  ! {r['name']}: {r['detail']}")
+    if not found:
+        print("no close approaches found")
+        return
+    rows = [(c.to_dict()["tca_utc"], c.secondary[:24], f"{c.miss_km:9.3f}", f"{c.rel_speed_km_s:6.3f}",
+             f"{c.radial_km:9.3f}", f"{c.in_track_km:9.3f}", f"{c.cross_track_km:9.3f}") for c in found]
+    print(_table(rows, ["time of closest approach", "object", "miss km", "v km/s", "radial", "in-track",
+                        "cross-track"]))
+    best = min(found, key=lambda c: c.miss_km)
+    print(f"closest approach: {best.secondary} at {best.to_dict()['tca_utc']} UTC, {best.miss_km:.3f} km")
+
+
 def cmd_verify(args):
     from .verify import run_verification
     ok = run_verification(verbose=args.verbose)
@@ -327,6 +362,15 @@ def build_parser():
     sp.add_argument("--time", default="now")
     sp.add_argument("--above", action="store_true", help="only satellites above the horizon")
     sp.set_defaults(fn=cmd_look)
+
+    sp = sub.add_parser("conj", help="screen for close approaches (conjunctions) with the catalog")
+    tle_arg(sp)
+    sp.add_argument("--sat", required=True, help="primary object")
+    sp.add_argument("--start", default="epoch", help="window start (ISO, now, 'epoch'); default epoch")
+    sp.add_argument("--days", type=float, default=3.0)
+    sp.add_argument("--threshold", type=float, default=25.0, help="report approaches closer than this, km")
+    sp.add_argument("--json", action="store_true")
+    sp.set_defaults(fn=cmd_conj)
 
     sp = sub.add_parser("verify", help="run the official Vallado SGP4 verification set")
     sp.add_argument("--verbose", action="store_true")

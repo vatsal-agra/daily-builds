@@ -147,8 +147,8 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
   background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow);
   display: flex; flex-direction: column; min-height: 0; max-height: calc(100vh - 110px); position: sticky; top: 78px;
 }
-.tabs { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--line); }
-.tabs button { border: 0; border-radius: 0; background: none; padding: 11px 4px; color: var(--muted); font-weight: 600; font-size: 13px; border-bottom: 2px solid transparent; }
+.tabs { display: grid; grid-template-columns: repeat(5, 1fr); border-bottom: 1px solid var(--line); }
+.tabs button { border: 0; border-radius: 0; background: none; padding: 11px 2px; color: var(--muted); font-weight: 600; font-size: 12.5px; border-bottom: 2px solid transparent; }
 .tabs button.active { color: var(--text); border-bottom-color: var(--accent); }
 .tab { display: none; padding: 12px; overflow: auto; min-height: 0; flex: 1; position: relative; }
 .tab.active { display: flex; flex-direction: column; gap: 10px; }
@@ -226,3 +226,6 @@ textarea { width: 100%; min-height: 220px; font: 11.5px/1.5 var(--mono); resize:
   #timeInput { flex: 1 1 100%; }
   .row3 { grid-template-columns: 1fr 1fr; }
 }
+
+#conjDetail { font-family: var(--mono); font-size: 11.5px; white-space: pre-wrap; }
+.passtable td.obj { max-width: 130px; overflow: hidden; text-overflow: ellipsis; font-family: Inter, system-ui, sans-serif; }
