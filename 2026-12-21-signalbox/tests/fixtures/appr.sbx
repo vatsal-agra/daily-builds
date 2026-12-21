@@ -1,0 +1,14 @@
+layout "Short approach"
+track T0 len=1000
+track T1 len=50
+points P1 len=60
+track T2 len=500
+track T3 len=500 lane=1
+boundary W at T0.a entry
+boundary E2 at T2.b exit
+boundary E3 at T3.b exit
+link T0.b T1.a
+link T1.b P1.toe
+link P1.n T2.a
+link P1.r T3.a
+signal S1 at T1.b

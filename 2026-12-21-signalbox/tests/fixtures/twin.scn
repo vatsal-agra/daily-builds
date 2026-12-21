@@ -1,0 +1,4 @@
+train A from W to E
+train B from W to E
+at 0 set S1-E
+run 60

@@ -1,0 +1,10 @@
+points P1 len=60
+track T1 len=300
+track T2 len=300
+boundary W at T1.a
+boundary N at T2.a
+boundary R at P1.r entry
+link P1.toe T1.b
+link P1.n T2.b
+signal S1 at T1.b
+signal S2 at T2.b

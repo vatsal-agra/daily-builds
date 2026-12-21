@@ -1,0 +1,4 @@
+train E1 from WEST to EAST length=150 speed=25
+at 0 set S1-S3
+at 16 set S3-EAST
+run 120

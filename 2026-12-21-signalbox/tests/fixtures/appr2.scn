@@ -1,0 +1,5 @@
+train A from W to E2 length=100 speed=25 decel=0.7
+at 0 set S1-E2
+at 41 cancel S1-E2
+at 41.5 set S1-E3
+run 120

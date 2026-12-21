@@ -1,0 +1,6 @@
+track T1 len=60
+track T2 len=500
+boundary W at T1.a
+boundary E at T2.b
+link T1.b T2.a
+signal S1 at T1.b
