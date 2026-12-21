@@ -1,0 +1,9 @@
+# Kelby under ARS: a stopping train runs into the bay platform, terminates,
+# reverses and departs west along the down line ("wrong line") while an up
+# express passes on the up line and a down freight follows it in.
+ars on
+train B1 from DW to BAY.b length=100 speed=20
+train U1 from UE to UW at 20 length=200 speed=30
+train D7 from DW to DE at 60 length=300 speed=18
+at 150 reverse B1 to DW
+run 600

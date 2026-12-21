@@ -37,7 +37,9 @@ class Route:
     points: dict[str, str]
     overlap: list[Step]
     flank: dict[str, str]
-    approach: str
+    approach: list[str]  # sections in rear of the entry signal (approach-locking area)
+    overlap_points: dict[str, str | None] = field(default_factory=dict)  # None = locked as found
+    flank_for: dict[str, str] = field(default_factory=dict)  # flank points -> points they protect
     conflicts: list[str] = field(default_factory=list)
     conflict_reasons: dict[str, str] = field(default_factory=dict)
 
@@ -62,6 +64,7 @@ class Route:
             "overlap_steps": [[s.element, s.entry, s.exit] for s in self.overlap],
             "flank": self.flank,
             "approach": self.approach,
+            "overlap_points": self.overlap_points,
             "conflicts": self.conflicts,
             "conflict_reasons": self.conflict_reasons,
         }
@@ -116,14 +119,49 @@ def _overlap(layout: Layout, exit_signal: str) -> list[Step]:
     if nb is None:
         return []
     el = layout.elements[nb[0]]
-    # When entering facing points the overlap may lie over either leg; the
-    # interlocking locks the points "as found", so the step records the toe only.
-    return [Step(el.name, nb[1], el.exits_from(nb[1])[0] if el.kind == "track" else "*")]
+    # Facing points in the overlap may lie either way (the interlocking locks them
+    # "as found"); trailing points must be set for the leg the train runs in on.
+    if el.kind == "track" or nb[1] != "toe":
+        return [Step(el.name, nb[1], el.exits_from(nb[1])[0])]
+    return [Step(el.name, nb[1], "*")]
 
 
-def _flank(layout: Layout, path: list[Step], points: dict[str, str]) -> dict[str, str]:
+APPROACH_LENGTH = 1500.0  # metres in rear of a signal that count as "approaching" it
+
+
+def _approach(layout: Layout, sig) -> list[str]:
+    """Sections in rear of a signal, back to the previous signal in the same direction,
+    a boundary or buffer, or APPROACH_LENGTH metres, whichever comes first."""
+    out = [sig.element]
+    frontier = [(sig.element, sig.end, layout.elements[sig.element].length)]
+    while frontier:
+        el_name, exit_end, dist = frontier.pop()
+        el = layout.elements[el_name]
+        # ends a train could have entered el through, to leave via exit_end
+        if el.kind == "track":
+            entries = ["b" if exit_end == "a" else "a"]
+        elif exit_end == "toe":
+            entries = ["n", "r"]
+        else:
+            entries = ["toe"]
+        for en in entries:
+            nb = layout.links.get((el_name, en))
+            if nb is None or dist >= APPROACH_LENGTH:
+                continue
+            prev = layout.elements[nb[0]]
+            if prev.name in out:
+                continue
+            out.append(prev.name)
+            if nb in layout.signal_at:
+                continue  # the previous signal: a train behind it is not yet approaching
+            frontier.append((prev.name, nb[1], dist + prev.length))
+    return out
+
+
+def _flank(layout: Layout, path: list[Step], points: dict[str, str], protects: dict | None = None) -> dict[str, str]:
     """Flank protection: neighbouring points set to lead away from the unused leg."""
     flank: dict[str, str] = {}
+    protects = protects if protects is not None else {}
     for st in path:
         el = layout.elements[st.element]
         if el.kind != "points":
@@ -136,6 +174,7 @@ def _flank(layout: Layout, path: list[Step], points: dict[str, str]) -> dict[str
         if q.kind == "points" and nb[1] in ("n", "r") and q.name not in points:
             # q's leg nb[1] leads straight into our unused leg: set q the other way.
             flank[q.name] = "R" if nb[1] == "n" else "N"
+            protects[q.name] = el.name
     return flank
 
 
@@ -158,6 +197,8 @@ def generate_table(layout: Layout) -> InterlockingTable:
                     if pos:
                         pts[s.element] = pos
                 overlap = _overlap(layout, exit_name) if kind == "signal" else []
+                flank_for: dict[str, str] = {}
+                flank = _flank(layout, steps, pts, flank_for)
                 routes[rid] = Route(
                     id=rid,
                     entry=sig.name,
@@ -166,8 +207,13 @@ def generate_table(layout: Layout) -> InterlockingTable:
                     path=steps,
                     points=pts,
                     overlap=overlap,
-                    flank=_flank(layout, steps, pts),
-                    approach=sig.element,
+                    flank=flank,
+                    flank_for=flank_for,
+                    approach=_approach(layout, sig),
+                    overlap_points={
+                        s.element: (None if s.entry == "toe" else ("N" if s.entry == "n" else "R"))
+                        for s in overlap if layout.elements[s.element].kind == "points"
+                    },
                 )
     _conflicts(routes)
     return InterlockingTable(layout, routes)
@@ -191,8 +237,10 @@ def conflict_reason(a: Route, b: Route) -> str | None:
         for ob in b.overlap:
             if oa.element == ob.element and oa.entry != ob.entry:
                 return f"opposing overlaps in {oa.element}"
-    need_a = {**a.points, **a.flank}
-    need_b = {**b.points, **b.flank}
+    def fixed(r):
+        return {**{p: v for p, v in r.overlap_points.items() if v}, **r.flank, **r.points}
+
+    need_a, need_b = fixed(a), fixed(b)
     for p in sorted(set(need_a) & set(need_b)):
         if need_a[p] != need_b[p]:
             return f"need {p} {need_a[p]} vs {need_b[p]}"
@@ -226,7 +274,7 @@ def _rows(table: InterlockingTable):
             _pts(r.points),
             " ".join(r.overlap_sections) or "-",
             _pts(r.flank),
-            r.approach,
+            " ".join(r.approach),
             " ".join(r.conflicts) or "-",
         ]
 

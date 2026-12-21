@@ -40,6 +40,8 @@ class Train:
     exit_boundary: str | None = None
     log: list = field(default_factory=list)
     stopped_at: str | None = None
+    held: float = 0.0  # seconds held at the boundary waiting to enter
+    stood: float = 0.0  # seconds at a stand inside the area
 
     def to_dict(self):
         return {
@@ -53,6 +55,8 @@ class Train:
             "head_off": round(self.head_off, 1),
             "trail": [[e, en, ex] for e, en, ex in self.trail],
             "exit_boundary": self.exit_boundary,
+            "held": self.held,
+            "stood": self.stood,
         }
 
 
@@ -89,6 +93,7 @@ class Simulator:
         self.point_due: dict[str, tuple[str, float]] = {}
         self.timer_due: dict[tuple[str, str], float] = {}
         self.occupied: dict[str, set[str]] = {e: set() for e in self.layout.elements}
+        self.min_len = min(e.length for e in self.layout.elements.values())
         self.ars = None
         self.commands: list[tuple[float, str, tuple]] = []
         self.stored: list[str] = []  # stored route requests, retried every tick
@@ -151,7 +156,7 @@ class Simulator:
         for tm in list(self.timer_due):
             if tm not in self.ixl.timers:
                 del self.timer_due[tm]
-            elif tm[1] == "overlap" and self._train_moving_in(self.ixl.table.routes[tm[0]].sections[-1]):
+            elif tm[1] in ("overlap", "berth") and self._train_moving_in(self.ixl.table.routes[tm[0]].sections[-1]):
                 # the overlap timer only runs once the train has come to a stand
                 self.timer_due[tm] = self.t + self.overlap_time
             elif self.timer_due[tm] <= self.t + 1e-9:
@@ -169,9 +174,20 @@ class Simulator:
         for tr in self.trains.values():
             if tr.state == "waiting" and tr.depart <= self.t + 1e-9:
                 self._try_enter(tr)
-            elif tr.state == "running":
-                self._move(tr, dt)
-        self._update_occupancy()
+                self._update_occupancy()
+        # Sub-step so that no train can jump over a whole section within one step:
+        # every section a train passes over must be seen occupied by the interlocking.
+        running = [tr for tr in self.trains.values() if tr.state == "running"]
+        if running:
+            fastest = max(max(tr.v, tr.vmax) for tr in running) * dt
+            n = max(1, math.ceil(fastest / (0.5 * self.min_len)))
+            for _ in range(n):
+                for tr in running:
+                    if tr.state == "running":
+                        self._move(tr, dt / n)
+                self._update_occupancy()
+        else:
+            self._update_occupancy()
         self.t = round(self.t + dt, 6)
 
     def _do(self, cmd: str, args: tuple):
@@ -189,6 +205,10 @@ class Simulator:
                 if not res:
                     self.stored.append(args[0])
                     self.log(f"route {args[0]} stored ({res.reason})")
+        elif cmd == "reverse":
+            ok, why = self.reverse(args[0], args[1])
+            if not ok:
+                self.log(f"REFUSED reverse {args[0]}: {why}")
         elif cmd == "points":
             res = self.ixl.move_points(args[0], args[1])
             if not res:
@@ -197,19 +217,74 @@ class Simulator:
             raise ValueError(cmd)
 
     # ---- train movement -----------------------------------------------------
+    def reverse(self, name: str, dest: str | None = None) -> tuple[bool, str]:
+        """Change a standing train's direction of travel (e.g. after terminating)."""
+        tr = self.trains.get(name)
+        if tr is None:
+            return False, f"no such train '{name}'"
+        if tr.state != "running":
+            return False, f"train {name} is {tr.state}"
+        if tr.v > 0:
+            return False, f"train {name} is moving"
+        if dest is not None and dest not in self.layout.boundaries.values() and not self._is_buffer(dest):
+            return False, f"unknown destination '{dest}'"
+        self._trim(tr)
+        if any(e == OUTSIDE for e, _, _ in tr.trail):
+            return False, f"train {name} is not wholly inside the area"
+        # work out the far end of every element the train covers
+        segs = []
+        for i, (el, entry, ex) in enumerate(tr.trail):
+            if ex is None:
+                ex = self._exit_of(el, entry)
+                if ex is None:
+                    return False, f"points {el} under train {name} are moving"
+            segs.append((el, entry, ex))
+        tail_len = self.layout.elements[segs[0][0]].length
+        if len(segs) == 1:
+            t0 = tr.head_off - tr.length
+            t0 = max(t0, 0.0)
+        else:
+            inner = sum(self.layout.elements[e].length for e, _, _ in segs[1:-1])
+            in_tail = tr.length - tr.head_off - inner  # length of train inside the tail element
+            t0 = max(tail_len - in_tail, 0.0)
+        new_trail = [(el, ex, entry) for el, entry, ex in reversed(segs)]
+        new_trail[-1] = (new_trail[-1][0], new_trail[-1][1], None)
+        tr.trail = new_trail
+        tr.head_off = tail_len - t0
+        if dest is not None:
+            tr.dest = dest
+        tr.stopped_at = None
+        self.log(f"train {name} reverses" + (f", now heading for {dest}" if dest else ""))
+        return True, "reversed"
+
     def _train_moving_in(self, section: str) -> bool:
         return any(tr.v > 0 and section in self.covered(tr) for tr in self.trains.values())
 
     def _try_enter(self, tr: Train):
         el, end = self.layout.boundary_end(tr.origin)
-        if self.occupied[el] or self.ixl.path_lock[el] or self.ixl.ov_lock[el]:
+        why = None
+        for b in self.layout.entry_block(tr.origin):
+            if self.occupied[b] or self.ixl.path_lock[b] or self.ixl.ov_lock[b]:
+                why = f"{b} not free"
+                break
+        if not why and self.layout.elements[el].kind == "points" and end != "toe":
+            want = "N" if end == "n" else "R"
+            if self.ixl.moving[el] is not None or self.ixl.pos[el] != want:
+                why = f"points {el} are not set for the {end} leg"
+        if why:
+            tr.held += self.dt
             if tr.stopped_at != "fringe":
                 tr.stopped_at = "fringe"
-                self.log(f"train {tr.name} held at boundary {tr.origin} ({el} not free)")
+                self.log(f"train {tr.name} held at boundary {tr.origin} ({why})")
             return
         tr.trail = [(OUTSIDE, None, None), (el, end, None)]
         tr.head_off = 0.0
-        tr.v = min(tr.vmax, 15.0)
+        tr.v = 0.0
+        auth, _ = self._authority(tr)
+        b = 0.75 * tr.decel
+        room = max(auth - 5.0, 0.0)
+        # enter no faster than the line speed (15 m/s) or a speed it can stop from in time
+        tr.v = min(tr.vmax, 15.0, math.sqrt(2 * b * room)) if auth != math.inf else min(tr.vmax, 15.0)
         tr.state = "running"
         tr.stopped_at = None
         self.log(f"train {tr.name} enters at {tr.origin} heading for {tr.dest or 'anywhere'}")
@@ -267,6 +342,7 @@ class Simulator:
             v = 0.0
         tr.v = v
         if v == 0.0:
+            tr.stood += dt
             if tr.stopped_at != why:
                 tr.stopped_at = why
                 self.log(f"train {tr.name} stopped at {why}")
@@ -291,7 +367,7 @@ class Simulator:
             d -= room
             ex = self._exit_of(el, entry)
             if ex is None:
-                self._violation("derailment", f"train {tr.name} ran onto points {el} while they were moving")
+                self._violation("derailment", f"train {tr.name} derailed on points {el}: they moved under it")
                 tr.state = "derailed"
                 tr.v = 0.0
                 return
@@ -412,10 +488,12 @@ def load_scenario(sim: Simulator, text: str) -> float:
     """Apply a scenario to a simulator; returns how long to run."""
     run_for = 0.0
     for ln, raw in enumerate(text.splitlines(), start=1):
-        line = raw.split("#", 1)[0].strip()
-        if not line:
+        try:
+            toks = shlex.split(raw, comments=True)
+        except ValueError as exc:
+            raise ScenarioError(f"line {ln}: cannot tokenise line ({exc})") from None
+        if not toks:
             continue
-        toks = shlex.split(line)
         kw = toks[0].lower()
         if kw == "train":
             # train NAME from BOUNDARY [to DEST] [at T] [length=L] [speed=V] [decel=D] [accel=A]
@@ -449,19 +527,26 @@ def load_scenario(sim: Simulator, text: str) -> float:
                 raise ScenarioError(f"line {ln}: {exc}") from None
         elif kw == "at":
             if len(toks) < 3:
-                raise ScenarioError(f"line {ln}: usage: at T set|call|cancel ROUTE  /  at T points P N|R")
+                raise ScenarioError(f"line {ln}: usage: at T set|call|cancel ROUTE  /  at T points P N|R  /  at T reverse TRAIN [to DEST]")
             t = _num(toks[1], "time", ln)
             cmd = toks[2].lower()
             if cmd in ("set", "cancel", "call") and len(toks) == 4:
                 if toks[3] not in sim.ixl.table.routes:
                     raise ScenarioError(f"line {ln}: no such route '{toks[3]}'")
                 sim.schedule(t, cmd, toks[3])
+            elif cmd == "reverse" and len(toks) in (4, 6):
+                dest = None
+                if len(toks) == 6:
+                    if toks[4] != "to":
+                        raise ScenarioError(f"line {ln}: usage: at T reverse TRAIN [to DEST]")
+                    dest = toks[5]
+                sim.schedule(t, "reverse", toks[3], dest)
             elif cmd == "points" and len(toks) == 5:
                 if toks[3] not in sim.ixl.pos or toks[4] not in ("N", "R"):
                     raise ScenarioError(f"line {ln}: usage: at T points POINTS N|R")
                 sim.schedule(t, "points", toks[3], toks[4])
             else:
-                raise ScenarioError(f"line {ln}: usage: at T set|call|cancel ROUTE  /  at T points P N|R")
+                raise ScenarioError(f"line {ln}: usage: at T set|call|cancel ROUTE  /  at T points P N|R  /  at T reverse TRAIN [to DEST]")
         elif kw == "ars":
             if len(toks) != 2 or toks[1] not in ("on", "off"):
                 raise ScenarioError(f"line {ln}: usage: ars on|off")

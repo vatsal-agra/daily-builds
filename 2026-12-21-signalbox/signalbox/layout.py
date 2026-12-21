@@ -105,6 +105,22 @@ class Layout:
     def can_exit(self, boundary: str) -> bool:
         return self.boundary_mode.get(boundary, "both") in ("exit", "both")
 
+    def entry_block(self, boundary: str) -> list[str]:
+        """Sections from a boundary up to the first signal: the block the fringe signal
+        (in the neighbouring area) protects. A train may enter only when all are clear."""
+        el, end = self.boundary_end(boundary)
+        out, stack = [], [(el, end)]
+        while stack and len(out) < 64:
+            e, entry = stack.pop()
+            if e in out:
+                continue
+            out.append(e)
+            for ex in self.elements[e].exits_from(entry):
+                if (e, ex) in self.signal_at or (e, ex) not in self.links:
+                    continue
+                stack.append(self.links[(e, ex)])
+        return out
+
     def neighbour(self, end: tuple[str, str]) -> tuple[str, str] | None:
         return self.links.get(end)
 
@@ -149,13 +165,12 @@ class _Parser:
 
     def parse(self) -> Layout:
         for lineno, raw in enumerate(self.lines, start=1):
-            line = raw.split("#", 1)[0].strip()
-            if not line:
-                continue
             try:
-                toks = shlex.split(line)
+                toks = shlex.split(raw, comments=True)
             except ValueError as exc:
                 raise self.err(f"cannot tokenise line ({exc})", lineno) from None
+            if not toks:
+                continue
             kw = toks[0].lower()
             handler = getattr(self, f"_kw_{kw}", None)
             if handler is None:

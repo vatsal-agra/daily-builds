@@ -3,7 +3,7 @@
 A from-scratch railway interlocking: a layout language, automatic interlocking-table
 generation, a running interlocking with trains, and an exhaustive safety verifier.
 
-**Status:** Phase 2 (core build) is done. All four required features work end to end from the CLI.
+**Status:** Phase 3 (adversarial review) is done. 19 findings, all fixed; see [REVIEW.md](REVIEW.md). ARS, the hand-table audit and the web panel are already in (Phase 4 polishes them).
 
 ```bash
 python3 -m signalbox check  examples/ashby.sbx                 # parse + validate

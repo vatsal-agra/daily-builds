@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import math
 import json
 import sys
 
@@ -63,6 +64,8 @@ def cmd_run(a):
 
         sim.ars = ARS(table)
     if a.seconds is not None:
+        if not (math.isfinite(a.seconds) and 0 < a.seconds <= 86_400):
+            raise ScenarioError("--seconds must be a number in (0, 86400]")
         run_for = a.seconds
     if run_for <= 0:
         run_for = 300.0
@@ -79,7 +82,8 @@ def cmd_run(a):
         for tr in sim.trains.values():
             where = tr.exit_boundary if tr.state == "exited" else (tr.trail[-1][0] if tr.trail else tr.origin)
             ok = "" if tr.state != "exited" or not tr.dest or tr.dest == tr.exit_boundary else "  (MISROUTED)"
-            print(f"train {tr.name:6s} {tr.state:9s} {where}{ok}")
+            print(f"train {tr.name:6s} {tr.state:9s} {where:8s} held at boundary {tr.held:5.0f}s  "
+                  f"at a stand {tr.stood:5.0f}s{ok}")
         if sim.ars:
             for line in sim.ars.report():
                 print(line)

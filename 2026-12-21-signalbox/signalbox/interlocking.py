@@ -65,8 +65,13 @@ class Result:
 
 
 class Interlocking:
-    def __init__(self, table: InterlockingTable, faults: set[str] | None = None):
+    def __init__(self, table: InterlockingTable, faults: set[str] | None = None,
+                 conflict_table: dict[str, set[str]] | None = None):
+        """``conflict_table`` switches the engine to a classic table-driven interlocking:
+        a route is refused only if a route listed against it in that table is set. This
+        is how a hand-written table is put to the test (see audit.py)."""
         self.table = table
+        self.conflict_table = conflict_table
         self.layout = table.layout
         self.faults = set(faults or ())
         unknown = self.faults - set(FAULTS)
@@ -89,6 +94,7 @@ class Interlocking:
     def clone(self) -> "Interlocking":
         c = Interlocking.__new__(Interlocking)
         c.table, c.layout, c.faults = self.table, self.layout, self.faults
+        c.conflict_table = self.conflict_table
         c.pos = dict(self.pos)
         c.moving = dict(self.moving)
         c.plocks = {k: dict(v) for k, v in self.plocks.items()}
@@ -126,13 +132,23 @@ class Interlocking:
         return self.table.routes[rid]
 
     def _overlap_points(self, r: Route) -> list[str]:
-        return [s.element for s in r.overlap if self.layout.elements[s.element].kind == "points"]
+        """Facing points in the overlap, locked in whatever position they lie."""
+        return [p for p, v in r.overlap_points.items() if v is None]
 
     def _points_needed(self, r: Route) -> dict[str, str]:
-        return {**r.points, **r.flank}
+        """Points that must be in a fixed position: path, trailing overlap, flank."""
+        fixed_ov = {p: v for p, v in r.overlap_points.items() if v is not None}
+        return {**fixed_ov, **r.flank, **r.points}
 
     # ---- signaller commands --------------------------------------------------
     def request(self, rid: str) -> Result:
+        res = self.check_request(rid)
+        if not res:
+            return res
+        return self._grant(rid, *res.plan)
+
+    def check_request(self, rid: str) -> Result:
+        """All of request()'s checks, without changing anything."""
         if rid not in self.table.routes:
             return Result(False, f"no such route '{rid}'")
         if rid in self.routes:
@@ -143,7 +159,11 @@ class Interlocking:
                 if ost.state == "approach":
                     return Result(False, f"route {oid} from {r.entry} is approach locked (train approaching)")
                 return Result(False, f"signal {r.entry} already has route {oid} set")
-        check_conf = "no_conflict_check" not in self.faults
+        check_conf = "no_conflict_check" not in self.faults and self.conflict_table is None
+        if self.conflict_table is not None:
+            for o in self.routes:
+                if o in self.conflict_table.get(rid, ()):
+                    return Result(False, f"route {o} is set (conflict in hand table)")
         check_clear = "no_clear_check" not in self.faults
         for s in r.sections:
             owner = self.path_lock[s]
@@ -177,7 +197,12 @@ class Interlocking:
                 continue
             held = {v for o, v in self.plocks[p].items() if o != rid}
             ov_pos[p] = next(iter(held)) if held else (self.moving[p] or self.pos[p])
-        # grant
+        ok = Result(True)
+        ok.plan = (need, ov_pos)
+        return ok
+
+    def _grant(self, rid: str, need: dict, ov_pos: dict) -> Result:
+        r = self.table.routes[rid]
         st = RouteState(state="setting")
         self.routes[rid] = st
         for s in r.sections:
@@ -208,6 +233,7 @@ class Interlocking:
         return (
             st is not None
             and not st.entered
+            and not (st.cleared and any(self.occ[s] for s in o.approach))
             and p in self._overlap_points(o)
             and p not in self._points_needed(o)
             and o.exit == self.table.routes[rid].entry
@@ -249,7 +275,7 @@ class Interlocking:
             return Result(False, f"a train has entered route {rid}; it releases behind the train")
         if st.state == "approach":
             return Result(False, f"route {rid} is already approach locked")
-        if st.cleared and self.occ[r.approach] and "no_approach_lock" not in self.faults:
+        if st.cleared and any(self.occ[s] for s in r.approach) and "no_approach_lock" not in self.faults:
             st.state = "approach"
             self.timers.add((rid, "approach"))
             self._emit(f"route {rid} cancelled: signal {r.entry} to danger, approach locked")
@@ -295,6 +321,9 @@ class Interlocking:
                             continue
                         if r.sections[-1] == section and st.overlap_held and r.overlap:
                             self.timers.add((rid, "overlap"))
+                        if r.sections[-1] == section and r.exit_kind == "buffer":
+                            # route into a dead end: releases once the train has come to a stand
+                            self.timers.add((rid, "berth"))
         else:
             for rid in list(self.routes):
                 st = self.routes.get(rid)
@@ -318,6 +347,9 @@ class Interlocking:
         elif kind == "overlap":
             self._release_overlap(rid)
             self._emit(f"overlap of {rid} released (train stood at exit signal)")
+        elif kind == "berth":
+            self._release_all(rid)
+            self._emit(f"route {rid} released (train at a stand at the buffer stop)")
         self._settle()
 
     # ---- release ------------------------------------------------------------
@@ -330,6 +362,10 @@ class Interlocking:
                 self.path_lock[s] = None
             if s in r.points and rid in self.plocks[s]:
                 del self.plocks[s][rid]
+                # flank protection for these points is no longer needed either
+                for q, prot in r.flank_for.items():
+                    if prot == s and q not in r.points:
+                        self.plocks[q].pop(rid, None)
         st.released = max(st.released, min(n, len(r.sections)))
         if st.released >= len(r.sections):
             self._release_all(rid)

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Signalbox panel</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="9" y="2" width="6" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="6" r="1.6" class="lamp-r"/><circle cx="12" cy="10" r="1.6" class="lamp-y"/><circle cx="12" cy="14" r="1.6" class="lamp-g"/><path d="M12 17v5M8 22h8" stroke="currentColor" stroke-width="1.6"/></svg>
+    <span>Signalbox</span>
+    <span id="layout-name" class="muted"></span>
+  </div>
+  <div class="clock"><span id="clock">t = 0.0 s</span><span id="status-pill" class="pill ok">no accidents</span></div>
+  <div class="controls">
+    <button id="pause" class="btn" title="Pause / resume (space)">Pause</button>
+    <label class="speed">Speed
+      <select id="speed">
+        <option value="1">1×</option><option value="2">2×</option><option value="4" selected>4×</option>
+        <option value="8">8×</option><option value="16">16×</option>
+      </select>
+    </label>
+    <label class="switch"><input type="checkbox" id="ars"><span>ARS</span></label>
+    <button id="reset" class="btn ghost">Reset</button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="board card">
+    <div class="board-head">
+      <h2>Panel</h2>
+      <p id="hint" class="hint">Click a signal, then its exit signal or boundary, to set a route. Click a lit signal to cancel. Click points to swing them.</p>
+    </div>
+    <div class="svg-wrap"><svg id="panel" role="img" aria-label="Track schematic"></svg></div>
+    <div class="legend">
+      <span><i class="sw track"></i>track</span><span><i class="sw route"></i>route locked</span>
+      <span><i class="sw overlap"></i>overlap</span><span><i class="sw occ"></i>occupied</span>
+      <span><i class="lamp r"></i><i class="lamp y"></i><i class="lamp g"></i>aspects</span>
+    </div>
+  </section>
+
+  <aside class="side">
+    <section class="card">
+      <h2>Add a train</h2>
+      <form id="train-form" class="grid2">
+        <label>From<select id="t-origin"></select></label>
+        <label>To<select id="t-dest"></select></label>
+        <label>Length (m)<input id="t-length" type="number" min="10" max="1000" value="120"></label>
+        <label>Speed (m/s)<input id="t-speed" type="number" min="1" max="60" value="25"></label>
+        <button class="btn primary span2" type="submit">Send train</button>
+      </form>
+      <div id="trains" class="trains"></div>
+    </section>
+
+    <section class="card">
+      <h2>Safety</h2>
+      <div id="faults" class="faults"></div>
+      <div class="row">
+        <label>Trains <select id="v-trains"><option>1</option><option selected>2</option><option>3</option></select></label>
+        <button id="verify" class="btn primary">Verify all states</button>
+      </div>
+      <pre id="verify-out" class="verify-out" hidden></pre>
+    </section>
+
+    <section class="card">
+      <h2>Event log</h2>
+      <ol id="log" class="log"></ol>
+    </section>
+  </aside>
+
+  <section class="card table-card">
+    <div class="board-head"><h2>Interlocking table</h2><p class="hint">Derived from the track topology. Click a route to set or cancel it.</p></div>
+    <div class="table-wrap"><table id="itable"></table></div>
+  </section>
+</main>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>

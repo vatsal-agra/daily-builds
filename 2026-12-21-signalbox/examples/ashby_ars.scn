@@ -1,0 +1,7 @@
+# ARS runs Ashby: four trains, two each way, no manual route setting.
+ars on
+train E1 from WEST to EAST at 0   length=150 speed=25
+train W1 from EAST to WEST at 0   length=120 speed=22
+train E2 from WEST to EAST at 120 length=150 speed=25
+train W2 from EAST to WEST at 150 length=120 speed=22
+run 600

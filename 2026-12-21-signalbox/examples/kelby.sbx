@@ -10,7 +10,7 @@ points PA  len=50
 track  D2  len=450
 points PC  len=50
 track  D3  len=600
-track  BAY len=250 lane=2     # bay platform
+track  BAY len=250 lane=1     # bay platform
 # up line, east to west
 track  U2  len=700 lane=-1
 points PB  len=50  lane=-1

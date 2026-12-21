@@ -52,6 +52,7 @@ class VerifyResult:
     total_routes: int = 0
     total_signals: int = 0
     max_states: int = 0
+    any_entry: bool = True
 
     def summary(self) -> str:
         fl = f" with fault(s) {', '.join(self.faults)}" if self.faults else ""
@@ -75,6 +76,8 @@ class VerifyResult:
             f"coverage: {len(self.routes_set)}/{self.total_routes} routes set, "
             f"{len(self.signals_cleared)}/{self.total_signals} signals cleared"
         )
+        if self.safe and self.trains and not self.any_entry:
+            lines.append("  WARNING: no boundary admits trains, so no train ever moved: this result is vacuous")
         uncovered = self.total_routes - len(self.routes_set)
         if self.safe and uncovered:
             lines.append("  (routes never set in any reachable state are not covered by this result)")
@@ -109,7 +112,10 @@ class _Unsafe(Exception):
 class Model:
     """Abstract environment around a real Interlocking."""
 
-    def __init__(self, table: InterlockingTable, trains: int, faults=(), manual_points=True, strict=True):
+    def __init__(self, table: InterlockingTable, trains: int, faults=(), manual_points=True, strict=True,
+                 conflict_table=None, overruns=True):
+        self.conflict_table = conflict_table
+        self.overruns = overruns
         self.strict = strict
         self.table = table
         self.layout = table.layout
@@ -118,9 +124,14 @@ class Model:
         self.manual_points = manual_points
 
     def initial(self):
-        return (Interlocking(self.table, self.faults), (), 0)
+        return (Interlocking(self.table, self.faults, self.conflict_table), (), 0)
 
-    # trains: tuple of (element, entry_end, authorised, name)
+    # A train is a tuple (element, entry_end, authorised, name, routed, overran):
+    #   authorised - it saw a proceed aspect at the signal ahead and has not stopped since
+    #   routed     - it has passed a signal, so every section ahead must be route-locked
+    #   overran    - 0: never overran; 1: overran an exit signal and is now stranded in the
+    #                overlap (it may only move again past a signal showing proceed);
+    #                2: overran earlier and has since been signalled on (no second overrun)
     def exit_of(self, ixl: Interlocking, el: str, entry: str):
         e = self.layout.elements[el]
         if e.kind == "track":
@@ -143,7 +154,7 @@ class Model:
         for tr in trains:
             sig = self.facing_signal(ixl, tr)
             if sig and ixl.aspects[sig] != "R" and not tr[2]:
-                tr = (tr[0], tr[1], True, tr[3])
+                tr = (tr[0], tr[1], True) + tr[3:]
             out.append(tr)
         return tuple(sorted(out))
 
@@ -151,6 +162,23 @@ class Model:
         for p in self.layout.points:
             if ixl.moving[p] is not None and ixl.occ[p]:
                 raise _Unsafe(f"POINTS MOVED UNDER TRAIN: points {p} are moving with a train on them")
+
+    def overrun_route(self, ixl, tr):
+        """The route a train may overrun the exit signal of (it stands in its last section)."""
+        if tr[2] or tr[5] or not self.overruns:
+            return None
+        sig = self.facing_signal(ixl, tr)
+        if not sig or ixl.aspects[sig] != "R":
+            return None
+        owner = ixl.path_lock[tr[0]]
+        if owner is None:
+            return None
+        r = self.table.routes[owner]
+        st = ixl.routes.get(owner)
+        # once the overlap has been released the train is known to be at a stand
+        if r.exit_kind == "signal" and r.exit == sig and r.sections[-1] == tr[0] and st and st.overlap_held:
+            return owner
+        return None
 
     def successors(self, state):
         ixl, trains, entered = state
@@ -160,7 +188,8 @@ class Model:
             if rid in ixl.routes:
                 yield f"signaller cancels {rid}", lambda i, rid=rid: i.cancel(rid), None
             else:
-                yield f"signaller sets {rid}", lambda i, rid=rid: i.request(rid), None
+                if ixl.check_request(rid):  # refused requests change nothing: skip the clone
+                    yield f"signaller sets {rid}", lambda i, rid=rid: i.request(rid), None
         if self.manual_points:
             for p in L.points:
                 other = "R" if (ixl.moving[p] or ixl.pos[p]) == "N" else "N"
@@ -171,7 +200,7 @@ class Model:
         for rid, kind in sorted(ixl.timers):
             if kind == "approach":
                 appr = self.table.routes[rid].approach
-                if any(t[0] == appr and t[2] for t in trains):
+                if any(t[0] in appr and t[2] for t in trains):
                     continue  # train still braking: timer cannot have run out yet
             yield f"{kind} timer of {rid} expires", lambda i, rid=rid, k=kind: i.timer_expired(rid, k), None
         # environment: trains
@@ -180,15 +209,24 @@ class Model:
                 el = end[0]
                 if not L.can_enter(bname):
                     continue
-                if not ixl.occ[el] and not ixl.path_lock[el] and not ixl.ov_lock[el]:
-                    name = "train " + chr(ord("A") + entered)
-                    yield f"{name} enters at {bname} into {el}", None, ("enter", el, end[1], name)
+                if any(ixl.occ[b] or ixl.path_lock[b] or ixl.ov_lock[b] for b in L.entry_block(bname)):
+                    continue  # the fringe signal protects the block up to our first signal
+                if L.elements[el].kind == "points" and end[1] != "toe":
+                    if ixl.moving[el] is not None or ixl.pos[el] != ("N" if end[1] == "n" else "R"):
+                        continue  # the fringe signal would hold it: points not set for it
+                name = "train " + chr(ord("A") + entered)
+                yield f"{name} enters at {bname} into {el}", None, ("enter", el, end[1], name)
         for idx, tr in enumerate(trains):
+            ex = self.exit_of(ixl, tr[0], tr[1])
+            if ex is not None and (tr[0], ex) in L.buffers:
+                yield f"{tr[3]} reverses at the buffer stop in {tr[0]}", None, ("reverse", idx, ex)
             if tr[2]:
                 sig = self.facing_signal(ixl, tr)
                 if sig is None or ixl.aspects[sig] == "R":
                     yield f"{tr[3]} brakes to a stand in {tr[0]}", None, ("stop", idx)
             yield None, None, ("move", idx)
+            if self.overrun_route(ixl, tr):
+                yield None, None, ("overrun", idx)
 
     def apply(self, state, label, cmd, tmove):
         ixl, trains, entered = state
@@ -203,24 +241,31 @@ class Model:
         kind = tmove[0]
         if kind == "enter":
             _, el, end, name = tmove
-            trains.append((el, end, False, name))
+            trains.append((el, end, False, name, False, 0))
             ixl.occupy(el, True)
             self.check_state(ixl, trains)
             return label, (ixl, self.normalise(ixl, trains), entered + 1)
-        if kind == "stop":
-            el, en, _, name = trains[tmove[1]]
-            trains[tmove[1]] = (el, en, False, name)
+        if kind == "reverse":
+            el, _, _, name, _, overran = trains[tmove[1]]
+            # a reversing train starts a new movement: it needs a route before it may go on
+            trains[tmove[1]] = (el, tmove[2], False, name, False, overran)
             return label, (ixl, self.normalise(ixl, trains), entered)
-        # move
+        if kind == "stop":
+            trains[tmove[1]] = (trains[tmove[1]][0], trains[tmove[1]][1], False) + trains[tmove[1]][3:]
+            return label, (ixl, self.normalise(ixl, trains), entered)
         idx = tmove[1]
-        el, entry, auth, name = trains[idx]
+        el, entry, auth, name, routed, overran = trains[idx]
         ex = self.exit_of(ixl, el, entry)
         if ex is None:
             return None
         end = (el, ex)
         sig = self.layout.signal_at.get(end)
-        if sig and ixl.aspects[sig] == "R" and not auth:
+        overrun = kind == "overrun"
+        over_route = self.overrun_route(ixl, trains[idx]) if overrun else None
+        if not overrun and sig and ixl.aspects[sig] == "R" and not auth:
             return None
+        if not overrun and overran == 1 and not (sig and auth):
+            return None  # stranded after a SPAD: waits for a proceed aspect
         if end in self.layout.buffers:
             return None
         if end in self.layout.boundaries:
@@ -231,7 +276,9 @@ class Model:
             return label, (ixl, self.normalise(ixl, trains), entered)
         nel, nentry = self.layout.links[end]
         label = f"{name} moves {el} -> {nel}"
-        if sig:
+        if overrun:
+            label = f"{name} OVERRUNS {sig} at danger into {nel} (braking misjudged)"
+        elif sig:
             a = ixl.aspects[sig]
             label += f" past {sig} ({a})" if a != "R" else \
                 f" past {sig} at danger (it saw {sig} clear and cannot stop in time)"
@@ -249,34 +296,44 @@ class Model:
                         f"DERAILMENT: {name} trails through points {nel} from the {nentry} leg while they are set {ixl.pos[nel]}",
                         label,
                     )
-        owner = ixl.path_lock[nel]
-        if not self.strict:
-            pass
-        elif owner is None:
-            raise _Unsafe(f"UNPROTECTED MOVE: {name} enters {nel}, which no route has locked", label)
-        r = self.table.routes[owner] if (owner and self.strict) else None
-        if r is None:
-            pass
-        elif sig and r.entry != sig:
-            raise _Unsafe(f"UNPROTECTED MOVE: {name} passes {sig} into {nel}, locked by route {owner} from {r.entry}", label)
-        step = next(s for s in r.path if s.element == nel) if r else None
-        if r is None:
-            pass
-        elif step.entry != nentry:
-            raise _Unsafe(f"UNPROTECTED MOVE: {name} enters {nel} against the direction of route {owner}", label)
-        elif nobj.kind == "points" and ixl.pos[nel] != r.points[nel]:
-            raise _Unsafe(
-                f"UNPROTECTED MOVE: points {nel} are {ixl.pos[nel]} but route {owner} needs {r.points[nel]}", label
-            )
-        trains[idx] = (nel, nentry, False, name)
+        if self.strict:
+            if overrun:
+                if over_route not in ixl.ov_lock[nel]:
+                    raise _Unsafe(f"UNPROTECTED OVERRUN: {name} overruns {sig} into {nel}, which is not "
+                                  f"held as the overlap of route {over_route}", label)
+            else:
+                self._check_protected(ixl, name, el, nel, nentry, sig, routed, label)
+        new_over = 1 if overrun else (2 if overran else 0)
+        trains[idx] = (nel, nentry, False, name, routed or bool(sig), new_over)
         ixl.occupy(nel, True)
         ixl.occupy(el, False)
         self.check_state(ixl, trains)
         return label, (ixl, self.normalise(ixl, trains), entered)
 
+    def _check_protected(self, ixl, name, el, nel, nentry, sig, routed, label):
+        owner = ixl.path_lock[nel]
+        nobj = self.layout.elements[nel]
+        if owner is None:
+            # Plain track in rear of the first signal is ordinary; once a train has passed
+            # a signal (or is about to), or meets facing points, the way must be locked.
+            if sig or routed or (nobj.kind == "points" and nentry == "toe"):
+                raise _Unsafe(f"UNPROTECTED MOVE: {name} enters {nel}, which no route has locked", label)
+            return
+        r = self.table.routes[owner]
+        if sig and r.entry != sig:
+            raise _Unsafe(f"UNPROTECTED MOVE: {name} passes {sig} into {nel}, locked by route {owner} from {r.entry}", label)
+        if not sig and not routed:
+            raise _Unsafe(f"UNPROTECTED MOVE: {name} runs into {nel}, locked by route {owner}, without passing a signal", label)
+        step = next(s for s in r.path if s.element == nel)
+        if step.entry != nentry:
+            raise _Unsafe(f"UNPROTECTED MOVE: {name} enters {nel} against the direction of route {owner}", label)
+        if nobj.kind == "points" and ixl.pos[nel] != r.points[nel]:
+            raise _Unsafe(f"UNPROTECTED MOVE: points {nel} are {ixl.pos[nel]} but route {owner} needs {r.points[nel]}", label)
+
 
 def verify(table: InterlockingTable, trains: int = 2, faults=(), max_states: int = 300_000,
-           manual_points: bool = True, strict: bool = True) -> VerifyResult:
+           manual_points: bool = True, strict: bool = True, conflict_table=None,
+           overruns: bool = True) -> VerifyResult:
     """Explore all reachable states. ``strict`` also flags unprotected movements; with
     ``strict=False`` only physical accidents (collisions, derailments) count."""
     for f in faults:
@@ -284,7 +341,7 @@ def verify(table: InterlockingTable, trains: int = 2, faults=(), max_states: int
             raise ValueError(f"unknown fault '{f}' (known: {', '.join(sorted(FAULTS))})")
     if trains < 0:
         raise ValueError("trains must be >= 0")
-    model = Model(table, trains, faults, manual_points, strict)
+    model = Model(table, trains, faults, manual_points, strict, conflict_table, overruns)
     t0 = time.time()
     init = model.initial()
 
@@ -329,6 +386,7 @@ def verify(table: InterlockingTable, trains: int = 2, faults=(), max_states: int
             total_routes=len(table.routes),
             total_signals=len(table.layout.signals),
             max_states=max_states,
+            any_entry=any(table.layout.can_enter(b) for b in table.layout.boundaries.values()),
         )
 
     while queue:

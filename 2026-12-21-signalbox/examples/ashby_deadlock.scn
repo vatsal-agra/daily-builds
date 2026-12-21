@@ -1,0 +1,10 @@
+# Too many trains for one loop: ARS admits two trains in each direction at once.
+# They fill both lines between the points and each waits for another. ARS
+# reports the circular wait (a deadlock), and the interlocking still keeps
+# everything safe.
+ars on
+train E1 from WEST to EAST at 0  length=150 speed=25
+train W1 from EAST to WEST at 0  length=120 speed=22
+train E2 from WEST to EAST at 25 length=150 speed=25
+train W2 from EAST to WEST at 25 length=120 speed=22
+run 400
