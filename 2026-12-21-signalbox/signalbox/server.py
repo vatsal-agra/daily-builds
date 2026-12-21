@@ -248,7 +248,10 @@ def serve(layout_path: str, host: str = "127.0.0.1", port: int = 8765, scenario:
         panel = Panel(layout_path, scenario, ars)
     except OSError as exc:
         raise ScenarioError(f"cannot read scenario: {exc}") from None
-    httpd = ThreadingHTTPServer((host, port), make_handler(panel))
+    try:
+        httpd = ThreadingHTTPServer((host, port), make_handler(panel))
+    except OSError as exc:
+        raise ScenarioError(f"cannot listen on {host}:{port}: {exc.strerror}") from None
     stop = threading.Event()
 
     def loop():

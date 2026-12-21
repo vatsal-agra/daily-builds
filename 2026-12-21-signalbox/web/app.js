@@ -250,7 +250,7 @@
       el("polyline", { class: "train-body", points: pts(line), stroke: color }, layers.trains);
       const head = parts[0][parts[0].length - 1];
       el("circle", { cx: head[0], cy: head[1], r: 5.5, fill: color, stroke: "var(--panel-bg)", "stroke-width": 2 }, layers.trains);
-      const tag = el("text", { class: "train-tag", x: head[0], y: head[1] - 14, "text-anchor": "middle" }, layers.trains);
+      const tag = el("text", { class: "train-tag", x: head[0], y: head[1] + 22, "text-anchor": "middle" }, layers.trains);
       tag.textContent = tr.name;
     });
   }
@@ -298,7 +298,7 @@
       row.innerHTML = `<span class="dot" style="background:${tr.state === "derailed" ? "var(--red)" : trainColor[tr.name] || "#888"}"></span>
         <span><b>${tr.name}</b> → ${tr.dest || "any"} <span class="meta">· ${tr.state} · ${where} · ${tr.speed.toFixed(1)} m/s</span></span>`;
       const btnCell = document.createElement("span");
-      if (tr.state === "running" && tr.speed === 0) {
+      if (tr.state === "running" && tr.speed === 0 && tr.stopped_at === "buffer stop") {
         const b = document.createElement("button");
         b.className = "btn";
         b.textContent = "Reverse";

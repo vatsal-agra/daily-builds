@@ -69,6 +69,8 @@ def cmd_run(a):
         run_for = a.seconds
     if run_for <= 0:
         run_for = 300.0
+    if not sim.trains:
+        print("note: the scenario defines no trains; only signaller commands will run", file=sys.stderr)
     sim.run(run_for)
     if a.json:
         print(json.dumps(sim.snapshot(), indent=2))

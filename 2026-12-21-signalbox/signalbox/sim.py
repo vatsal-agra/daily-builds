@@ -56,6 +56,7 @@ class Train:
             "trail": [[e, en, ex] for e, en, ex in self.trail],
             "exit_boundary": self.exit_boundary,
             "held": self.held,
+            "stopped_at": self.stopped_at,
             "stood": self.stood,
         }
 
