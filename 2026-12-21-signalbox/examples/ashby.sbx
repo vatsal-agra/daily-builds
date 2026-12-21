@@ -1,0 +1,29 @@
+# Ashby: a single line with a passing loop. Trains in opposite
+# directions cross here; one waits in the loop while the other runs through.
+layout "Ashby Loop"
+
+track  T1 len=400
+points P1 len=60
+track  T2 len=500          # main line
+track  T3 len=500 lane=1   # loop
+points P2 len=60
+track  T4 len=400
+
+boundary WEST at T1.a both
+boundary EAST at T4.b
+
+link T1.b   P1.toe
+link P1.n   T2.a
+link P1.r   T3.a
+link T2.b   P2.n
+link T3.b   P2.r
+link P2.toe T4.a
+
+# eastbound signals
+signal S1 at T1.b
+signal S2 at T2.b
+signal S3 at T3.b
+# westbound signals
+signal S4 at T4.a
+signal S5 at T2.a
+signal S6 at T3.a

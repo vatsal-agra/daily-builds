@@ -1,0 +1,10 @@
+# Approach locking. E1 is close to S1 when the signaller cancels its route
+# and asks for the loop instead. The driver cannot stop in time and passes S1
+# at danger (a SPAD: an incident, not an accident). With approach locking the
+# cancelled route stays locked, so P1 cannot move under the train. Run it
+# again with --fault no_approach_lock and watch P1 swing in front of the train.
+train E1 from WEST to EAST length=150 speed=25 decel=0.7
+at 0    set S1-S2
+at 16   cancel S1-S2
+at 16.5 set S1-S3
+run 120

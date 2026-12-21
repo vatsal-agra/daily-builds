@@ -1,0 +1,38 @@
+# Kelby Junction: double-track main line with a crossover between the
+# down (eastbound) and up (westbound) lines, and a bay platform off the
+# down line that ends in a buffer stop. Trains from the bay depart west
+# along the down line ("wrong line") and through the crossover.
+layout "Kelby Junction"
+
+# down line, west to east
+track  D1  len=600
+points PA  len=50
+track  D2  len=450
+points PC  len=50
+track  D3  len=600
+track  BAY len=250 lane=2     # bay platform
+# up line, east to west
+track  U2  len=700 lane=-1
+points PB  len=50  lane=-1
+track  U1  len=400 lane=-1
+
+boundary DW at D1.a
+boundary DE at D3.b exit
+boundary UE at U2.b
+boundary UW at U1.a exit
+buffer BAY.b
+
+link D1.b  PA.toe
+link PA.n  D2.a
+link D2.b  PC.toe
+link PC.n  D3.a
+link PC.r  BAY.a
+link U2.a  PB.toe
+link PB.n  U1.b
+link PB.r  PA.r       # the crossover
+
+signal S10 at D1.b    # down home, protects PA
+signal S12 at D2.b    # down starter, protects PC
+signal S13 at D2.a    # westbound on the down line, from the bay
+signal S16 at BAY.a   # bay starter
+signal S20 at U2.a    # up home, protects PB

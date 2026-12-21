@@ -1,0 +1,12 @@
+# Two trains cross at Ashby. The westbound W1 is routed into the loop and
+# waits at S6; the eastbound E1 runs through on the main line; then W1 gets
+# the road west. "call" stores a route request that is retried until the
+# interlocking grants it; "set" is a one-shot request.
+train W1 from EAST to WEST length=120 speed=22
+train E1 from WEST to EAST at 20 length=150 speed=25
+at 0   set  S4-S6      # W1 into the loop
+at 30  set  S1-S2      # refused: P1 is in the overlap of S4-S6 until W1 stands at S6
+at 30  call S1-S2      # stored, granted once that overlap releases
+at 30  call S2-EAST
+at 30  call S6-WEST    # waits for E1 to clear P1 and T1
+run 300
