@@ -1135,3 +1135,25 @@
   - polar altitude precision loss.
 
   Phase 5 caught two more bugs: a pass refresh dropped while a request was in flight, and a CLI off-by-one in row counts. 75 tests green; `demo.sh` passes 25/25, including a 26-check headless-Chromium walkthrough. Limitation: the sandbox couldn't reach CelesTrak, so the bundled catalog is historical (2006/2008). Paste current TLEs to track live.
+
+## 2026-12-21 — Signalbox
+- **What:** A from-scratch **railway interlocking**, and the repo's first safety-critical control-system build. You describe a track layout in a small text language. Signalbox derives the interlocking table from the topology, runs the interlocking live with trains that brake for signals, and proves by exhaustive BFS over the *real* engine that no reachable state lets trains collide, derail or have points move under them. When a state is unsafe it returns the shortest counterexample.
+- **Stack:** Python 3 standard library only (parser, table generator, interlocking, simulator, verifier, `http.server` API); vanilla JS + SVG signal-box panel with automatic schematic layout; pytest; Playwright for the panel walkthrough.
+- **Features shipped:**
+  - All 4 required:
+    - layout DSL with positioned errors and topology validation;
+    - automatic interlocking table: routes, point positions, facing/trailing overlaps, flank protection, approach areas, conflicts with reasons; text/MD/CSV/JSON output;
+    - event-driven interlocking: route/point/overlap/flank locking, R/Y/G aspects, signal replacement, sectional release, approach locking, overlap swinging, berth release. A continuous train simulator with braking curves, sub-stepping, fringe entry blocks and reversal drives it, and classifies accidents vs SPAD incidents;
+    - exhaustive verifier: adversarial signaller, committed drivers, overruns into the overlap, reversal; shortest counterexamples; coverage reporting; a 6-fault injection matrix.
+  - All 3 stretch:
+    - Automatic Route Setting with two-signal lookahead, and deadlock detection by Tarjan SCC;
+    - a hand-table audit that *proves* a missing conflict with a 17-step collision trace;
+    - a web panel: click entry→exit to set routes, live trains, ARS, fault injection, in-browser verification; light/dark themes; works on a phone.
+- **Verdict:** Shipped. 4/4 required + 3/3 stretch. The adversarial review (me plus an independent reviewer agent) found 19 issues, all fixed. The safety-relevant ones:
+  - approach locking covered only one section, so a train 1 km out could have points moved under it;
+  - overlap swings could replace a cleared signal in front of a train;
+  - trailing overlap points were locked "as found";
+  - the verifier never modelled overruns, so it still called the layout "safe" with every overlap deleted;
+  - fringe entry protected only the first section.
+
+  Both example layouts are proven safe: Ashby 16k states, Kelby 173k states. All 6 seeded faults are caught. 73 tests green; `demo.sh` passes 19/19, including a 24-check headless-Chromium panel walkthrough.
