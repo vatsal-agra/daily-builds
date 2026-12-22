@@ -1157,3 +1157,19 @@
   - fringe entry protected only the first section.
 
   Both example layouts are proven safe: Ashby 16k states, Kelby 173k states. All 6 seeded faults are caught. 73 tests green; `demo.sh` passes 19/19, including a 24-check headless-Chromium panel walkthrough.
+
+## 2026-12-22 — Orizuru
+- **What:** A from-scratch **computational-origami lab**, and the repo's first paper-folding build. Give it a crease pattern and it decides whether the sheet folds flat, counts every way it can, draws the result layer by layer, and folds it in 3-D. If it can't fold, it names the smallest set of contradictory creases and repairs them.
+- **Stack:** JavaScript (ES modules, zero dependencies) shared by a Node CLI and a single-file browser studio; SVG and hand-written WebGL; `node:test`; Playwright for the studio walkthrough.
+- **Features shipped:**
+  - All 4 required:
+    - FOLD and `.cp` read/write with planarisation, boundary inference and rounding tolerance;
+    - vertex analysis: Kawasaki, Maekawa and an exact crimp test;
+    - layer-order solver: XOR rules plus acyclic triples, exact state counting, automatic mountain/valley assignment, independent referee;
+    - SVG rendering and a studio: draw/flip/erase creases, front/back/x-ray, peel, browse foldings, undo.
+  - All 4 stretch:
+    - folding by hand through all layers;
+    - 3-D folding simulation that settles into the solver's layer order;
+    - minimal-conflict blame and repair;
+    - a pattern library, including a 52-panel crane the program derives itself.
+- **Verdict:** Shipped. 4/4 required + 4/4 stretch. Map-folding counts match the published values up to 4×4 (300,608), and random sheets match brute force. The review found 15 issues, all fixed. The serious one was a solver bug that declared 8% of hand-folded sheets impossible, caught only because hand folding supplies known answers. 39 tests green, including a headless-Chromium walkthrough. Limits: no holes or cuts, and the 3-D motion ignores collisions until the last stretch.
