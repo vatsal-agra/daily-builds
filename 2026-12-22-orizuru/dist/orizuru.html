@@ -1,0 +1,2354 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orizuru</title>
+<style>:root {
+  --mat: #1f5a4c; --mat-line: #ffffff17; --mat-strong: #ffffff30; --mat-ink: #e3f1ec; --mat-mute: #a9cdc2; --mat-btn: #174539;
+  --bg: #eef1f0; --ink: #16211e; --mute: #55645f; --rule: #cbd4d1; --btn: #fff; --go: #14715a; --stop: #b3261e; --warn: #8a5a00;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --mat: #17463b; --mat-btn: #10332b; --bg: #111716; --ink: #e8efed; --mute: #9aaba5; --rule: #2d3835; --btn: #1c2523; --go: #62cfae; --stop: #ff8d80; --warn: #e6b455; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font: 14px/1.45 "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px 16px; border-bottom: 1px solid var(--rule); }
+h1 { font-size: 19px; font-weight: 700; margin: 0 6px 0 0; }
+.grow { flex: 1; }
+button, select { font: inherit; color: inherit; background: var(--btn); border: 1px solid var(--rule); border-radius: 5px; padding: 5px 11px; cursor: pointer; min-height: 32px; }
+button:hover:not(:disabled), select:hover { border-color: var(--mute); }
+button:disabled { opacity: .45; cursor: default; }
+:focus-visible { outline: 2px solid #f2b632; outline-offset: 2px; }
+.pick { color: var(--mute); display: inline-flex; gap: 7px; align-items: center; }
+.pick select { color: var(--ink); }
+#params { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+#params label { color: var(--mute); display: inline-flex; gap: 6px; align-items: center; }
+#params input { width: 90px; }
+#params output { color: var(--ink); min-width: 2.2em; font-variant-numeric: tabular-nums; }
+#verdict { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 18px; padding: 12px 16px; min-height: 58px; }
+#summary { margin: 0; font-size: 18px; font-weight: 600; }
+#summary.flat { color: var(--go); } #summary.no { color: var(--stop); } #summary.unknown { color: var(--warn); }
+#detail { margin: 0; color: var(--mute); }
+#fixes { display: flex; gap: 8px; margin-left: auto; }
+main { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 16px 16px; }
+.mat {
+  --s: 24px; min-width: 0; display: flex; flex-direction: column; border-radius: 8px; color: var(--mat-ink); background-color: var(--mat);
+  background-image: linear-gradient(var(--mat-strong) 1px, transparent 1px), linear-gradient(90deg, var(--mat-strong) 1px, transparent 1px), linear-gradient(var(--mat-line) 1px, transparent 1px), linear-gradient(90deg, var(--mat-line) 1px, transparent 1px);
+  background-size: calc(var(--s) * 5) calc(var(--s) * 5), calc(var(--s) * 5) calc(var(--s) * 5), var(--s) var(--s), var(--s) var(--s);
+  background-position: center;
+}
+.tools, .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; }
+.bar { min-height: 52px; font-variant-numeric: tabular-nums; }
+.mat button { background: var(--mat-btn); border-color: #ffffff30; }
+.mat button:hover:not(:disabled) { border-color: #ffffff80; }
+.mat button[aria-pressed="true"] { background: var(--mat-ink); color: #123c32; border-color: var(--mat-ink); }
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; margin-left: -1px; }
+.seg button:first-child { border-radius: 5px 0 0 5px; margin: 0; } .seg button:last-child { border-radius: 0 5px 5px 0; }
+.seg i { display: inline-block; width: 16px; margin-right: 6px; vertical-align: middle; border-top: 3px solid #e4664f; } .seg i.v { border-top: 3px dashed #7fb0ee; }
+.stage { flex: 1; display: block; width: 100%; min-height: 0; padding: 0 6px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.stage svg { display: block; width: 100%; height: auto; max-height: calc(100vh - 270px); min-height: 280px; overflow: visible; }
+#foldStage svg > g.model, #cpStage svg > g.sheet { filter: drop-shadow(0 3px 5px #0007); }
+#gl { aspect-ratio: 1; max-height: calc(100vh - 270px); min-height: 280px; cursor: grab; padding: 0; }
+#gl:active { cursor: grabbing; }
+.hit { stroke: transparent; stroke-width: 14; stroke-linecap: round; cursor: pointer; }
+.hit:hover { stroke: #f2b63255; }
+.hint { margin: 0; padding: 0 12px 12px; color: var(--mat-mute); min-height: 34px; }
+.bar label { display: inline-flex; gap: 8px; align-items: center; } .bar .wide { flex: 1; } .bar .wide input { flex: 1; min-width: 60px; }
+input[type=range] { accent-color: #f2b632; }
+.swatches { display: flex; gap: 6px; }
+.mat .swatches button { width: 26px; height: 26px; min-height: 0; padding: 0; border-radius: 4px; border: 2px solid #ffffff55; }
+.mat .swatches button[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 2px #f2b632; }
+#toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); max-width: min(560px, calc(100vw - 32px)); background: #2a1513; color: #ffe4df; padding: 11px 16px; border-radius: 6px; box-shadow: 0 6px 24px #0006; }
+@media (max-width: 860px) {
+  main { grid-template-columns: minmax(0, 1fr); padding: 0 8px 12px; }
+  .stage svg, #gl { max-height: none; }
+  #fixes { margin-left: 0; margin-top: 6px; }
+  button, select { min-height: 38px; }
+  .mat .swatches button { width: 32px; height: 32px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Orizuru</h1>
+  <label class="pick">Pattern <select id="library"></select></label>
+  <div id="params"></div>
+  <span class="grow"></span>
+  <button id="open">Open…</button>
+  <input type="file" id="file" accept=".fold,.cp,.json,.txt" hidden>
+  <label class="pick">Save <select id="save"><option value="">as…</option><option value="fold">.fold</option><option value="cp">.cp</option><option value="pattern">Pattern .svg</option><option value="model">Folded .svg</option></select></label>
+</header>
+<section id="verdict" aria-live="polite">
+  <p id="summary"></p>
+  <p id="detail"></p>
+  <div id="fixes" hidden><button id="blame">Show the culprits</button><button id="repair">Repair it</button></div>
+</section>
+<main>
+  <section class="mat" aria-label="Crease pattern">
+    <div class="tools">
+      <div class="seg" id="tools" role="group" aria-label="Crease tool">
+        <button data-tool="flip" aria-pressed="true">Flip</button><button data-tool="draw">Draw</button><button data-tool="erase">Erase</button>
+      </div>
+      <div class="seg" id="ink" role="group" aria-label="New crease type">
+        <button data-ink="U" aria-pressed="true">Auto</button><button data-ink="M"><i class="m"></i>Mountain</button><button data-ink="V"><i class="v"></i>Valley</button><button data-ink="F">Flat</button>
+      </div>
+      <span class="grow"></span>
+      <button id="clear">Unmark all</button><button id="undo">Undo</button><button id="redo">Redo</button>
+    </div>
+    <div class="stage" id="cpStage"></div>
+    <p class="hint" id="cpHint"></p>
+  </section>
+  <section class="mat" aria-label="Folded model">
+    <div class="tools">
+      <div class="seg" id="views" role="group" aria-label="View">
+        <button data-view="front" aria-pressed="true">Front</button><button data-view="back">Back</button><button data-view="xray">X-ray</button><button data-view="3d">3-D</button>
+      </div>
+      <button id="handfold" aria-pressed="false">Fold by hand</button>
+      <span class="grow"></span>
+      <button id="turn">Turn</button>
+      <div class="swatches" id="papers" role="group" aria-label="Paper colour"></div>
+    </div>
+    <div class="stage" id="foldStage"></div>
+    <canvas class="stage" id="gl" hidden aria-label="3-D folding simulation; drag to orbit"></canvas>
+    <div class="bar" id="flatBar">
+      <button id="prev" aria-label="Previous folding">←</button><span id="which"></span><button id="next" aria-label="Next folding">→</button>
+      <span class="grow"></span>
+      <label>Peel <input type="range" id="peel" min="0" max="0" value="0"></label><output id="peelOut"></output>
+    </div>
+    <div class="bar" id="simBar" hidden>
+      <button id="play">Play</button>
+      <label class="wide">Fold <input type="range" id="amount" min="0" max="100" value="0"></label><output id="amountOut">0%</output>
+    </div>
+    <p class="hint" id="foldHint"></p>
+  </section>
+</main>
+<div id="toast" role="alert" hidden></div>
+<script>'use strict';
+const m2 = (() => {
+// Generated by scripts/make-crane.js. [assignment, x1, y1, x2, y2]
+const CRANE = [
+  ['B', 0, 0, 0.5600000000000002, -2.186502717070639e-17],
+  ['B', 0.5600000000000002, -2.186502717070639e-17, 0.88, 0],
+  ['B', 1, 0, 0.88, 0],
+  ['B', 1, 0, 0.9999999999999994, 0.12000000000000222],
+  ['B', 1, 0.44000000000000006, 0.9999999999999994, 0.12000000000000222],
+  ['B', 1, 0.44000000000000006, 1, 1],
+  ['B', 1, 1, 0.4399999999999997, 1.0000000000000004],
+  ['B', 0.4399999999999997, 1.0000000000000004, 0, 1],
+  ['B', 0, 0, 1.4904672199946748e-17, 0.56],
+  ['B', 0, 1, 1.4904672199946748e-17, 0.56],
+  ['V', 0.5, 0.5, 0.4999999999999999, 0.33408931895964933],
+  ['V', 0.4999999999999999, 0.33408931895964933, 0.5, 0.20710678118654752],
+  ['V', 0.5, 0.5, 0.6659106810403504, 0.4999999999999999],
+  ['V', 0.6659106810403504, 0.4999999999999999, 0.7928932188134525, 0.5],
+  ['V', 0.5, 0.5, 0.5000000000000002, 0.66591068104035],
+  ['V', 0.5000000000000002, 0.66591068104035, 0.5, 0.7928932188134525],
+  ['V', 0.5, 0.5, 0.3340893189596495, 0.4999999999999997],
+  ['V', 0.3340893189596495, 0.4999999999999997, 0.20710678118654752, 0.5],
+  ['M', 0, 0, 0.3244233488214577, 0.13438055103234517],
+  ['M', 0.5, 0.20710678118654752, 0.3244233488214577, 0.13438055103234517],
+  ['M', 0, 0, 0.13438055103234497, 0.3244233488214577],
+  ['M', 0.20710678118654752, 0.5, 0.13438055103234497, 0.3244233488214577],
+  ['M', 1, 0, 0.8891344560986477, 0.04592201188380973],
+  ['M', 0.5934930056950337, 0.1683807102406394, 0.8891344560986477, 0.04592201188380973],
+  ['M', 0.5, 0.20710678118654752, 0.5934930056950337, 0.1683807102406394],
+  ['M', 1, 0, 0.954077988116188, 0.1108655439013565],
+  ['M', 0.8316192897593604, 0.40650699430496595, 0.954077988116188, 0.1108655439013565],
+  ['M', 0.7928932188134525, 0.5, 0.8316192897593604, 0.40650699430496595],
+  ['M', 1, 1, 0.8656194489676549, 0.6755766511785426],
+  ['M', 0.7928932188134525, 0.5, 0.8656194489676549, 0.6755766511785426],
+  ['M', 1, 1, 0.6755766511785426, 0.8656194489676551],
+  ['M', 0.5, 0.7928932188134525, 0.6755766511785426, 0.8656194489676551],
+  ['M', 0, 1, 0.4065069943049662, 0.8316192897593602],
+  ['M', 0.5, 0.7928932188134525, 0.4065069943049662, 0.8316192897593602],
+  ['M', 0, 1, 0.1683807102406395, 0.5934930056950339],
+  ['M', 0.20710678118654752, 0.5, 0.1683807102406395, 0.5934930056950339],
+  ['M', 1, 0, 0.9151471862576128, 0.0848528137423873],
+  ['V', 0.6888730162779192, 0.31112698372208075, 0.9151471862576128, 0.0848528137423873],
+  ['M', 0.5, 0.5, 0.6888730162779192, 0.31112698372208075],
+  ['V', 0, 1, 0.31112698372208086, 0.688873016277919],
+  ['M', 0.5, 0.5, 0.31112698372208086, 0.688873016277919],
+  ['M', 0.5, 0.20710678118654752, 0.4238795325112868, 0.2832272486752608],
+  ['M', 0.20710678118654752, 0.5, 0.2832272486752608, 0.42387953251128646],
+  ['M', 0.4238795325112868, 0.2832272486752608, 0.2832272486752608, 0.42387953251128646],
+  ['M', 0.7928932188134525, 0.5, 0.7167727513247392, 0.5761204674887133],
+  ['M', 0.5, 0.7928932188134525, 0.5761204674887139, 0.7167727513247387],
+  ['M', 0.7167727513247392, 0.5761204674887133, 0.5761204674887139, 0.7167727513247387],
+  ['M', 1, 0, 0.898775929658526, 0.02013471946742762],
+  ['V', 0.5822646302577477, 0.08309273133364813, 0.898775929658526, 0.02013471946742762],
+  ['V', 0.3244233488214577, 0.13438055103234517, 0.5822646302577477, 0.08309273133364813],
+  ['M', 1, 0, 0.9798652805325714, 0.10122407034147607],
+  ['V', 0.9169072686663519, 0.4177353697422529, 0.9798652805325714, 0.10122407034147607],
+  ['V', 0.8656194489676549, 0.6755766511785426, 0.9169072686663519, 0.4177353697422529],
+  ['V', 1, 0, 0.9141863767695322, 0.05733882988505373],
+  ['M', 0.6458610535204488, 0.2366280788928819, 0.9141863767695322, 0.05733882988505373],
+  ['M', 0.4999999999999999, 0.33408931895964933, 0.6458610535204488, 0.2366280788928819],
+  ['V', 0.4999999999999999, 0.33408931895964933, 0.4238795325112868, 0.2832272486752608],
+  ['V', 0.6659106810403504, 0.4999999999999999, 0.7167727513247392, 0.5761204674887133],
+  ['V', 1, 0, 0.942661170114945, 0.08581362323046901],
+  ['M', 0.7633719211071178, 0.35413894647955124, 0.942661170114945, 0.08581362323046901],
+  ['M', 0.6659106810403504, 0.4999999999999999, 0.7633719211071178, 0.35413894647955124],
+  ['M', 0.3244233488214577, 0.13438055103234517, 0.4238795325112868, 0.2832272486752608],
+  ['M', 0.8656194489676549, 0.6755766511785426, 0.7167727513247392, 0.5761204674887133],
+  ['V', 0, 1, 0.41773536974225245, 0.9169072686663525],
+  ['V', 0.6755766511785426, 0.8656194489676551, 0.41773536974225245, 0.9169072686663525],
+  ['V', 0, 1, 0.083092731333648, 0.5822646302577472],
+  ['V', 0.13438055103234497, 0.3244233488214577, 0.083092731333648, 0.5822646302577472],
+  ['V', 0.3340893189596495, 0.4999999999999997, 0.2832272486752608, 0.42387953251128646],
+  ['V', 0.5000000000000002, 0.66591068104035, 0.5761204674887139, 0.7167727513247387],
+  ['M', 0, 1, 0.3541389464795513, 0.7633719211071175],
+  ['M', 0.5000000000000002, 0.66591068104035, 0.3541389464795513, 0.7633719211071175],
+  ['M', 0, 1, 0.23662807889288218, 0.6458610535204482],
+  ['M', 0.3340893189596495, 0.4999999999999997, 0.23662807889288218, 0.6458610535204482],
+  ['M', 0.13438055103234497, 0.3244233488214577, 0.2832272486752608, 0.42387953251128646],
+  ['M', 0.6755766511785426, 0.8656194489676551, 0.5761204674887139, 0.7167727513247387],
+  ['V', 0.5600000000000002, -2.186502717070639e-17, 0.5822646302577477, 0.08309273133364813],
+  ['V', 1, 0.44000000000000006, 0.9169072686663519, 0.4177353697422529],
+  ['M', 0.6888730162779192, 0.31112698372208075, 0.6458610535204488, 0.2366280788928819],
+  ['V', 0.5934930056950337, 0.1683807102406394, 0.6458610535204488, 0.2366280788928819],
+  ['M', 0.6888730162779192, 0.31112698372208075, 0.7633719211071178, 0.35413894647955124],
+  ['V', 0.8316192897593604, 0.40650699430496595, 0.7633719211071178, 0.35413894647955124],
+  ['M', 0.5934930056950337, 0.1683807102406394, 0.5822646302577477, 0.08309273133364813],
+  ['M', 0.8316192897593604, 0.40650699430496595, 0.9169072686663519, 0.4177353697422529],
+  ['V', 0.4399999999999997, 1.0000000000000004, 0.41773536974225245, 0.9169072686663525],
+  ['V', 1.4904672199946748e-17, 0.56, 0.083092731333648, 0.5822646302577472],
+  ['M', 0.31112698372208086, 0.688873016277919, 0.3541389464795513, 0.7633719211071175],
+  ['V', 0.4065069943049662, 0.8316192897593602, 0.3541389464795513, 0.7633719211071175],
+  ['M', 0.31112698372208086, 0.688873016277919, 0.23662807889288218, 0.6458610535204482],
+  ['V', 0.1683807102406395, 0.5934930056950339, 0.23662807889288218, 0.6458610535204482],
+  ['M', 0.1683807102406395, 0.5934930056950339, 0.083092731333648, 0.5822646302577472],
+  ['M', 0.4065069943049662, 0.8316192897593602, 0.41773536974225245, 0.9169072686663525],
+  ['M', 0.88, 0, 0.898775929658526, 0.02013471946742762],
+  ['M', 0.9999999999999994, 0.12000000000000222, 0.9798652805325714, 0.10122407034147607],
+  ['M', 0.898775929658526, 0.02013471946742762, 0.8891344560986477, 0.04592201188380973],
+  ['V', 0.8891344560986477, 0.04592201188380973, 0.9141863767695322, 0.05733882988505373],
+  ['V', 0.954077988116188, 0.1108655439013565, 0.942661170114945, 0.08581362323046901],
+  ['M', 0.9798652805325714, 0.10122407034147607, 0.954077988116188, 0.1108655439013565],
+  ['V', 0.9141863767695322, 0.05733882988505373, 0.9151471862576128, 0.0848528137423873],
+  ['V', 0.942661170114945, 0.08581362323046901, 0.9151471862576128, 0.0848528137423873],
+];
+
+return {CRANE};
+})();
+const m1 = (() => {
+// Generators for classic and pathological crease patterns.
+const { CRANE } = m2;
+
+const seg = (p, q, a) => ({ p, q, a });
+
+function sheet(w, h) {
+  return [seg([0, 0], [w, 0], 'B'), seg([w, 0], [w, h], 'B'), seg([w, h], [0, h], 'B'), seg([0, h], [0, 0], 'B')];
+}
+
+function map(cols = 3, rows = 3) {
+  const s = sheet(cols, rows);
+  for (let i = 1; i < cols; i++) s.push(seg([i, 0], [i, rows], 'U'));
+  for (let j = 1; j < rows; j++) s.push(seg([0, j], [cols, j], 'U'));
+  return s;
+}
+
+function miura(cols = 6, rows = 5, angle = 60) {
+  const s = [], k = 1 / Math.tan((angle * Math.PI) / 180);
+  const pt = (i, j) => [i + (j % 2 ? k : 0), j];
+  for (let j = 0; j <= rows; j++) for (let i = 0; i < cols; i++) {
+    s.push(seg(pt(i, j), pt(i + 1, j), j === 0 || j === rows ? 'B' : (i + j) % 2 ? 'V' : 'M'));
+  }
+  for (let i = 0; i <= cols; i++) for (let j = 0; j < rows; j++) {
+    s.push(seg(pt(i, j), pt(i, j + 1), i === 0 || i === cols ? 'B' : i % 2 ? 'M' : 'V'));
+  }
+  return s;
+}
+
+// n x n tiling of a square twist; neighbouring tiles are mirror images, which
+// makes every pleat line up. `phi` turns the central squares (degrees).
+function twist(n = 1, phi = 20, r = 0.3, mark = 'U') {
+  const s = sheet(n, n);
+  const a = (phi * Math.PI) / 180;
+  const c = [0, 1, 2, 3].map((k) => [r * Math.cos(a + (k * Math.PI) / 2), r * Math.sin(a + (k * Math.PI) / 2)]);
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const at = ([x, y]) => [i + 0.5 + (i % 2 ? -x : x), j + 0.5 + (j % 2 ? -y : y)];
+    for (let k = 0; k < 4; k++) {
+      const p = c[k], q = c[(k + 1) % 4];
+      s.push(seg(at(p), at(q), mark));
+      const out = [[0.5, null], [null, 0.5], [-0.5, null], [null, -0.5]][k];
+      for (const v of [p, q]) s.push(seg(at(v), at([out[0] ?? v[0], out[1] ?? v[1]]), mark));
+    }
+  }
+  return s;
+}
+
+const T8 = 0.5 * Math.tan(Math.PI / 8);
+
+// The bird base: starting point of the crane. Two opposite corners become the
+// long petals (wings), the other two become neck and tail.
+function birdBase() {
+  const c = [0.5, 0.5], b = [0.5, T8], r = [1 - T8, 0.5], t = [0.5, 1 - T8], l = [T8, 0.5];
+  const k = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  const s = sheet(1, 1);
+  for (const [p, q] of [[c, b], [c, r], [c, t], [c, l], [k[0], b], [k[0], l], [k[1], b], [k[1], r], [k[2], r], [k[2], t],
+    [k[3], t], [k[3], l], [k[1], c], [k[3], c], [l, b], [r, t]]) s.push(seg(p, q, 'U'));
+  return s;
+}
+
+function crane() { return CRANE.map(([a, x1, y1, x2, y2]) => seg([x1, y1], [x2, y2], a)); }
+
+// A strip whose end flaps are longer than the panel between them. It has no
+// interior vertex at all, so nothing is locally wrong, yet with both folds
+// going the same way each flap blocks the other.
+function blockedLetter() {
+  return [seg([0, 0], [5, 0], 'B'), seg([5, 0], [5, 2], 'B'), seg([5, 2], [0, 2], 'B'), seg([0, 2], [0, 0], 'B'),
+    seg([2, 0], [2, 2], 'V'), seg([3, 0], [3, 2], 'V')];
+}
+
+// The same trap with interior vertices, every one of them flawless.
+function jammedMap() {
+  const s = [seg([0, 0], [5, 0], 'B'), seg([5, 0], [5, 4], 'B'), seg([5, 4], [0, 4], 'B'), seg([0, 4], [0, 0], 'B')];
+  for (const x of [2, 3]) s.push(seg([x, 0], [x, 2], 'V'), seg([x, 2], [x, 4], 'V'));
+  s.push(seg([0, 2], [2, 2], 'M'), seg([2, 2], [3, 2], 'V'), seg([3, 2], [5, 2], 'M'));
+  return s;
+}
+
+const par = (name, value, min, max, step) => ({ name, value, min, max, step });
+
+// name -> { title, note, make, params }. `turn` rotates the folded view.
+const LIBRARY = {
+  crane: { title: 'Crane', note: 'The classic, wings up. Derived from the bird base by the program itself.', make: crane, params: [], turn: 90 },
+  bird: { title: 'Bird base', note: 'Unmarked: the solver invents the mountains and valleys.', make: birdBase, params: [], turn: 90 },
+  miura: { title: 'Miura-ori', note: 'The solar-panel fold: one motion opens the whole sheet.', make: miura, params: [par('columns', 6, 2, 14, 1), par('rows', 5, 2, 14, 1), par('angle', 60, 35, 85, 1)] },
+  twist: { title: 'Square twists', note: 'A tessellation with an astronomical number of foldings.', make: twist, params: [par('tiles', 3, 1, 6, 1), par('turn', 20, 5, 40, 1), par('size', 0.3, 0.1, 0.45, 0.05)] },
+  map: { title: 'Map', note: 'How many ways can a map fold? Reproduces the published counts.', make: map, params: [par('columns', 3, 2, 8, 1), par('rows', 3, 1, 5, 1)] },
+  blank: { title: 'Blank sheet', note: 'Draw creases on the left, or fold it by hand on the right.', make: () => sheet(1, 1), params: [] },
+  letter: { title: 'Blocked letter', note: 'Impossible, though no vertex is at fault.', make: blockedLetter, params: [] },
+  jammed: { title: 'Jammed map', note: 'Every vertex passes every theorem. The sheet still cannot fold.', make: jammedMap, params: [] },
+};
+
+return {map, miura, twist, birdBase, crane, blockedLetter, jammedMap, LIBRARY};
+})();
+const m5 = (() => {
+// Plane geometry helpers. Points are [x, y]; isometries are [a, b, c, d, tx, ty]
+// mapping (x, y) -> (a x + b y + tx, c x + d y + ty).
+
+const IDENTITY = [1, 0, 0, 1, 0, 0];
+
+function apply(T, p) {
+  return [T[0] * p[0] + T[1] * p[1] + T[4], T[2] * p[0] + T[3] * p[1] + T[5]];
+}
+
+// compose(S, T) applies T first, then S.
+function compose(S, T) {
+  return [
+    S[0] * T[0] + S[1] * T[2], S[0] * T[1] + S[1] * T[3],
+    S[2] * T[0] + S[3] * T[2], S[2] * T[1] + S[3] * T[3],
+    S[0] * T[4] + S[1] * T[5] + S[4], S[2] * T[4] + S[3] * T[5] + S[5],
+  ];
+}
+
+// Isometries only: the inverse of the linear part is its transpose.
+function invert(T) {
+  return [
+    T[0], T[2], T[1], T[3],
+    -(T[0] * T[4] + T[2] * T[5]), -(T[1] * T[4] + T[3] * T[5]),
+  ];
+}
+
+// Reflection across the line through p and q.
+function reflection(p, q) {
+  const dx = q[0] - p[0], dy = q[1] - p[1];
+  const n = dx * dx + dy * dy;
+  const c = (dx * dx - dy * dy) / n, s = (2 * dx * dy) / n;
+  return [c, s, s, -c, p[0] - c * p[0] - s * p[1], p[1] - s * p[0] + c * p[1]];
+}
+
+function dist(p, q) {
+  return Math.hypot(p[0] - q[0], p[1] - q[1]);
+}
+
+// Signed distance of p from the directed line a->b (positive on the left).
+function lineSide(a, b, p) {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  return (dx * (p[1] - a[1]) - dy * (p[0] - a[0])) / Math.hypot(dx, dy);
+}
+
+function signedArea(poly) {
+  let s = 0;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    s += poly[j][0] * poly[i][1] - poly[i][0] * poly[j][1];
+  }
+  return s / 2;
+}
+
+function pointInPolygon(p, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i], b = poly[j];
+    if ((a[1] > p[1]) !== (b[1] > p[1])
+      && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside;
+  }
+  return inside;
+}
+
+function distToBoundary(p, poly) {
+  let best = Infinity;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    best = Math.min(best, distToSegment(p, poly[j], poly[i]));
+  }
+  return best;
+}
+
+function distToSegment(p, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const n = dx * dx + dy * dy;
+  const t = n === 0 ? 0 : Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / n));
+  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+}
+
+// Ear-clipping triangulation; returns index triples into poly (ccw input).
+function triangulate(poly) {
+  const idx = poly.map((_, i) => i);
+  const out = [];
+  const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  while (idx.length > 3) {
+    let best = -1, bestQ = -Infinity;
+    for (let k = 0; k < idx.length; k++) {
+      const ia = idx[(k + idx.length - 1) % idx.length], ib = idx[k], ic = idx[(k + 1) % idx.length];
+      const a = poly[ia], b = poly[ib], c = poly[ic];
+      const ar = cross(a, b, c);
+      if (ar < -1e-14) continue;
+      let ok = true;
+      for (const m of idx) {
+        if (m === ia || m === ib || m === ic) continue;
+        const p = poly[m];
+        if (cross(a, b, p) > 1e-14 && cross(b, c, p) > 1e-14 && cross(c, a, p) > 1e-14) { ok = false; break; }
+      }
+      if (!ok) continue;
+      const l = Math.max(dist(a, b), dist(b, c), dist(c, a));
+      const q = ar / (l * l || 1);
+      if (q > bestQ) { bestQ = q; best = k; }
+    }
+    if (best < 0) best = 0;
+    out.push([idx[(best + idx.length - 1) % idx.length], idx[best], idx[(best + 1) % idx.length]]);
+    idx.splice(best, 1);
+  }
+  out.push([idx[0], idx[1], idx[2]]);
+  return out;
+}
+
+// A point comfortably inside the polygon: centroid of its fattest triangle
+// (or the polygon's own centroid when that is farther from the boundary).
+function interiorPoint(poly) {
+  let best = null, bestD = -1;
+  const consider = (p) => {
+    if (!pointInPolygon(p, poly)) return;
+    const d = distToBoundary(p, poly);
+    if (d > bestD) { bestD = d; best = p; }
+  };
+  const mean = (ps) => [ps.reduce((s, p) => s + p[0], 0) / ps.length, ps.reduce((s, p) => s + p[1], 0) / ps.length];
+  consider(mean(poly));
+  for (const t of triangulate(poly)) consider(mean(t.map((i) => poly[i])));
+  return best ? { p: best, clearance: bestD } : null;
+}
+
+return {IDENTITY, apply, compose, invert, reflection, dist, lineSide, signedArea, pointInPolygon, distToBoundary, distToSegment, triangulate, interiorPoint};
+})();
+const m4 = (() => {
+// Turns a soup of line segments into a planar straight-line graph with faces:
+// snaps near-coincident points, splits at crossings and T-junctions, merges
+// overlapping pieces, then walks half-edges to recover the faces.
+const { signedArea } = m5;
+
+class PointIndex {
+  constructor(eps) {
+    this.eps = eps;
+    this.cell = eps * 2;
+    this.grid = new Map();
+    this.pts = [];
+  }
+
+  key(i, j) { return i + ',' + j; }
+
+  add(p) {
+    const i = Math.floor(p[0] / this.cell), j = Math.floor(p[1] / this.cell);
+    let best = -1, bestD = this.eps;
+    for (let a = i - 1; a <= i + 1; a++) {
+      for (let b = j - 1; b <= j + 1; b++) {
+        const l = this.grid.get(this.key(a, b));
+        if (!l) continue;
+        for (const k of l) {
+          const d = Math.hypot(this.pts[k][0] - p[0], this.pts[k][1] - p[1]);
+          if (d <= bestD) { bestD = d; best = k; }
+        }
+      }
+    }
+    if (best >= 0) return best;
+    const id = this.pts.length;
+    this.pts.push([p[0], p[1]]);
+    const k = this.key(i, j);
+    if (!this.grid.has(k)) this.grid.set(k, []);
+    this.grid.get(k).push(id);
+    return id;
+  }
+}
+
+// segs: array of [p, q]. Returns { V, E: [[a,b]], src: [[segment index...]] }.
+function planarize(segs, eps) {
+  const idx = new PointIndex(eps);
+  const S = [];
+  segs.forEach(([p, q], i) => {
+    const a = idx.add(p), b = idx.add(q);
+    if (a !== b) S.push({ a, b, i });
+  });
+  for (const s of S) {
+    const p = idx.pts[s.a], q = idx.pts[s.b];
+    s.x0 = Math.min(p[0], q[0]) - eps; s.x1 = Math.max(p[0], q[0]) + eps;
+    s.y0 = Math.min(p[1], q[1]) - eps; s.y1 = Math.max(p[1], q[1]) + eps;
+  }
+  // Sweep over x to limit candidate pairs.
+  const order = S.slice().sort((s, t) => s.x0 - t.x0);
+  for (let i = 0; i < order.length; i++) {
+    const s = order[i];
+    const p = idx.pts[s.a], q = idx.pts[s.b];
+    const rx = q[0] - p[0], ry = q[1] - p[1], rl = Math.hypot(rx, ry);
+    for (let j = i + 1; j < order.length; j++) {
+      const t = order[j];
+      if (t.x0 > s.x1) break;
+      if (t.y0 > s.y1 || t.y1 < s.y0) continue;
+      if (s.a === t.a || s.a === t.b || s.b === t.a || s.b === t.b) continue;
+      const u = idx.pts[t.a], w = idx.pts[t.b];
+      const sx = w[0] - u[0], sy = w[1] - u[1], sl = Math.hypot(sx, sy);
+      const den = rx * sy - ry * sx;
+      if (Math.abs(den) < 1e-9 * rl * sl) continue; // parallel: T-splitting below handles overlap
+      const k = ((u[0] - p[0]) * sy - (u[1] - p[1]) * sx) / den;
+      const m = ((u[0] - p[0]) * ry - (u[1] - p[1]) * rx) / den;
+      if (k * rl < -eps || (k - 1) * rl > eps || m * sl < -eps || (m - 1) * sl > eps) continue;
+      // Meeting at an existing endpoint is a T-junction, handled by the split
+      // pass; creating a near-duplicate point there would make a sliver.
+      const end = [s.a, s.b, t.a, t.b].some((v) => {
+        const z = idx.pts[v];
+        return onSegment(z, p, q, eps) && onSegment(z, u, w, eps);
+      });
+      if (!end) idx.add([p[0] + k * rx, p[1] + k * ry]);
+    }
+  }
+  const V = idx.pts;
+  const byX = V.map((_, i) => i).sort((a, b) => V[a][0] - V[b][0]);
+  const xs = byX.map((i) => V[i][0]);
+  const edges = new Map();
+  for (const s of S) {
+    const p = V[s.a], q = V[s.b];
+    const dx = q[0] - p[0], dy = q[1] - p[1], n = dx * dx + dy * dy;
+    const on = [];
+    for (let k = lowerBound(xs, s.x0); k < byX.length && xs[k] <= s.x1; k++) {
+      const v = byX[k], z = V[v];
+      if (z[1] < s.y0 || z[1] > s.y1) continue;
+      if (v === s.a || v === s.b || onSegment(z, p, q, eps)) {
+        on.push([((z[0] - p[0]) * dx + (z[1] - p[1]) * dy) / n, v]);
+      }
+    }
+    on.sort((a, b) => a[0] - b[0]);
+    for (let k = 1; k < on.length; k++) {
+      const a = on[k - 1][1], b = on[k][1];
+      const key = a < b ? a + ',' + b : b + ',' + a;
+      if (!edges.has(key)) edges.set(key, { e: a < b ? [a, b] : [b, a], src: new Set() });
+      edges.get(key).src.add(s.i);
+    }
+  }
+  // Drop vertices nothing uses.
+  const used = new Map(), V2 = [], E = [], src = [];
+  const id = (v) => {
+    if (!used.has(v)) { used.set(v, V2.length); V2.push(V[v]); }
+    return used.get(v);
+  };
+  for (const { e, src: s } of edges.values()) { E.push([id(e[0]), id(e[1])]); src.push([...s]); }
+  return { V: V2, E, src };
+}
+
+function onSegment(z, p, q, eps) {
+  const dx = q[0] - p[0], dy = q[1] - p[1], n = dx * dx + dy * dy;
+  const t = ((z[0] - p[0]) * dx + (z[1] - p[1]) * dy) / n;
+  const c = Math.max(0, Math.min(1, t));
+  return Math.hypot(z[0] - p[0] - c * dx, z[1] - p[1] - c * dy) <= eps;
+}
+
+function lowerBound(a, x) {
+  let lo = 0, hi = a.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] < x) lo = m + 1; else hi = m; }
+  return lo;
+}
+
+// Neighbours of each vertex in counter-clockwise order: [{ e, to, ang }].
+function rotationSystem(V, E) {
+  const adj = V.map(() => []);
+  E.forEach(([a, b], e) => {
+    adj[a].push({ e, to: b, ang: Math.atan2(V[b][1] - V[a][1], V[b][0] - V[a][0]) });
+    adj[b].push({ e, to: a, ang: Math.atan2(V[a][1] - V[b][1], V[a][0] - V[b][0]) });
+  });
+  for (const l of adj) l.sort((x, y) => x.ang - y.ang);
+  return adj;
+}
+
+// Faces as ccw vertex loops; edgeFaces[e] = [left, right] relative to E[e],
+// with -1 for the unbounded outside.
+function buildFaces(V, E, adj = rotationSystem(V, E)) {
+  const pos = adj.map((l) => new Map(l.map((x, i) => [x.to, i])));
+  const seen = new Set();
+  const faces = [], faceEdges = [];
+  const edgeFaces = E.map(() => [-1, -1]);
+  const outerLoops = [];
+  for (let e = 0; e < E.length; e++) {
+    for (let d = 0; d < 2; d++) {
+      if (seen.has(e * 2 + d)) continue;
+      const loop = [], hes = [];
+      let u = E[e][d], v = E[e][1 - d], he = e * 2 + d;
+      while (!seen.has(he)) {
+        seen.add(he); hes.push(he); loop.push(u);
+        const l = adj[v], nx = l[(pos[v].get(u) + l.length - 1) % l.length];
+        he = nx.e * 2 + (E[nx.e][0] === v ? 0 : 1);
+        u = v; v = nx.to;
+      }
+      if (signedArea(loop.map((i) => V[i])) > 0) {
+        for (const h of hes) edgeFaces[h >> 1][h & 1] = faces.length;
+        faces.push(loop);
+        faceEdges.push(hes.map((h) => h >> 1));
+      } else outerLoops.push(loop);
+    }
+  }
+  return { faces, faceEdges, edgeFaces, outerLoops };
+}
+
+function componentCount(n, E) {
+  const p = Array.from({ length: n }, (_, i) => i);
+  const find = (x) => { while (p[x] !== x) x = p[x] = p[p[x]]; return x; };
+  let c = n;
+  for (const [a, b] of E) { const x = find(a), y = find(b); if (x !== y) { p[x] = y; c--; } }
+  return c;
+}
+
+return {planarize, rotationSystem, buildFaces, componentCount};
+})();
+const m3 = (() => {
+// CreasePattern: the validated planar graph every other module works on.
+// Assignments use the FOLD letters: B boundary, M mountain, V valley,
+// F flat (drawn but not folded), U unassigned.
+const { planarize, rotationSystem, buildFaces, componentCount } = m4;
+
+const LETTERS = ['B', 'M', 'V', 'F', 'U'];
+const RANK = { B: 5, M: 4, V: 4, U: 2, F: 1 };
+
+class PatternError extends Error {}
+
+// segments: [{ p:[x,y], q:[x,y], a:'M' }]. Never throws for *foldability*
+// problems; those land in cp.issues so an editor can still draw the sheet.
+function buildPattern(segments, opts = {}) {
+  if (!Array.isArray(segments) || segments.length === 0) throw new PatternError('The crease pattern has no lines.');
+  segments.forEach((s, i) => {
+    for (const c of [...s.p, ...s.q]) {
+      if (!Number.isFinite(c)) throw new PatternError(`Line ${i + 1} has a coordinate that is not a finite number.`);
+    }
+    if (!LETTERS.includes(s.a)) throw new PatternError(`Line ${i + 1} has unknown assignment "${s.a}" (use B, M, V, F or U).`);
+  });
+  const issues = [];
+  const note = (level, message, at) => issues.push({ level, message, at });
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const { p, q } of segments) for (const [x, y] of [p, q]) {
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+  }
+  const size = Math.max(x1 - x0, y1 - y0);
+  if (!(size > 0)) throw new PatternError('Every line in the pattern has zero length.');
+  const eps = opts.eps ?? size * 1e-6;
+
+  const g = planarize(segments.map((s) => [s.p, s.q]), eps);
+  let clash = 0;
+  let edges = g.E.map((e, i) => {
+    let a = null;
+    for (const k of g.src[i]) {
+      const b = segments[k].a;
+      if (a && a !== b && RANK[a] === RANK[b]) { clash++; a = 'U'; } else if (!a || RANK[b] > RANK[a]) a = b;
+    }
+    return { e, a };
+  });
+  if (clash) note('warning', `${clash} crease(s) were drawn as both mountain and valley; treated as unassigned.`);
+
+  // Remove whatever sticks out of the sheet, then recompute until stable.
+  const hadBoundary = segments.some((s) => s.a === 'B');
+  let V = g.V, E, adj, F, trimmed = 0;
+  for (;;) {
+    ({ V, E } = compact(V, edges));
+    adj = rotationSystem(V, E);
+    F = buildFaces(V, E, adj);
+    const keep = edges.filter((_, i) => F.edgeFaces[i][0] !== -1 || F.edgeFaces[i][1] !== -1);
+    if (keep.length === edges.length) break;
+    trimmed += edges.length - keep.length;
+    // compact() renumbered the vertices, so carry the new indices forward.
+    edges = edges.map((x, i) => ({ e: E[i], a: x.a })).filter((_, i) => F.edgeFaces[i][0] !== -1 || F.edgeFaces[i][1] !== -1);
+    if (!edges.length) throw new PatternError('The lines never enclose any paper. Draw a closed outline.');
+  }
+  if (trimmed) note('warning', `${trimmed} line piece(s) outside the sheet were ignored.`);
+
+  let inferred = 0;
+  const assign = edges.map(({ a }, i) => {
+    const [l, r] = F.edgeFaces[i];
+    const outer = l === -1 || r === -1;
+    if (outer && a !== 'B') { inferred++; return 'B'; }
+    if (!outer && a === 'B') {
+      note('error', 'A boundary line has paper on both sides. Sheets with holes or slits are not supported.', mid(V, E[i]));
+    }
+    return a;
+  });
+  if (inferred) {
+    note(hadBoundary ? 'warning' : 'info', hadBoundary
+      ? `${inferred} outline edge(s) were not marked as boundary; fixed.`
+      : 'No boundary was given, so the outermost lines were used as the paper edge.');
+  }
+  // The convex hull of a floating group of creases has a corner whose creases
+  // all lie within a half-plane, which violates Kawasaki; it can never fold.
+  if (componentCount(V.length, E) > 1) {
+    note('error', 'Some creases (or a second sheet) are not connected to the paper edge, so the pattern cannot fold flat.');
+  }
+  E.forEach((e) => {
+    for (const v of e) {
+      if (adj[v].length === 1) note('error', 'A crease stops in the middle of the paper.', V[v]);
+    }
+  });
+  const onBoundary = V.map(() => false);
+  E.forEach(([a, b], i) => { if (assign[i] === 'B') onBoundary[a] = onBoundary[b] = true; });
+  return {
+    V, E, assign, adj, onBoundary, issues, eps, size,
+    faces: F.faces, faceEdges: F.faceEdges, edgeFaces: F.edgeFaces,
+    bounds: [x0, y0, x1, y1],
+  };
+}
+
+function mid(V, [a, b]) { return [(V[a][0] + V[b][0]) / 2, (V[a][1] + V[b][1]) / 2]; }
+
+function compact(V, edges) {
+  const m = new Map(), V2 = [];
+  const id = (v) => { if (!m.has(v)) { m.set(v, V2.length); V2.push(V[v]); } return m.get(v); };
+  return { E: edges.map(({ e }) => [id(e[0]), id(e[1])]), V: V2 };
+}
+
+function toSegments(cp) {
+  return cp.E.map(([a, b], i) => ({ p: cp.V[a], q: cp.V[b], a: cp.assign[i] }));
+}
+
+function hasErrors(cp) { return cp.issues.some((i) => i.level === 'error'); }
+
+function withAssignment(cp, assign) { return { ...cp, assign: assign.slice() }; }
+
+// Remove edges, then rejoin straight lines that no longer have a junction.
+function eraseEdges(cp, gone) {
+  const live = cp.E.map((_, e) => !gone.includes(e));
+  const at = cp.V.map(() => []);
+  cp.E.forEach((ends, e) => { if (live[e]) for (const v of ends) at[v].push(e); });
+  const E = cp.E.map((x) => x.slice());
+  at.forEach((list, v) => {
+    if (list.length !== 2) return;
+    const [e, f] = list;
+    if (cp.assign[e] !== cp.assign[f]) return;
+    const a = E[e][0] === v ? E[e][1] : E[e][0], b = E[f][0] === v ? E[f][1] : E[f][0];
+    const [p, q, z] = [cp.V[a], cp.V[b], cp.V[v]];
+    const cross = (p[0] - z[0]) * (q[1] - z[1]) - (p[1] - z[1]) * (q[0] - z[0]);
+    const dot = (p[0] - z[0]) * (q[0] - z[0]) + (p[1] - z[1]) * (q[1] - z[1]);
+    if (dot >= 0 || Math.abs(cross) > cp.eps * Math.hypot(p[0] - q[0], p[1] - q[1])) return;
+    E[e] = [a, b]; live[f] = false;
+    at[b] = at[b].map((x) => (x === f ? e : x));
+  });
+  return E.map(([a, b], e) => ({ p: cp.V[a], q: cp.V[b], a: cp.assign[e] })).filter((_, e) => live[e]);
+}
+
+return {LETTERS, PatternError, buildPattern, toSegments, hasErrors, withAssignment, eraseEdges};
+})();
+const m7 = (() => {
+// Single-vertex flat-foldability: necessary at every interior vertex.
+
+const DEG = 180 / Math.PI;
+const ANGLE_TOL = 2e-4; // radians; ~0.01 degrees, forgiving of rounded files
+
+// Exact test for one interior vertex with every crease assigned. Repeatedly
+// "crimp" a smallest angle whose two creases differ: the paper there forms a
+// tiny zig-zag that can be tucked away without changing foldability.
+// angles[i] lies between creases i and i+1 (cyclically).
+function crimpable(angles, marks, tol = ANGLE_TOL) {
+  const a = angles.slice(), m = marks.slice();
+  if (a.length % 2) return false;
+  while (a.length > 2) {
+    const n = a.length, min = Math.min(...a);
+    let i = -1;
+    for (let k = 0; k < n; k++) {
+      if (a[k] <= min + tol && m[k] !== m[(k + 1) % n]) { i = k; break; }
+    }
+    if (i < 0) return false;
+    // Rotate so the crimped angle sits at index 1.
+    const r = (i - 1 + n) % n;
+    const ra = [...a.slice(r), ...a.slice(0, r)], rm = [...m.slice(r), ...m.slice(0, r)];
+    // Creases rm[1], rm[2] vanish and angles 0,1,2 merge into one.
+    a.splice(0, n, ra[0] - ra[1] + ra[2], ...ra.slice(3));
+    m.splice(0, n, rm[0], ...rm.slice(3));
+  }
+  return a.length === 0 || (Math.abs(a[0] - a[1]) <= tol * 8 && m[0] === m[1]);
+}
+
+const MAX_FREE = 12;
+
+function analyzeVertex(cp, v) {
+  const inc = cp.adj[v].filter((x) => cp.assign[x.e] !== 'F');
+  const n = inc.length;
+  if (n === 0) return { v, ok: true, degree: 0 };
+  const marks = inc.map((x) => cp.assign[x.e]);
+  const angles = inc.map((x, i) => {
+    const d = inc[(i + 1) % n].ang - x.ang;
+    return i === n - 1 ? d + 2 * Math.PI : d;
+  });
+  const count = (l) => marks.filter((m) => m === l).length;
+  const M = count('M'), Vy = count('V'), U = count('U');
+  const base = { v, at: cp.V[v], degree: n, M, V: Vy, U, angles: angles.map((x) => x * DEG) };
+  const fail = (rule, message) => ({ ...base, ok: false, rule, message });
+  if (n % 2) return fail('degree', `${n} crease${n > 1 ? 's' : ''} meet here; a flat fold needs an even number.`);
+  const even = angles.reduce((s, x, i) => (i % 2 ? s : s + x), 0);
+  if (Math.abs(even - Math.PI) > ANGLE_TOL) {
+    return fail('kawasaki', `Alternate angles add to ${(even * DEG).toFixed(2)}° and ${(360 - even * DEG).toFixed(2)}°; Kawasaki's theorem needs 180° each.`);
+  }
+  if (M > n / 2 + 1 || Vy > n / 2 + 1 || (U === 0 && Math.abs(M - Vy) !== 2)) {
+    return fail('maekawa', `${M} mountain and ${Vy} valley creases${U ? ` (${U} unassigned)` : ''}; Maekawa's theorem needs them to differ by exactly 2.`);
+  }
+  if (U <= MAX_FREE) {
+    const free = marks.map((m, i) => (m === 'U' ? i : -1)).filter((i) => i >= 0);
+    let any = false;
+    for (let bits = 0; bits < 1 << free.length && !any; bits++) {
+      const t = marks.slice();
+      free.forEach((i, k) => { t[i] = (bits >> k) & 1 ? 'M' : 'V'; });
+      any = crimpable(angles, t);
+    }
+    if (!any) {
+      let k = 0;
+      angles.forEach((x, i) => { if (x < angles[k]) k = i; });
+      return fail('order', `Counts are right, but the paper blocks itself: no mountain/valley order here tucks in the tight ${(angles[k] * DEG).toFixed(1)}° wedge.`);
+    }
+  }
+  return { ...base, ok: true };
+}
+
+function analyzeLocal(cp) {
+  const vertices = [];
+  for (let v = 0; v < cp.V.length; v++) if (!cp.onBoundary[v]) vertices.push(analyzeVertex(cp, v));
+  const failures = vertices.filter((x) => !x.ok);
+  return { ok: failures.length === 0, vertices, failures };
+}
+
+return {ANGLE_TOL, crimpable, analyzeVertex, analyzeLocal};
+})();
+const m8 = (() => {
+// Fold the sheet geometrically: every face gets an isometry, obtained by
+// reflecting through each crease on the way from the root face.
+const { IDENTITY, apply, compose, reflection, dist } = m5;
+
+function foldFaces(cp, root = 0) {
+  const n = cp.faces.length;
+  const T = Array(n).fill(null), flipped = Array(n).fill(false);
+  T[root] = IDENTITY;
+  const queue = [root];
+  for (let h = 0; h < queue.length; h++) {
+    const f = queue[h];
+    for (const e of cp.faceEdges[f]) {
+      const [l, r] = cp.edgeFaces[e];
+      const g = l === f ? r : l;
+      if (g < 0 || T[g]) continue;
+      if (cp.assign[e] === 'F') { T[g] = T[f]; flipped[g] = flipped[f]; } else {
+        T[g] = compose(T[f], reflection(cp.V[cp.E[e][0]], cp.V[cp.E[e][1]]));
+        flipped[g] = !flipped[f];
+      }
+      queue.push(g);
+    }
+  }
+  // Closure: all faces around a vertex must agree on where it lands, and every
+  // crease must really separate opposite orientations.
+  const P = Array(cp.V.length).fill(null);
+  let error = 0, worst = null, parityEdge = -1;
+  cp.faces.forEach((loop, f) => {
+    if (!T[f]) return;
+    for (const v of loop) {
+      const q = apply(T[f], cp.V[v]);
+      if (!P[v]) P[v] = q;
+      else { const d = dist(P[v], q); if (d > error) { error = d; worst = v; } }
+    }
+  });
+  cp.edgeFaces.forEach(([l, r], e) => {
+    if (l < 0 || r < 0 || !T[l] || !T[r]) return;
+    if ((flipped[l] !== flipped[r]) !== (cp.assign[e] !== 'F')) parityEdge = e;
+  });
+  return {
+    T, flipped, P, error, worst, parityEdge,
+    connected: T.every(Boolean),
+    ok: T.every(Boolean) && parityEdge < 0 && error <= cp.size * 1e-4,
+  };
+}
+
+return {foldFaces};
+})();
+const m10 = (() => {
+// Search over layer orders. Each variable is "face i is above face j" for an
+// overlapping pair. Constraints come in two shapes:
+//   xor: the XOR of some variables equals a constant (creases vs. layers)
+//   nae: three literals are not all equal          (order is not cyclic)
+// Most xors have two variables, i.e. plain (in)equalities, so a union-find
+// with parity collapses the problem before any searching happens.
+
+// Literals are 2*variable + negated.
+const FALSE = -2, TRUE = -1;
+
+class Contradiction extends Error {}
+
+class ParityDSU {
+  // Node n is the constant "false".
+  constructor(n) {
+    this.p = Int32Array.from({ length: n + 1 }, (_, i) => i);
+    this.s = new Uint8Array(n + 1);
+    this.zero = n;
+  }
+
+  find(x) { // returns root*2 + parity
+    let r = x, par = 0;
+    while (this.p[r] !== r) { par ^= this.s[r]; r = this.p[r]; }
+    let c = x, q = par;
+    while (this.p[c] !== r && c !== r) {
+      const nx = this.p[c], ns = this.s[c];
+      this.p[c] = r; this.s[c] = q; q ^= ns; c = nx;
+    }
+    return r * 2 + par;
+  }
+
+  // Assert x XOR y == k. Returns true if something new was learned.
+  union(x, y, k) {
+    const a = this.find(x), b = this.find(y);
+    const ra = a >> 1, rb = b >> 1, par = (a & 1) ^ (b & 1) ^ k;
+    if (ra === rb) { if (par) throw new Contradiction(); return false; }
+    if (ra === this.zero) { this.p[rb] = ra; this.s[rb] = par; } else { this.p[ra] = rb; this.s[ra] = par; }
+    return true;
+  }
+
+  copy() {
+    const d = Object.create(ParityDSU.prototype);
+    d.p = this.p.slice(); d.s = this.s.slice(); d.zero = this.zero;
+    return d;
+  }
+
+  lit(l) {
+    if (l < 0) return l;
+    const r = this.find(l >> 1), par = (r & 1) ^ (l & 1);
+    return (r >> 1) === this.zero ? (par ? TRUE : FALSE) : (r & ~1) | par;
+  }
+}
+
+class LayerProblem {
+  // xors: [[vars], constant]; naes: flat array of literal triples.
+  constructor(n, xors, naes) {
+    this.n = n;
+    this.dsu = new ParityDSU(n);
+    this.xors = xors;
+    this.naes = naes;
+  }
+
+  // Add unit facts [[variable, 0|1]] and simplify to a fixpoint. Returns a new
+  // reduced problem, or throws Contradiction. The original is not modified.
+  reduce(units = []) {
+    const q = Object.create(LayerProblem.prototype);
+    q.n = this.n;
+    const d = q.dsu = this.dsu.copy();
+    for (const [v, k] of units) d.union(v, d.zero, k);
+    let xors = this.xors, naes = this.naes;
+    for (let changed = true; changed;) {
+      changed = false;
+      const nx = [];
+      for (const [vars, c0] of xors) {
+        let c = c0;
+        const left = [];
+        for (const v of vars) {
+          const r = d.find(v);
+          c ^= r & 1;
+          if (r >> 1 === d.zero) continue;
+          const k = left.indexOf(r >> 1);
+          if (k >= 0) left.splice(k, 1); else left.push(r >> 1);
+        }
+        if (left.length === 0) { if (c) throw new Contradiction(); }
+        else if (left.length === 1) { d.union(left[0], d.zero, c); changed = true; }
+        else if (left.length === 2) { d.union(left[0], left[1], c); changed = true; }
+        else nx.push([left, c]);
+      }
+      xors = nx;
+      const nn = [];
+      for (let i = 0; i < naes.length; i += 3) {
+        const a = d.lit(naes[i]), b = d.lit(naes[i + 1]), c = d.lit(naes[i + 2]);
+        const r = this.reduceNae(d, a, b, c);
+        if (r === 1) changed = true;
+        else if (r === 0) nn.push(a, b, c);
+      }
+      naes = nn;
+    }
+    // Drop exact duplicates; many cells repeat the same triple once collapsed.
+    const seen = new Set();
+    q.xors = xors.filter(([v, c]) => {
+      const k = v.slice().sort((x, y) => x - y).join() + ':' + c;
+      return seen.has(k) ? false : seen.add(k);
+    });
+    seen.clear();
+    q.naes = [];
+    for (let i = 0; i < naes.length; i += 3) {
+      let t = [naes[i], naes[i + 1], naes[i + 2]].sort((x, y) => x - y);
+      // nae(a,b,c) == nae(!a,!b,!c): normalise on the last literal's sign.
+      if (t[2] & 1) t = t.map(negate).sort((x, y) => x - y);
+      const k = t.join();
+      if (!seen.has(k)) { seen.add(k); q.naes.push(...t); }
+    }
+    return q;
+  }
+
+  // 0: keep, 1: learned something (constraint consumed), 2: already satisfied.
+  reduceNae(d, a, b, c) {
+    if (a === (b ^ 1) && a >= 0) return 2;
+    if (a === (c ^ 1) && a >= 0) return 2;
+    if (b === (c ^ 1) && b >= 0) return 2;
+    const consts = [a, b, c].filter((x) => x < 0);
+    if (consts.includes(TRUE) && consts.includes(FALSE)) return 2;
+    if (a === b && b === c) throw new Contradiction();
+    const force = (l, l2) => { // l must differ from l2
+      if (l < 0) [l, l2] = [l2, l];
+      if (l < 0) throw new Contradiction();
+      if (l2 < 0) d.union(l >> 1, d.zero, (l2 === TRUE ? 0 : 1) ^ (l & 1));
+      else d.union(l >> 1, l2 >> 1, 1 ^ (l & 1) ^ (l2 & 1));
+      return 1;
+    };
+    if (a === b) return force(c, a);
+    if (a === c) return force(b, a);
+    if (b === c) return force(a, b);
+    return 0;
+  }
+
+  // Independent sub-problems over the surviving representatives.
+  components() {
+    const group = new Map();
+    const cu = Array.from({ length: this.n }, (_, i) => i);
+    const find = (x) => { while (cu[x] !== x) x = cu[x] = cu[cu[x]]; return x; };
+    const link = (vs) => { for (const v of vs) if (v >= 0) cu[find(v)] = find(vs.find((x) => x >= 0)); };
+    for (const [vars] of this.xors) link(vars);
+    for (let i = 0; i < this.naes.length; i += 3) link([0, 1, 2].map((k) => (this.naes[i + k] < 0 ? -1 : this.naes[i + k] >> 1)));
+    for (let v = 0; v < this.n; v++) {
+      if (this.dsu.find(v) >> 1 !== v) continue; // not a free representative
+      const g = find(v);
+      if (!group.has(g)) group.set(g, { vars: [], xors: [], naes: [] });
+      group.get(g).vars.push(v);
+    }
+    for (const x of this.xors) group.get(find(x[0][0])).xors.push(x);
+    for (let i = 0; i < this.naes.length; i += 3) {
+      const t = [this.naes[i], this.naes[i + 1], this.naes[i + 2]];
+      group.get(find(t.find((l) => l >= 0) >> 1)).naes.push(t);
+    }
+    return [...group.values()].sort((a, b) => a.vars.length - b.vars.length);
+  }
+}
+
+function negate(l) { return l >= 0 ? l ^ 1 : l === TRUE ? FALSE : TRUE; }
+
+// Resumable depth-first enumeration of one component's solutions.
+class ComponentSearch {
+  constructor({ vars, xors, naes }) {
+    this.vars = vars;
+    const at = new Map(vars.map((v, i) => [v, i]));
+    this.val = new Int8Array(vars.length).fill(-1);
+    this.occ = vars.map(() => []);
+    this.weight = new Float64Array(vars.length);
+    this.cons = [];
+    for (const [vs, c] of xors) this.add({ x: vs.map((v) => at.get(v)), c });
+    for (const t of naes) this.add({ n: t.map((l) => (l < 0 ? l : at.get(l >> 1) * 2 + (l & 1))) });
+    this.trail = [];
+    this.stack = []; // decisions: [trail length, variable, second branch taken?]
+    this.nodes = 0;
+    this.state = 'fresh';
+  }
+
+  add(c) {
+    const vs = c.x || c.n.filter((l) => l >= 0).map((l) => l >> 1);
+    for (const v of new Set(vs)) this.occ[v].push(c);
+    this.cons.push(c);
+  }
+
+  litVal(l) {
+    if (l < 0) return l === TRUE ? 1 : 0;
+    const v = this.val[l >> 1];
+    return v < 0 ? -1 : v ^ (l & 1);
+  }
+
+  assign(v, b) { this.val[v] = b; this.trail.push(v); }
+
+  propagate(from) {
+    for (let h = from; h < this.trail.length; h++) {
+      for (const c of this.occ[this.trail[h]]) {
+        if (c.x) {
+          let free = -1, cnt = 0, acc = c.c;
+          for (const v of c.x) { if (this.val[v] < 0) { free = v; cnt++; } else acc ^= this.val[v]; }
+          if (cnt === 0) { if (acc) return this.conflict(c); } else if (cnt === 1) this.assign(free, acc);
+        } else {
+          let free = -1, cnt = 0, ones = 0;
+          for (const l of c.n) { const k = this.litVal(l); if (k < 0) { free = l; cnt++; } else ones += k; }
+          if (cnt === 0) { if (ones === 0 || ones === 3) return this.conflict(c); }
+          else if (cnt === 1 && ones !== 1) this.assign(free >> 1, (ones === 0 ? 1 : 0) ^ (free & 1));
+        }
+      }
+    }
+    return true;
+  }
+
+  // Remember which variables keep causing trouble; branch on them first.
+  conflict(c) {
+    for (const v of c.x || c.n.filter((l) => l >= 0).map((l) => l >> 1)) this.weight[v]++;
+    return false;
+  }
+
+  undo(len) { while (this.trail.length > len) this.val[this.trail.pop()] = -1; }
+
+  pick() {
+    let best = -1, bestS = -1;
+    for (let v = 0; v < this.val.length; v++) {
+      if (this.val[v] >= 0) continue;
+      const s = this.occ[v].length + 8 * this.weight[v];
+      if (s > bestS) { bestS = s; best = v; }
+    }
+    return best;
+  }
+
+  backtrack() {
+    while (this.stack.length) {
+      const top = this.stack[this.stack.length - 1];
+      const was = this.val[top[1]];
+      this.undo(top[0]);
+      if (top[2]) { this.stack.pop(); continue; }
+      top[2] = true;
+      this.assign(top[1], was ^ 1);
+      if (this.propagate(top[0])) return true;
+    }
+    return false;
+  }
+
+  // Runs until the next solution. Returns 'solution', 'done' or 'budget'.
+  next(budget) {
+    if (this.state === 'done') return 'done';
+    if (this.state === 'at-solution') {
+      if (!this.backtrack()) return (this.state = 'done');
+    }
+    this.state = 'searching';
+    for (;;) {
+      const v = this.pick();
+      if (v < 0) { this.state = 'at-solution'; return 'solution'; }
+      if (budget.spent()) return 'budget';
+      this.nodes++;
+      this.stack.push([this.trail.length, v, false]);
+      this.assign(v, 1);
+      if (!this.propagate(this.trail.length - 1) && !this.backtrack()) return (this.state = 'done');
+    }
+  }
+}
+
+class Budget {
+  constructor({ timeMs = 5000, maxNodes = Infinity } = {}) {
+    this.end = Date.now() + timeMs; this.left = maxNodes; this.tick = 0; this.out = false;
+  }
+
+  spent() {
+    if (this.out) return true;
+    if (--this.left < 0) this.out = true;
+    if ((++this.tick & 63) === 0 && Date.now() > this.end) this.out = true;
+    return this.out;
+  }
+}
+
+// Solve a reduced problem. count is a BigInt and `exact` says whether the
+// enumeration finished; otherwise it is a proven lower bound.
+function solveReduced(problem, { budget = new Budget(), keep = 256, countAll = true } = {}) {
+  const parts = problem.components().map((c) => ({ vars: c.vars, search: new ComponentSearch(c), found: [], count: 0, done: false }));
+  const stats = () => ({ free: parts.reduce((s, p) => s + p.vars.length, 0), components: parts.length, nodes: parts.reduce((s, p) => s + p.search.nodes, 0) });
+  const step = (p) => {
+    const r = p.search.next(budget);
+    if (r === 'solution') { p.count++; if (p.found.length < keep) p.found.push(p.search.val.slice()); }
+    if (r === 'done') p.done = true;
+    return r;
+  };
+  for (const p of parts) {
+    const r = step(p);
+    if (r === 'done') return { status: 'unsat', count: 0n, exact: true, parts: [], stats: stats() };
+    if (r === 'budget') return { status: 'unknown', count: 0n, exact: false, parts: [], stats: stats() };
+  }
+  if (countAll) for (const p of parts) while (!p.done && step(p) === 'solution');
+  return {
+    status: 'sat',
+    count: parts.reduce((s, p) => s * BigInt(p.count), 1n),
+    exact: parts.every((p) => p.done),
+    browsable: parts.reduce((s, p) => s * BigInt(p.found.length), 1n),
+    parts, stats: stats(),
+  };
+}
+
+// The index-th combination of kept component solutions, as values for all
+// original variables.
+function valuesAt(problem, result, index = 0n) {
+  const rep = new Int8Array(problem.n).fill(-1);
+  let k = BigInt(index);
+  for (const p of result.parts) {
+    const m = BigInt(p.found.length);
+    const sol = p.found[Number(k % m)];
+    k /= m;
+    p.vars.forEach((v, i) => { rep[v] = sol[i]; });
+  }
+  const out = new Uint8Array(problem.n);
+  for (let v = 0; v < problem.n; v++) {
+    const r = problem.dsu.find(v);
+    out[v] = (r >> 1 === problem.dsu.zero ? 0 : rep[r >> 1]) ^ (r & 1);
+  }
+  return out;
+}
+
+return {Contradiction, LayerProblem, ComponentSearch, Budget, solveReduced, valuesAt};
+})();
+const m9 = (() => {
+// From folded faces to a layer-ordering problem and back.
+const { planarize, buildFaces } = m4;
+const { interiorPoint, pointInPolygon, distToBoundary, apply } = m5;
+const { LayerProblem, Contradiction, solveReduced, valuesAt, Budget } = m10;
+
+class OverlayError extends Error {}
+
+// Overlay all folded edges; every resulting cell is covered by a fixed set of
+// faces, and every overlay edge knows which creases lie along it.
+function buildOverlay(cp, folded) {
+  const eps = Math.max(cp.eps, folded.error * 4);
+  const g = planarize(cp.E.map(([a, b]) => [folded.P[a], folded.P[b]]), eps);
+  const F = buildFaces(g.V, g.E);
+  const polys = cp.faces.map((loop, f) => loop.map((v) => apply(folded.T[f], cp.V[v])));
+  const boxes = polys.map((p) => [Math.min(...p.map((q) => q[0])), Math.min(...p.map((q) => q[1])), Math.max(...p.map((q) => q[0])), Math.max(...p.map((q) => q[1]))]);
+  const cells = F.faces.map((loop) => {
+    const poly = loop.map((v) => g.V[v]);
+    const ip = interiorPoint(poly);
+    if (!ip) throw new OverlayError('The folded shape has regions too thin to resolve. The coordinates may be too imprecise.');
+    const over = [];
+    for (let f = 0; f < polys.length; f++) {
+      const b = boxes[f], p = ip.p;
+      if (p[0] < b[0] || p[0] > b[2] || p[1] < b[1] || p[1] > b[3]) continue;
+      if (pointInPolygon(p, polys[f])) {
+        if (distToBoundary(p, polys[f]) < ip.clearance * 0.25) throw new OverlayError('The folded edges almost line up but not quite. The coordinates may be too imprecise.');
+        over.push(f);
+      }
+    }
+    return { poly, at: ip.p, faces: over };
+  }).map((c, i) => ({ ...c, id: i }));
+  return { eps, V: g.V, E: g.E, src: g.src, edgeCells: F.edgeFaces, cells, polys };
+}
+
+function buildProblem(cp, folded, overlay = buildOverlay(cp, folded)) {
+  const n = cp.faces.length;
+  const ids = new Map(), pairs = [];
+  const varOf = (i, j) => { // literal for "i is above j"
+    const a = Math.min(i, j), b = Math.max(i, j), k = a * n + b;
+    if (!ids.has(k)) { ids.set(k, pairs.length); pairs.push([a, b]); }
+    return ids.get(k) * 2 + (i < j ? 0 : 1);
+  };
+  const sets = overlay.cells.map((c) => new Set(c.faces));
+  const none = new Set();
+  for (const c of overlay.cells) {
+    for (let i = 0; i < c.faces.length; i++) for (let j = i + 1; j < c.faces.length; j++) varOf(c.faces[i], c.faces[j]);
+  }
+  const xors = [], seenXor = new Set();
+  const xor = (lits) => { // XOR of literals == 0
+    let c = 0;
+    const vs = lits.map((l) => { c ^= l & 1; return l >> 1; }).sort((a, b) => a - b);
+    const k = vs.join();
+    if (!seenXor.has(k)) { seenXor.add(k); xors.push([vs, c]); }
+  };
+
+  overlay.E.forEach((_, s) => {
+    const [lc, rc] = overlay.edgeCells[s];
+    const L = lc < 0 ? none : sets[lc], R = rc < 0 ? none : sets[rc];
+    const tacos = [[], []], joins = [], touched = new Set();
+    for (const e of overlay.src[s]) {
+      const [f, g] = cp.edgeFaces[e];
+      if (f >= 0) touched.add(f);
+      if (g >= 0) touched.add(g);
+      if (f < 0 || g < 0) continue;
+      if (cp.assign[e] === 'F') {
+        if (L.has(f) && R.has(g)) joins.push([f, g]);
+        else if (L.has(g) && R.has(f)) joins.push([g, f]);
+        else throw new OverlayError('An unfolded line did not stay flat; coordinates are too imprecise.');
+      } else if (L.has(f) && L.has(g)) tacos[0].push([f, g]);
+      else if (R.has(f) && R.has(g)) tacos[1].push([f, g]);
+      else throw new OverlayError('A folded crease did not line up with its layers; coordinates are too imprecise.');
+    }
+    const through = [...L].filter((f) => R.has(f) && !touched.has(f));
+    tacos.forEach((list, side) => {
+      list.forEach(([a, b], i) => {
+        for (const t of through) xor([varOf(a, t), varOf(b, t)]);
+        for (const j of joins) xor([varOf(a, j[side]), varOf(b, j[side])]);
+        for (let k = i + 1; k < list.length; k++) {
+          const [c, d] = list[k];
+          xor([varOf(a, c), varOf(a, d), varOf(b, c), varOf(b, d)]);
+        }
+      });
+    });
+    joins.forEach(([a, b], i) => {
+      for (const t of through) xor([varOf(a, t), varOf(b, t)]);
+      for (let k = i + 1; k < joins.length; k++) xor([varOf(a, joins[k][0]), varOf(b, joins[k][1])]);
+    });
+  });
+
+  const naes = [], seen = new Set();
+  for (const { faces: f } of overlay.cells) {
+    for (let i = 0; i < f.length; i++) for (let j = i + 1; j < f.length; j++) for (let k = j + 1; k < f.length; k++) {
+      const key = (f[i] * n + f[j]) * n + f[k];
+      if (seen.has(key)) continue;
+      seen.add(key);
+      naes.push(varOf(f[i], f[j]), varOf(f[j], f[k]), varOf(f[k], f[i]));
+    }
+  }
+  return { problem: new LayerProblem(pairs.length, xors, naes), pairs, varOf, overlay, counts: { variables: pairs.length, creaseRules: xors.length, triples: naes.length / 3 } };
+}
+
+// A valley brings the printed faces together, so the neighbour goes above a
+// face-up panel and below a face-down one.
+function creaseUnits(cp, folded, varOf, edges = null) {
+  const out = [];
+  cp.assign.forEach((a, e) => {
+    if ((a !== 'M' && a !== 'V') || (edges && !edges.includes(e))) return;
+    const [f, g] = cp.edgeFaces[e];
+    const gAbove = (a === 'V') !== folded.flipped[f];
+    const l = varOf(g, f);
+    out.push([l >> 1, (gAbove ? 1 : 0) ^ (l & 1)]);
+  });
+  return out;
+}
+
+function solveLayers(cp, folded, opts = {}) {
+  const t0 = Date.now();
+  const built = opts.built ?? buildProblem(cp, folded);
+  const budget = opts.budget ?? new Budget(opts);
+  let reduced, result;
+  try {
+    reduced = built.problem.reduce(creaseUnits(cp, folded, built.varOf));
+    result = solveReduced(reduced, { budget, keep: opts.keep, countAll: opts.countAll });
+  } catch (e) {
+    if (!(e instanceof Contradiction)) throw e;
+    result = { status: 'unsat', count: 0n, exact: true, parts: [], stats: { free: 0, components: 0, nodes: 0 } };
+  }
+  return { ...result, ...built, reduced, ms: Date.now() - t0 };
+}
+
+// Materialise one folded state: per-cell stacks (bottom to top) and the
+// mountain/valley assignment it implies.
+function stateAt(cp, folded, sol, index = 0n) {
+  const vals = valuesAt(sol.reduced, sol, index);
+  const above = (i, j) => { const l = sol.varOf(i, j); return (vals[l >> 1] ^ (l & 1)) === 1; };
+  const stacks = sol.overlay.cells.map(({ faces }) => {
+    const rank = new Map(faces.map((f) => [f, faces.reduce((s, g) => s + (g !== f && above(f, g) ? 1 : 0), 0)]));
+    return faces.slice().sort((a, b) => rank.get(a) - rank.get(b));
+  });
+  const assign = cp.assign.map((a, e) => {
+    if (a !== 'U') return a;
+    const [f, g] = cp.edgeFaces[e];
+    return above(g, f) !== folded.flipped[f] ? 'V' : 'M';
+  });
+  const orders = sol.pairs.map(([i, j]) => [i, j, above(i, j) ? 1 : -1]);
+  return { stacks, assign, orders };
+}
+
+return {OverlayError, buildOverlay, buildProblem, creaseUnits, solveLayers, stateAt};
+})();
+const m6 = (() => {
+// The full pipeline with a plain-language verdict.
+const { hasErrors } = m3;
+const { analyzeLocal } = m7;
+const { foldFaces } = m8;
+const { solveLayers, OverlayError } = m9;
+
+// verdict: 'flat' | 'invalid' | 'local' | 'geometry' | 'layers' | 'unknown'
+function analyze(cp, opts = {}) {
+  const local = analyzeLocal(cp);
+  const out = { cp, local, folded: null, sol: null };
+  const say = (verdict, summary) => ({ ...out, verdict, foldable: verdict === 'flat', summary });
+  if (hasErrors(cp)) return say('invalid', cp.issues.find((i) => i.level === 'error').message);
+  if (!local.ok) {
+    const n = local.failures.length;
+    return say('local', `${n} ${n === 1 ? 'vertex' : 'vertices'} cannot fold flat. ${local.failures[0].message}`);
+  }
+  out.folded = opts.folded ?? foldFaces(cp);
+  if (!out.folded.ok) return say('geometry', 'The panels do not meet up again after folding; the coordinates are too imprecise.');
+  try { out.sol = solveLayers(cp, out.folded, opts); } catch (e) {
+    if (e instanceof OverlayError) return say('geometry', e.message);
+    throw e;
+  }
+  const { status, count, exact } = out.sol;
+  if (status === 'unsat') return say('layers', 'Every vertex is fine on its own, but no layer order works: the paper would have to pass through itself.');
+  if (status === 'unknown') return say('unknown', 'No layer order found within the time limit, and none ruled out either.');
+  const c = count.toLocaleString('en-US');
+  return say('flat', exact ? `Folds flat in ${c} ${count === 1n ? 'way' : 'different ways'}.` : `Folds flat in at least ${c} ways (stopped counting at the time limit).`);
+}
+
+return {analyze};
+})();
+const m11 = (() => {
+// Why won't it fold? Works on the marked creases as assumptions over the
+// unmarked problem, so each question is one cheap incremental solve.
+const { Contradiction, solveReduced, Budget } = m10;
+const { buildProblem, creaseUnits } = m9;
+const { analyzeLocal } = m7;
+const { foldFaces } = m8;
+const { hasErrors } = m3;
+
+class Oracle {
+  constructor(cp, folded, timeMs) {
+    this.end = Date.now() + timeMs;
+    this.built = buildProblem(cp, folded);
+    this.marked = cp.assign.map((a, e) => (a === 'M' || a === 'V' ? e : -1)).filter((e) => e >= 0);
+    this.units = new Map();
+    creaseUnits(cp, folded, this.built.varOf).forEach((u, i) => this.units.set(this.marked[i], u));
+    try { this.base = this.built.problem.reduce(); } catch (e) { if (!(e instanceof Contradiction)) throw e; this.base = null; }
+  }
+
+  // true / false / null (ran out of time)
+  feasible(edges, base = this.base) {
+    if (!base) return false;
+    let red;
+    try { red = base.reduce(edges.map((e) => this.units.get(e))); } catch (e) { if (e instanceof Contradiction) return false; throw e; }
+    const left = this.end - Date.now();
+    if (left <= 0) return null;
+    const r = solveReduced(red, { budget: new Budget({ timeMs: left }), keep: 1, countAll: false });
+    return r.status === 'unknown' ? null : r.status === 'sat';
+  }
+}
+
+function prepare(cp, timeMs) {
+  if (hasErrors(cp)) return { error: 'Fix the drawing errors first.' };
+  // Geometry must work before mountain/valley choices can be at fault.
+  const free = { ...cp, assign: cp.assign.map((a) => (a === 'M' || a === 'V' ? 'U' : a)) };
+  const local = analyzeLocal(free);
+  if (!local.ok) return { error: 'The crease angles themselves are wrong, so no mountain/valley choice can help.', failures: local.failures };
+  const folded = foldFaces(cp);
+  if (!folded.ok) return { error: 'The panels do not meet up after folding.' };
+  return { oracle: new Oracle(cp, folded, timeMs) };
+}
+
+// A minimal set of marked creases that cannot coexist: drop any one of them
+// and the rest become foldable.
+function explain(cp, { timeMs = 10000 } = {}) {
+  const { oracle: o, error, failures } = prepare(cp, timeMs);
+  if (error) return { status: 'geometry', message: error, failures, edges: [] };
+  const all = o.feasible(o.marked);
+  if (all === null) return { status: 'unknown', message: 'Ran out of time.', edges: [] };
+  if (all) return { status: 'foldable', message: 'Nothing to blame: this folds flat.', edges: [] };
+  if (o.feasible([]) === false) return { status: 'hopeless', message: 'No mountain/valley choice at all makes this pattern fold flat; the crease layout is at fault.', edges: [] };
+  // Deletion in shrinking chunks, then one at a time.
+  let core = o.marked.slice(), minimal = true;
+  for (let size = Math.ceil(core.length / 2); size >= 1; size = size === 1 ? 0 : Math.ceil(size / 2)) {
+    for (let i = 0; i < core.length;) {
+      const trial = [...core.slice(0, i), ...core.slice(i + size)];
+      const f = o.feasible(trial);
+      if (f === false) core = trial; else { if (f === null) minimal = false; i += size; }
+    }
+  }
+  return {
+    status: 'conflict', edges: core, minimal,
+    message: core.length === 1 ? 'This crease can never fold the way it is marked.' : `These ${core.length} creases cannot all fold as marked${minimal ? '; change any one of them and the conflict disappears' : ''}.`,
+  };
+}
+
+// Keep as many marks as possible (greedy, so locally maximal), flip the rest.
+function repair(cp, { timeMs = 10000 } = {}) {
+  const { oracle: o, error } = prepare(cp, timeMs);
+  if (error) return { status: 'geometry', message: error, flipped: [] };
+  if (o.feasible([]) !== true) return { status: 'hopeless', message: 'No mountain/valley choice makes this pattern fold flat.', flipped: [] };
+  const flipped = [];
+  let base = o.base;
+  const flip = (u) => [u[0], u[1] ^ 1];
+  // Bisect: accept whole runs of consistent marks at once.
+  const visit = (list) => {
+    if (!list.length) return true;
+    const f = o.feasible(list, base);
+    if (f === null) return false;
+    if (f) { base = base.reduce(list.map((e) => o.units.get(e))); return true; }
+    if (list.length === 1) { flipped.push(list[0]); base = base.reduce([flip(o.units.get(list[0]))]); return true; }
+    const h = list.length >> 1;
+    return visit(list.slice(0, h)) && visit(list.slice(h));
+  };
+  if (!visit(o.marked)) return { status: 'unknown', message: 'Ran out of time while repairing.', flipped: [] };
+  const assign = cp.assign.slice();
+  for (const e of flipped) assign[e] = assign[e] === 'M' ? 'V' : 'M';
+  return { status: 'ok', flipped, assign, message: flipped.length ? `Flipped ${flipped.length} of ${o.marked.length} marked creases; the pattern now folds flat.` : 'No repair needed.' };
+}
+
+return {explain, repair};
+})();
+const m12 = (() => {
+// FOLD (https://github.com/edemaine/fold) and ORIPA-style .cp files.
+const { PatternError, LETTERS, buildPattern, toSegments } = m3;
+
+const CP_IN = { 0: 'U', 1: 'B', 2: 'M', 3: 'V', 4: 'F' };
+const CP_OUT = { U: 0, B: 1, M: 2, V: 3, F: 4 };
+
+// Returns { segments, title }.
+function parseAny(text, name = '') {
+  const t = text.replace(/^\uFEFF/, '');
+  if (/\.fold$/i.test(name) || t.trimStart().startsWith('{')) return parseFold(t);
+  return parseCp(t);
+}
+
+function parseFold(text) {
+  let j;
+  try { j = JSON.parse(text); } catch (e) { throw new PatternError(`Not valid JSON: ${e.message}`); }
+  if (!j || typeof j !== 'object' || Array.isArray(j)) throw new PatternError('A FOLD file must be a JSON object.');
+  let f = j;
+  const good = (x) => Array.isArray(x?.vertices_coords) && Array.isArray(x?.edges_vertices);
+  const isFolded = (x) => (x.frame_classes || []).includes('foldedForm');
+  const frames = [j, ...(Array.isArray(j.file_frames) ? j.file_frames : [])];
+  f = frames.find((x) => good(x) && !isFolded(x));
+  if (!f) {
+    throw new PatternError(frames.some((x) => good(x)) ? 'This FOLD file only contains an already folded form, not a crease pattern.' : 'The FOLD file needs vertices_coords and edges_vertices.');
+  }
+  const V = f.vertices_coords;
+  V.forEach((p, i) => {
+    if (!Array.isArray(p) || p.length < 2 || !p.every((c) => Number.isFinite(c))) throw new PatternError(`Vertex ${i} does not have numeric x, y coordinates.`);
+    if (p.length > 2 && Math.abs(p[2]) > 1e-9) throw new PatternError(`Vertex ${i} is off the plane (z = ${p[2]}); a crease pattern must be flat.`);
+  });
+  const A = f.edges_assignment || [];
+  if (A.length && A.length !== f.edges_vertices.length) throw new PatternError(`edges_assignment has ${A.length} entries for ${f.edges_vertices.length} edges.`);
+  const segments = f.edges_vertices.map((e, i) => {
+    if (!Array.isArray(e) || e.length !== 2 || !e.every((v) => Number.isInteger(v) && v >= 0 && v < V.length)) throw new PatternError(`Edge ${i} refers to a vertex that does not exist.`);
+    let a = String(A[i] ?? 'U').toUpperCase();
+    if (a === 'J') a = 'F'; // FOLD 1.2 "join": flat, drawn only for bookkeeping
+    if (a === 'C') throw new PatternError(`Edge ${i} is a cut. Slits are not supported.`);
+    if (!LETTERS.includes(a)) throw new PatternError(`Edge ${i} has unknown assignment "${A[i]}".`);
+    return { p: V[e[0]].slice(0, 2), q: V[e[1]].slice(0, 2), a };
+  });
+  return { segments, title: String(j.file_title || f.frame_title || '') };
+}
+
+// .cp stores screen coordinates, y pointing down.
+function parseCp(text) {
+  const segments = [];
+  text.split(/\r?\n/).forEach((line, i) => {
+    const s = line.trim();
+    if (!s || s.startsWith('#')) return;
+    const x = s.split(/[\s,]+/).map(Number);
+    if (x.length !== 5 || x.some((n) => !Number.isFinite(n))) throw new PatternError(`Line ${i + 1}: expected "type x1 y1 x2 y2" but found "${s.slice(0, 60)}".`);
+    if (!(x[0] in CP_IN)) throw new PatternError(`Line ${i + 1}: unknown line type ${x[0]} (1 edge, 2 mountain, 3 valley, 4 flat, 0 unassigned).`);
+    segments.push({ p: [x[1], -x[2]], q: [x[3], -x[4]], a: CP_IN[x[0]] });
+  });
+  if (!segments.length) throw new PatternError('The file contains no crease lines.');
+  return { segments, title: '' };
+}
+
+function writeCp(cp, assign = cp.assign) {
+  const n = (x) => String(x === 0 ? 0 : x);
+  return cp.E.map(([a, b], i) => [CP_OUT[assign[i]], n(cp.V[a][0]), n(-cp.V[a][1]), n(cp.V[b][0]), n(-cp.V[b][1])].join(' ')).join('\n') + '\n';
+}
+
+// With a solved state, the file also carries the folded form and its layer
+// orders (faceOrders: [f, g, s], s = +1 when f lies on the side g's normal
+// points to).
+function writeFold(cp, { title = '', folded = null, state = null } = {}) {
+  const out = {
+    file_spec: 1.1, file_creator: 'Orizuru', file_classes: ['singleModel'], ...(title && { file_title: title }),
+    frame_classes: ['creasePattern'], frame_attributes: ['2D'],
+    vertices_coords: cp.V, edges_vertices: cp.E, edges_assignment: state?.assign ?? cp.assign, faces_vertices: cp.faces,
+  };
+  if (folded && state) {
+    const orders = new Map();
+    for (const s of state.stacks) for (let i = 0; i < s.length; i++) for (let j = 0; j < i; j++) {
+      const f = s[i], g = s[j];
+      orders.set(f + ',' + g, [f, g, folded.flipped[g] ? -1 : 1]);
+    }
+    out.file_frames = [{
+      frame_classes: ['foldedForm'], frame_attributes: ['2D'], frame_parent: 0, frame_inherit: true,
+      vertices_coords: folded.P, faceOrders: [...orders.values()],
+    }];
+  }
+  return JSON.stringify(out, null, 1) + '\n';
+}
+
+function load(text, name) {
+  const { segments, title } = parseAny(text, name);
+  return { cp: buildPattern(segments), title };
+}
+
+
+return {parseAny, parseFold, parseCp, writeCp, writeFold, load, toSegments};
+})();
+const m13 = (() => {
+// Folding by hand: crease layers of an already-folded sheet along a line, and
+// (for a fold through every layer) track exactly where each layer goes.
+const { apply, compose, invert, lineSide, pointInPolygon, interiorPoint } = m5;
+const { buildPattern, toSegments, PatternError } = m3;
+const { foldFaces } = m8;
+const { buildOverlay } = m9;
+
+// Chords of a (possibly non-convex) polygon cut by the line through p and q.
+function chords(poly, p, q, eps) {
+  const L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+  const ux = (q[0] - p[0]) / L, uy = (q[1] - p[1]) / L;
+  const ts = [];
+  poly.forEach((a, i) => {
+    const b = poly[(i + 1) % poly.length];
+    const da = lineSide(p, q, a), db = lineSide(p, q, b);
+    if (Math.abs(da) <= eps) ts.push((a[0] - p[0]) * ux + (a[1] - p[1]) * uy);
+    if ((da > eps && db < -eps) || (da < -eps && db > eps)) {
+      const k = da / (da - db);
+      const x = a[0] + k * (b[0] - a[0]), y = a[1] + k * (b[1] - a[1]);
+      ts.push((x - p[0]) * ux + (y - p[1]) * uy);
+    }
+  });
+  ts.sort((a, b) => a - b);
+  const out = [];
+  for (let i = 1; i < ts.length; i++) {
+    if (ts[i] - ts[i - 1] <= eps * 2) continue;
+    const m = (ts[i] + ts[i - 1]) / 2, c = [p[0] + m * ux, p[1] + m * uy];
+    if (!pointInPolygon(c, poly)) continue;
+    // Skip runs along an existing edge.
+    if (poly.some((a, j) => { const b = poly[(j + 1) % poly.length]; return Math.abs(lineSide(p, q, a)) <= eps && Math.abs(lineSide(p, q, b)) <= eps && onSpan(a, b, c, eps); })) continue;
+    out.push([[p[0] + ts[i - 1] * ux, p[1] + ts[i - 1] * uy], [p[0] + ts[i] * ux, p[1] + ts[i] * uy]]);
+  }
+  return out;
+}
+
+function onSpan(a, b, c, eps) {
+  return Math.min(a[0], b[0]) - eps <= c[0] && c[0] <= Math.max(a[0], b[0]) + eps
+    && Math.min(a[1], b[1]) - eps <= c[1] && c[1] <= Math.max(a[1], b[1]) + eps;
+}
+
+// New crease segments on the sheet. mark(faceIndex) gives the letter;
+// where(face, midpoint in folded space) may limit which layers are creased.
+function creaseAlong(cp, folded, p, q, mark, where = () => true) {
+  const extra = [];
+  cp.faces.forEach((loop, f) => {
+    const poly = loop.map((v) => apply(folded.T[f], cp.V[v]));
+    const back = invert(folded.T[f]);
+    for (const [a, b] of chords(poly, p, q, cp.eps * 2)) {
+      if (where(f, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])) extra.push({ p: apply(back, a), q: apply(back, b), a: mark(f) });
+    }
+  });
+  return extra;
+}
+
+// Everything left of p->q swings over the line, on top ('valley') or
+// underneath ('mountain') as seen by the viewer. `above(i, j)` describes the
+// current layer order. Returns the new sheet, fold and exact layer state.
+function foldAll(cp, folded, above, p, q, kind = 'valley') {
+  const val = kind === 'valley';
+  const extra = creaseAlong(cp, folded, p, q, (f) => (val !== folded.flipped[f] ? 'V' : 'M'));
+  if (!extra.length) throw new PatternError('That line misses the paper, or only runs along an existing edge.');
+  const next = buildPattern([...toSegments(cp), ...extra], { eps: cp.eps });
+  // Trace each new panel to the panel it was cut from, and its side.
+  const oldPoly = cp.faces.map((loop) => loop.map((v) => cp.V[v]));
+  const origin = next.faces.map((loop) => {
+    const at = interiorPoint(loop.map((v) => next.V[v])).p;
+    const f = oldPoly.findIndex((poly) => pointInPolygon(at, poly));
+    return { f, moved: lineSide(p, q, apply(folded.T[f], at)) > 0 };
+  });
+  // Keep the unmoved part where it was: root the fold in an unmoved panel.
+  let root = origin.findIndex((o) => !o.moved);
+  if (root < 0) root = 0;
+  const g = foldFaces(next, root);
+  const place = folded.T[origin[root].f], up = folded.flipped[origin[root].f];
+  const nf = { ...g, T: g.T.map((T) => compose(place, T)), P: g.P.map((x) => apply(place, x)), flipped: g.flipped.map((x) => x !== up) };
+  const nabove = (i, j) => {
+    const a = origin[i], b = origin[j];
+    if (a.moved !== b.moved) return a.moved === val;
+    return above(a.f, b.f) !== a.moved;
+  };
+  const overlay = buildOverlay(next, nf);
+  const stacks = overlay.cells.map((c) => c.faces.slice().sort((i, j) => (nabove(i, j) ? 1 : -1)));
+  return { cp: next, folded: nf, overlay, above: nabove, state: { stacks, assign: next.assign.slice() } };
+}
+
+function flatSheet(w = 1, h = 1) {
+  const c = [[0, 0], [w, 0], [w, h], [0, h]];
+  const cp = buildPattern(c.map((p, i) => ({ p, q: c[(i + 1) % 4], a: 'B' })));
+  return startFrom(cp, () => false);
+}
+
+function startFrom(cp, above) {
+  const folded = foldFaces(cp);
+  const overlay = buildOverlay(cp, folded);
+  return { cp, folded, overlay, above, state: { stacks: overlay.cells.map((c) => c.faces.slice()), assign: cp.assign.slice() } };
+}
+
+// Order function read back from a state's stacks.
+function orderOf(state) {
+  const m = new Map();
+  for (const s of state.stacks) for (let i = 0; i < s.length; i++) for (let j = 0; j < i; j++) m.set(s[i] + ',' + s[j], true);
+  return (i, j) => m.has(i + ',' + j);
+}
+
+return {chords, creaseAlong, foldAll, flatSheet, startFrom, orderOf};
+})();
+const m14 = (() => {
+// SVG output shared by the CLI and the studio. Colours can be CSS variables.
+const THEME = {
+  front: '#c8452f', back: '#f6efe0', ink: '#2a2320', paper: '#fbf7ec',
+  M: '#c8452f', V: '#2b5f9e', B: '#2a2320', F: '#b9ad98', U: '#8a6fb0', bad: '#e0a100', xray: '#2b5f9e', xrayInk: '#2a2320',
+};
+const DASH = { M: '', V: '6 4', B: '', F: '2 4', U: '1 5' };
+const r = (x) => +x.toFixed(3);
+
+function frame(points, size, pad) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of points) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const k = (size - 2 * pad) / (Math.max(x1 - x0, y1 - y0) || 1);
+  const ox = (size - k * (x1 - x0)) / 2, oy = (size - k * (y1 - y0)) / 2;
+  return {
+    to: ([x, y]) => [r(ox + k * (x - x0)), r(size - oy - k * (y - y0))],
+    from: ([x, y]) => [(x - ox) / k + x0, (size - oy - y) / k + y0],
+    k,
+  };
+}
+
+const svg = (size, body, label) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" role="img" aria-label="${label}">${body}</svg>`;
+
+function patternFrame(cp, size = 640, pad = 24) { return frame(cp.V, size, pad); }
+
+function renderPattern(cp, { size = 640, pad = 24, theme = THEME, failures = [], highlight = [], assign = cp.assign, bare = false } = {}) {
+  const f = patternFrame(cp, size, pad);
+  const pts = (loop) => loop.map((v) => f.to(cp.V[v]).join(',')).join(' ');
+  let s = cp.faces.map((loop) => `<polygon points="${pts(loop)}" fill="${theme.paper}" stroke="${theme.paper}" stroke-width=".5"/>`).join('');
+  const line = (e, extra) => {
+    const [a, b] = cp.E[e].map((v) => f.to(cp.V[v]));
+    return `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" ${extra}/>`;
+  };
+  for (const e of highlight) s += line(e, `stroke="${theme.bad}" stroke-width="10" stroke-linecap="round" opacity=".55"`);
+  cp.E.forEach((_, e) => {
+    const a = assign[e];
+    const guess = cp.assign[e] === 'U' && a !== 'U';
+    s += line(e, `data-e="${e}" stroke="${theme[a]}" stroke-width="${a === 'B' ? 2.5 : 2}" stroke-linecap="round"${DASH[a] ? ` stroke-dasharray="${DASH[a]}"` : ''}${guess ? ' opacity=".75"' : ''}`);
+  });
+  for (const x of failures) {
+    const [cx, cy] = f.to(x.at);
+    s += `<circle cx="${cx}" cy="${cy}" r="9" fill="none" stroke="${theme.bad}" stroke-width="4" data-v="${x.v}"><title>${x.message}</title></circle>`;
+  }
+  return bare ? s : svg(size, s, 'Crease pattern');
+}
+
+// The folded sheet as the viewer sees it: optionally turned (degrees,
+// clockwise) and, from behind, mirrored.
+function foldedFrame(overlay, back, size = 640, pad = 32, turn = 0) {
+  const a = (-turn * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), m = back ? -1 : 1;
+  const spin = ([x, y]) => [m * (c * x - s * y), s * x + c * y];
+  const f = frame(overlay.V.map(spin), size, pad);
+  return {
+    to: (p) => f.to(spin(p)),
+    from: (p) => { const q = f.from(p), x = m * q[0]; return [c * x + s * q[1], -s * x + c * q[1]]; },
+    k: f.k,
+  };
+}
+
+function maxDepth(state) { return Math.max(0, ...state.stacks.map((s) => s.length)); }
+
+// view: 'front' | 'back' | 'xray'. peel removes that many layers everywhere.
+function renderFolded(folded, overlay, state, { size = 640, pad = 32, theme = THEME, view = 'front', peel = 0, turn = 0, bare = false } = {}) {
+  const back = view === 'back', xray = view === 'xray';
+  const f = foldedFrame(overlay, back, size, pad, turn);
+  const top = state.stacks.map((s) => (peel >= s.length ? -1 : back ? s[peel] : s[s.length - 1 - peel]));
+  const depth = maxDepth(state) || 1;
+  let s = '';
+  overlay.cells.forEach((c, i) => {
+    const pts = c.poly.map((p) => f.to(p).join(',')).join(' ');
+    if (xray) {
+      const o = r(0.12 + 0.78 * (state.stacks[i].length / depth));
+      s += `<polygon points="${pts}" fill="${theme.xray}" fill-opacity="${o}" data-c="${i}"><title>${state.stacks[i].length} layers</title></polygon>`;
+      return;
+    }
+    if (top[i] < 0) return;
+    const fill = folded.flipped[top[i]] !== back ? theme.back : theme.front;
+    s += `<polygon points="${pts}" fill="${fill}" stroke="${fill}" stroke-width=".7" stroke-linejoin="round" data-c="${i}" data-f="${top[i]}"/>`;
+  });
+  overlay.E.forEach(([a, b], e) => {
+    const [l, q] = overlay.edgeCells[e];
+    const fl = l < 0 ? -1 : top[l], fr = q < 0 ? -1 : top[q];
+    if (!xray && fl === fr) return;
+    const [p, t] = [f.to(overlay.V[a]), f.to(overlay.V[b])];
+    s += `<line x1="${p[0]}" y1="${p[1]}" x2="${t[0]}" y2="${t[1]}" stroke="${xray ? theme.xrayInk : theme.ink}" stroke-width="${xray ? 0.8 : fl < 0 || fr < 0 ? 2 : 1.3}" stroke-linecap="round"${xray ? ' opacity=".5"' : ''}/>`;
+  });
+  return bare ? s : svg(size, s, `Folded model, ${view} view`);
+}
+
+return {THEME, patternFrame, renderPattern, foldedFrame, maxDepth, renderFolded};
+})();
+const m15 = (() => {
+// Folding in 3-D. Panels are triangulated; edges keep their length and every
+// hinge is pulled toward its target angle (position-based dynamics, so it is
+// stable for any time step).
+const { triangulate, signedArea } = m5;
+
+const FULL = Math.PI * 0.985; // stop just short of flat so layers stay visible
+
+class FoldSim {
+  constructor(cp, assign = cp.assign) {
+    const [x0, y0, x1, y1] = cp.bounds, k = 2 / cp.size;
+    this.n = cp.V.length;
+    this.p = new Float64Array(this.n * 3);
+    cp.V.forEach(([x, y], i) => { this.p[i * 3] = (x - (x0 + x1) / 2) * k; this.p[i * 3 + 1] = (y - (y0 + y1) / 2) * k; });
+    this.v = new Float64Array(this.n * 3);
+    this.q = new Float64Array(this.n * 3);
+    this.tris = []; this.triFace = [];
+    const wing = new Map(); // edge "a,b" -> opposite vertices with side
+    cp.faces.forEach((loop, f) => {
+      const poly = loop.map((v) => cp.V[v]);
+      for (const t of triangulate(poly)) {
+        const v = t.map((i) => loop[i]);
+        if (Math.abs(signedArea(v.map((i) => cp.V[i]))) < 1e-12 * cp.size ** 2) continue;
+        this.tris.push(v); this.triFace.push(f);
+        for (let i = 0; i < 3; i++) wing.set(v[i] + ',' + v[(i + 1) % 3], v[(i + 2) % 3]);
+      }
+    });
+    const kind = new Map();
+    cp.E.forEach(([a, b], e) => { kind.set(a + ',' + b, assign[e]); kind.set(b + ',' + a, assign[e]); });
+    this.bars = []; this.hinges = [];
+    for (const [key, c] of wing) {
+      const [a, b] = key.split(',').map(Number), rev = b + ',' + a;
+      if (wing.has(rev) && a > b) continue;
+      this.bars.push([a, b, this.dist(a, b)]);
+      if (!wing.has(rev)) continue;
+      const m = kind.get(key);
+      this.hinges.push({ a, b, c, d: wing.get(rev), sign: m === 'V' ? 1 : m === 'M' ? -1 : 0 });
+    }
+    // Nudge off the plane: a perfectly flat sheet is an unstable balance point.
+    for (const h of this.hinges) if (h.sign) for (const i of [h.a, h.b]) this.p[i * 3 + 2] -= h.sign * 0.004;
+    this.amount = 0; this.target = 0;
+  }
+
+  dist(a, b) {
+    const p = this.p;
+    return Math.hypot(p[a * 3] - p[b * 3], p[a * 3 + 1] - p[b * 3 + 1], p[a * 3 + 2] - p[b * 3 + 2]);
+  }
+
+  // Signed fold angle: 0 flat, positive when the sides rise (valley).
+  // Triangle (a,b,c) is ccw from above and lies left of a->b; d is right.
+  angle(h, g = null) {
+    const p = this.p, A = h.a * 3, B = h.b * 3, C = h.c * 3, D = h.d * 3;
+    const ex = p[B] - p[A], ey = p[B + 1] - p[A + 1], ez = p[B + 2] - p[A + 2];
+    const cx = p[C] - p[A], cy = p[C + 1] - p[A + 1], cz = p[C + 2] - p[A + 2];
+    const dx = p[D] - p[A], dy = p[D + 1] - p[A + 1], dz = p[D + 2] - p[A + 2];
+    let n1x = ey * cz - ez * cy, n1y = ez * cx - ex * cz, n1z = ex * cy - ey * cx;
+    let n2x = dy * ez - dz * ey, n2y = dz * ex - dx * ez, n2z = dx * ey - dy * ex;
+    const el = Math.hypot(ex, ey, ez), l1 = Math.hypot(n1x, n1y, n1z), l2 = Math.hypot(n2x, n2y, n2z);
+    if (el < 1e-9 || l1 < 1e-10 || l2 < 1e-10) return null;
+    n1x /= l1; n1y /= l1; n1z /= l1; n2x /= l2; n2y /= l2; n2z /= l2;
+    const crx = n1y * n2z - n1z * n2y, cry = n1z * n2x - n1x * n2z, crz = n1x * n2y - n1y * n2x;
+    const sin = (crx * ex + cry * ey + crz * ez) / el, cos = n1x * n2x + n1y * n2y + n1z * n2z;
+    if (g) {
+      const h1 = l1 / el, h2 = l2 / el;
+      const s1 = (cx * ex + cy * ey + cz * ez) / (el * el), s2 = (dx * ex + dy * ey + dz * ez) / (el * el);
+      g[0] = n1x / h1; g[1] = n1y / h1; g[2] = n1z / h1;
+      g[3] = n2x / h2; g[4] = n2y / h2; g[5] = n2z / h2;
+      for (let k = 0; k < 3; k++) {
+        g[6 + k] = -(1 - s1) * g[k] - (1 - s2) * g[3 + k];
+        g[9 + k] = -s1 * g[k] - s2 * g[3 + k];
+      }
+    }
+    return Math.atan2(-sin, cos);
+  }
+
+  step(iterations = 12) {
+    const { p, v, q } = this;
+    this.amount += Math.max(-0.01, Math.min(0.01, this.target - this.amount));
+    q.set(p);
+    for (let i = 0; i < p.length; i++) p[i] += v[i] * 0.9;
+    const g = new Float64Array(12);
+    for (let it = 0; it < iterations; it++) {
+      for (const h of this.hinges) {
+        const th = this.angle(h, g);
+        if (th === null) continue;
+        const goal = h.sign * FULL * this.amount;
+        let d = goal - th;
+        // Past half a turn the measured angle jumps sign: go back the long way.
+        if (h.sign && Math.abs(d) > Math.PI) d -= Math.sign(d) * 2 * Math.PI;
+        d = Math.max(-0.25, Math.min(0.25, d)) * (h.sign ? 0.35 : 0.5);
+        let w = 0;
+        for (let k = 0; k < 12; k++) w += g[k] * g[k];
+        if (w < 1e-12) continue;
+        const s = d / w, id = [h.c, h.d, h.a, h.b];
+        for (let j = 0; j < 4; j++) for (let k = 0; k < 3; k++) p[id[j] * 3 + k] += s * g[j * 3 + k];
+      }
+      for (let r = 0; r < 3; r++) for (const [a, b, len] of this.bars) {
+        const l = this.dist(a, b);
+        if (l < 1e-9) continue;
+        const s = (0.5 * (l - len)) / l;
+        for (let k = 0; k < 3; k++) {
+          const t = (p[a * 3 + k] - p[b * 3 + k]) * s;
+          p[a * 3 + k] -= t; p[b * 3 + k] += t;
+        }
+      }
+    }
+    for (let i = 0; i < p.length; i++) v[i] = p[i] - q[i];
+  }
+
+  // Largest relative length error and mean angle error (radians).
+  quality() {
+    let strain = 0, ang = 0, m = 0;
+    for (const [a, b, len] of this.bars) strain = Math.max(strain, Math.abs(this.dist(a, b) - len) / Math.max(len, 0.05));
+    for (const h of this.hinges) {
+      const t = this.angle(h);
+      if (t === null) continue;
+      let d = Math.abs(t - h.sign * FULL * this.amount);
+      if (d > Math.PI) d = 2 * Math.PI - d;
+      ang += d; m++;
+    }
+    return { strain, angle: m ? ang / m : 0 };
+  }
+}
+
+return {FoldSim};
+})();
+const m16 = (() => {
+// Minimal WebGL view of a FoldSim: two-sided paper, crease lines, orbit camera.
+const VS = `attribute vec3 p; attribute vec3 n; uniform mat4 m; uniform float bias; varying vec3 vn;
+void main(){ vn = n; gl_Position = m * vec4(p, 1.0); gl_Position.z -= bias * gl_Position.w; }`;
+const FS = `precision mediump float; varying vec3 vn; uniform vec3 front; uniform vec3 back; uniform float line; uniform vec3 eye;
+void main(){
+  if (line > 0.5) { gl_FragColor = vec4(front, 1.0); return; }
+  vec3 n = normalize(vn); float s = dot(n, eye) >= 0.0 ? 1.0 : -1.0;
+  float d = max(dot(n * s, normalize(eye + vec3(0.35, 0.5, 0.25))), 0.0);
+  gl_FragColor = vec4((s > 0.0 ? front : back) * (0.52 + 0.5 * d), 1.0);
+}`;
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+
+class PaperView {
+  constructor(canvas) {
+    this.c = canvas;
+    const gl = this.gl = canvas.getContext('webgl', { antialias: true, alpha: true });
+    if (!gl) throw new Error('This browser cannot show the 3-D view (WebGL is off).');
+    const sh = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+    const pr = this.pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error('The 3-D view could not start.');
+    this.loc = (n) => gl.getUniformLocation(pr, n);
+    this.buf = gl.createBuffer();
+    this.yaw = -0.5; this.pitch = 0.95; this.zoom = 1;
+    const active = new Map();
+    canvas.addEventListener('pointerdown', (e) => { active.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener('pointermove', (e) => {
+      const a = active.get(e.pointerId);
+      if (!a) return;
+      if (active.size === 1) {
+        this.yaw -= (e.clientX - a[0]) * 0.009;
+        this.pitch = Math.max(-1.55, Math.min(1.55, this.pitch + (e.clientY - a[1]) * 0.009));
+      } else {
+        const o = [...active].find(([id]) => id !== e.pointerId)[1];
+        const was = Math.hypot(a[0] - o[0], a[1] - o[1]), now = Math.hypot(e.clientX - o[0], e.clientY - o[1]);
+        if (was > 0) this.zoomBy(now / was);
+      }
+      active.set(e.pointerId, [e.clientX, e.clientY]);
+    });
+    for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, (e) => active.delete(e.pointerId));
+    canvas.addEventListener('wheel', (e) => { e.preventDefault(); this.zoomBy(Math.exp(-e.deltaY * 0.0012)); }, { passive: false });
+  }
+
+  zoomBy(k) { this.zoom = Math.max(0.5, Math.min(6, this.zoom * k)); }
+
+  draw(sim, cp, colours) {
+    const { gl, c } = this, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr);
+    if (!w || !h) return;
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
+    const p = sim.p, mid = [0, 0, 0];
+    for (let k = 0; k < 3; k++) {
+      let lo = Infinity, hi = -Infinity;
+      for (let i = k; i < p.length; i += 3) { lo = Math.min(lo, p[i]); hi = Math.max(hi, p[i]); }
+      mid[k] = (lo + hi) / 2;
+    }
+    const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), cp1 = Math.cos(this.pitch), sp = Math.sin(this.pitch);
+    // Eye direction; right and up complete the frame. z is up off the table.
+    const eye = [sy * cp1, -cy * cp1, sp], right = [cy, sy, 0];
+    const up = [eye[1] * right[2] - eye[2] * right[1], eye[2] * right[0] - eye[0] * right[2], eye[0] * right[1] - eye[1] * right[0]];
+    const S = (0.62 * this.zoom), ax = S * Math.min(1, h / w), ay = S * Math.min(1, w / h);
+    const dot = (a) => a[0] * mid[0] + a[1] * mid[1] + a[2] * mid[2];
+    const row = (a, k) => [a[0] * k, a[1] * k, a[2] * k, -dot(a) * k];
+    const R = [row(right, ax), row(up, ay), row(eye, -0.25), [0, 0, 0, 1]];
+    const m = new Float32Array(16);
+    for (let r = 0; r < 4; r++) for (let q = 0; q < 4; q++) m[q * 4 + r] = R[r][q];
+
+    const data = [], P = (i) => [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]];
+    for (const t of sim.tris) {
+      const [a, b, d] = t.map(P);
+      const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
+      const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+      const l = Math.hypot(...n) || 1;
+      for (const x of [a, b, d]) data.push(...x, n[0] / l, n[1] / l, n[2] / l);
+    }
+    const tri = data.length / 6;
+    for (const e of cp.E) for (const i of e) data.push(...P(i), 0, 0, 1);
+    gl.useProgram(this.pr);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.DYNAMIC_DRAW);
+    ['p', 'n'].forEach((name, i) => {
+      const a = gl.getAttribLocation(this.pr, name);
+      gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 3, gl.FLOAT, false, 24, i * 12);
+    });
+    gl.uniformMatrix4fv(this.loc('m'), false, m);
+    gl.uniform3fv(this.loc('eye'), eye);
+    gl.uniform3fv(this.loc('front'), rgb(colours.front)); gl.uniform3fv(this.loc('back'), rgb(colours.back));
+    gl.uniform1f(this.loc('line'), 0); gl.uniform1f(this.loc('bias'), 0);
+    gl.drawArrays(gl.TRIANGLES, 0, tri);
+    gl.uniform3fv(this.loc('front'), rgb(colours.ink)); gl.uniform1f(this.loc('line'), 1); gl.uniform1f(this.loc('bias'), 0.002);
+    gl.drawArrays(gl.LINES, tri, cp.E.length * 2);
+  }
+}
+
+return {PaperView};
+})();
+const m0 = (() => {
+const { LIBRARY } = m1;
+const { buildPattern, toSegments, withAssignment, eraseEdges, PatternError } = m3;
+const { analyze } = m6;
+const { stateAt } = m9;
+const { explain, repair } = m11;
+const { load, writeFold, writeCp } = m12;
+const { foldAll, orderOf } = m13;
+const { signedArea, lineSide, distToSegment } = m5;
+const { THEME, renderPattern, renderFolded, patternFrame, foldedFrame, maxDepth } = m14;
+const { FoldSim } = m15;
+const { PaperView } = m16;
+
+const $ = (id) => document.getElementById(id);
+const SIZE = 640;
+const PAPERS = { Persimmon: '#e2583e', Indigo: '#3b4f9a', Marigold: '#efb02e', Plum: '#8d3f72', Snow: '#dfe6ea' };
+const theme = { ...THEME, front: PAPERS.Persimmon, back: '#f7f4ea', paper: '#fbfaf5', xray: '#ffffff', xrayInk: '#0d2a23' };
+
+const S = {
+  doc: null, // { cp, hand, turn, title }
+  past: [], future: [],
+  result: null, index: 0n, state: null, culprits: [],
+  tool: 'flip', ink: 'U', view: 'front', folding: false, peel: 0,
+  sim: null, gl: null, playing: false,
+};
+
+// ---------- documents and history
+
+function open(doc) { S.past = []; S.future = []; S.doc = doc; settle(); }
+function change(doc) { S.past.push(S.doc); if (S.past.length > 200) S.past.shift(); S.future = []; S.doc = { ...S.doc, hand: null, ...doc }; settle(); }
+
+function settle() {
+  const { cp, hand } = S.doc;
+  S.culprits = []; S.index = hand ? -1n : 0n; S.peel = 0; S.sim = null; S.playing = false;
+  S.result = analyze(cp, { timeMs: 700, keep: 2000, ...(hand && { folded: hand.folded }) });
+  pickState();
+  if (!S.state) S.folding = false;
+  if (S.view === '3d' && !S.state) S.view = 'front';
+  draw();
+}
+
+// index -1 is the exact folding made by hand; 0.. are the solver's.
+function pickState() {
+  const { cp, hand } = S.doc, r = S.result;
+  S.state = S.index < 0n ? hand.state : r.foldable ? stateAt(cp, r.folded, r.sol, S.index) : null;
+}
+const overlay = () => (S.index < 0n ? S.doc.hand.overlay : S.result.sol.overlay);
+
+let toastTimer = 0;
+function toast(msg) { $('toast').textContent = msg; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 6000); }
+function guard(fn) { try { $('toast').hidden = true; return fn(); } catch (e) { if (!(e instanceof PatternError)) console.error(e); toast(e.message); return undefined; } }
+
+// ---------- drawing the page
+
+const press = (group, key, value) => { for (const b of $(group).querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset[key] === value)); };
+
+function draw() { drawVerdict(); drawPattern(); drawFolded(); }
+
+function drawVerdict() {
+  const { result: r, doc } = S;
+  const s = $('summary');
+  s.textContent = r.summary;
+  s.className = r.foldable ? 'flat' : r.verdict === 'unknown' ? 'unknown' : 'no';
+  const n = doc.cp.assign.filter((a) => a !== 'B').length;
+  const facts = [`${doc.cp.faces.length} panel${doc.cp.faces.length === 1 ? '' : 's'}, ${n} crease${n === 1 ? '' : 's'}`];
+  const w = doc.cp.issues.find((i) => i.level === 'warning');
+  if (w) facts.push(w.message);
+  $('detail').textContent = facts.join('. ') + (w ? '' : '.');
+  $('fixes').hidden = !(r.verdict === 'layers' || (r.verdict === 'local' && r.local.failures.some((f) => f.rule === 'maekawa' || f.rule === 'order')));
+  $('undo').disabled = !S.past.length; $('redo').disabled = !S.future.length;
+  $('clear').disabled = !doc.cp.assign.some((a) => a === 'M' || a === 'V');
+}
+
+function drawPattern() {
+  const { cp } = S.doc;
+  const body = renderPattern(cp, { size: SIZE, theme, bare: true, assign: S.state?.assign ?? cp.assign, failures: S.result.local.failures, highlight: S.culprits });
+  const f = patternFrame(cp, SIZE);
+  const hits = S.tool === 'draw' ? '' : cp.E.map(([a, b], e) => {
+    if (cp.assign[e] === 'B') return '';
+    const [p, q] = [f.to(cp.V[a]), f.to(cp.V[b])];
+    return `<line class="hit" data-hit="${e}" x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}"/>`;
+  }).join('');
+  $('cpStage').innerHTML = `<svg viewBox="0 0 ${SIZE} ${SIZE}" role="img" aria-label="Crease pattern"><g class="sheet">${body}</g>${hits}<g id="cpLive"></g></svg>`;
+  $('cpStage').style.cursor = S.tool === 'draw' ? 'crosshair' : '';
+  press('tools', 'tool', S.tool); press('ink', 'ink', S.ink);
+  $('cpHint').textContent = {
+    flip: 'Click a crease to cycle mountain, valley, auto. Auto creases are drawn as the solver chose them.',
+    draw: 'Drag to add a crease. It snaps to corners, crossings, edges and 22.5° angles.',
+    erase: 'Click a crease to remove it.',
+  }[S.tool];
+}
+
+function drawFolded() {
+  const three = S.view === '3d', ok = !!S.state;
+  $('gl').hidden = !three; $('foldStage').hidden = three;
+  $('simBar').hidden = !three; $('flatBar').hidden = three || !ok;
+  press('views', 'view', S.view);
+  for (const b of $('views').children) b.disabled = !ok;
+  $('handfold').disabled = !ok || three; $('turn').disabled = !ok || three;
+  $('handfold').setAttribute('aria-pressed', String(S.folding));
+  $('foldHint').textContent = !ok ? '' : three ? 'Drag to orbit, scroll or pinch to zoom.'
+    : S.folding ? 'Drag a line across the model. The smaller side folds toward you, through every layer.' : S.view === 'xray' ? 'Brighter means more layers. Hover to count them.' : '';
+  if (three) { startSim(); return; }
+  if (!ok) {
+    $('foldStage').innerHTML = `<svg viewBox="0 0 ${SIZE} ${SIZE}"><text x="${SIZE / 2}" y="${SIZE / 2}" text-anchor="middle" fill="currentColor" font-size="20">${S.result.verdict === 'unknown' ? 'Undecided' : 'No flat fold to show'}</text></svg>`;
+    return;
+  }
+  const deep = maxDepth(S.state);
+  S.peel = Math.min(S.peel, deep - 1);
+  const body = renderFolded(S.result.folded, overlay(), S.state, { size: SIZE, theme, view: S.view, peel: S.view === 'xray' ? 0 : S.peel, turn: S.doc.turn, bare: true });
+  $('foldStage').innerHTML = `<svg viewBox="0 0 ${SIZE} ${SIZE}" role="img" aria-label="Folded model"><g class="model">${body}</g><g id="foldLive"></g></svg>`;
+  $('foldStage').style.cursor = S.folding ? 'crosshair' : '';
+  $('peel').max = deep - 1; $('peel').value = S.peel; $('peel').disabled = S.view === 'xray' || deep < 2;
+  $('peelOut').textContent = `${S.peel} of ${deep}`;
+  const total = S.result.foldable ? S.result.sol.browsable : 0n;
+  $('which').textContent = S.index < 0n ? 'As you folded it' : `Folding ${(S.index + 1n).toLocaleString('en-US')} of ${S.result.sol.count.toLocaleString('en-US')}${S.result.sol.exact ? '' : '+'}`;
+  $('prev').disabled = S.index <= (S.doc.hand ? -1n : 0n); $('next').disabled = S.index + 1n >= total;
+}
+
+// ---------- 3-D
+
+function startSim() {
+  if (!S.gl) {
+    try { S.gl = new PaperView($('gl')); } catch (e) { S.view = 'front'; toast(e.message); drawFolded(); return; }
+  }
+  if (S.sim) return;
+  S.sim = new FoldSim(S.doc.cp, S.state.assign);
+  S.gl.yaw = -0.5 - (S.doc.turn * Math.PI) / 180;
+  setAmount(0); setPlaying(true);
+  requestAnimationFrame(tick);
+}
+
+function setAmount(x) { S.sim.target = x; $('amount').value = Math.round(x * 100); $('amountOut').textContent = `${Math.round(x * 100)}%`; }
+function setPlaying(on) { S.playing = on; if (on) S.dir = S.sim.target >= 1 ? -1 : 1; $('play').textContent = on ? 'Pause' : 'Play'; }
+
+function tick() {
+  const sim = S.sim;
+  if (S.view !== '3d' || !sim) return;
+  if (S.playing) {
+    const x = Math.max(0, Math.min(1, sim.target + S.dir * 0.004));
+    setAmount(x);
+    if (x === 0 || x === 1) setPlaying(false);
+  }
+  const end = performance.now() + 9;
+  for (let i = 0; i < 4 && performance.now() < end; i++) sim.step();
+  S.gl.draw(sim, S.doc.cp, theme);
+  requestAnimationFrame(tick);
+}
+
+// ---------- pointer tools
+
+function svgPoint(stage, e) {
+  const svg = stage.querySelector('svg'), m = svg.getScreenCTM();
+  return { q: [(e.clientX - m.e) / m.a, (e.clientY - m.f) / m.d], px: 1 / m.a };
+}
+
+// Snap in SVG space: vertices, then the nearest line, else free; free ends
+// also snap to multiples of 22.5 degrees from the start point.
+function snap(q, pts, lines, reach, from) {
+  let best = null, d = reach;
+  for (const p of pts) { const k = Math.hypot(p[0] - q[0], p[1] - q[1]); if (k < d) { d = k; best = p; } }
+  if (best) return best;
+  let z = q;
+  if (from) {
+    const l = Math.hypot(q[0] - from[0], q[1] - from[1]), u = Math.PI / 8;
+    const a = Math.round(Math.atan2(q[1] - from[1], q[0] - from[0]) / u) * u;
+    const s = [from[0] + l * Math.cos(a), from[1] + l * Math.sin(a)];
+    if (Math.hypot(s[0] - q[0], s[1] - q[1]) < reach * 0.8) z = s;
+  }
+  for (const [a, b] of lines) {
+    if (distToSegment(z, a, b) >= reach * 0.8) continue;
+    if (from && z !== q) { // keep the snapped angle: slide along it to the line
+      const dx = z[0] - from[0], dy = z[1] - from[1], ex = b[0] - a[0], ey = b[1] - a[1], den = dx * ey - dy * ex;
+      if (Math.abs(den) < 1e-6 * Math.hypot(dx, dy) * Math.hypot(ex, ey)) continue;
+      const t = ((a[0] - from[0]) * ey - (a[1] - from[1]) * ex) / den;
+      const c = [from[0] + t * dx, from[1] + t * dy];
+      if (distToSegment(c, a, b) < 1e-6 && Math.hypot(c[0] - z[0], c[1] - z[1]) < reach * 2) return c;
+      continue;
+    }
+    const n = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2, t = Math.max(0, Math.min(1, ((q[0] - a[0]) * (b[0] - a[0]) + (q[1] - a[1]) * (b[1] - a[1])) / n));
+    return [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
+  }
+  return z;
+}
+
+function dragLine(stage, live, enabled, targets, commit, preview) {
+  let from = null;
+  const at = (e) => {
+    const { q, px } = svgPoint(stage, e), { pts, lines } = targets();
+    return snap(q, pts, lines, 14 * px, from);
+  };
+  const show = (p) => {
+    const g = $(live);
+    if (g) g.innerHTML = `${from ? preview(from, p) : ''}<circle cx="${p[0]}" cy="${p[1]}" r="6" fill="none" stroke="#f2b632" stroke-width="3"/>`;
+  };
+  stage.addEventListener('pointerdown', (e) => { if (!enabled() || !e.isPrimary || e.button) return; from = null; from = at(e); stage.setPointerCapture(e.pointerId); show(from); });
+  stage.addEventListener('pointermove', (e) => { if (enabled() && e.isPrimary) show(at(e)); });
+  stage.addEventListener('pointerup', (e) => {
+    if (!from || !e.isPrimary) return;
+    const a = from, b = at(e);
+    from = null; if ($(live)) $(live).innerHTML = '';
+    if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 8) guard(() => commit(a, b));
+  });
+  stage.addEventListener('pointercancel', () => { from = null; if ($(live)) $(live).innerHTML = ''; });
+  stage.addEventListener('pointerleave', () => { if (!from && $(live)) $(live).innerHTML = ''; });
+}
+
+const seg = (a, b, extra) => `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#f2b632" stroke-width="3" ${extra}/>`;
+
+dragLine($('cpStage'), 'cpLive', () => S.tool === 'draw', () => {
+  const { cp } = S.doc, f = patternFrame(cp, SIZE), pts = cp.V.map(f.to);
+  const lines = cp.E.map(([a, b]) => [pts[a], pts[b]]);
+  // Midpoints of boundary runs make halving the sheet easy.
+  const mids = lines.map(([a, b]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+  return { pts: [...pts, ...mids], lines };
+}, (a, b) => {
+  const { cp } = S.doc, f = patternFrame(cp, SIZE);
+  const next = buildPattern([...toSegments(cp), { p: f.from(a), q: f.from(b), a: S.ink }], { eps: cp.size * 2e-5 });
+  if (next.V.length === cp.V.length && next.E.length === cp.E.length && next.assign.join() === cp.assign.join()) throw new PatternError('That line is already there, or lies outside the sheet.');
+  change({ cp: next });
+}, (a, b) => seg(a, b, ''));
+
+const foldFrame = () => foldedFrame(overlay(), S.view === 'back', SIZE, 32, S.doc.turn);
+
+dragLine($('foldStage'), 'foldLive', () => S.folding && !!S.state, () => {
+  const o = overlay(), f = foldFrame(), pts = o.V.map(f.to);
+  return { pts, lines: o.E.map(([a, b]) => [pts[a], pts[b]]) };
+}, (a, b) => {
+  const f = foldFrame(), o = overlay();
+  let p = f.from(a), q = f.from(b), side = 0;
+  for (const c of o.cells) side += Math.abs(signedArea(c.poly)) * Math.sign(lineSide(p, q, c.at));
+  if (side > 0) [p, q] = [q, p]; // foldAll moves the left side; make it the small one
+  const cp = withAssignment(S.doc.cp, S.state.assign);
+  const r = foldAll(cp, S.result.folded, orderOf(S.state), p, q, S.view === 'back' ? 'mountain' : 'valley');
+  if (r.cp.faces.length > 400) throw new PatternError('That would make more than 400 panels; real paper gave up long ago.');
+  change({ cp: r.cp, hand: { folded: r.folded, overlay: r.overlay, state: r.state } });
+}, (a, b) => {
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [((b[0] - a[0]) / l) * 1000, ((b[1] - a[1]) / l) * 1000];
+  return seg([a[0] - u[0], a[1] - u[1]], [a[0] + u[0], a[1] + u[1]], 'stroke-dasharray="9 7" opacity=".9"');
+});
+
+$('cpStage').addEventListener('click', (e) => {
+  const h = e.target.dataset?.hit;
+  if (h === undefined) return;
+  const { cp } = S.doc, k = +h;
+  guard(() => {
+    if (S.tool === 'erase') { change({ cp: buildPattern(eraseEdges(cp, [k]), { eps: cp.eps }) }); return; }
+    const assign = cp.assign.slice();
+    assign[k] = { M: 'V', V: 'U', U: 'M', F: 'M' }[assign[k]];
+    change({ cp: withAssignment(cp, assign) });
+  });
+});
+
+// ---------- controls
+
+const each = (id, key, fn) => $(id).addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) fn(b.dataset[key]); });
+each('tools', 'tool', (t) => { S.tool = t; drawPattern(); });
+each('ink', 'ink', (t) => { S.ink = t; S.tool = 'draw'; drawPattern(); });
+each('views', 'view', (v) => { if (v === '3d') S.folding = false; S.view = v; S.sim = null; drawFolded(); });
+$('clear').onclick = () => change({ cp: withAssignment(S.doc.cp, S.doc.cp.assign.map((a) => (a === 'M' || a === 'V' ? 'U' : a))) });
+const back = () => { if (S.past.length) { S.future.push(S.doc); S.doc = S.past.pop(); settle(); } };
+const forth = () => { if (S.future.length) { S.past.push(S.doc); S.doc = S.future.pop(); settle(); } };
+$('undo').onclick = back; $('redo').onclick = forth;
+$('handfold').onclick = () => { S.folding = !S.folding; if (S.view === 'xray') S.view = 'front'; S.peel = 0; drawFolded(); };
+$('turn').onclick = () => { S.doc = { ...S.doc, turn: (S.doc.turn + 90) % 360 }; drawFolded(); };
+$('prev').onclick = () => { S.index -= 1n; pickState(); S.sim = null; draw(); };
+$('next').onclick = () => { S.index += 1n; pickState(); S.sim = null; draw(); };
+$('peel').oninput = (e) => { S.peel = +e.target.value; drawFolded(); };
+$('play').onclick = () => setPlaying(!S.playing);
+$('amount').oninput = (e) => { setPlaying(false); setAmount(e.target.value / 100); };
+$('blame').onclick = () => guard(() => {
+  const x = explain(S.doc.cp, { timeMs: 4000 });
+  S.culprits = x.edges; drawPattern(); toast(x.message);
+});
+$('repair').onclick = () => guard(() => {
+  const x = repair(S.doc.cp, { timeMs: 4000 });
+  if (x.status === 'ok') change({ cp: withAssignment(S.doc.cp, x.assign) });
+  toast(x.message);
+});
+document.addEventListener('keydown', (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z') return;
+  e.preventDefault(); (e.shiftKey ? forth : back)();
+});
+
+for (const [name, c] of Object.entries(PAPERS)) {
+  const b = document.createElement('button');
+  b.style.background = c; b.title = name; b.setAttribute('aria-label', `${name} paper`); b.dataset.paper = c;
+  $('papers').append(b);
+}
+each('papers', 'paper', (c) => { theme.front = c; press('papers', 'paper', c); if (S.view !== '3d') drawFolded(); });
+press('papers', 'paper', theme.front);
+
+for (const [k, L] of Object.entries(LIBRARY)) $('library').add(new Option(L.title, k));
+$('library').add(new Option('Your own', '', false, false));
+$('library').options[$('library').length - 1].hidden = true;
+
+function choose(key) {
+  const L = LIBRARY[key];
+  $('library').value = key;
+  $('params').innerHTML = L.params.map((p, i) => `<label>${p.name} <input type="range" data-i="${i}" min="${p.min}" max="${p.max}" step="${p.step}" value="${p.value}"><output>${p.value}</output></label>`).join('');
+  regenerate(key);
+}
+function regenerate(key) {
+  const L = LIBRARY[key], v = [...$('params').querySelectorAll('input')].map((x) => +x.value);
+  guard(() => open({ cp: buildPattern(L.make(...v)), hand: null, turn: L.turn || 0, title: L.title }));
+  $('detail').textContent += ` ${L.note}`;
+}
+$('library').onchange = (e) => choose(e.target.value);
+$('params').oninput = (e) => { e.target.nextElementSibling.textContent = e.target.value; };
+$('params').onchange = () => regenerate($('library').value);
+
+function openText(text, name) {
+  guard(() => {
+    const { cp, title } = load(text, name);
+    if (cp.faces.length > 1500) throw new PatternError(`That pattern has ${cp.faces.length} panels; the studio handles up to 1,500. The command line has no limit.`);
+    open({ cp, hand: null, turn: 0, title: title || name.replace(/\.\w+$/, '') });
+    $('library').value = ''; $('params').innerHTML = '';
+  });
+}
+$('open').onclick = () => $('file').click();
+$('file').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) openText(await f.text(), f.name); };
+document.addEventListener('dragover', (e) => e.preventDefault());
+document.addEventListener('drop', async (e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) openText(await f.text(), f.name); });
+
+$('save').onchange = (e) => {
+  const kind = e.target.value;
+  e.target.value = '';
+  guard(() => {
+    const { cp, title } = S.doc, r = S.result;
+    if (kind === 'model' && !S.state) throw new PatternError('There is no folded model to save.');
+    const assign = S.state?.assign ?? cp.assign;
+    const [ext, text] = {
+      fold: () => ['fold', writeFold(cp, { title, folded: r.folded, state: S.state })],
+      cp: () => ['cp', writeCp(cp, assign)],
+      pattern: () => ['pattern.svg', renderPattern(cp, { assign, theme })],
+      model: () => ['svg', renderFolded(r.folded, overlay(), S.state, { theme: { ...theme, xray: THEME.xray }, view: S.view === '3d' ? 'front' : S.view, peel: S.peel, turn: S.doc.turn })],
+    }[kind]();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'application/octet-stream' }));
+    a.download = `${(title || 'pattern').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'pattern'}.${ext}`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  });
+};
+
+choose('crane');
+
+return {};
+})();</script>
+</body>
+</html>

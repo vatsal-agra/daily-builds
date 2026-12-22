@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orizuru</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header>
+  <h1>Orizuru</h1>
+  <label class="pick">Pattern <select id="library"></select></label>
+  <div id="params"></div>
+  <span class="grow"></span>
+  <button id="open">Open…</button>
+  <input type="file" id="file" accept=".fold,.cp,.json,.txt" hidden>
+  <label class="pick">Save <select id="save"><option value="">as…</option><option value="fold">.fold</option><option value="cp">.cp</option><option value="pattern">Pattern .svg</option><option value="model">Folded .svg</option></select></label>
+</header>
+<section id="verdict" aria-live="polite">
+  <p id="summary"></p>
+  <p id="detail"></p>
+  <div id="fixes" hidden><button id="blame">Show the culprits</button><button id="repair">Repair it</button></div>
+</section>
+<main>
+  <section class="mat" aria-label="Crease pattern">
+    <div class="tools">
+      <div class="seg" id="tools" role="group" aria-label="Crease tool">
+        <button data-tool="flip" aria-pressed="true">Flip</button><button data-tool="draw">Draw</button><button data-tool="erase">Erase</button>
+      </div>
+      <div class="seg" id="ink" role="group" aria-label="New crease type">
+        <button data-ink="U" aria-pressed="true">Auto</button><button data-ink="M"><i class="m"></i>Mountain</button><button data-ink="V"><i class="v"></i>Valley</button><button data-ink="F">Flat</button>
+      </div>
+      <span class="grow"></span>
+      <button id="clear">Unmark all</button><button id="undo">Undo</button><button id="redo">Redo</button>
+    </div>
+    <div class="stage" id="cpStage"></div>
+    <p class="hint" id="cpHint"></p>
+  </section>
+  <section class="mat" aria-label="Folded model">
+    <div class="tools">
+      <div class="seg" id="views" role="group" aria-label="View">
+        <button data-view="front" aria-pressed="true">Front</button><button data-view="back">Back</button><button data-view="xray">X-ray</button><button data-view="3d">3-D</button>
+      </div>
+      <button id="handfold" aria-pressed="false">Fold by hand</button>
+      <span class="grow"></span>
+      <button id="turn">Turn</button>
+      <div class="swatches" id="papers" role="group" aria-label="Paper colour"></div>
+    </div>
+    <div class="stage" id="foldStage"></div>
+    <canvas class="stage" id="gl" hidden aria-label="3-D folding simulation; drag to orbit"></canvas>
+    <div class="bar" id="flatBar">
+      <button id="prev" aria-label="Previous folding">←</button><span id="which"></span><button id="next" aria-label="Next folding">→</button>
+      <span class="grow"></span>
+      <label>Peel <input type="range" id="peel" min="0" max="0" value="0"></label><output id="peelOut"></output>
+    </div>
+    <div class="bar" id="simBar" hidden>
+      <button id="play">Play</button>
+      <label class="wide">Fold <input type="range" id="amount" min="0" max="100" value="0"></label><output id="amountOut">0%</output>
+    </div>
+    <p class="hint" id="foldHint"></p>
+  </section>
+</main>
+<div id="toast" role="alert" hidden></div>
+<script>/*SCRIPT*/</script>
+</body>
+</html>
