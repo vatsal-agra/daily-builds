@@ -6,7 +6,7 @@
   "private": true,
   "bin": { "orizuru": "bin/orizuru.js" },
   "scripts": {
-    "test": "node --test test/",
+    "test": "node --test test/*.test.js",
     "build": "node bin/orizuru.js build",
     "serve": "node bin/orizuru.js serve"
   },

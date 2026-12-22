@@ -9,6 +9,8 @@ session with screenshots read by eye.
 
 - Map-folding counts equal the published values for every size tried, from
   2×1 (2) to 4×4 (300,608).
+- A vertex with 2n equal wedges folds in 2n × (closed meanders of order n) ways,
+  as theory says, for n = 2 to 5.
 - 2,962 random patterns, marked, mis-marked and part-unmarked: solver count
   equals brute-force count in every case.
 - 2,998 random single vertices: the crimp test agrees with the layer solver.
