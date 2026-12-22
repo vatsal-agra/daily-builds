@@ -1,0 +1,14 @@
+{
+  "name": "orizuru",
+  "version": "1.0.0",
+  "description": "Computational origami lab: decide whether a crease pattern folds flat, and how.",
+  "type": "module",
+  "private": true,
+  "bin": { "orizuru": "bin/orizuru.js" },
+  "scripts": {
+    "test": "node --test test/",
+    "build": "node bin/orizuru.js build",
+    "serve": "node bin/orizuru.js serve"
+  },
+  "engines": { "node": ">=20" }
+}
