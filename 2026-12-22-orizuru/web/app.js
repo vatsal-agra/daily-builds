@@ -1,13 +1,13 @@
 import { LIBRARY } from '../src/library.js';
 import { buildPattern, toSegments, withAssignment, eraseEdges, PatternError } from '../src/pattern.js';
 import { analyze } from '../src/analyze.js';
-import { stateAt } from '../src/layers.js';
+import { stateAt, OverlayError } from '../src/layers.js';
 import { explain, repair } from '../src/blame.js';
 import { load, writeFold, writeCp } from '../src/io.js';
 import { foldAll, orderOf } from '../src/handfold.js';
 import { signedArea, lineSide, distToSegment } from '../src/geom.js';
 import { THEME, renderPattern, renderFolded, patternFrame, foldedFrame, maxDepth } from '../src/render.js';
-import { FoldSim } from '../src/sim.js';
+import { FoldSim, layerHeights, cellPieces } from '../src/sim.js';
 import { PaperView } from './gl.js';
 
 const $ = (id) => document.getElementById(id);
@@ -26,12 +26,14 @@ const S = {
 // ---------- documents and history
 
 function open(doc) { S.past = []; S.future = []; S.doc = doc; settle(); }
-function change(doc) { S.past.push(S.doc); if (S.past.length > 200) S.past.shift(); S.future = []; S.doc = { ...S.doc, hand: null, ...doc }; settle(); }
+function change(doc) { S.past.push(S.doc); if (S.past.length > 200) S.past.shift(); S.future = []; S.doc = { ...S.doc, hand: null, folded: null, ...doc }; settle(); }
 
 function settle() {
   const { cp, hand } = S.doc;
   S.culprits = []; S.index = hand ? -1n : 0n; S.peel = 0; S.sim = null; S.playing = false;
-  S.result = analyze(cp, { timeMs: 700, keep: 2000, ...(hand && { folded: hand.folded }) });
+  S.result = analyze(cp, { timeMs: 700, keep: 2000, ...(S.doc.folded && { folded: S.doc.folded }) });
+  // A folding made by hand is proof enough, even if the search ran out of time.
+  if (hand && !S.result.foldable) S.result = { ...S.result, verdict: 'flat', foldable: true, summary: 'Folds flat, as you just did. The search for other ways ran out of time.' };
   pickState();
   if (!S.state) S.folding = false;
   if (S.view === '3d' && !S.state) S.view = 'front';
@@ -41,13 +43,13 @@ function settle() {
 // index -1 is the exact folding made by hand; 0.. are the solver's.
 function pickState() {
   const { cp, hand } = S.doc, r = S.result;
-  S.state = S.index < 0n ? hand.state : r.foldable ? stateAt(cp, r.folded, r.sol, S.index) : null;
+  S.state = S.index < 0n ? hand.state : r.sol?.status === 'sat' ? stateAt(cp, r.folded, r.sol, S.index) : null;
 }
 const overlay = () => (S.index < 0n ? S.doc.hand.overlay : S.result.sol.overlay);
 
 let toastTimer = 0;
 function toast(msg) { $('toast').textContent = msg; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 6000); }
-function guard(fn) { try { $('toast').hidden = true; return fn(); } catch (e) { if (!(e instanceof PatternError)) console.error(e); toast(e.message); return undefined; } }
+function guard(fn) { try { $('toast').hidden = true; return fn(); } catch (e) { if (!(e instanceof PatternError || e instanceof OverlayError)) console.error(e); toast(e.message); return undefined; } }
 
 // ---------- drawing the page
 
@@ -81,7 +83,7 @@ function drawPattern() {
   }).join('');
   $('cpStage').innerHTML = `<svg viewBox="0 0 ${SIZE} ${SIZE}" role="img" aria-label="Crease pattern"><g class="sheet">${body}</g>${hits}<g id="cpLive"></g></svg>`;
   $('cpStage').style.cursor = S.tool === 'draw' ? 'crosshair' : '';
-  press('tools', 'tool', S.tool); press('ink', 'ink', S.ink);
+  press('tools', 'tool', S.tool); press('ink', 'ink', S.ink); $('ink').hidden = S.tool !== 'draw'; $('clear').hidden = S.tool === 'draw';
   $('cpHint').textContent = {
     flip: 'Click a crease to cycle mountain, valley, auto. Auto creases are drawn as the solver chose them.',
     draw: 'Drag to add a crease. It snaps to corners, crossings, edges and 22.5° angles.',
@@ -111,7 +113,7 @@ function drawFolded() {
   $('foldStage').style.cursor = S.folding ? 'crosshair' : '';
   $('peel').max = deep - 1; $('peel').value = S.peel; $('peel').disabled = S.view === 'xray' || deep < 2;
   $('peelOut').textContent = `${S.peel} of ${deep}`;
-  const total = S.result.foldable ? S.result.sol.browsable : 0n;
+  const total = S.result.sol?.browsable ?? 0n;
   $('which').textContent = S.index < 0n ? 'As you folded it' : `Folding ${(S.index + 1n).toLocaleString('en-US')} of ${S.result.sol.count.toLocaleString('en-US')}${S.result.sol.exact ? '' : '+'}`;
   $('prev').disabled = S.index <= (S.doc.hand ? -1n : 0n); $('next').disabled = S.index + 1n >= total;
 }
@@ -123,8 +125,10 @@ function startSim() {
     try { S.gl = new PaperView($('gl')); } catch (e) { S.view = 'front'; toast(e.message); drawFolded(); return; }
   }
   if (S.sim) return;
-  S.sim = new FoldSim(S.doc.cp, S.state.assign);
-  S.gl.yaw = -0.5 - (S.doc.turn * Math.PI) / 180;
+  S.sim = new FoldSim(S.doc.cp, S.state.assign, Math.max(0, S.result.folded.T.findIndex((T) => T[0] === 1 && T[3] === 1)));
+  const heights = layerHeights(S.state, S.doc.cp.faces.length);
+  S.layers = { thick: Math.min(0.07, 0.004 * maxDepth(S.state)), heights, pieces: heights ? null : cellPieces(S.doc.cp, S.result.folded, overlay(), S.state, S.sim) };
+  S.gl.yaw = (S.doc.turn * Math.PI) / 180 - 0.35; S.gl.pitch = 1.1; S.gl.zoom = 1; S.gl.fit = 0;
   setAmount(0); setPlaying(true);
   requestAnimationFrame(tick);
 }
@@ -142,7 +146,7 @@ function tick() {
   }
   const end = performance.now() + 9;
   for (let i = 0; i < 4 && performance.now() < end; i++) sim.step();
-  S.gl.draw(sim, S.doc.cp, theme);
+  S.gl.draw(sim, S.doc.cp, theme, S.layers);
   requestAnimationFrame(tick);
 }
 
@@ -214,7 +218,8 @@ dragLine($('cpStage'), 'cpLive', () => S.tool === 'draw', () => {
   return { pts: [...pts, ...mids], lines };
 }, (a, b) => {
   const { cp } = S.doc, f = patternFrame(cp, SIZE);
-  const next = buildPattern([...toSegments(cp), { p: f.from(a), q: f.from(b), a: S.ink }], { eps: cp.size * 2e-5 });
+  const next = buildPattern([...toSegments(cp), { p: f.from(a), q: f.from(b), a: S.ink, over: true }], { eps: cp.size * 2e-5 });
+  next.issues = next.issues.filter((i) => i.level !== 'warning'); // overshooting the edge with the pen is fine
   if (next.V.length === cp.V.length && next.E.length === cp.E.length && next.assign.join() === cp.assign.join()) throw new PatternError('That line is already there, or lies outside the sheet.');
   change({ cp: next });
 }, (a, b) => seg(a, b, ''));
@@ -232,7 +237,7 @@ dragLine($('foldStage'), 'foldLive', () => S.folding && !!S.state, () => {
   const cp = withAssignment(S.doc.cp, S.state.assign);
   const r = foldAll(cp, S.result.folded, orderOf(S.state), p, q, S.view === 'back' ? 'mountain' : 'valley');
   if (r.cp.faces.length > 400) throw new PatternError('That would make more than 400 panels; real paper gave up long ago.');
-  change({ cp: r.cp, hand: { folded: r.folded, overlay: r.overlay, state: r.state } });
+  change({ cp: r.cp, folded: r.folded, hand: { overlay: r.overlay, state: r.state } });
 }, (a, b) => {
   const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [((b[0] - a[0]) / l) * 1000, ((b[1] - a[1]) / l) * 1000];
   return seg([a[0] - u[0], a[1] - u[1]], [a[0] + u[0], a[1] + u[1]], 'stroke-dasharray="9 7" opacity=".9"');
@@ -246,7 +251,8 @@ $('cpStage').addEventListener('click', (e) => {
     if (S.tool === 'erase') { change({ cp: buildPattern(eraseEdges(cp, [k]), { eps: cp.eps }) }); return; }
     const assign = cp.assign.slice();
     assign[k] = { M: 'V', V: 'U', U: 'M', F: 'M' }[assign[k]];
-    change({ cp: withAssignment(cp, assign) });
+    // Mountain/valley marks do not move the panels, so keep the model in place.
+    change({ cp: withAssignment(cp, assign), folded: cp.assign[k] === 'F' ? null : S.result.folded });
   });
 });
 
@@ -256,7 +262,7 @@ const each = (id, key, fn) => $(id).addEventListener('click', (e) => { const b =
 each('tools', 'tool', (t) => { S.tool = t; drawPattern(); });
 each('ink', 'ink', (t) => { S.ink = t; S.tool = 'draw'; drawPattern(); });
 each('views', 'view', (v) => { if (v === '3d') S.folding = false; S.view = v; S.sim = null; drawFolded(); });
-$('clear').onclick = () => change({ cp: withAssignment(S.doc.cp, S.doc.cp.assign.map((a) => (a === 'M' || a === 'V' ? 'U' : a))) });
+$('clear').onclick = () => change({ cp: withAssignment(S.doc.cp, S.doc.cp.assign.map((a) => (a === 'M' || a === 'V' ? 'U' : a))), folded: S.result.folded });
 const back = () => { if (S.past.length) { S.future.push(S.doc); S.doc = S.past.pop(); settle(); } };
 const forth = () => { if (S.future.length) { S.past.push(S.doc); S.doc = S.future.pop(); settle(); } };
 $('undo').onclick = back; $('redo').onclick = forth;
@@ -273,7 +279,7 @@ $('blame').onclick = () => guard(() => {
 });
 $('repair').onclick = () => guard(() => {
   const x = repair(S.doc.cp, { timeMs: 4000 });
-  if (x.status === 'ok') change({ cp: withAssignment(S.doc.cp, x.assign) });
+  if (x.status === 'ok') change({ cp: withAssignment(S.doc.cp, x.assign), folded: S.result.folded });
   toast(x.message);
 });
 document.addEventListener('keydown', (e) => {
@@ -301,7 +307,7 @@ function choose(key) {
 }
 function regenerate(key) {
   const L = LIBRARY[key], v = [...$('params').querySelectorAll('input')].map((x) => +x.value);
-  guard(() => open({ cp: buildPattern(L.make(...v)), hand: null, turn: L.turn || 0, title: L.title }));
+  guard(() => open({ cp: buildPattern(L.make(...v)), hand: null, folded: null, turn: L.turn || 0, title: L.title }));
   $('detail').textContent += ` ${L.note}`;
 }
 $('library').onchange = (e) => choose(e.target.value);
@@ -312,7 +318,7 @@ function openText(text, name) {
   guard(() => {
     const { cp, title } = load(text, name);
     if (cp.faces.length > 1500) throw new PatternError(`That pattern has ${cp.faces.length} panels; the studio handles up to 1,500. The command line has no limit.`);
-    open({ cp, hand: null, turn: 0, title: title || name.replace(/\.\w+$/, '') });
+    open({ cp, hand: null, folded: null, turn: 0, title: title || name.replace(/\.\w+$/, '') });
     $('library').value = ''; $('params').innerHTML = '';
   });
 }

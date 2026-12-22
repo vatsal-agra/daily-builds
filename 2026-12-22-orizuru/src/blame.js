@@ -67,7 +67,9 @@ export function explain(cp, { timeMs = 10000 } = {}) {
 export function repair(cp, { timeMs = 10000 } = {}) {
   const { oracle: o, error } = prepare(cp, timeMs);
   if (error) return { status: 'geometry', message: error, flipped: [] };
-  if (o.feasible([]) !== true) return { status: 'hopeless', message: 'No mountain/valley choice makes this pattern fold flat.', flipped: [] };
+  const any = o.feasible([]);
+  if (any === null) return { status: 'unknown', message: 'Ran out of time while repairing.', flipped: [] };
+  if (!any) return { status: 'hopeless', message: 'No mountain/valley choice makes this pattern fold flat.', flipped: [] };
   const flipped = [];
   let base = o.base;
   const flip = (u) => [u[0], u[1] ^ 1];

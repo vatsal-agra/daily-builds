@@ -1,5 +1,5 @@
 // FOLD (https://github.com/edemaine/fold) and ORIPA-style .cp files.
-import { PatternError, LETTERS, buildPattern, toSegments } from './pattern.js';
+import { PatternError, LETTERS, buildTolerant, toSegments } from './pattern.js';
 
 const CP_IN = { 0: 'U', 1: 'B', 2: 'M', 3: 'V', 4: 'F' };
 const CP_OUT = { U: 0, B: 1, M: 2, V: 3, F: 4 };
@@ -86,6 +86,6 @@ export function writeFold(cp, { title = '', folded = null, state = null } = {}) 
 
 export function load(text, name) {
   const { segments, title } = parseAny(text, name);
-  return { cp: buildPattern(segments), title };
+  return { cp: buildTolerant(segments), title };
 }
 export { toSegments };

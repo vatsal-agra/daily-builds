@@ -663,6 +663,8 @@ function buildPattern(segments, opts = {}) {
   let clash = 0;
   let edges = g.E.map((e, i) => {
     let a = null;
+    const over = g.src[i].filter((k) => segments[k].over).pop(); // repainting
+    if (over !== undefined && !g.src[i].some((k) => segments[k].a === 'B')) return { e, a: segments[over].a };
     for (const k of g.src[i]) {
       const b = segments[k].a;
       if (a && a !== b && RANK[a] === RANK[b]) { clash++; a = 'U'; } else if (!a || RANK[b] > RANK[a]) a = b;
@@ -733,6 +735,21 @@ function toSegments(cp) {
   return cp.E.map(([a, b], i) => ({ p: cp.V[a], q: cp.V[b], a: cp.assign[i] }));
 }
 
+// Rounded files can leave crossings slightly apart; widen the snapping
+// distance only if the exact reading has loose ends.
+function buildTolerant(segments) {
+  const first = buildPattern(segments);
+  if (!hasErrors(first)) return first;
+  for (const k of [1e-5, 1e-4]) {
+    const cp = buildPattern(segments, { eps: first.size * k });
+    if (!hasErrors(cp)) {
+      cp.issues.push({ level: 'warning', message: 'Some lines did not quite meet; joined them.' });
+      return cp;
+    }
+  }
+  return first;
+}
+
 function hasErrors(cp) { return cp.issues.some((i) => i.level === 'error'); }
 
 function withAssignment(cp, assign) { return { ...cp, assign: assign.slice() }; }
@@ -758,13 +775,17 @@ function eraseEdges(cp, gone) {
   return E.map(([a, b], e) => ({ p: cp.V[a], q: cp.V[b], a: cp.assign[e] })).filter((_, e) => live[e]);
 }
 
-return {LETTERS, PatternError, buildPattern, toSegments, hasErrors, withAssignment, eraseEdges};
+return {LETTERS, PatternError, buildPattern, toSegments, buildTolerant, hasErrors, withAssignment, eraseEdges};
 })();
 const m7 = (() => {
 // Single-vertex flat-foldability: necessary at every interior vertex.
 
 const DEG = 180 / Math.PI;
-const ANGLE_TOL = 2e-4; // radians; ~0.01 degrees, forgiving of rounded files
+const ANGLE_TOL = 2e-4; // radians
+// Files are often rounded, which bends the angles at short creases. Allow each
+// vertex the bend that moving its points by this fraction of the sheet causes;
+// the closure check after folding still catches errors that add up.
+const SLOP = 1.5e-5;
 
 // Exact test for one interior vertex with every crease assigned. Repeatedly
 // "crimp" a smallest angle whose two creases differ: the paper there forms a
@@ -801,14 +822,17 @@ function analyzeVertex(cp, v) {
     const d = inc[(i + 1) % n].ang - x.ang;
     return i === n - 1 ? d + 2 * Math.PI : d;
   });
+  const reach = Math.min(...inc.map((x) => Math.hypot(cp.V[x.to][0] - cp.V[v][0], cp.V[x.to][1] - cp.V[v][1])));
+  const tol = Math.max(ANGLE_TOL, Math.min(0.02, (2 * n * SLOP * cp.size) / reach));
   const count = (l) => marks.filter((m) => m === l).length;
   const M = count('M'), Vy = count('V'), U = count('U');
   const base = { v, at: cp.V[v], degree: n, M, V: Vy, U, angles: angles.map((x) => x * DEG) };
   const fail = (rule, message) => ({ ...base, ok: false, rule, message });
   if (n % 2) return fail('degree', `${n} crease${n > 1 ? 's' : ''} meet here; a flat fold needs an even number.`);
   const even = angles.reduce((s, x, i) => (i % 2 ? s : s + x), 0);
-  if (Math.abs(even - Math.PI) > ANGLE_TOL) {
-    return fail('kawasaki', `Alternate angles add to ${(even * DEG).toFixed(2)}° and ${(360 - even * DEG).toFixed(2)}°; Kawasaki's theorem needs 180° each.`);
+  if (Math.abs(even - Math.PI) > tol) {
+    const dp = Math.abs(even - Math.PI) * DEG < 0.05 ? 4 : 2;
+    return fail('kawasaki', `Alternate angles add to ${(even * DEG).toFixed(dp)}° and ${(360 - even * DEG).toFixed(dp)}°; Kawasaki's theorem needs 180° each.`);
   }
   if (M > n / 2 + 1 || Vy > n / 2 + 1 || (U === 0 && Math.abs(M - Vy) !== 2)) {
     return fail('maekawa', `${M} mountain and ${Vy} valley creases${U ? ` (${U} unassigned)` : ''}; Maekawa's theorem needs them to differ by exactly 2.`);
@@ -819,7 +843,7 @@ function analyzeVertex(cp, v) {
     for (let bits = 0; bits < 1 << free.length && !any; bits++) {
       const t = marks.slice();
       free.forEach((i, k) => { t[i] = (bits >> k) & 1 ? 'M' : 'V'; });
-      any = crimpable(angles, t);
+      any = crimpable(angles, t, tol);
     }
     if (!any) {
       let k = 0;
@@ -1461,7 +1485,9 @@ function explain(cp, { timeMs = 10000 } = {}) {
 function repair(cp, { timeMs = 10000 } = {}) {
   const { oracle: o, error } = prepare(cp, timeMs);
   if (error) return { status: 'geometry', message: error, flipped: [] };
-  if (o.feasible([]) !== true) return { status: 'hopeless', message: 'No mountain/valley choice makes this pattern fold flat.', flipped: [] };
+  const any = o.feasible([]);
+  if (any === null) return { status: 'unknown', message: 'Ran out of time while repairing.', flipped: [] };
+  if (!any) return { status: 'hopeless', message: 'No mountain/valley choice makes this pattern fold flat.', flipped: [] };
   const flipped = [];
   let base = o.base;
   const flip = (u) => [u[0], u[1] ^ 1];
@@ -1485,7 +1511,7 @@ return {explain, repair};
 })();
 const m12 = (() => {
 // FOLD (https://github.com/edemaine/fold) and ORIPA-style .cp files.
-const { PatternError, LETTERS, buildPattern, toSegments } = m3;
+const { PatternError, LETTERS, buildTolerant, toSegments } = m3;
 
 const CP_IN = { 0: 'U', 1: 'B', 2: 'M', 3: 'V', 4: 'F' };
 const CP_OUT = { U: 0, B: 1, M: 2, V: 3, F: 4 };
@@ -1572,7 +1598,7 @@ function writeFold(cp, { title = '', folded = null, state = null } = {}) {
 
 function load(text, name) {
   const { segments, title } = parseAny(text, name);
-  return { cp: buildPattern(segments), title };
+  return { cp: buildTolerant(segments), title };
 }
 
 
@@ -1762,7 +1788,7 @@ function renderFolded(folded, overlay, state, { size = 640, pad = 32, theme = TH
     }
     if (top[i] < 0) return;
     const fill = folded.flipped[top[i]] !== back ? theme.back : theme.front;
-    s += `<polygon points="${pts}" fill="${fill}" stroke="${fill}" stroke-width=".7" stroke-linejoin="round" data-c="${i}" data-f="${top[i]}"/>`;
+    s += `<polygon points="${pts}" fill="${fill}" stroke="${fill}" stroke-width="1.6" stroke-linejoin="round" data-c="${i}" data-f="${top[i]}"/>`;
   });
   overlay.E.forEach(([a, b], e) => {
     const [l, q] = overlay.edgeCells[e];
@@ -1780,12 +1806,12 @@ const m15 = (() => {
 // Folding in 3-D. Panels are triangulated; edges keep their length and every
 // hinge is pulled toward its target angle (position-based dynamics, so it is
 // stable for any time step).
-const { triangulate, signedArea } = m5;
+const { triangulate, signedArea, apply, invert, distToBoundary } = m5;
 
-const FULL = Math.PI * 0.985; // stop just short of flat so layers stay visible
+const FULL = Math.PI * 0.985; // stop just short of flat, where the angle's sign is ambiguous
 
 class FoldSim {
-  constructor(cp, assign = cp.assign) {
+  constructor(cp, assign = cp.assign, anchor = 0) {
     const [x0, y0, x1, y1] = cp.bounds, k = 2 / cp.size;
     this.n = cp.V.length;
     this.p = new Float64Array(this.n * 3);
@@ -1817,6 +1843,30 @@ class FoldSim {
     // Nudge off the plane: a perfectly flat sheet is an unstable balance point.
     for (const h of this.hinges) if (h.sign) for (const i of [h.a, h.b]) this.p[i * 3 + 2] -= h.sign * 0.004;
     this.amount = 0; this.target = 0;
+    // The panel that defines "level", so the model settles facing the viewer.
+    this.base = this.tris[Math.max(0, this.triFace.indexOf(anchor))];
+    this.home = this.frameOf(this.base, new Float64Array(cp.V.flatMap(([x, y]) => [x, y, 0])));
+  }
+
+  // Orthonormal axes of a triangle, as rows: along its first edge, in-plane, normal.
+  frameOf([a, b, c], p = this.p) {
+    const at = (i) => [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]];
+    const sub = (x, y) => [x[0] - y[0], x[1] - y[1], x[2] - y[2]];
+    const cross = (x, y) => [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
+    const unit = (x) => { const l = Math.hypot(...x) || 1; return x.map((k) => k / l); };
+    const u = unit(sub(at(b), at(a))), n = unit(cross(u, sub(at(c), at(a))));
+    return [u, cross(n, u), n];
+  }
+
+  // Undo whatever turning the anchor panel has picked up.
+  level() {
+    const now = this.frameOf(this.base), home = this.home, R = [0, 1, 2].map((i) => [0, 1, 2].map((j) => home[0][i] * now[0][j] + home[1][i] * now[1][j] + home[2][i] * now[2][j]));
+    for (const arr of [this.p, this.v]) {
+      for (let i = 0; i < arr.length; i += 3) {
+        const x = arr[i], y = arr[i + 1], z = arr[i + 2];
+        for (let k = 0; k < 3; k++) arr[i + k] = R[k][0] * x + R[k][1] * y + R[k][2] * z;
+      }
+    }
   }
 
   dist(a, b) {
@@ -1883,6 +1933,7 @@ class FoldSim {
       }
     }
     for (let i = 0; i < p.length; i++) v[i] = p[i] - q[i];
+    this.level();
   }
 
   // Largest relative length error and mean angle error (radians).
@@ -1900,7 +1951,51 @@ class FoldSim {
   }
 }
 
-return {FoldSim};
+// One height per panel that respects every solved stack: 0 at the bottom, 1 at
+// the top. Returns null when panels overlap in a cycle (common in twists),
+// because then no such heights exist; use cellPieces instead.
+function layerHeights(state, n) {
+  const over = Array.from({ length: n }, () => new Set()), need = new Int32Array(n);
+  for (const s of state.stacks) for (let i = 1; i < s.length; i++) {
+    if (!over[s[i - 1]].has(s[i])) { over[s[i - 1]].add(s[i]); need[s[i]]++; }
+  }
+  const h = new Float64Array(n), left = new Set(h.keys());
+  while (left.size) {
+    let f = -1;
+    for (const k of left) if (f < 0 || need[k] < need[f] || (need[k] === need[f] && h[k] < h[f])) f = k;
+    if (need[f] > 0) return null;
+    left.delete(f);
+    for (const g of over[f]) if (left.has(g)) { h[g] = Math.max(h[g], h[f] + 1); need[g]--; }
+  }
+  const top = Math.max(1, ...h);
+  return h.map((x) => x / top);
+}
+
+// The folded model cut along every overlap, so that each piece can sit at the
+// height its own stack dictates. Corners are weights on the panel's triangle.
+function cellPieces(cp, folded, overlay, state, sim) {
+  const tri = new Map(), out = [], deep = Math.max(1, ...state.stacks.map((s) => s.length - 1));
+  sim.triFace.forEach((f, i) => { if (!tri.has(f)) tri.set(f, sim.tris[i]); });
+  overlay.cells.forEach((c, i) => {
+    state.stacks[i].forEach((f, k) => {
+      const t = tri.get(f), back = invert(folded.T[f]), [a, b, d] = t.map((v) => cp.V[v]);
+      const area = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+      const whole = area(a, b, d), sheet = c.poly.map((p) => apply(back, p));
+      const outline = cp.faces[f].map((v) => cp.V[v]);
+      // Reversed panels list their corners clockwise; keep ccw on the sheet.
+      const order = signedArea(sheet) < 0 ? sheet.reverse() : sheet;
+      out.push({
+        f, tri: t, height: k / deep,
+        corners: order.map((p) => [area(p, b, d) / whole, area(a, p, d) / whole, area(a, b, p) / whole]),
+        tris: triangulate(order),
+        edges: order.map((p, j) => { const q = order[(j + 1) % order.length]; return distToBoundary([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], outline) <= overlay.eps * 4; }),
+      });
+    });
+  });
+  return out;
+}
+
+return {FoldSim, layerHeights, cellPieces};
 })();
 const m16 = (() => {
 // Minimal WebGL view of a FoldSim: two-sided paper, crease lines, orbit camera.
@@ -1948,7 +2043,7 @@ class PaperView {
 
   zoomBy(k) { this.zoom = Math.max(0.5, Math.min(6, this.zoom * k)); }
 
-  draw(sim, cp, colours) {
+  draw(sim, cp, colours, layers) {
     const { gl, c } = this, dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr);
     if (!w || !h) return;
@@ -1965,26 +2060,48 @@ class PaperView {
     // Eye direction; right and up complete the frame. z is up off the table.
     const eye = [sy * cp1, -cy * cp1, sp], right = [cy, sy, 0];
     const up = [eye[1] * right[2] - eye[2] * right[1], eye[2] * right[0] - eye[0] * right[2], eye[0] * right[1] - eye[1] * right[0]];
-    const S = (0.62 * this.zoom), ax = S * Math.min(1, h / w), ay = S * Math.min(1, w / h);
+    let far = 0;
+    for (let i = 0; i < p.length; i += 3) far = Math.max(far, Math.hypot(p[i] - mid[0], p[i + 1] - mid[1], p[i + 2] - mid[2]));
+    const fit = 0.92 / Math.max(far, 0.2);
+    this.fit = this.fit ? this.fit + (fit - this.fit) * 0.06 : fit; // ease, so the zoom never jumps
+    const S = this.fit * this.zoom, ax = S * Math.min(1, h / w), ay = S * Math.min(1, w / h);
     const dot = (a) => a[0] * mid[0] + a[1] * mid[1] + a[2] * mid[2];
     const row = (a, k) => [a[0] * k, a[1] * k, a[2] * k, -dot(a) * k];
-    const R = [row(right, ax), row(up, ay), row(eye, -0.25), [0, 0, 0, 1]];
+    const R = [row(right, ax), row(up, ay), row(eye, -0.95 / (far * 1.01)), [0, 0, 0, 1]];
     const m = new Float32Array(16);
     for (let r = 0; r < 4; r++) for (let q = 0; q < 4; q++) m[q * 4 + r] = R[r][q];
 
-    const data = [], P = (i) => [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]];
-    for (const t of sim.tris) {
-      const [a, b, d] = t.map(P);
+    // The physics ignores collisions, so over the last stretch settle each
+    // panel (or, where layers interlock, each piece) onto the solver's height.
+    const raw = Math.max(0, Math.min(1, (sim.amount - 0.8) / 0.2)), t1 = raw * raw * (3 - 2 * raw);
+    const at = (i) => [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]];
+    const settle = (q, height) => [q[0], q[1], q[2] * (1 - t1) + t1 * (mid[2] + layers.thick * (height - 0.5))];
+    const data = [], lines = [];
+    const panel = (a, b, d) => {
       const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
       const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
       const l = Math.hypot(...n) || 1;
       for (const x of [a, b, d]) data.push(...x, n[0] / l, n[1] / l, n[2] / l);
+    };
+    const rule = (a, b) => lines.push(...a, 0, 0, 1, ...b, 0, 0, 1);
+    if (t1 > 0 && !layers.heights) {
+      for (const c of layers.pieces) {
+        const T = c.tri.map(at);
+        const q = c.corners.map((w) => settle([0, 1, 2].map((k) => w[0] * T[0][k] + w[1] * T[1][k] + w[2] * T[2][k]), c.height));
+        for (const t of c.tris) panel(q[t[0]], q[t[1]], q[t[2]]);
+        c.edges.forEach((e, k) => { if (e) rule(q[k], q[(k + 1) % q.length]); });
+      }
+    } else {
+      const lift = (i, f) => (t1 > 0 ? settle(at(i), layers.heights[f]) : at(i));
+      sim.tris.forEach((t, k) => panel(...t.map((i) => lift(i, sim.triFace[k]))));
+      cp.E.forEach(([a, b], k) => { for (const f of cp.edgeFaces[k]) if (f >= 0) rule(lift(a, f), lift(b, f)); });
     }
-    const tri = data.length / 6;
-    for (const e of cp.E) for (const i of e) data.push(...P(i), 0, 0, 1);
+    const tri = data.length / 6, ends = lines.length / 6;
+    const all = new Float32Array(data.length + lines.length);
+    all.set(data); all.set(lines, data.length);
     gl.useProgram(this.pr);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, all, gl.DYNAMIC_DRAW);
     ['p', 'n'].forEach((name, i) => {
       const a = gl.getAttribLocation(this.pr, name);
       gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 3, gl.FLOAT, false, 24, i * 12);
@@ -1995,7 +2112,7 @@ class PaperView {
     gl.uniform1f(this.loc('line'), 0); gl.uniform1f(this.loc('bias'), 0);
     gl.drawArrays(gl.TRIANGLES, 0, tri);
     gl.uniform3fv(this.loc('front'), rgb(colours.ink)); gl.uniform1f(this.loc('line'), 1); gl.uniform1f(this.loc('bias'), 0.002);
-    gl.drawArrays(gl.LINES, tri, cp.E.length * 2);
+    gl.drawArrays(gl.LINES, tri, ends);
   }
 }
 
@@ -2005,13 +2122,13 @@ const m0 = (() => {
 const { LIBRARY } = m1;
 const { buildPattern, toSegments, withAssignment, eraseEdges, PatternError } = m3;
 const { analyze } = m6;
-const { stateAt } = m9;
+const { stateAt, OverlayError } = m9;
 const { explain, repair } = m11;
 const { load, writeFold, writeCp } = m12;
 const { foldAll, orderOf } = m13;
 const { signedArea, lineSide, distToSegment } = m5;
 const { THEME, renderPattern, renderFolded, patternFrame, foldedFrame, maxDepth } = m14;
-const { FoldSim } = m15;
+const { FoldSim, layerHeights, cellPieces } = m15;
 const { PaperView } = m16;
 
 const $ = (id) => document.getElementById(id);
@@ -2030,12 +2147,14 @@ const S = {
 // ---------- documents and history
 
 function open(doc) { S.past = []; S.future = []; S.doc = doc; settle(); }
-function change(doc) { S.past.push(S.doc); if (S.past.length > 200) S.past.shift(); S.future = []; S.doc = { ...S.doc, hand: null, ...doc }; settle(); }
+function change(doc) { S.past.push(S.doc); if (S.past.length > 200) S.past.shift(); S.future = []; S.doc = { ...S.doc, hand: null, folded: null, ...doc }; settle(); }
 
 function settle() {
   const { cp, hand } = S.doc;
   S.culprits = []; S.index = hand ? -1n : 0n; S.peel = 0; S.sim = null; S.playing = false;
-  S.result = analyze(cp, { timeMs: 700, keep: 2000, ...(hand && { folded: hand.folded }) });
+  S.result = analyze(cp, { timeMs: 700, keep: 2000, ...(S.doc.folded && { folded: S.doc.folded }) });
+  // A folding made by hand is proof enough, even if the search ran out of time.
+  if (hand && !S.result.foldable) S.result = { ...S.result, verdict: 'flat', foldable: true, summary: 'Folds flat, as you just did. The search for other ways ran out of time.' };
   pickState();
   if (!S.state) S.folding = false;
   if (S.view === '3d' && !S.state) S.view = 'front';
@@ -2045,13 +2164,13 @@ function settle() {
 // index -1 is the exact folding made by hand; 0.. are the solver's.
 function pickState() {
   const { cp, hand } = S.doc, r = S.result;
-  S.state = S.index < 0n ? hand.state : r.foldable ? stateAt(cp, r.folded, r.sol, S.index) : null;
+  S.state = S.index < 0n ? hand.state : r.sol?.status === 'sat' ? stateAt(cp, r.folded, r.sol, S.index) : null;
 }
 const overlay = () => (S.index < 0n ? S.doc.hand.overlay : S.result.sol.overlay);
 
 let toastTimer = 0;
 function toast(msg) { $('toast').textContent = msg; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 6000); }
-function guard(fn) { try { $('toast').hidden = true; return fn(); } catch (e) { if (!(e instanceof PatternError)) console.error(e); toast(e.message); return undefined; } }
+function guard(fn) { try { $('toast').hidden = true; return fn(); } catch (e) { if (!(e instanceof PatternError || e instanceof OverlayError)) console.error(e); toast(e.message); return undefined; } }
 
 // ---------- drawing the page
 
@@ -2085,7 +2204,7 @@ function drawPattern() {
   }).join('');
   $('cpStage').innerHTML = `<svg viewBox="0 0 ${SIZE} ${SIZE}" role="img" aria-label="Crease pattern"><g class="sheet">${body}</g>${hits}<g id="cpLive"></g></svg>`;
   $('cpStage').style.cursor = S.tool === 'draw' ? 'crosshair' : '';
-  press('tools', 'tool', S.tool); press('ink', 'ink', S.ink);
+  press('tools', 'tool', S.tool); press('ink', 'ink', S.ink); $('ink').hidden = S.tool !== 'draw'; $('clear').hidden = S.tool === 'draw';
   $('cpHint').textContent = {
     flip: 'Click a crease to cycle mountain, valley, auto. Auto creases are drawn as the solver chose them.',
     draw: 'Drag to add a crease. It snaps to corners, crossings, edges and 22.5° angles.',
@@ -2115,7 +2234,7 @@ function drawFolded() {
   $('foldStage').style.cursor = S.folding ? 'crosshair' : '';
   $('peel').max = deep - 1; $('peel').value = S.peel; $('peel').disabled = S.view === 'xray' || deep < 2;
   $('peelOut').textContent = `${S.peel} of ${deep}`;
-  const total = S.result.foldable ? S.result.sol.browsable : 0n;
+  const total = S.result.sol?.browsable ?? 0n;
   $('which').textContent = S.index < 0n ? 'As you folded it' : `Folding ${(S.index + 1n).toLocaleString('en-US')} of ${S.result.sol.count.toLocaleString('en-US')}${S.result.sol.exact ? '' : '+'}`;
   $('prev').disabled = S.index <= (S.doc.hand ? -1n : 0n); $('next').disabled = S.index + 1n >= total;
 }
@@ -2127,8 +2246,10 @@ function startSim() {
     try { S.gl = new PaperView($('gl')); } catch (e) { S.view = 'front'; toast(e.message); drawFolded(); return; }
   }
   if (S.sim) return;
-  S.sim = new FoldSim(S.doc.cp, S.state.assign);
-  S.gl.yaw = -0.5 - (S.doc.turn * Math.PI) / 180;
+  S.sim = new FoldSim(S.doc.cp, S.state.assign, Math.max(0, S.result.folded.T.findIndex((T) => T[0] === 1 && T[3] === 1)));
+  const heights = layerHeights(S.state, S.doc.cp.faces.length);
+  S.layers = { thick: Math.min(0.07, 0.004 * maxDepth(S.state)), heights, pieces: heights ? null : cellPieces(S.doc.cp, S.result.folded, overlay(), S.state, S.sim) };
+  S.gl.yaw = (S.doc.turn * Math.PI) / 180 - 0.35; S.gl.pitch = 1.1; S.gl.zoom = 1; S.gl.fit = 0;
   setAmount(0); setPlaying(true);
   requestAnimationFrame(tick);
 }
@@ -2146,7 +2267,7 @@ function tick() {
   }
   const end = performance.now() + 9;
   for (let i = 0; i < 4 && performance.now() < end; i++) sim.step();
-  S.gl.draw(sim, S.doc.cp, theme);
+  S.gl.draw(sim, S.doc.cp, theme, S.layers);
   requestAnimationFrame(tick);
 }
 
@@ -2218,7 +2339,8 @@ dragLine($('cpStage'), 'cpLive', () => S.tool === 'draw', () => {
   return { pts: [...pts, ...mids], lines };
 }, (a, b) => {
   const { cp } = S.doc, f = patternFrame(cp, SIZE);
-  const next = buildPattern([...toSegments(cp), { p: f.from(a), q: f.from(b), a: S.ink }], { eps: cp.size * 2e-5 });
+  const next = buildPattern([...toSegments(cp), { p: f.from(a), q: f.from(b), a: S.ink, over: true }], { eps: cp.size * 2e-5 });
+  next.issues = next.issues.filter((i) => i.level !== 'warning'); // overshooting the edge with the pen is fine
   if (next.V.length === cp.V.length && next.E.length === cp.E.length && next.assign.join() === cp.assign.join()) throw new PatternError('That line is already there, or lies outside the sheet.');
   change({ cp: next });
 }, (a, b) => seg(a, b, ''));
@@ -2236,7 +2358,7 @@ dragLine($('foldStage'), 'foldLive', () => S.folding && !!S.state, () => {
   const cp = withAssignment(S.doc.cp, S.state.assign);
   const r = foldAll(cp, S.result.folded, orderOf(S.state), p, q, S.view === 'back' ? 'mountain' : 'valley');
   if (r.cp.faces.length > 400) throw new PatternError('That would make more than 400 panels; real paper gave up long ago.');
-  change({ cp: r.cp, hand: { folded: r.folded, overlay: r.overlay, state: r.state } });
+  change({ cp: r.cp, folded: r.folded, hand: { overlay: r.overlay, state: r.state } });
 }, (a, b) => {
   const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [((b[0] - a[0]) / l) * 1000, ((b[1] - a[1]) / l) * 1000];
   return seg([a[0] - u[0], a[1] - u[1]], [a[0] + u[0], a[1] + u[1]], 'stroke-dasharray="9 7" opacity=".9"');
@@ -2250,7 +2372,8 @@ $('cpStage').addEventListener('click', (e) => {
     if (S.tool === 'erase') { change({ cp: buildPattern(eraseEdges(cp, [k]), { eps: cp.eps }) }); return; }
     const assign = cp.assign.slice();
     assign[k] = { M: 'V', V: 'U', U: 'M', F: 'M' }[assign[k]];
-    change({ cp: withAssignment(cp, assign) });
+    // Mountain/valley marks do not move the panels, so keep the model in place.
+    change({ cp: withAssignment(cp, assign), folded: cp.assign[k] === 'F' ? null : S.result.folded });
   });
 });
 
@@ -2260,7 +2383,7 @@ const each = (id, key, fn) => $(id).addEventListener('click', (e) => { const b =
 each('tools', 'tool', (t) => { S.tool = t; drawPattern(); });
 each('ink', 'ink', (t) => { S.ink = t; S.tool = 'draw'; drawPattern(); });
 each('views', 'view', (v) => { if (v === '3d') S.folding = false; S.view = v; S.sim = null; drawFolded(); });
-$('clear').onclick = () => change({ cp: withAssignment(S.doc.cp, S.doc.cp.assign.map((a) => (a === 'M' || a === 'V' ? 'U' : a))) });
+$('clear').onclick = () => change({ cp: withAssignment(S.doc.cp, S.doc.cp.assign.map((a) => (a === 'M' || a === 'V' ? 'U' : a))), folded: S.result.folded });
 const back = () => { if (S.past.length) { S.future.push(S.doc); S.doc = S.past.pop(); settle(); } };
 const forth = () => { if (S.future.length) { S.past.push(S.doc); S.doc = S.future.pop(); settle(); } };
 $('undo').onclick = back; $('redo').onclick = forth;
@@ -2277,7 +2400,7 @@ $('blame').onclick = () => guard(() => {
 });
 $('repair').onclick = () => guard(() => {
   const x = repair(S.doc.cp, { timeMs: 4000 });
-  if (x.status === 'ok') change({ cp: withAssignment(S.doc.cp, x.assign) });
+  if (x.status === 'ok') change({ cp: withAssignment(S.doc.cp, x.assign), folded: S.result.folded });
   toast(x.message);
 });
 document.addEventListener('keydown', (e) => {
@@ -2305,7 +2428,7 @@ function choose(key) {
 }
 function regenerate(key) {
   const L = LIBRARY[key], v = [...$('params').querySelectorAll('input')].map((x) => +x.value);
-  guard(() => open({ cp: buildPattern(L.make(...v)), hand: null, turn: L.turn || 0, title: L.title }));
+  guard(() => open({ cp: buildPattern(L.make(...v)), hand: null, folded: null, turn: L.turn || 0, title: L.title }));
   $('detail').textContent += ` ${L.note}`;
 }
 $('library').onchange = (e) => choose(e.target.value);
@@ -2316,7 +2439,7 @@ function openText(text, name) {
   guard(() => {
     const { cp, title } = load(text, name);
     if (cp.faces.length > 1500) throw new PatternError(`That pattern has ${cp.faces.length} panels; the studio handles up to 1,500. The command line has no limit.`);
-    open({ cp, hand: null, turn: 0, title: title || name.replace(/\.\w+$/, '') });
+    open({ cp, hand: null, folded: null, turn: 0, title: title || name.replace(/\.\w+$/, '') });
     $('library').value = ''; $('params').innerHTML = '';
   });
 }

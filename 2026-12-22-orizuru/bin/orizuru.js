@@ -192,6 +192,8 @@ const commands = {
   },
 };
 
+process.stdout.on('error', (e) => { if (e.code === 'EPIPE') process.exit(0); throw e; });
+
 function emit(opt, svg) { if (opt.o) save(opt.o, svg); else process.stdout.write(svg + '\n'); }
 
 try {

@@ -1,12 +1,12 @@
 // Folding in 3-D. Panels are triangulated; edges keep their length and every
 // hinge is pulled toward its target angle (position-based dynamics, so it is
 // stable for any time step).
-import { triangulate, signedArea } from './geom.js';
+import { triangulate, signedArea, apply, invert, distToBoundary } from './geom.js';
 
-const FULL = Math.PI * 0.985; // stop just short of flat so layers stay visible
+const FULL = Math.PI * 0.985; // stop just short of flat, where the angle's sign is ambiguous
 
 export class FoldSim {
-  constructor(cp, assign = cp.assign) {
+  constructor(cp, assign = cp.assign, anchor = 0) {
     const [x0, y0, x1, y1] = cp.bounds, k = 2 / cp.size;
     this.n = cp.V.length;
     this.p = new Float64Array(this.n * 3);
@@ -38,6 +38,30 @@ export class FoldSim {
     // Nudge off the plane: a perfectly flat sheet is an unstable balance point.
     for (const h of this.hinges) if (h.sign) for (const i of [h.a, h.b]) this.p[i * 3 + 2] -= h.sign * 0.004;
     this.amount = 0; this.target = 0;
+    // The panel that defines "level", so the model settles facing the viewer.
+    this.base = this.tris[Math.max(0, this.triFace.indexOf(anchor))];
+    this.home = this.frameOf(this.base, new Float64Array(cp.V.flatMap(([x, y]) => [x, y, 0])));
+  }
+
+  // Orthonormal axes of a triangle, as rows: along its first edge, in-plane, normal.
+  frameOf([a, b, c], p = this.p) {
+    const at = (i) => [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]];
+    const sub = (x, y) => [x[0] - y[0], x[1] - y[1], x[2] - y[2]];
+    const cross = (x, y) => [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
+    const unit = (x) => { const l = Math.hypot(...x) || 1; return x.map((k) => k / l); };
+    const u = unit(sub(at(b), at(a))), n = unit(cross(u, sub(at(c), at(a))));
+    return [u, cross(n, u), n];
+  }
+
+  // Undo whatever turning the anchor panel has picked up.
+  level() {
+    const now = this.frameOf(this.base), home = this.home, R = [0, 1, 2].map((i) => [0, 1, 2].map((j) => home[0][i] * now[0][j] + home[1][i] * now[1][j] + home[2][i] * now[2][j]));
+    for (const arr of [this.p, this.v]) {
+      for (let i = 0; i < arr.length; i += 3) {
+        const x = arr[i], y = arr[i + 1], z = arr[i + 2];
+        for (let k = 0; k < 3; k++) arr[i + k] = R[k][0] * x + R[k][1] * y + R[k][2] * z;
+      }
+    }
   }
 
   dist(a, b) {
@@ -104,6 +128,7 @@ export class FoldSim {
       }
     }
     for (let i = 0; i < p.length; i++) v[i] = p[i] - q[i];
+    this.level();
   }
 
   // Largest relative length error and mean angle error (radians).
@@ -119,4 +144,48 @@ export class FoldSim {
     }
     return { strain, angle: m ? ang / m : 0 };
   }
+}
+
+// One height per panel that respects every solved stack: 0 at the bottom, 1 at
+// the top. Returns null when panels overlap in a cycle (common in twists),
+// because then no such heights exist; use cellPieces instead.
+export function layerHeights(state, n) {
+  const over = Array.from({ length: n }, () => new Set()), need = new Int32Array(n);
+  for (const s of state.stacks) for (let i = 1; i < s.length; i++) {
+    if (!over[s[i - 1]].has(s[i])) { over[s[i - 1]].add(s[i]); need[s[i]]++; }
+  }
+  const h = new Float64Array(n), left = new Set(h.keys());
+  while (left.size) {
+    let f = -1;
+    for (const k of left) if (f < 0 || need[k] < need[f] || (need[k] === need[f] && h[k] < h[f])) f = k;
+    if (need[f] > 0) return null;
+    left.delete(f);
+    for (const g of over[f]) if (left.has(g)) { h[g] = Math.max(h[g], h[f] + 1); need[g]--; }
+  }
+  const top = Math.max(1, ...h);
+  return h.map((x) => x / top);
+}
+
+// The folded model cut along every overlap, so that each piece can sit at the
+// height its own stack dictates. Corners are weights on the panel's triangle.
+export function cellPieces(cp, folded, overlay, state, sim) {
+  const tri = new Map(), out = [], deep = Math.max(1, ...state.stacks.map((s) => s.length - 1));
+  sim.triFace.forEach((f, i) => { if (!tri.has(f)) tri.set(f, sim.tris[i]); });
+  overlay.cells.forEach((c, i) => {
+    state.stacks[i].forEach((f, k) => {
+      const t = tri.get(f), back = invert(folded.T[f]), [a, b, d] = t.map((v) => cp.V[v]);
+      const area = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+      const whole = area(a, b, d), sheet = c.poly.map((p) => apply(back, p));
+      const outline = cp.faces[f].map((v) => cp.V[v]);
+      // Reversed panels list their corners clockwise; keep ccw on the sheet.
+      const order = signedArea(sheet) < 0 ? sheet.reverse() : sheet;
+      out.push({
+        f, tri: t, height: k / deep,
+        corners: order.map((p) => [area(p, b, d) / whole, area(a, p, d) / whole, area(a, b, p) / whole]),
+        tris: triangulate(order),
+        edges: order.map((p, j) => { const q = order[(j + 1) % order.length]; return distToBoundary([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], outline) <= overlay.eps * 4; }),
+      });
+    });
+  });
+  return out;
 }

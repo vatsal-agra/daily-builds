@@ -32,6 +32,8 @@ export function buildPattern(segments, opts = {}) {
   let clash = 0;
   let edges = g.E.map((e, i) => {
     let a = null;
+    const over = g.src[i].filter((k) => segments[k].over).pop(); // repainting
+    if (over !== undefined && !g.src[i].some((k) => segments[k].a === 'B')) return { e, a: segments[over].a };
     for (const k of g.src[i]) {
       const b = segments[k].a;
       if (a && a !== b && RANK[a] === RANK[b]) { clash++; a = 'U'; } else if (!a || RANK[b] > RANK[a]) a = b;
@@ -100,6 +102,21 @@ function compact(V, edges) {
 
 export function toSegments(cp) {
   return cp.E.map(([a, b], i) => ({ p: cp.V[a], q: cp.V[b], a: cp.assign[i] }));
+}
+
+// Rounded files can leave crossings slightly apart; widen the snapping
+// distance only if the exact reading has loose ends.
+export function buildTolerant(segments) {
+  const first = buildPattern(segments);
+  if (!hasErrors(first)) return first;
+  for (const k of [1e-5, 1e-4]) {
+    const cp = buildPattern(segments, { eps: first.size * k });
+    if (!hasErrors(cp)) {
+      cp.issues.push({ level: 'warning', message: 'Some lines did not quite meet; joined them.' });
+      return cp;
+    }
+  }
+  return first;
 }
 
 export function hasErrors(cp) { return cp.issues.some((i) => i.level === 'error'); }

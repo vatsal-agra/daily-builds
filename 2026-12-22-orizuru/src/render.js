@@ -74,7 +74,7 @@ export function renderFolded(folded, overlay, state, { size = 640, pad = 32, the
     }
     if (top[i] < 0) return;
     const fill = folded.flipped[top[i]] !== back ? theme.back : theme.front;
-    s += `<polygon points="${pts}" fill="${fill}" stroke="${fill}" stroke-width=".7" stroke-linejoin="round" data-c="${i}" data-f="${top[i]}"/>`;
+    s += `<polygon points="${pts}" fill="${fill}" stroke="${fill}" stroke-width="1.6" stroke-linejoin="round" data-c="${i}" data-f="${top[i]}"/>`;
   });
   overlay.E.forEach(([a, b], e) => {
     const [l, q] = overlay.edgeCells[e];

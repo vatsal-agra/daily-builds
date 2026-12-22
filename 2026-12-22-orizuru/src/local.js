@@ -1,7 +1,11 @@
 // Single-vertex flat-foldability: necessary at every interior vertex.
 
 const DEG = 180 / Math.PI;
-export const ANGLE_TOL = 2e-4; // radians; ~0.01 degrees, forgiving of rounded files
+export const ANGLE_TOL = 2e-4; // radians
+// Files are often rounded, which bends the angles at short creases. Allow each
+// vertex the bend that moving its points by this fraction of the sheet causes;
+// the closure check after folding still catches errors that add up.
+const SLOP = 1.5e-5;
 
 // Exact test for one interior vertex with every crease assigned. Repeatedly
 // "crimp" a smallest angle whose two creases differ: the paper there forms a
@@ -38,14 +42,17 @@ export function analyzeVertex(cp, v) {
     const d = inc[(i + 1) % n].ang - x.ang;
     return i === n - 1 ? d + 2 * Math.PI : d;
   });
+  const reach = Math.min(...inc.map((x) => Math.hypot(cp.V[x.to][0] - cp.V[v][0], cp.V[x.to][1] - cp.V[v][1])));
+  const tol = Math.max(ANGLE_TOL, Math.min(0.02, (2 * n * SLOP * cp.size) / reach));
   const count = (l) => marks.filter((m) => m === l).length;
   const M = count('M'), Vy = count('V'), U = count('U');
   const base = { v, at: cp.V[v], degree: n, M, V: Vy, U, angles: angles.map((x) => x * DEG) };
   const fail = (rule, message) => ({ ...base, ok: false, rule, message });
   if (n % 2) return fail('degree', `${n} crease${n > 1 ? 's' : ''} meet here; a flat fold needs an even number.`);
   const even = angles.reduce((s, x, i) => (i % 2 ? s : s + x), 0);
-  if (Math.abs(even - Math.PI) > ANGLE_TOL) {
-    return fail('kawasaki', `Alternate angles add to ${(even * DEG).toFixed(2)}° and ${(360 - even * DEG).toFixed(2)}°; Kawasaki's theorem needs 180° each.`);
+  if (Math.abs(even - Math.PI) > tol) {
+    const dp = Math.abs(even - Math.PI) * DEG < 0.05 ? 4 : 2;
+    return fail('kawasaki', `Alternate angles add to ${(even * DEG).toFixed(dp)}° and ${(360 - even * DEG).toFixed(dp)}°; Kawasaki's theorem needs 180° each.`);
   }
   if (M > n / 2 + 1 || Vy > n / 2 + 1 || (U === 0 && Math.abs(M - Vy) !== 2)) {
     return fail('maekawa', `${M} mountain and ${Vy} valley creases${U ? ` (${U} unassigned)` : ''}; Maekawa's theorem needs them to differ by exactly 2.`);
@@ -56,7 +63,7 @@ export function analyzeVertex(cp, v) {
     for (let bits = 0; bits < 1 << free.length && !any; bits++) {
       const t = marks.slice();
       free.forEach((i, k) => { t[i] = (bits >> k) & 1 ? 'M' : 'V'; });
-      any = crimpable(angles, t);
+      any = crimpable(angles, t, tol);
     }
     if (!any) {
       let k = 0;
