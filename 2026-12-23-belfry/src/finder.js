@@ -63,7 +63,8 @@ export function findMethods(stage, path, rules = {}) {
     if (!nearBack && c.places.includes(n - 2) && treble[i] < n - 2 && treble[i + 1] < n - 2) return false;
     return true;
   }));
-  const ends = (n % 2 ? [`12${SYMBOLS[n - 1]}`, '1'] : ['12', `1${SYMBOLS[n - 1]}`]).map((t) => parseChange(t, n));
+  const usual = n % 2 ? [`12${SYMBOLS[n - 1]}`, '1'] : ['12', `1${SYMBOLS[n - 1]}`];
+  const ends = changes.filter((c) => c.places[0] === 0 && (regular ? usual.includes(c.text) : nearBack || !c.places.includes(n - 2)));
   const deadline = Date.now() + time;
   const regularHeads = plainBobHeads(n);
   const known = new Set();

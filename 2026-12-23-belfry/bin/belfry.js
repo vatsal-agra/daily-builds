@@ -87,7 +87,7 @@ function need(pos, lib) {
 }
 
 function musicLine(m) {
-  const bits = [`${m.backRuns} runs of 4+ at the back`, `${m.frontRuns} at the front`];
+  const bits = [`${plural(m.backRuns, 'run')} of 4+ at the back`, `${m.frontRuns} at the front`];
   if (m.crus) bits.push(`${m.crus} combination roll-ups`);
   const named = Object.entries(m.named).filter(([, v]) => v).map(([k]) => k);
   if (named.length) bits.push(named.join(', '));
@@ -114,9 +114,9 @@ const commands = {
     const line = (k, v) => out(`  ${k.padEnd(16)} ${v}`);
     line('Notation', f.notation);
     line('Class', `${f.classTitle} on ${f.stage} (${f.stageName})`);
-    line('Lead', `${f.leadLength} rows, lead head ${f.leadHead}${f.code ? ` (code ${f.code})` : ' (irregular)'}`);
+    line('Lead', `${plural(f.leadLength, 'row')}, lead head ${f.leadHead}${f.code ? ` (code ${f.code})` : ' (irregular)'}`);
     line('Hunts', f.hunts.length ? f.hunts.join(', ') : 'none: every bell does the same kind of work');
-    line('Plain course', `${plural(f.leadsInCourse, 'lead')}, ${f.courseLength} rows, ${f.truth.true ? 'true' : `FALSE: ${f.truth.row} at rows ${f.truth.first} and ${f.truth.again}`}`);
+    line('Plain course', `${plural(f.leadsInCourse, 'lead')}, ${plural(f.courseLength, 'row')}, ${f.truth.true ? 'true' : `FALSE: ${f.truth.row} at rows ${f.truth.first} and ${f.truth.again}`}`);
     line('Extent', `${f.extent} rows`);
     line('Symmetry', describeSymmetry(f.symmetry));
     line('Longest place', f.maxBlows === Infinity ? 'a bell never moves' : plural(f.maxBlows, 'blow'));
@@ -183,8 +183,9 @@ const commands = {
       out(`  ${musicLine(t.music)}`);
     }
     if (r.touches.length) out('');
-    if (r.exhausted) out(r.touches.length ? `That is all of them (different starting points of one touch counted once): ${r.touches.length} in total.` : 'None exists: every calling under these rules was tried.');
+    if (r.exhausted) out(r.touches.length ? `That is all of them (different starting points of one touch counted once): ${r.touches.length} in total.` : 'None exists: every calling that comes round at a lead end was tried.');
     else if (r.touches.length < o.count) out(`Stopped at the time limit${r.touches.length ? '; there may be more' : ' without finding one; that proves nothing'}. Try --time, --parts or --fix.`);
+    else out(`Stopped after ${o.count}; use --count for more.`);
     return r.touches.length ? 0 : 1;
   },
 

@@ -1,5 +1,5 @@
 # Belfry
-A change-ringing laboratory. Status: phase 2 (core built; review, trainer and web app to come). See [PLAN.md](PLAN.md).
+A change-ringing laboratory. Status: phase 3 (core reviewed, see [REVIEW.md](REVIEW.md); trainer and web app to come). See [PLAN.md](PLAN.md).
 
     node bin/belfry.js help
     node bin/belfry.js info "Cambridge Surprise Major"

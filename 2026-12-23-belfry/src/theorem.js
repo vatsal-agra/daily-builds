@@ -17,6 +17,9 @@ function cyclesOfMap(map) {
 const tally = (xs) => [...xs.reduce((m, x) => m.set(x, (m.get(x) || 0) + 1), new Map())].sort((a, b) => a[0] - b[0]);
 
 /**
+ * A touch that came round inside a lead cannot rescue the extent: its length is not a multiple of the
+ * lead length, and n! is.
+ *
  * Can plain leads and one kind of call give the extent?
  * verdict is 'impossible' (a proof) or 'open' (these arguments do not settle it).
  */
@@ -65,6 +68,6 @@ export function extentTheorem(method, call = 'b', custom = {}) {
     steps.push('One single block is also odd, so parity does not rule the extent out.');
     return { verdict: 'open', argument: null, bound: extent, leads: N, qsets, courses, steps };
   }
-  steps.push(`An extent is one block, and 1 is odd. So it cannot be reached: no true touch with only these calls exceeds ${extent - len} rows.`);
+  steps.push(`An extent is one block, and 1 is odd. So it cannot be reached: no true touch with only these calls that ends at a lead end exceeds ${extent - len} rows.`);
   return { verdict: 'impossible', argument: 'parity', bound: extent - len, leads: N, qsets, courses, steps };
 }

@@ -57,7 +57,7 @@ export function buildGraph(method, { custom = {}, use = null, fix = [] } = {}) {
     let id = index.get(key);
     if (id === undefined) {
       if (bases.length >= MAX_NODES) {
-        throw new RingingError(`more than ${MAX_NODES} leads are reachable. Keep some bells fixed (for example --fix ${SYMBOLS.slice(n - 2, n)})`);
+        throw new RingingError(`more than ${MAX_NODES} leads are reachable. Keep more bells fixed (for example --fix ${SYMBOLS.slice(Math.min(6, n - 2), n)})`);
       }
       id = bases.length; index.set(key, id); bases.push({ row, k });
     }
@@ -150,12 +150,14 @@ function mulberry(seed) {
  *   min, max   length in rows        parts   number of equal parts
  *   use        calls allowed ("bs")  fix     bells kept in their plain-course relation (0-based)
  *   count      stop after this many  time    budget in milliseconds
- * Returns {touches, exhausted, steps}. `exhausted` is true only if every calling was covered.
+ * Only touches that come round at the end of a lead (or, for Stedman, at the usual mid-six) are sought.
+ * Returns {touches, exhausted, steps}. `exhausted` is true only if every such calling was covered.
  */
 export function compose(method, options = {}) {
   const {
     min, max, parts = 1, use = null, fix = [], custom = {}, count = 10, time = 10000, seed = 1, onFound = null,
   } = options;
+  if (max < min) throw new RingingError(`the shortest length (${min}) is more than the longest (${max})`);
   if (!(min >= 1) || !(max >= min)) throw new RingingError('give a length, such as 720 or 1250-1350');
   if (!Number.isInteger(parts) || parts < 1) throw new RingingError('parts must be a whole number, 1 or more');
   const deadline = Date.now() + time;
