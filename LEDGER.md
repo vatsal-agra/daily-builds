@@ -1173,3 +1173,19 @@
     - minimal-conflict blame and repair;
     - a pattern library, including a 52-panel crane the program derives itself.
 - **Verdict:** Shipped. 4/4 required + 4/4 stretch. Map-folding counts match the published values up to 4×4 (300,608), and random sheets match brute force. The review found 15 issues, all fixed. The serious one was a solver bug that declared 8% of hand-folded sheets impossible, caught only because hand folding supplies known answers. 39 tests green, including a headless-Chromium walkthrough. Limits: no holes or cuts, and the 3-D motion ignores collisions until the last stretch.
+
+## 2026-12-23 — Belfry
+- **What:** A from-scratch **change-ringing laboratory**, and the repo's first campanology / combinatorial-composition build. It reads bell-ringers' place notation, classifies methods, proves compositions true or false, composes new ones, proves some extents impossible, and rings it all aloud with you on one of the ropes.
+- **Stack:** JavaScript (ES modules, zero dependencies) shared by a Node CLI and a single-file offline web app; WebAudio, SVG and canvas; `node:test`; Playwright for the browser walkthrough.
+- **Features shipped:**
+  - All 4 required:
+    - method analyser (class, lead head code, symmetry, truth, false course heads), audited against the Central Council library;
+    - composition prover: calls, calling positions, repeats, spliced methods, exact repeated rows;
+    - composer: falseness lists, multi-part touches, music ranking, exhausted searches reported as proofs;
+    - synthesised tower bells (WAV) and blue-line SVGs.
+  - All 4 stretch:
+    - browser trainer that times your striking;
+    - Q-set parity proofs, reproducing Thompson's 1886 result for Grandsire Triples;
+    - method finder;
+    - music analysis.
+- **Verdict:** Shipped. 4/4 required + 4/4 stretch. The analyser matches the library on 22,181 methods except for one symmetry, where the library contradicts its own notation (its rules were tuned on that library). The finder reproduces the published 147 and 178 treble-dodging Minor methods. The composer equals brute force on 182 small methods. The review found 19 issues, all fixed; the worst was a wrong "tenors together" rule that falsely "proved" no 5-part peal of Bristol exists. 28 tests green. Limit: it did not find a full 5,040 of Grandsire Triples in short runs.
