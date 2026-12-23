@@ -1,0 +1,14 @@
+{
+  "name": "belfry",
+  "version": "1.0.0",
+  "description": "A change-ringing laboratory: analyse, prove, compose and ring methods",
+  "type": "module",
+  "private": true,
+  "bin": { "belfry": "bin/belfry.js" },
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "build": "node scripts/build.js",
+    "demo": "bash demo.sh"
+  }
+}
