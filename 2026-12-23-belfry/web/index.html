@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Belfry</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 3a2 2 0 0 1 2 2c5 1 7 5 7 11 0 4 1 6 3 8H4c2-2 3-4 3-8 0-6 2-10 7-11a2 2 0 0 1 2-2zM13 26h6a3 3 0 0 1-6 0z' fill='%231f4e9c'/></svg>">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3a2 2 0 0 1 2 2c5 1 7 5 7 11 0 4 1 6 3 8H4c2-2 3-4 3-8 0-6 2-10 7-11a2 2 0 0 1 2-2zM13 26h6a3 3 0 0 1-6 0z"/></svg><h1>Belfry</h1></div>
+  <div class="picker">
+    <label for="method">Method</label>
+    <input id="method" type="text" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="hits" aria-describedby="method-msg" placeholder="Search a name, or type 6:-16-16-16,12">
+    <ul id="hits" role="listbox" hidden></ul>
+    <p id="method-msg" class="msg" role="status"></p>
+  </div>
+  <nav role="tablist" aria-label="Views">
+    <button role="tab" id="tab-method" aria-controls="view-method">Learn</button>
+    <button role="tab" id="tab-compose" aria-controls="view-compose">Compose</button>
+    <button role="tab" id="tab-ring" aria-controls="view-ring">Ring</button>
+    <button role="tab" id="tab-find" aria-controls="view-find">Find</button>
+  </nav>
+</header>
+
+<main>
+  <section id="view-method" role="tabpanel" aria-labelledby="tab-method">
+    <div class="split">
+      <div class="facts">
+        <h2 id="title"></h2>
+        <p id="summary" class="lede"></p>
+        <dl id="facts"></dl>
+        <button id="ask-extent">Can bobs alone give the extent?</button>
+        <div id="extent" class="proof" aria-live="polite"></div>
+      </div>
+      <div class="lines">
+        <div class="toolbar"><span>Follow</span><div id="line-bells" class="bells" role="group" aria-label="Bells to follow"></div>
+          <label class="check"><input type="checkbox" id="line-digits" checked> Numbers</label></div>
+        <div id="line" class="scroll" tabindex="0" aria-label="Blue line"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-compose" role="tabpanel" aria-labelledby="tab-compose" hidden>
+    <div class="split even">
+      <div>
+        <h2>Prove a composition</h2>
+        <label for="touch">Calls</label>
+        <textarea id="touch" rows="3" spellcheck="false"></textarea>
+        <p class="hint">p plain, b bob, s single, 3(ppb) repeats, W H M call by the tenor's position, &lt;Kent&gt; changes method. <span id="calls-used"></span></p>
+        <div id="verdict" class="verdict" role="status"></div>
+        <canvas id="strip" height="10" aria-hidden="true"></canvas>
+        <div id="repeats"></div>
+        <div id="leads" class="scroll short" tabindex="0" aria-label="Lead heads"></div>
+      </div>
+      <div>
+        <h2>Find one</h2>
+        <form id="composer">
+          <div class="grid">
+            <label>Shortest<input id="c-min" type="number" min="1" inputmode="numeric" required></label>
+            <label>Longest<input id="c-max" type="number" min="1" inputmode="numeric" required></label>
+            <label>Equal parts<input id="c-parts" type="number" min="1" max="60" value="1" inputmode="numeric" required></label>
+            <label>Calls allowed<input id="c-calls" type="text" spellcheck="false" autocomplete="off"></label>
+            <label>Keep together<input id="c-fix" type="text" spellcheck="false" autocomplete="off" placeholder="e.g. 78"></label>
+            <label>Seconds<input id="c-time" type="number" min="1" max="600" value="15" inputmode="numeric" required></label>
+          </div>
+          <div class="row"><button class="primary" type="submit">Search</button><button type="button" id="c-stop" hidden>Stop</button></div>
+        </form>
+        <p id="c-status" role="status"></p>
+        <ol id="c-results" class="results"></ol>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-ring" role="tabpanel" aria-labelledby="tab-ring" hidden>
+    <div class="ringbar">
+      <label>Ring<select id="r-what"><option value="course">the plain course</option><option value="touch">my composition</option></select></label>
+      <label>Your bell<select id="r-bell"></select></label>
+      <label>Seconds per row<input id="r-speed" type="range" min="1" max="4" step="0.1"><output id="r-speed-out"></output></label>
+      <button id="r-go" class="primary">Look to!</button>
+    </div>
+    <div class="chamber">
+      <svg id="ropes" role="img" aria-label="Bell ropes"></svg>
+      <div class="side">
+        <p id="r-call" class="call" aria-live="assertive"></p>
+        <canvas id="r-rows" aria-hidden="true"></canvas>
+      </div>
+    </div>
+    <p id="r-hint" class="lede"></p>
+    <div id="r-score" class="score" hidden>
+      <div><strong id="s-score"></strong><span>striking</span></div>
+      <canvas id="s-plot" height="90" role="img" aria-label="Error of each blow"></canvas>
+      <p id="s-advice" role="status"></p>
+    </div>
+  </section>
+
+  <section id="view-find" role="tabpanel" aria-labelledby="tab-find" hidden>
+    <h2>List every method</h2>
+    <p class="lede">Set the rules and list all symmetric methods that obey them. The standard rules for Minor give exactly the 147 methods in ringers' books.</p>
+    <form id="finder" class="finder">
+      <div class="grid wide">
+        <label>Bells<select id="f-stage"><option>4</option><option>5</option><option selected>6</option><option>7</option><option>8</option></select></label>
+        <label>Treble<select id="f-path"><option value="dodging">dodges</option><option value="plain">hunts plainly</option></select></label>
+        <label>Class<select id="f-class"><option value="">any</option><option>Surprise</option><option>Delight</option><option>Treble Bob</option><option>Bob</option><option>Place</option></select></label>
+        <label>Longest stay in one place<input id="f-blows" type="number" min="1" max="8" value="2" required></label>
+      </div>
+      <label class="check"><input type="checkbox" id="f-regular" checked> Plain Bob lead heads only</label>
+      <label class="check"><input type="checkbox" id="f-singles"> Allow changes where only one pair swaps</label>
+      <label class="check"><input type="checkbox" id="f-near" checked> No places next to the back while the treble is below</label>
+      <label class="check"><input type="checkbox" id="f-course" checked> Balanced, so bobs alone could reach every row</label>
+      <div class="row"><button class="primary" type="submit">List them</button><button type="button" id="f-stop" hidden>Stop</button></div>
+    </form>
+    <p id="f-status" role="status"></p>
+    <div id="f-results" class="scroll tall" tabindex="0" aria-label="Methods found"></div>
+  </section>
+</main>
+<footer>Method names from the CCCBR Methods Library, © 2020 Central Council of Church Bell Ringers (November 2020 snapshot).</footer>
+<script type="text/plain" id="library">/*LIBRARY*/</script>
+<script id="bundle">/*BUNDLE*/</script>
+</body>
+</html>

@@ -34,3 +34,15 @@ a real property of those methods, and the prover reports it.
 symmetry. Its rules were *tuned against that same library*, so this shows a faithful implementation of the
 Council's conventions, not a prediction on unseen data. The exception, Te Deum Singles, is not Belfry's error:
 its notation reads the same backwards, but the library does not list it as palindromic.
+
+## Round 2: web app
+
+| # | Finding | Severity | Fix |
+|---|---|---|---|
+| 13 | Typing "j" or a space in the method box while ringing rang your bell instead. | bug | Keys typed into text boxes are left alone. |
+| 14 | Each frame rescanned every past blow of every bell, so long touches would slow down. | performance | Only the latest blow per bell is kept. |
+| 15 | The white stripes of the ropes vanished in the light theme. | visual | Darker wool and a thin edge. |
+| 16 | The striking plot drew its dots over the "early" and "late" labels. | visual | The plot starts after the labels. |
+| 17 | An empty results box was drawn before any search. | visual | Hidden while empty. |
+| 18 | The finder's Minor-only rules stayed ticked for a plainly hunting treble and hid nearly everything, Plain Bob included. | UX | They follow the choice of treble. |
+| 19 | On 9 and 11 bells the composer's defaults always failed with "too many leads". | UX | Back bells are kept together by default from 8 bells up. |
