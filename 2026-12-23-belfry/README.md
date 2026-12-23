@@ -1,5 +1,5 @@
 # Belfry
-A change-ringing laboratory. Status: phase 4 (core reviewed, see [REVIEW.md](REVIEW.md); web app with trainer built: open `dist/belfry.html`). Tests next.
+A change-ringing laboratory. Status: phase 5 (28 tests green; run `npm test` and `bash demo.sh`).
 
     node bin/belfry.js help
     node bin/belfry.js info "Cambridge Surprise Major"
