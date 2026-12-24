@@ -23,6 +23,11 @@ function sections(text) {
   return out;
 }
 
+/** WIF files are plain bytes; older programs wrote Windows characters, newer ones UTF-8. */
+export function decodeWif(bytes) {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return new TextDecoder('windows-1252').decode(bytes); }
+}
+
 const uncomment = v => v.replace(/\s*;.*$/, '').trim();
 
 export function readWif(text) {
@@ -66,9 +71,10 @@ export function readWif(text) {
     if (tieup.size) { warnings.push('The file has both a lift plan and a treadling; the treadling was used.'); liftplan = new Map(); }
     else warnings.push('The file has both a lift plan and a treadling but no tie-up; the lift plan was used.');
   }
-  const useLift = top(liftplan) > 0;
-  if (!top(threading)) throw new HeddleError('The file has no threading, so there is nothing to weave.');
-  if (!useLift && !top(treadling)) throw new HeddleError('The file has neither a treadling nor a lift plan.');
+  // A pick listed with nothing pressed is still a pick, so listed lines count even when they are empty.
+  const useLift = top(liftplan) > 0 || (!top(treadling) && liftplan.size > 0);
+  if (!threading.size) throw new HeddleError('The file has no threading, so there is nothing to weave.');
+  if (!useLift && !treadling.size) throw new HeddleError('The file has neither a treadling nor a lift plan.');
 
   let shafts = count('WEAVING', 'SHAFTS') || 0;
   const needShafts = Math.max(topVal(threading), topVal(tieup), useLift ? topVal(liftplan) : 0);

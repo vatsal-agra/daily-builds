@@ -2,9 +2,9 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, extname } from 'node:path';
 import { HeddleError, backOf, draftFromCloth, drawdown, gridText, parseGrid, tileDraft, toLiftplan } from '../src/draft.js';
-import { readWif, writeWif } from '../src/wif.js';
+import { decodeWif, readWif, writeWif } from '../src/wif.js';
 import { LIBRARY, fromSpec } from '../src/library.js';
-import { analyse } from '../src/structure.js';
+import { analyse, holdsTogether } from '../src/structure.js';
 import { fitCloth, parseFeet } from '../src/fit.js';
 import { PALETTE, checkProof, explainProof, weavePicture } from '../src/colour.js';
 import { imageToPicture } from '../src/image.js';
@@ -27,6 +27,8 @@ const HELP = `heddle: a weaving laboratory
   heddle picture IMAGE.png          weave a picture
       --width N --colours N         threads across (48) and yarn colours (2)
       --limit N                     longest float wanted (5)
+      --bind                        tie down longer floats, leaving specks of the wrong colour (picture: always;
+                                    --nobind to turn off)
       --nearest                     for "colour": weave the closest picture if the exact one is impossible
   heddle plan CLOTH --width CM --length CM --yarn M_PER_KG
       --firmness firm|medium|soft   --sett N --picks N (per cm)
@@ -40,11 +42,11 @@ Any command that makes or reads a cloth takes  -o FILE  (.wif .svg .png .txt), r
   --back      the other face            --liftplan  write a lift plan instead of tie-up and treadling
 `;
 
-const FLAGS = { swatch: 0, sinking: 0, nearest: 0, back: 0, liftplan: 0, help: 0, feet: 1, shafts: 1, treadles: 1, width: 1, colours: 1, colors: 1,
+const FLAGS = { swatch: 0, sinking: 0, nearest: 0, bind: 0, nobind: 0, back: 0, liftplan: 0, help: 0, feet: 1, shafts: 1, treadles: 1, width: 1, colours: 1, colors: 1,
   limit: 1, length: 1, yarn: 1, firmness: 1, sett: 1, picks: 1, shrink: 1, takeup: 1, waste: 1, tile: 1, px: 1, apart: 1, seed: 1 };
 const ALLOWED = {
   list: [], show: [], check: ['swatch'], fit: ['feet', 'shafts', 'treadles', 'sinking'],
-  colour: ['limit', 'nearest', 'seed'], picture: ['width', 'colours', 'colors', 'limit', 'seed'],
+  colour: ['limit', 'nearest', 'seed', 'bind'], picture: ['width', 'colours', 'colors', 'limit', 'seed', 'nobind'],
   plan: ['width', 'length', 'yarn', 'firmness', 'sett', 'picks', 'shrink', 'takeup', 'waste'], census: [],
 };
 const COMMON = ['tile', 'px', 'apart', 'back', 'liftplan'];
@@ -88,7 +90,7 @@ function load(words, opts) {
   let d;
   const ext = extname(src).toLowerCase();
   if (ext === '.wif') {
-    d = readWif(readBytes(src).toString('latin1'));
+    d = readWif(decodeWif(readBytes(src)));
     for (const w of d.warnings) console.error(`note: ${w}`);
     if (!d.title) d.title = basename(src, ext);
   } else if (ext === '.txt' || existsSync(src)) d = draftFromCloth(parseGrid(readBytes(src).toString('utf8')), { title: basename(src, ext) });
@@ -119,7 +121,7 @@ function save(d, out, opts) {
       if (!(apart >= 0 && apart <= 200)) throw new HeddleError('--apart should be from 0 to 200 threads.');
       if (D.length * D[0].length * px * px > 60e6) throw new HeddleError('That picture would be over 60 megapixels. Use a smaller --px.');
       body = encodePng(renderCloth(D, d.warpColors, d.weftColors, { px, apart }));
-    } else throw new HeddleError(`Do not know how to write "${f}". Use .wif, .svg, .png or .txt.`);
+    }
     try { writeFileSync(f, body); } catch (e) { throw new HeddleError(`Could not write ${f}: ${e.code}.`); }
     console.log(`wrote ${f}`);
   }
@@ -154,7 +156,7 @@ function printDraft(d) {
   if (clipE < n || clipP < D.length) console.log(`(first ${clipE} of ${n} ends and ${clipP} of ${D.length} picks shown)`);
   console.log(`\n${n} ends, ${D.length} picks, ${d.shafts} shafts, ${d.liftplan ? 'lift plan' : `${d.tieup.length} treadles${d.rising ? '' : ', sinking shed'}`}`);
 }
-const fl = f => (f.len === Infinity ? 'never interlaces' : f.len === 0 ? 'none' : `${f.len}`);
+const fl = f => (f.len === Infinity ? 'without end' : f.len === 0 ? 'none' : `${f.len}`);
 
 function printCheck(a) {
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -220,7 +222,7 @@ const COMMANDS = {
     const P = rows.map(r => r.map(c => { if (!names.includes(c)) names.push(c); return names.indexOf(c); }));
     if (names.length > 60) throw new HeddleError('That grid uses more than 60 different colours.');
     names.forEach((n, i) => { palette[i] = given.get(n) || PALETTE[i % PALETTE.length]; });
-    weave(P, palette, c => `"${names[c]}"`, opts, out, basename(args[0], extname(args[0])), !!opts.nearest);
+    weave(P, palette, c => `"${names[c]}"`, opts, out, basename(args[0], extname(args[0])), !!opts.nearest, !!opts.bind);
   },
   picture(args, opts, out) {
     if (args.length !== 1) throw new HeddleError('Give one PNG file.');
@@ -228,11 +230,12 @@ const COMMANDS = {
     if (!isPng(b)) throw new HeddleError(`${args[0]} is not a PNG file.`);
     if (opts.colors !== undefined) opts.colours = opts.colors;
     const { P, palette } = imageToPicture(decodePng(b), { ends: whole(opts, 'width', 2, 400, 48), colours: whole(opts, 'colours', 2, 8, 2), seed: whole(opts, 'seed', 1, 1e9, 1) });
-    weave(P, palette, c => palette[c], opts, out, basename(args[0], extname(args[0])), true);
+    weave(P, palette, c => palette[c], opts, out, basename(args[0], extname(args[0])), true, !opts.nobind);
   },
   plan(args, opts, out) {
     const d = load(args, opts), r = plan(d, opts), f = (x, k = 0) => x.toFixed(k);
     console.log(d.title);
+    if (!holdsTogether(drawdown(d))) console.log('WARNING       this cloth does not hold together; see "heddle check"');
     console.log(`Sett          ${f(r.sett, 1)} ends/cm (${f(r.sett * 2.54, 1)} per inch), ${f(r.picksCm, 1)} picks/cm; the closest this weave allows is ${f(r.fullest, 1)}`);
     if (r.tooDense) console.log('              WARNING: closer than the yarn and weave allow; it will not beat in');
     console.log(`Warp          ${r.ends} ends, ${f(r.warpEach / 100, 2)} m long, ${f(r.onLoomWidth, 1)} cm wide in the reed, ${f(r.repeats, 2)} repeats`);
@@ -260,8 +263,8 @@ const COMMANDS = {
 };
 COMMANDS.color = COMMANDS.colour; ALLOWED.color = ALLOWED.colour;
 
-function weave(P, palette, name, opts, out, title, nearest) {
-  const r = weavePicture(P, { limit: whole(opts, 'limit', 1, 100, 5), seed: whole(opts, 'seed', 1, 1e9, 1), nearest, palette, title });
+function weave(P, palette, name, opts, out, title, nearest, bind) {
+  const r = weavePicture(P, { limit: whole(opts, 'limit', 1, 100, 5), seed: whole(opts, 'seed', 1, 1e9, 1), nearest, bind, palette, title });
   if (r.proof) {
     console.log('Weavable      NO: no choice of warp colours, weft colours and interlacement shows this picture');
     if (!checkProof(P, r.proof)) throw new Error('the proof did not check');
@@ -270,9 +273,9 @@ function weave(P, palette, name, opts, out, title, nearest) {
     console.log('  (Proof re-checked step by step.)');
   } else console.log('Weavable      yes, every cell exactly');
   if (!r.cloth) { process.exitCode = 3; if (out.length) console.log('Nothing saved. Add --nearest to weave the closest picture instead.'); return; }
-  if (r.wrong) console.log(`Closest found ${r.cells - r.wrong} of ${r.cells} cells right (${(100 * (1 - r.wrong / r.cells)).toFixed(1)}%)`);
+  if (r.wrong) console.log(`${r.proof ? 'Closest found' : 'Shown        '} ${r.cells - r.wrong} of ${r.cells} cells right (${(100 * (1 - r.wrong / r.cells)).toFixed(1)}%)${r.specks ? `, ${r.specks} given up to tie down long floats` : ''}`);
   console.log(`Cloth         ${r.cloth[0].length} ends x ${r.cloth.length} picks, ${r.joined ? 'holds together' : 'DOES NOT hold together'}`);
-  const why = r.forced > r.limit ? `; the picture itself forces ${r.forced === Infinity ? 'a thread that never interlaces' : r.forced} with these colours` : r.longest > r.limit ? '; no shorter filling was found' : '';
+  const why = r.longest <= r.limit ? '' : r.forced > r.limit ? `; the picture itself forces ${r.forced === Infinity ? 'a thread that never interlaces' : r.forced} with these colours` : r.longest > r.limit ? '; no shorter filling was found' : '';
   console.log(`Longest float ${r.longest === Infinity ? 'whole cloth' : r.longest} (wanted at most ${r.limit}${why})`);
   console.log(`Shafts        ${r.shafts}${r.leastShafts < r.shafts ? ` (${r.leastShafts} would show the picture, ignoring floats)` : ''}`);
   save(prepare(r.draft, opts), out, opts);
@@ -280,6 +283,7 @@ function weave(P, palette, name, opts, out, title, nearest) {
 
 function main() {
   const { args, opts, out } = parseArgs(process.argv.slice(2));
+  for (const f of out) if (!/\.(wif|svg|png|txt)$/i.test(f)) throw new HeddleError(`Do not know how to write "${f}". Use .wif, .svg, .png or .txt.`);
   const cmd = args.shift();
   if (!cmd || cmd === 'help' || opts.help) { console.log(HELP); return; }
   if (!Object.hasOwn(COMMANDS, cmd)) throw new HeddleError(`Unknown command "${cmd}". Try: heddle help`);

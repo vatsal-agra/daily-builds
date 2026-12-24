@@ -131,10 +131,10 @@ function sateen(a, warpFaced) {
   const n = int(a[0], 'The number of shafts', 3, 64, a.length ? undefined : 5);
   const ks = satinCounters(n);
   if (!ks.length) {
-    throw new HeddleError(`There is no regular ${n}-shaft satin: the counter must share no factor with ${n} and not be 1 or ${n - 1}, which would make a twill.`);
+    throw new HeddleError(`There is no regular satin on ${n} shafts: the counter must share no factor with ${n} and not be 1 or ${n - 1}, which would make a twill.`);
   }
   const k = a[1] === undefined ? ks[0] : int(a[1], 'The counter', 1, n - 1);
-  if (!ks.includes(k)) throw new HeddleError(`Counter ${k} does not make a ${n}-shaft satin. Possible counters: ${ks.join(', ')}.`);
+  if (!ks.includes(k)) throw new HeddleError(`Counter ${k} does not make a satin on ${n} shafts. Possible counters: ${ks.join(', ')}.`);
   const tie = p => mod(p * k, n);
   return makeDraft({
     title: `${n}-shaft ${warpFaced ? 'satin' : 'sateen'}, counter ${k}`, shafts: n, threading: straight(n), treadling: straight(n),

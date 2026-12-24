@@ -211,7 +211,7 @@ export function classify(D) {
     if (step !== undefined) {
       const ups = C[0].reduce((a, b) => a + b, 0), one = ups === 1 || ups === n - 1;
       if (step === 1 || step === n - 1) {
-        return { family: 'twill', name: `${notation(C[0])} twill, ${step === n - 1 ? 'rising to the right' : 'falling to the right'}`, step, notation: notation(col(0)) };
+        return { family: 'twill', name: `${notation(col(0))} twill, ${step === n - 1 ? 'rising to the right' : 'falling to the right'}`, step, notation: notation(col(0)) };
       }
       if (one && gcd(step, n) === 1) {
         const k = Math.min(step, n - step);
@@ -227,6 +227,8 @@ export function classify(D) {
     const steps = at.map((s, e) => (((at[(e + 1) % n] - s) % m) + m) % m);
     const nt = notation(base);
     if (steps.every(s => s === 1 || s === m - 1)) return { family: 'twill', name: `${nt} pointed twill` };
+    const at1 = steps.map(s => (s === 1 ? 1 : s === m - 1 ? -1 : 0)), turns = at1.filter(s => !s).length;
+    if (turns === 2 && at1.includes(1) && at1.includes(-1)) return { family: 'twill', name: `${nt} herringbone` };
     return { family: 'twill', name: `${nt} broken twill` };
   }
   const rbase = C[0], rat = [];

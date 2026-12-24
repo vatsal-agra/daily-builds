@@ -1,5 +1,6 @@
 import { HeddleError, draftFromCloth, distinctColumns, distinctRows } from './draft.js';
 import { floats, holdsTogether } from './structure.js';
+import { satinCounters } from './library.js';
 
 // Colour-and-weave: which pictures can a cloth show?
 //
@@ -234,10 +235,12 @@ const flip = M => Array.from({ length: M[0].length }, (_, e) => Uint8Array.from(
 /**
  * Fill the free cells of a shaft-by-lift table so that no float in the full cloth exceeds `limit`.
  * Local search: take a too-long float, flip one free cell inside it, prefer flips that leave least excess.
+ * With `bind`, cells the picture has decided may be flipped too, at a price: they become specks of the wrong colour.
  */
-function repair(T, endOf, pickOf, limit, base, rand, steps) {
+function repair(T, endOf, pickOf, limit, base, rand, steps, bind = false) {
   const m = pickOf.length, n = endOf.length;
   const V = T.map((r, l) => Uint8Array.from(r, (x, s) => (x === 2 ? base(l, s) : x)));
+  if (bind) tieDown(V, T, endOf, pickOf, limit);
   const lineCost = (len, at) => {
     // sum of excess over the limit, cyclic
     let start = -1;
@@ -268,7 +271,7 @@ function repair(T, endOf, pickOf, limit, base, rand, steps) {
     const cells = new Map();
     for (let k = 0; k < len; k++) {
       const [l, s] = kind ? [i, endOf[(a + k) % n]] : [pickOf[(a + k) % m], i];
-      if (T[l][s] === 2) cells.set(l * cols + s, [l, s]);
+      if (bind || T[l][s] === 2) cells.set(l * cols + s, [l, s]);
     }
     if (!cells.size) return null; // this float is forced
     let choice = null, bestCost = Infinity;
@@ -277,7 +280,8 @@ function repair(T, endOf, pickOf, limit, base, rand, steps) {
     const trial = noise ? [list[Math.floor(rand() * list.length)]] : list.length > 12 ? Array.from({ length: 12 }, () => list[Math.floor(rand() * list.length)]) : list;
     for (const [l, s] of trial) {
       V[l][s] ^= 1;
-      const c = (colC(s).cost - cc[s].cost) * endsOf[s] + (rowC(l).cost - rc[l].cost) * picksOf[l] + rand() * 0.5;
+      let c = (colC(s).cost - cc[s].cost) * endsOf[s] + (rowC(l).cost - rc[l].cost) * picksOf[l] + rand() * 0.5;
+      if (T[l][s] !== 2) c += (V[l][s] === T[l][s] ? -2 : 2) * endsOf[s] * picksOf[l];
       V[l][s] ^= 1;
       if (c < bestCost) { bestCost = c; choice = [l, s]; }
     }
@@ -285,6 +289,27 @@ function repair(T, endOf, pickOf, limit, base, rand, steps) {
     V[l][s] ^= 1; cc[s] = colC(s); rc[l] = rowC(l);
   }
   return null;
+}
+
+// The damask weaver's answer to long floats: tie them down at the points of a satin, so the ties are spread evenly.
+function tieDown(V, T, endOf, pickOf, limit) {
+  const m = pickOf.length, n = endOf.length;
+  let k = limit + 1;
+  while (k > 4 && !satinCounters(k).length) k--;
+  const step = k > 4 ? satinCounters(k)[0] : 1;
+  const before = V.map(r => r.slice());
+  const long = (len, at, i) => { // is position i inside a run longer than the limit?
+    let r = 1;
+    for (let d = 1; d < len && at((i + d) % len) === at(i); d++) r++;
+    for (let d = 1; d < len && r <= limit && at((i - d + len) % len) === at(i); d++) r++;
+    return r > limit;
+  };
+  for (let p = 0; p < m; p++) for (let e = 0; e < n; e++) {
+    const l = pickOf[p], s = endOf[e], v = before[l][s];
+    // face and back ties are half a satin apart, so they do not line up across an edge
+    if ((e + step * p + (v ? 0 : k >> 1)) % k) continue;
+    if (long(m, q => before[pickOf[q]][s], p) || long(n, f => before[l][endOf[f]], e)) V[l][s] = v ^ 1;
+  }
 }
 
 const BASES = [
@@ -297,6 +322,7 @@ const BASES = [
 /**
  * Turn a picture into a cloth.
  * opts.limit      longest float wanted (default 5)
+ * opts.bind       tie down floats longer than the limit even where that shows a speck of the wrong colour
  * opts.nearest    if the picture cannot be woven, weave the closest one found instead of returning a proof
  */
 export function weavePicture(P, opts = {}) {
@@ -324,7 +350,8 @@ export function weavePicture(P, opts = {}) {
   let best = null;
   const consider = (D, c, how) => {
     const f = floats(D).longest, joined = holdsTogether(D), shafts = distinctColumns(D).reps.length;
-    const rank = [joined ? 0 : 1, Math.max(f, limit), shafts, distinctRows(D).reps.length];
+    const wrong = opts.bind ? countWrong(P, faceOf(D, c.warp, c.weft)) : 0; // without binding every filling shows the same face
+    const rank = [joined ? 0 : 1, Math.max(f, limit), wrong, shafts, distinctRows(D).reps.length];
     const less = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i]; return false; };
     if (!best || less(rank, best.rank)) best = { rank, D, c, how, longest: f, joined, shafts };
   };
@@ -338,13 +365,14 @@ export function weavePicture(P, opts = {}) {
     const byShaft = flip(merge(flip(M), S.of, S.groups));
     const L = fewestGroups(byShaft, big ? 2000 : 40000);
     const T = merge(byShaft, L.of, L.groups);
-    const lim = Math.max(limit, c.forced === Infinity ? limit : c.forced);
-    const steps = big ? 1500 : 4000;
+    const bind = !!opts.bind && c.forced > limit;
+    const lim = bind ? limit : Math.max(limit, c.forced === Infinity ? limit : c.forced);
+    const steps = bind ? Math.min(40000, 4000 + 2 * m * n) : big ? 1500 : 4000;
     const expand = (V, endOf, pickOf) => pickOf.map(l => Uint8Array.from(endOf, s => V[l][s]));
     for (const [name, b] of BASES) {
       const bit = (p, e) => (b(p, e) ? 1 : 0);
       for (const [tab, eo, po, how] of [[T, S.of, L.of, 'fewest shafts'], [byShaft, S.of, idP, 'fewest shafts, free lifts'], [M, idE, idP, `on a ${name} ground`]]) {
-        const V = repair(tab, eo, po, lim, bit, rand, steps);
+        const V = repair(tab, eo, po, lim, bit, rand, steps, bind);
         consider(expand(V || tab.map((r, p) => Uint8Array.from(r, (x, e) => (x === 2 ? bit(p, e) : x))), eo, po), c, how);
       }
     }
@@ -352,14 +380,19 @@ export function weavePicture(P, opts = {}) {
   const { D, c } = best;
   const palette = opts.palette || PALETTE;
   const face = faceOf(D, c.warp, c.weft);
-  let wrong = 0;
-  P.forEach((r, p) => r.forEach((v, e) => { if (face[p][e] !== v) wrong++; }));
+  const wrong = countWrong(P, face), unavoidable = countWrong(P, faceOf(c.M.map((r, p) => Uint8Array.from(r, (x, e) => (x === 2 ? D[p][e] : x))), c.warp, c.weft));
   return {
-    weavable: !exact.proof, proof: exact.proof, wrong, cells: P.length * P[0].length, face,
+    weavable: !exact.proof, proof: exact.proof, wrong, specks: wrong - unavoidable, cells: P.length * P[0].length, face,
     warp: c.warp, weft: c.weft, cloth: D, how: best.how, longest: best.longest, forced: c.forced, limit,
     joined: best.joined, shafts: best.shafts, leastShafts: minimal.groups,
     draft: draftFromCloth(D, { title: opts.title || 'Picture', warpColors: c.warp.map(i => palette[i]), weftColors: c.weft.map(i => palette[i]) }),
   };
+}
+
+function countWrong(P, face) {
+  let k = 0;
+  P.forEach((r, p) => r.forEach((v, e) => { if (face[p][e] !== v) k++; }));
+  return k;
 }
 
 export const PALETTE = ['#1f3352', '#efe6d2', '#a8322a', '#c9962f', '#2e5b41', '#6f93b8', '#5d3a63', '#8a8780'];
