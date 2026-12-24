@@ -1189,3 +1189,19 @@
     - method finder;
     - music analysis.
 - **Verdict:** Shipped. 4/4 required + 4/4 stretch. The analyser matches the library on 22,181 methods except for one symmetry, where the library contradicts its own notation (its rules were tuned on that library). The finder reproduces the published 147 and 178 treble-dodging Minor methods. The composer equals brute force on 182 small methods. The review found 19 issues, all fixed; the worst was a wrong "tenors together" rule that falsely "proved" no 5-part peal of Bristol exists. 28 tests green. Limit: it did not find a full 5,040 of Grandsire Triples in short runs.
+
+## 2026-12-24 — Heddle
+- **What:** A from-scratch **weaving laboratory**, and the repo's first textile build. It models a loom, reads and writes the WIF files weaving programs exchange, and answers three questions exactly: does this cloth hold together or come off the loom as separate layers; what is the smallest loom set-up that weaves it; and can this coloured picture be woven at all, with a draft if yes and a checkable proof if no.
+- **Stack:** Plain JavaScript modules with no dependencies, one engine shared by a Node command line and a single-file offline browser studio; own PNG reader/writer and cloth renderer; Playwright for the studio test only.
+- **Features shipped:**
+  - All 4 required:
+    - draft engine, 15 weaves from notation, WIF in and out;
+    - structure analyser: repeat, floats, weave name, layers with a certificate;
+    - loom fitting: fewest shafts, and exact skeleton tie-ups when several treadles are pressed at once;
+    - colour-and-weave solver for any number of colours, with impossibility proofs re-checked by separate code.
+  - All 4 stretch:
+    - studio: editable draft, layers that pull apart, picture painter, proofs drawn on the picture;
+    - images to the nearest cloth found, long floats tied down on a satin as in damask;
+    - yarn and sett planner;
+    - census of weaves, counted by enumeration and by recurrence.
+- **Verdict:** Shipped. 4/4 required + 4/4 stretch. Solvers agree with brute force on every small random case tried, and PyWeaving read our WIF files identically in 26 of 26 cases. Nicest result: an 8-shaft satin needs only 5 treadles pressed in pairs, proved least. The review found 16 issues, all fixed; the worst was a tie-up search that gave up on that satin and answered 8. 31 tests green. Limits: nearest pictures are not proved best, and images usually need a jacquard's worth of shafts.
