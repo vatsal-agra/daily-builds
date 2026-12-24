@@ -1,0 +1,2527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heddle</title>
+<style>
+:root {
+  --ground: #e4e8e6; --panel: #f3f5f4; --ink: #17211f; --soft: #56635f; --line: #b9c2be;
+  --madder: #a6291f; --indigo: #234068; --good: #1f5c45;
+  font: 16px/1.45 "Gill Sans", "Gill Sans Nova", Seravek, "Trebuchet MS", sans-serif;
+  color: var(--ink); background: var(--ground);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.4rem; padding: .7rem 1.2rem; background: var(--indigo); color: #fff; }
+h1 { font-size: 1.5rem; font-weight: 600; margin: 0; }
+h2 { font-size: 1.05rem; font-weight: 600; margin: 1.4rem 0 .4rem; }
+.side > h2:first-child { margin-top: 0; }
+nav { display: flex; gap: .2rem; }
+nav button { background: transparent; color: #dfe6ee; border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: .35rem .7rem; }
+nav button:hover:not(:disabled) { background: #ffffff1f; }
+nav button[aria-selected=true] { color: #fff; border-bottom-color: #e8b33d; }
+#undo { margin-left: auto; }
+.yarns { display: flex; gap: .3rem; align-items: center; }
+.yarns button { width: 1.9rem; height: 1.9rem; min-height: 0; padding: 0; border: 2px solid #ffffff70; border-radius: 50%; }
+.yarns button[aria-checked=true] { border-color: #fff; box-shadow: 0 0 0 3px #e8b33d; }
+.yarns input { width: 2.2rem; height: 1.9rem; margin-left: .5rem; padding: 0; border: 0; background: none; }
+#message { margin: 0; padding: .55rem 1.2rem; background: #f6e3b4; color: #3d2c05; }
+main { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) 19rem; gap: 1px; background: var(--line); min-height: calc(100vh - 3.6rem); }
+section { background: var(--panel); padding: 1rem 1.2rem 1.4rem; min-width: 0; }
+.cloth { background: var(--ground); }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; margin: 0 0 .7rem; }
+label { display: inline-flex; align-items: center; gap: .4rem; }
+button, .file, select, input[type=number], input:not([type]) {
+  font: inherit; color: var(--ink); background: #fff; border: 1px solid #8b9893; border-radius: 3px; padding: .28rem .6rem; min-height: 2.1rem;
+}
+button, .file { cursor: pointer; }
+button:hover:not(:disabled), .file:hover { background: #e9eeec; }
+button:disabled { opacity: .5; cursor: default; }
+button.main { background: var(--indigo); border-color: var(--indigo); color: #fff; }
+button.main:hover:not(:disabled) { background: #1a3153; }
+input[type=number] { width: 4.6rem; }
+.file { position: relative; }
+.file input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+:focus-visible, .file:focus-within { outline: 3px solid #d08a12; outline-offset: 2px; }
+.scroll { overflow: auto; max-height: 72vh; margin-bottom: .5rem; }
+canvas { display: block; }
+#draft, #grid { cursor: crosshair; touch-action: none; }
+.hint { color: var(--soft); font-size: .92rem; margin: 0 0 .8rem; min-height: 1.4em; max-width: 62ch; }
+.stage { height: 26rem; overflow: hidden; margin-bottom: .8rem; display: grid; place-items: center; }
+.grow { flex: 1 1 14rem; }
+.grow input { flex: 1; min-width: 6rem; }
+input[type=range], input[type=checkbox] { accent-color: var(--madder); }
+.verdict { font-size: 1.45rem; line-height: 1.2; font-weight: 600; margin: .2rem 0 .7rem; color: var(--good); text-wrap: balance; }
+.verdict.no { color: var(--madder); }
+.verdict small { display: block; font-size: .95rem; font-weight: 400; color: var(--ink); margin-top: .35rem; line-height: 1.4; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: .25rem .9rem; margin: 0; }
+dt { color: var(--soft); }
+dd { margin: 0; font-variant-numeric: tabular-nums; }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem .8rem; }
+.fields label { display: block; }
+.fields input, .fields select { display: block; width: 100%; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; margin-top: .4rem; }
+th { text-align: right; font-weight: 400; color: var(--soft); } th:first-child { text-align: left; }
+td { text-align: right; padding: .2rem 0; border-top: 1px solid var(--line); } td:first-child { text-align: left; }
+.chip { display: inline-block; width: 1.4rem; height: .9rem; vertical-align: -.1rem; border: 1px solid #0003; }
+.warn { color: var(--madder); }
+#g-steps { padding-left: 1.4rem; margin: .4rem 0; } #g-steps li { margin: .3rem 0; }
+#g-steps li.clash { color: var(--madder); font-weight: 600; }
+#g-cases button[aria-pressed=true] { background: var(--ink); color: #fff; }
+@media (max-width: 1180px) { main { grid-template-columns: 1fr 1fr; } .side { grid-column: 1 / -1; } }
+@media (max-width: 780px) { main { grid-template-columns: minmax(0, 1fr); } .stage { height: 19rem; } header { padding: .6rem .9rem; } section { padding: .9rem; } }
+
+</style>
+</head>
+<body>
+<header>
+  <h1>Heddle</h1>
+  <nav role="tablist" aria-label="Workspace">
+    <button role="tab" id="tab-loom" aria-controls="loom" aria-selected="true">Loom</button>
+    <button role="tab" id="tab-picture" aria-controls="picture" aria-selected="false">Picture</button>
+  </nav>
+  <div class="yarns" id="yarns" role="radiogroup" aria-label="Yarn colour to paint with"></div>
+  <button id="undo" disabled>Undo</button>
+</header>
+<p id="message" role="status" hidden></p>
+
+<main id="loom" role="tabpanel" aria-labelledby="tab-loom">
+  <section class="bench" aria-label="Draft">
+    <form class="bar" id="spec-form">
+      <label>Weave <select id="preset"></select></label>
+      <label>as written <input id="spec" size="16" spellcheck="false" autocomplete="off"></label>
+      <button class="main">Set up</button>
+    </form>
+    <div class="bar">
+      <label>Ends <input type="number" id="n-ends" min="1" max="160"></label>
+      <label>Picks <input type="number" id="n-picks" min="1" max="160"></label>
+      <label>Shafts <input type="number" id="n-shafts" min="1" max="32"></label>
+      <label id="treadle-label">Treadles <input type="number" id="n-treadles" min="1" max="32"></label>
+    </div>
+    <div class="scroll"><canvas id="draft" tabindex="0" aria-label="Weaving draft. Arrow keys move, space changes a square, square brackets move between threading, tie-up, treadling and cloth."></canvas></div>
+    <p class="hint" id="draft-hint"></p>
+    <div class="bar">
+      <button id="play">Weave it</button>
+      <label class="file">Open WIF<input type="file" id="open-wif" accept=".wif"></label>
+      <button id="save-wif">Save WIF</button><button id="save-svg">Save draft</button><button id="save-png">Save cloth</button>
+    </div>
+  </section>
+
+  <section class="cloth" aria-label="Cloth">
+    <div class="stage" id="stage"><canvas id="cloth" role="img" aria-label="Picture of the cloth"></canvas></div>
+    <div class="bar">
+      <label class="grow" id="apart-label">Pull the layers apart <input type="range" id="apart" min="0" max="100" value="0"></label>
+      <label><input type="checkbox" id="back"> Back</label>
+      <label>Zoom <input type="range" id="zoom" min="4" max="28" value="12"></label>
+    </div>
+    <div class="verdict" id="verdict" aria-live="polite"></div>
+    <dl id="facts"></dl>
+  </section>
+
+  <section class="side" aria-label="Loom and yarn">
+    <h2>Fit it to a loom</h2>
+    <div class="bar">
+      <label>Treadles pressed at once <select id="feet"><option>1</option><option selected>2</option><option>3</option></select></label>
+      <label><input type="checkbox" id="sinking"> Sinking shed</label>
+    </div>
+    <p id="fit-text"></p>
+    <button id="use-fit">Use this set-up</button>
+    <h2>Yarn for a piece</h2>
+    <form id="plan-form" class="fields">
+      <label>Width, cm <input id="p-width" type="number" value="40" min="1" step="any"></label>
+      <label>Length, cm <input id="p-length" type="number" value="180" min="1" step="any"></label>
+      <label>Yarn, m per kg <input id="p-yarn" type="number" value="8000" min="50" step="any"></label>
+      <label>Hand <select id="p-firmness"><option value="soft">soft</option><option value="medium" selected>medium</option><option value="firm">firm</option></select></label>
+      <label>Loom waste, cm <input id="p-waste" type="number" value="70" min="0" step="any"></label>
+      <label>Ends per cm <input id="p-sett" type="number" min="0.5" step="any" placeholder="from the weave"></label>
+    </form>
+    <div id="plan-out"></div>
+  </section>
+</main>
+
+<main id="picture" role="tabpanel" aria-labelledby="tab-picture" hidden>
+  <section class="bench" aria-label="Picture">
+    <div class="bar">
+      <label>Ends <input type="number" id="g-ends" min="2" max="96" value="16"></label>
+      <label>Picks <input type="number" id="g-picks" min="2" max="96" value="16"></label>
+      <button id="g-clear">Clear</button>
+      <label class="file">From an image<input type="file" id="g-image" accept="image/*"></label>
+      <label>in <select id="g-colours"><option>2</option><option>3</option><option>4</option><option>5</option></select> colours</label>
+    </div>
+    <div class="bar">Try
+      <button data-try="stars">Stars</button><button data-try="squares">Squares</button><button data-try="hearts">Heart</button><button data-try="rings">Rings</button><button data-try="stripes">Slanted stripes</button>
+    </div>
+    <div class="scroll"><canvas id="grid" tabindex="0" aria-label="Picture to weave. Arrow keys move, space paints."></canvas></div>
+    <p class="hint">Drag to paint one repeat with the chosen yarn. Each cell can show only its own warp end or its own pick.</p>
+  </section>
+  <section class="cloth" aria-label="Woven picture">
+    <div class="stage" id="g-stage"><canvas id="g-cloth" role="img" aria-label="Picture of the woven cloth"></canvas></div>
+    <div class="bar">
+      <label>Longest float <input type="number" id="g-limit" min="1" max="40" value="5"></label>
+      <label><input type="checkbox" id="g-bind"> Tie down longer floats</label>
+      <button id="g-send" class="main">Take it to the loom</button>
+    </div>
+  </section>
+  <section class="side" aria-label="Verdict">
+    <div class="verdict" id="g-verdict" aria-live="polite"></div>
+    <dl id="g-facts"></dl>
+    <div id="g-proof" hidden>
+      <h2>Why it is impossible</h2>
+      <div class="bar" id="g-cases"></div>
+      <ol id="g-steps"></ol>
+    </div>
+  </section>
+</main>
+<script id="engine">
+const $draft = (() => {
+// The loom model.
+//
+// A drawdown is an array of picks (rows), each a Uint8Array over ends (columns); 1 = the warp end is on top.
+// A draft says how a loom produces it:
+//   threading[e]  shafts carrying end e (normally exactly one; WIF permits several, or none)
+//   tieup[t]      shafts tied to treadle t
+//   treadling[p]  treadles pressed on pick p
+//   liftplan[p]   shafts raised on pick p (dobby and table looms; replaces tie-up and treadling)
+//   rising        true: a treadle raises its shafts; false: it pulls them down (counterbalance, sinking shed)
+// All shaft and treadle numbers are 0-based here and 1-based in every file and message.
+
+class HeddleError extends Error {}
+
+const MAX_THREADS = 4000;
+
+function makeDraft(f) {
+  const d = {
+    title: f.title || '',
+    notes: f.notes || '',
+    shafts: f.shafts,
+    threading: f.threading.map(s => (Array.isArray(s) ? s.slice() : [s])),
+    tieup: f.liftplan ? [] : (f.tieup || []).map(t => t.slice()),
+    treadling: f.liftplan ? null : (f.treadling || []).map(t => (Array.isArray(t) ? t.slice() : [t])),
+    liftplan: f.liftplan ? f.liftplan.map(l => l.slice()) : null,
+    rising: f.rising !== false,
+    warpColors: null,
+    weftColors: null,
+  };
+  const ends = d.threading.length, picks = (d.liftplan || d.treadling).length;
+  if (!ends || !picks) throw new HeddleError('A draft needs at least one end and one pick.');
+  if (ends > MAX_THREADS || picks > MAX_THREADS) {
+    throw new HeddleError(`This draft is ${ends} x ${picks} threads; the limit is ${MAX_THREADS} each way.`);
+  }
+  if (!Number.isInteger(d.shafts) || d.shafts < 1) throw new HeddleError('A draft needs at least one shaft.');
+  const inRange = (list, n, what) => {
+    for (const v of list) {
+      if (!Number.isInteger(v) || v < 0 || v >= n) throw new HeddleError(`${what} ${v + 1} does not exist (there are ${n}).`);
+    }
+  };
+  d.threading.forEach(s => inRange(s, d.shafts, 'Shaft'));
+  d.tieup.forEach(s => inRange(s, d.shafts, 'Shaft'));
+  if (d.liftplan) d.liftplan.forEach(s => inRange(s, d.shafts, 'Shaft'));
+  else d.treadling.forEach(t => inRange(t, d.tieup.length, 'Treadle'));
+  d.warpColors = stretchColors(f.warpColors, ends, '#f2ead8');
+  d.weftColors = stretchColors(f.weftColors, picks, '#27476e');
+  return d;
+}
+
+/** Repeat a colour sequence to length n. */
+function stretchColors(seq, n, fallback) {
+  if (!seq || !seq.length) return Array(n).fill(fallback);
+  return Array.from({ length: n }, (_, i) => seq[i % seq.length]);
+}
+
+/** Shafts standing raised on pick p, as a Uint8Array over shafts. */
+function shedOf(d, p) {
+  const up = new Uint8Array(d.shafts);
+  if (d.liftplan) {
+    for (const s of d.liftplan[p]) up[s] = 1;
+    return up;
+  }
+  for (const t of d.treadling[p]) for (const s of d.tieup[t]) up[s] = 1;
+  if (!d.rising) for (let s = 0; s < d.shafts; s++) up[s] ^= 1;
+  return up;
+}
+
+function drawdown(d) {
+  const picks = (d.liftplan || d.treadling).length;
+  const rows = [];
+  for (let p = 0; p < picks; p++) {
+    const up = shedOf(d, p);
+    rows.push(Uint8Array.from(d.threading, list => (list.some(s => up[s]) ? 1 : 0)));
+  }
+  return rows;
+}
+
+/** Build a draft directly from a drawdown: one shaft per distinct end, lifts per pick. */
+function draftFromCloth(D, opts = {}) {
+  const { classOf, reps } = distinctColumns(D);
+  return makeDraft({
+    title: opts.title, notes: opts.notes, shafts: reps.length, threading: classOf,
+    liftplan: D.map(row => reps.flatMap((e, s) => (row[e] ? [s] : []))),
+    warpColors: opts.warpColors, weftColors: opts.weftColors,
+  });
+}
+
+function distinctColumns(D) {
+  const seen = new Map(), classOf = [], reps = [];
+  for (let e = 0; e < D[0].length; e++) {
+    let k = '';
+    for (const row of D) k += row[e];
+    if (!seen.has(k)) { seen.set(k, reps.length); reps.push(e); }
+    classOf.push(seen.get(k));
+  }
+  return { classOf, reps };
+}
+
+function distinctRows(D) {
+  const seen = new Map(), classOf = [], reps = [];
+  D.forEach((row, p) => {
+    const k = row.join('');
+    if (!seen.has(k)) { seen.set(k, reps.length); reps.push(p); }
+    classOf.push(seen.get(k));
+  });
+  return { classOf, reps };
+}
+
+/** The same loom set-up expressed as a lift plan. */
+function toLiftplan(d) {
+  if (d.liftplan) return d;
+  const liftplan = d.treadling.map((_, p) => [...shedOf(d, p)].flatMap((u, s) => (u ? [s] : [])));
+  return makeDraft({ ...d, liftplan });
+}
+
+/** Repeat a draft across and down. */
+function tileDraft(d, across, down) {
+  const rep = (a, n) => Array.from({ length: a.length * n }, (_, i) => a[i % a.length]);
+  return makeDraft({
+    ...d, threading: rep(d.threading, across),
+    treadling: d.treadling && rep(d.treadling, down), liftplan: d.liftplan && rep(d.liftplan, down),
+    warpColors: rep(d.warpColors, across), weftColors: rep(d.weftColors, down),
+  });
+}
+
+/** Turn a cloth a quarter: warp becomes weft, so "warp on top" becomes "weft on top". */
+function turnCloth(D) {
+  return Array.from({ length: D[0].length }, (_, e) => Uint8Array.from(D, row => row[e] ^ 1));
+}
+
+/** The back of the cloth, turned over like a page. */
+function backOf(D) {
+  return D.map(row => Uint8Array.from(row, v => v ^ 1).reverse());
+}
+
+function parseGrid(text) {
+  const lines = text.split(/\r?\n/).map(l => l.replace(/\s+/g, '')).filter(l => l && !l.startsWith('//'));
+  if (!lines.length) throw new HeddleError('The grid is empty.');
+  const w = lines[0].length;
+  return lines.map((l, i) => {
+    if (l.length !== w) throw new HeddleError(`Row ${i + 1} of the grid has ${l.length} cells; row 1 has ${w}.`);
+    return Uint8Array.from(l, c => {
+      if ('#1Xx/'.includes(c)) return 1;
+      if ('.0-o'.includes(c)) return 0;
+      throw new HeddleError(`Unexpected "${c}" in row ${i + 1}. Use # for warp on top and . for weft on top.`);
+    });
+  });
+}
+
+function gridText(D) {
+  return D.map(r => Array.from(r, v => (v ? '#' : '.')).join('')).join('\n');
+}
+
+return { HeddleError, MAX_THREADS, makeDraft, stretchColors, shedOf, drawdown, draftFromCloth, distinctColumns, distinctRows, toLiftplan, tileDraft, turnCloth, backOf, parseGrid, gridText };
+})();
+const $wif = (() => {
+const { HeddleError, makeDraft, MAX_THREADS } = $draft;
+
+// Weaving Information File 1.1: an INI file. Files in circulation are looser than the specification, so the
+// reader accepts what is unambiguous and reports every assumption it made in draft.warnings.
+
+function sections(text) {
+  const out = new Map();
+  let cur = null;
+  text.replace(/^\uFEFF/, '').split(/\r\n|\n|\r/).forEach(raw => {
+    const line = raw.trim();
+    if (!line || line.startsWith(';')) return;
+    const head = /^\[(.+)\]$/.exec(line);
+    if (head) {
+      const name = head[1].trim().toUpperCase();
+      if (!out.has(name)) out.set(name, new Map());
+      cur = out.get(name);
+      return;
+    }
+    const eq = line.indexOf('=');
+    if (eq < 0 || !cur) return;
+    cur.set(line.slice(0, eq).trim().toUpperCase(), line.slice(eq + 1).trim());
+  });
+  return out;
+}
+
+/** WIF files are plain bytes; older programs wrote Windows characters, newer ones UTF-8. */
+function decodeWif(bytes) {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return new TextDecoder('windows-1252').decode(bytes); }
+}
+
+const uncomment = v => v.replace(/\s*;.*$/, '').trim();
+
+function readWif(text) {
+  const sec = sections(text);
+  if (!sec.has('WEAVING') && !sec.has('THREADING')) {
+    throw new HeddleError('This is not a WIF file: it has no [WEAVING] or [THREADING] section.');
+  }
+  const warnings = [];
+  const get = (s, k) => (sec.has(s) && sec.get(s).has(k) ? uncomment(sec.get(s).get(k)) : undefined);
+  const count = (s, k) => {
+    const v = get(s, k);
+    if (v === undefined || v === '') return undefined;
+    if (!/^\d+$/.test(v)) throw new HeddleError(`[${s}] ${k} should be a whole number, not "${v}".`);
+    return +v;
+  };
+  const flag = (s, k, dflt) => {
+    const v = get(s, k);
+    return v === undefined ? dflt : /^(true|on|yes|1)$/i.test(v);
+  };
+  // number -> list of numbers; 0 or blank means "none"
+  const lists = s => {
+    const m = new Map();
+    for (const [k, raw] of sec.get(s) || []) {
+      if (!/^\d+$/.test(k)) continue;
+      const v = uncomment(raw);
+      const nums = v === '' ? [] : v.split(',').map(x => {
+        if (!/^\s*\d+\s*$/.test(x)) throw new HeddleError(`[${s}] line ${k} is not a list of numbers: "${v}".`);
+        return +x;
+      }).filter(n => n > 0);
+      if (+k > 0) m.set(+k, [...new Set(nums)]);
+    }
+    return m;
+  };
+  const top = m => { let t = 0; for (const [k, v] of m) if (v.length && k > t) t = k; return t; };
+  const topVal = m => { let t = 0; for (const v of m.values()) for (const n of v) if (n > t) t = n; return t; };
+
+  const threading = lists('THREADING'), tieup = lists('TIEUP');
+  const treadling = lists('TREADLING');
+  let liftplan = lists('LIFTPLAN');
+  if (top(liftplan) && top(treadling)) {
+    if (tieup.size) { warnings.push('The file has both a lift plan and a treadling; the treadling was used.'); liftplan = new Map(); }
+    else warnings.push('The file has both a lift plan and a treadling but no tie-up; the lift plan was used.');
+  }
+  // A pick listed with nothing pressed is still a pick, so listed lines count even when they are empty.
+  const useLift = top(liftplan) > 0 || (!top(treadling) && liftplan.size > 0);
+  if (!threading.size) throw new HeddleError('The file has no threading, so there is nothing to weave.');
+  if (!useLift && !treadling.size) throw new HeddleError('The file has neither a treadling nor a lift plan.');
+
+  let shafts = count('WEAVING', 'SHAFTS') || 0;
+  const needShafts = Math.max(topVal(threading), topVal(tieup), useLift ? topVal(liftplan) : 0);
+  if (needShafts > shafts) {
+    if (shafts) warnings.push(`The header says ${shafts} shafts but shaft ${needShafts} is used; read as ${needShafts}.`);
+    shafts = needShafts;
+  }
+  let treadles = count('WEAVING', 'TREADLES') || 0;
+  const needTreadles = Math.max(top(tieup), topVal(treadling));
+  if (!useLift && needTreadles > treadles) {
+    if (treadles) warnings.push(`The header says ${treadles} treadles but treadle ${needTreadles} is used; read as ${needTreadles}.`);
+    treadles = needTreadles;
+  }
+
+  const extent = (sect, m, what) => {
+    const said = count(sect, 'THREADS');
+    const last = m.size ? Math.max(...m.keys()) : 0; // a listed thread exists even if it does nothing
+    if (said === undefined) return last;
+    const used = last > said ? Math.max(said, top(m)) : last;
+    if (used > said) { warnings.push(`[${sect}] says ${said} threads but ${used} are ${what}; read as ${used}.`); return used; }
+    if (said > used) {
+      warnings.push(`[${sect}] says ${said} threads but only ${used} are ${what}; the rest were left out.`);
+    }
+    return used;
+  };
+  const ends = extent('WARP', threading, 'threaded');
+  const picks = extent('WEFT', useLift ? liftplan : treadling, 'woven');
+  if (ends > MAX_THREADS || picks > MAX_THREADS) {
+    throw new HeddleError(`This draft is ${ends} x ${picks} threads; the limit is ${MAX_THREADS} each way.`);
+  }
+  if (shafts > 256 || treadles > 1024) throw new HeddleError(`${shafts} shafts and ${treadles} treadles is not a real loom.`);
+
+  // colours
+  const range = (get('COLOR PALETTE', 'RANGE') || '0,255').split(',').map(Number);
+  const [lo, hi] = range.length === 2 && range[1] > range[0] ? range : [0, 255];
+  const toHex = triple => '#' + triple.map(c =>
+    Math.max(0, Math.min(255, Math.round((c - lo) * 255 / (hi - lo)))).toString(16).padStart(2, '0')).join('');
+  const table = new Map();
+  for (const [k, raw] of sec.get('COLOR TABLE') || []) {
+    const t = uncomment(raw).split(',').map(Number);
+    if (/^\d+$/.test(k) && t.length === 3 && t.every(Number.isFinite)) table.set(+k, toHex(t));
+  }
+  let missing = false;
+  const colour = (n, dflt) => {
+    if (n === undefined) return dflt;
+    if (table.has(n)) return table.get(n);
+    missing = true;
+    return dflt;
+  };
+  const threadColours = (base, n, dflt) => {
+    // [WARP] Color may be "4" or "4,r,g,b"
+    const own = get(base, 'COLOR');
+    const parts = own ? own.split(',').map(Number) : [];
+    const all = parts.length === 4 && parts.every(Number.isFinite) ? toHex(parts.slice(1))
+      : colour(Number.isFinite(parts[0]) ? parts[0] : undefined, dflt);
+    const map = sec.get(`${base} COLORS`) || new Map();
+    return Array.from({ length: n }, (_, i) => {
+      const v = map.get(String(i + 1));
+      return v === undefined ? all : colour(parseInt(v, 10), all);
+    });
+  };
+  const warpColors = threadColours('WARP', ends, '#f2ead8');
+  const weftColors = threadColours('WEFT', picks, '#27476e');
+  if (missing) warnings.push('Some threads use colours missing from the colour table; the default colour was used.');
+
+  const zero = m => i => (m.get(i + 1) || []).map(n => n - 1);
+  const seq = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+  const notes = [...(sec.get('NOTES') || [])].filter(([k]) => /^\d+$/.test(k)).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  const d = makeDraft({
+    title: (sec.get('TEXT') && sec.get('TEXT').get('TITLE')) || '', notes: notes.join('\n'), shafts,
+    threading: seq(ends, zero(threading)),
+    tieup: seq(treadles, zero(tieup)),
+    treadling: useLift ? null : seq(picks, zero(treadling)),
+    liftplan: useLift ? seq(picks, zero(liftplan)) : null,
+    rising: flag('WEAVING', 'RISING SHED', true),
+    warpColors, weftColors,
+  });
+  if (useLift && !flag('WEAVING', 'RISING SHED', true)) {
+    warnings.push('The loom is marked as sinking shed; the lift plan was still read as the shafts that are up.');
+  }
+  const loose = d.threading.filter(s => !s.length).length;
+  if (loose) warnings.push(`${loose} end${loose > 1 ? 's are' : ' is'} not threaded on any shaft and will never lift.`);
+  d.warnings = warnings;
+  return d;
+}
+
+function writeWif(d, version = '1.0') {
+  const out = [];
+  const colours = [...new Set([...d.warpColors, ...d.weftColors])];
+  const num = new Map(colours.map((c, i) => [c, i + 1]));
+  const put = (name, pairs) => { out.push(`[${name}]`, ...pairs.map(([k, v]) => `${k}=${v}`), ''); };
+  const clean = s => s.replace(/[\r\n]+/g, ' ').trim();
+  const lines = d.notes ? d.notes.split('\n') : [];
+  const contents = ['COLOR PALETTE', 'COLOR TABLE', 'TEXT', 'WEAVING', 'WARP', 'WEFT', 'WARP COLORS', 'WEFT COLORS', 'THREADING'];
+  if (lines.length) contents.push('NOTES');
+  contents.push(...(d.liftplan ? ['LIFTPLAN'] : ['TIEUP', 'TREADLING']));
+  put('WIF', [['Version', '1.1'], ['Date', 'April 20, 1997'], ['Developers', 'wif@mhsoft.com'],
+    ['Source Program', 'Heddle'], ['Source Version', version]]);
+  put('CONTENTS', contents.map(c => [c, 'true']));
+  put('TEXT', [['Title', clean(d.title) || 'Untitled']]);
+  if (lines.length) put('NOTES', lines.map((l, i) => [i + 1, l]));
+  // Lift plans already say which shafts are up, whatever the shed.
+  put('WEAVING', [['Rising Shed', d.liftplan ? true : d.rising], ['Shafts', d.shafts], ['Treadles', d.liftplan ? 0 : d.tieup.length]]);
+  put('COLOR PALETTE', [['Form', 'RGB'], ['Range', '0,255'], ['Entries', colours.length]]);
+  put('COLOR TABLE', colours.map((c, i) => [i + 1, [1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16)).join(',')]));
+  put('WARP', [['Threads', d.threading.length], ['Units', 'centimeters'], ['Color', num.get(d.warpColors[0])]]);
+  put('WEFT', [['Threads', d.weftColors.length], ['Units', 'centimeters'], ['Color', num.get(d.weftColors[0])]]);
+  put('WARP COLORS', d.warpColors.map((c, i) => [i + 1, num.get(c)]));
+  put('WEFT COLORS', d.weftColors.map((c, i) => [i + 1, num.get(c)]));
+  const list = a => a.map((l, i) => [i + 1, l.length ? l.map(n => n + 1).join(',') : 0]);
+  put('THREADING', list(d.threading));
+  if (d.liftplan) put('LIFTPLAN', list(d.liftplan));
+  else { put('TIEUP', list(d.tieup)); put('TREADLING', list(d.treadling)); }
+  return out.join('\n');
+}
+
+return { decodeWif, readWif, writeWif };
+})();
+const $library = (() => {
+const { HeddleError, draftFromCloth, makeDraft } = $draft;
+
+// Weave notation. Every weave here is generated from its rule, never stored as a picture.
+
+const mod = (a, n) => ((a % n) + n) % n;
+const grid = (picks, ends, f) => Array.from({ length: picks }, (_, p) => Uint8Array.from({ length: ends }, (_, e) => (f(p, e) ? 1 : 0)));
+
+function parseTwill(text) {
+  const parts = text.split('/').map(Number);
+  if (parts.length < 2 || parts.length % 2 || parts.some(x => !Number.isInteger(x) || x < 1)) {
+    throw new HeddleError(`"${text}" is not a twill. Write over/under pairs, such as 2/2 or 3/1/1/3.`);
+  }
+  const line = [];
+  parts.forEach((len, i) => { for (let k = 0; k < len; k++) line.push(i % 2 ? 0 : 1); });
+  if (line.length > 64) throw new HeddleError(`A ${line.length}-shaft twill is beyond the 64-shaft limit.`);
+  return line;
+}
+
+const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+function satinCounters(n) {
+  const out = [];
+  for (let k = 2; k < n - 1; k++) if (gcd(k, n) === 1) out.push(k);
+  return out;
+}
+
+// A straight or pointed threading with a twill tie-up: the everyday loom set-up.
+function twillDraft(line, threading, treadling, title, colours = {}) {
+  const n = line.length;
+  return makeDraft({
+    title, shafts: n, threading, treadling,
+    tieup: Array.from({ length: n }, (_, t) => line.flatMap((v, i) => (v ? [mod(t - i, n)] : [])).sort((a, b) => a - b)),
+    ...colours,
+  });
+}
+const straight = n => Array.from({ length: n }, (_, i) => i);
+const point = n => [...straight(n), ...straight(n).slice(1, -1).reverse()];
+
+const DARK = '#1f3352', LIGHT = '#efe6d2', RED = '#a8322a', GOLD = '#c9962f';
+const stripes = (...pairs) => pairs.flatMap(([c, n]) => Array(n).fill(c));
+
+const int = (v, name, lo, hi, dflt) => {
+  if (v === undefined && dflt !== undefined) return dflt;
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < lo || n > hi) throw new HeddleError(`${name} should be a whole number from ${lo} to ${hi}.`);
+  return n;
+};
+
+const LIBRARY = [
+  { name: 'plain', usage: 'plain', about: 'over one, under one', make: () => twillDraft([1, 0], straight(2), straight(2), 'Plain weave') },
+  { name: 'twill', usage: 'twill 2/2', about: 'diagonal lines; any over/under list', make: a => {
+    const line = parseTwill(a[0] || '2/2'), n = line.length;
+    return twillDraft(line, straight(n), straight(n), `${a[0] || '2/2'} twill`);
+  } },
+  { name: 'point', usage: 'point 2/2', about: 'pointed twill: the diagonal turns back across the cloth', make: a => {
+    const line = parseTwill(a[0] || '2/2'), n = line.length;
+    return twillDraft(line, n > 2 ? point(n) : straight(n), straight(n), `${a[0] || '2/2'} pointed twill`);
+  } },
+  { name: 'diamond', usage: 'diamond 1/3', about: 'the diagonal turns back both ways', make: a => {
+    const line = parseTwill(a[0] || '1/3'), n = line.length;
+    return twillDraft(line, n > 2 ? point(n) : straight(n), n > 2 ? point(n) : straight(n), `${a[0] || '1/3'} diamond twill`);
+  } },
+  { name: 'herringbone', usage: 'herringbone 2/2 8', about: 'broken reversals every so many ends', make: a => {
+    const line = parseTwill(a[0] || '2/2'), n = line.length;
+    const w = int(a[1], 'The herringbone width', 2, 200, 2 * n);
+    const up = Array.from({ length: w }, (_, i) => i % n);
+    // the return begins half a repeat away, which breaks the line instead of making a point
+    const start = mod(up[w - 1] + Math.floor(n / 2), n);
+    return twillDraft(line, [...up, ...Array.from({ length: w }, (_, i) => mod(start - i, n))], straight(n), `${a[0] || '2/2'} herringbone`);
+  } },
+  { name: 'satin', usage: 'satin 8 3', about: 'shafts and counter; long floats, scattered ties', make: a => sateen(a, true) },
+  { name: 'sateen', usage: 'sateen 5 2', about: 'satin seen from the weft side', make: a => sateen(a, false) },
+  { name: 'basket', usage: 'basket 2', about: 'plain weave with threads in groups', make: a => {
+    const k = int(a[0], 'The basket size', 2, 32, 2);
+    return draftFromCloth(grid(2 * k, 2 * k, (p, e) => (Math.floor(p / k) + Math.floor(e / k)) % 2 === 0), { title: `${k}/${k} basket` });
+  } },
+  { name: 'waffle', usage: 'waffle 5', about: 'floats build square cells', make: a => {
+    const n = int(a[0], 'Waffle shafts', 4, 16, 5), t = point(n), m = t.length;
+    // diamond outlines, with every other diamond filled by warp floats and the rest left to weft floats
+    const C = grid(m, m, (p, e) => t[e] + t[p] === n - 1 || t[e] + t[p] <= n - 3);
+    return draftFromCloth(C, { title: `${n}-shaft waffle` });
+  } },
+  { name: 'doubleweave', usage: 'doubleweave', about: 'two separate plain cloths at once', make: () =>
+    double(() => true, 1, 1, 'Double plain weave') },
+  { name: 'doubleblocks', usage: 'doubleblocks 4', about: 'two cloths that change places in squares, which joins them', make: a => {
+    const k = int(a[0], 'The block size', 1, 32, 4);
+    return double((p, e) => (Math.floor(p / k) + Math.floor(e / k)) % 2 === 0, 2 * k, 2 * k, 'Double weave blocks');
+  } },
+  { name: 'houndstooth', usage: 'houndstooth', about: '2/2 twill, four dark and four light both ways', make: () =>
+    colourTwill('2/2', stripes([DARK, 4], [LIGHT, 4]), 'Houndstooth') },
+  { name: 'shepherd', usage: 'shepherd', about: "shepherd's check: 2/2 twill, six and six", make: () =>
+    colourTwill('2/2', stripes([DARK, 6], [LIGHT, 6]), "Shepherd's check") },
+  { name: 'logcabin', usage: 'logcabin 8', about: 'plain weave that seems to turn: dark/light order flips', make: a => {
+    const k = int(a[0], 'The block size', 2, 64, 8);
+    const seq = [];
+    for (let b = 0; b < 2; b++) for (let i = 0; i < k; i++) seq.push((i + b) % 2 ? LIGHT : DARK);
+    return twillDraft([1, 0], seq.map((_, i) => i % 2), seq.map((_, i) => i % 2), 'Log cabin', { warpColors: seq, weftColors: seq });
+  } },
+  { name: 'tartan', usage: 'tartan "B8 R2 B8 Y2"', about: 'stripes as letter and count: B R Y W K G N L O P', make: a => {
+    const seq = parseSett(a.length ? a.join(' ') : 'B16 K2 B2 K2 B2 K8 G8 R2 G8 K8 B8 K2 B2');
+    return colourTwill('2/2', seq, 'Tartan');
+  } },
+];
+
+const LETTERS = { B: DARK, R: RED, Y: GOLD, W: LIGHT, K: '#1b1a1c', G: '#2e5b41', N: '#8a8780', L: '#6f93b8', O: '#c8642b', P: '#5d3a63' };
+
+function parseSett(text) {
+  const half = [];
+  for (const tok of text.trim().split(/[\s,]+/)) {
+    const m = /^([A-Za-z])\/?(\d+)$/.exec(tok);
+    if (!m || !LETTERS[m[1].toUpperCase()] || +m[2] < 1) {
+      throw new HeddleError(`"${tok}" is not a tartan stripe. Use a letter (${Object.keys(LETTERS).join(' ')}) and a count, such as B8.`);
+    }
+    half.push([LETTERS[m[1].toUpperCase()], +m[2]]);
+  }
+  // a sett reads to its last stripe (the pivot) and back, without repeating either pivot
+  const seq = stripes(...half, ...half.slice(1, -1).reverse());
+  if (seq.length > 1000) throw new HeddleError('That sett is over 1,000 threads.');
+  return seq;
+}
+
+function colourTwill(tw, seq, title) {
+  const line = parseTwill(tw), n = line.length;
+  let len = seq.length;
+  while (len % n) len += seq.length;
+  const colours = Array.from({ length: len }, (_, i) => seq[i % seq.length]);
+  const t = colours.map((_, i) => i % n);
+  return twillDraft(line, t, t, title, { warpColors: colours, weftColors: colours });
+}
+
+function sateen(a, warpFaced) {
+  const n = int(a[0], 'The number of shafts', 3, 64, a.length ? undefined : 5);
+  const ks = satinCounters(n);
+  if (!ks.length) {
+    throw new HeddleError(`There is no regular satin on ${n} shafts: the counter must share no factor with ${n} and not be 1 or ${n - 1}, which would make a twill.`);
+  }
+  const k = a[1] === undefined ? ks[0] : int(a[1], 'The counter', 1, n - 1);
+  if (!ks.includes(k)) throw new HeddleError(`Counter ${k} does not make a satin on ${n} shafts. Possible counters: ${ks.join(', ')}.`);
+  const tie = p => mod(p * k, n);
+  return makeDraft({
+    title: `${n}-shaft ${warpFaced ? 'satin' : 'sateen'}, counter ${k}`, shafts: n, threading: straight(n), treadling: straight(n),
+    tieup: straight(n).map(p => (warpFaced ? straight(n).filter(s => s !== tie(p)) : [tie(p)])),
+  });
+}
+
+// Threads alternate between cloth A and cloth B; where aOnTop, A is the upper layer.
+function double(aOnTop, blockEnds, blockPicks, title) {
+  const E = 4 * blockEnds, P = 4 * blockPicks;
+  const C = grid(P, E, (p, e) => {
+    const ce = e % 2, cp = p % 2, top = aOnTop(Math.floor(p / 4), Math.floor(e / 4)) ? 0 : 1;
+    if (ce === cp) return (Math.floor(e / 2) + Math.floor(p / 2)) % 2 === 0; // plain weave inside a layer
+    return ce === top; // between layers the upper cloth's thread is on top
+  });
+  const colours = Array.from({ length: 2 }, (_, i) => (i ? LIGHT : RED));
+  return draftFromCloth(C, { title, warpColors: colours, weftColors: colours });
+}
+
+/** Build a draft from words such as "twill 2/2" or "satin 8 3". */
+function fromSpec(text) {
+  const [name, ...args] = text.trim().split(/\s+/);
+  const item = LIBRARY.find(l => l.name === (name || '').toLowerCase());
+  if (!item) throw new HeddleError(`No weave called "${name}". Known weaves: ${LIBRARY.map(l => l.name).join(', ')}.`);
+  return item.make(args);
+}
+
+return { parseTwill, satinCounters, LIBRARY, parseSett, fromSpec };
+})();
+const $structure = (() => {
+const { distinctColumns, distinctRows } = $draft;
+
+// ---------------------------------------------------------------- repeat
+
+function period(n, same) {
+  // smallest p with at least two full copies in view; otherwise the whole thing is one repeat
+  for (let p = 1; p <= n / 2; p++) {
+    let ok = true;
+    for (let i = 0; i + p < n && ok; i++) ok = same(i, i + p);
+    if (ok) return p;
+  }
+  return n;
+}
+
+/** One repeat of the interlacement (colours ignored). */
+function repeatOf(D) {
+  const rows = distinctRows(D).classOf, cols = distinctColumns(D).classOf;
+  const picks = period(D.length, (a, b) => rows[a] === rows[b]);
+  const ends = period(D[0].length, (a, b) => cols[a] === cols[b]);
+  return { ends, picks, cloth: D.slice(0, picks).map(r => r.slice(0, ends)) };
+}
+
+// ---------------------------------------------------------------- floats
+
+/** Runs of equal value along a line; cyclic lines wrap. A line that never changes has length Infinity if cyclic. */
+function runs(line, cyclic) {
+  const n = line.length, out = [];
+  let start = 0;
+  if (cyclic) {
+    while (start < n && line[start] === line[(start + n - 1) % n]) start++;
+    if (start === n) return [{ at: 0, len: Infinity, v: line[0] }];
+  }
+  for (let i = 0; i < n;) {
+    const at = (start + i) % n, v = line[at];
+    let len = 1;
+    while (i + len < n && line[(start + i + len) % n] === v) len++;
+    out.push({ at, len, v });
+    i += len;
+  }
+  return out;
+}
+
+const column = (D, e) => Uint8Array.from(D, r => r[e]);
+
+/** Longest float of each kind, counted in threads passed over, plus where it is. */
+function floats(D, cyclic = true) {
+  const best = () => ({ len: 0, thread: -1, at: -1 });
+  const f = { warpFace: best(), warpBack: best(), weftFace: best(), weftBack: best() };
+  const see = (slot, len, thread, at) => { if (len > slot.len) Object.assign(slot, { len, thread, at }); };
+  for (let e = 0; e < D[0].length; e++) {
+    for (const r of runs(column(D, e), cyclic)) see(r.v ? f.warpFace : f.warpBack, r.len, e, r.at);
+  }
+  D.forEach((row, p) => {
+    for (const r of runs(row, cyclic)) see(r.v ? f.weftBack : f.weftFace, r.len, p, r.at);
+  });
+  f.longest = Math.max(f.warpFace.len, f.warpBack.len, f.weftFace.len, f.weftBack.len);
+  return f;
+}
+
+// ---------------------------------------------------------------- does it hold together?
+//
+// Draw an arrow from every thread to each thread lying over it. A set of threads can be lifted off the rest
+// exactly when no arrow leaves the set. So the cloth is one piece iff the graph is strongly connected, and its
+// strongly connected components, in topological order, are the layers of the cloth from bottom to top.
+// Threads that behave alike (equal rows or columns) have equal arrows, so it is enough to work with one of each;
+// this also makes the finite answer correct for the pattern repeated for ever.
+
+function layers(D) {
+  const cols = distinctColumns(D), rows = distinctRows(D);
+  const W = cols.reps.length, F = rows.reps.length, N = W + F; // nodes: 0..W-1 warp classes, W.. weft classes
+  const cell = (f, w) => D[rows.reps[f]][cols.reps[w]];
+  const over = (a, b) => (a < W) !== (b < W) && (b < W ? cell(a - W, b) === 1 : cell(b - W, a) === 0); // b over a
+
+  // Tarjan, iterative
+  const index = new Int32Array(N).fill(-1), low = new Int32Array(N), comp = new Int32Array(N).fill(-1);
+  const stack = [];
+  let clock = 0, comps = 0;
+  for (let root = 0; root < N; root++) {
+    if (index[root] >= 0) continue;
+    const work = [[root, 0]];
+    index[root] = low[root] = clock++; stack.push(root);
+    while (work.length) {
+      const top = work[work.length - 1], v = top[0];
+      let pushed = false;
+      while (top[1] < N) {
+        const u = top[1]++;
+        if (!over(v, u)) continue;
+        if (index[u] < 0) {
+          index[u] = low[u] = clock++; stack.push(u); work.push([u, 0]); pushed = true; break;
+        }
+        if (comp[u] < 0) low[v] = Math.min(low[v], index[u]);
+      }
+      if (pushed) continue;
+      work.pop();
+      if (work.length) { const w = work[work.length - 1][0]; low[w] = Math.min(low[w], low[v]); }
+      if (low[v] === index[v]) {
+        let u;
+        do { u = stack.pop(); comp[u] = comps; } while (u !== v);
+        comps++;
+      }
+    }
+  }
+  // Tarjan numbers a component before everything that points to it, so component 0 is on top.
+  const list = Array.from({ length: comps }, () => ({ ends: [], picks: [], nodes: [] }));
+  for (let v = 0; v < N; v++) list[comp[v]].nodes.push(v);
+  cols.classOf.forEach((c, e) => list[comp[c]].ends.push(e));
+  rows.classOf.forEach((c, p) => list[comp[W + c]].picks.push(p));
+
+  // Neighbouring loose threads of one kind never cross each other, so report them together.
+  const out = [];
+  const level = Array(comps).fill(0);
+  for (let c = 0; c < comps; c++) {
+    for (let o = 0; o < c; o++) {
+      if (list[c].nodes.some(a => list[o].nodes.some(b => over(a, b)))) level[c] = Math.max(level[c], level[o] + 1);
+    }
+  }
+  for (const c of [...list.keys()].sort((a, b) => level[a] - level[b] || a - b)) {
+    const l = list[c], woven = l.ends.length > 0 && l.picks.length > 0, prev = out[out.length - 1];
+    if (!woven && prev && !prev.woven && !!prev.ends.length === !!l.ends.length) {
+      prev.ends.push(...l.ends); prev.picks.push(...l.picks);
+      prev.ends.sort((a, b) => a - b); prev.picks.sort((a, b) => a - b);
+    } else out.push({ woven, ends: l.ends, picks: l.picks });
+  }
+  return out;
+}
+
+function holdsTogether(D) {
+  const l = layers(D);
+  return l.length === 1 && l[0].woven;
+}
+
+/** True if every listed thread lies over every unlisted thread it crosses: a proof that the set lifts off. */
+function liftsOff(D, set) {
+  const E = new Set(set.ends), P = new Set(set.picks);
+  const size = E.size + P.size;
+  if (!size || size === D.length + D[0].length) return false;
+  for (let p = 0; p < D.length; p++) for (let e = 0; e < D[0].length; e++) {
+    if (E.has(e) && !P.has(p) && !D[p][e]) return false;
+    if (P.has(p) && !E.has(e) && D[p][e]) return false;
+  }
+  return true;
+}
+
+/**
+ * The same question answered from thread counts alone. If a warp ends and b picks form a set, then
+ *   (times those ends are on top) - (times warp is on top along those picks) <= a * (picks - b)
+ * with equality exactly when the set lifts off. For given a and b the left side is largest when the ends are the
+ * ones most often on top and the picks the ones with least warp on top, so sorting decides it.
+ */
+function holdsByCounts(D) {
+  const m = D.length, n = D[0].length;
+  const c = Array.from({ length: n }, (_, e) => D.reduce((s, r) => s + r[e], 0)).sort((x, y) => y - x);
+  const r = D.map(row => row.reduce((s, v) => s + v, 0)).sort((x, y) => x - y);
+  for (let a = 0, ca = 0; a <= n; ca += c[a++]) {
+    for (let b = 0, rb = 0; b <= m; rb += r[b++]) {
+      if ((a || b) && (a < n || b < m) && ca - rb === a * (m - b)) return false;
+    }
+  }
+  return true;
+}
+
+// ---------------------------------------------------------------- what weave is it?
+
+const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+
+/** Twill notation of one line: alternating lengths over / under, e.g. "2/2" or "3/1/1/3". */
+function notation(line) {
+  const r = runs(line, true);
+  if (r[0].len === Infinity) return null;
+  const at = r.findIndex(x => x.v === 1);
+  const rot = [...r.slice(at), ...r.slice(0, at)].map(x => x.len);
+  // start from the lexicographically largest rotation, so one weave has one name
+  let best = rot;
+  for (let i = 0; i < rot.length; i += 2) {
+    const t = [...rot.slice(i), ...rot.slice(0, i)];
+    for (let k = 0; k < t.length; k++) { if (t[k] !== best[k]) { if (t[k] > best[k]) best = t; break; } }
+  }
+  return best.join('/');
+}
+
+function classify(D) {
+  const { cloth: C, ends: n, picks: m } = repeatOf(D);
+  if (n === 1 || m === 1) {
+    if (n === 1 && m === 1) return { family: 'none', name: C[0][0] ? 'loose warp lying over weft' : 'loose weft lying over warp' };
+  }
+  const col = (e) => column(C, e);
+  // every pick a shift of the first?
+  const shiftOf = (a, b) => {
+    const out = [];
+    for (let s = 0; s < a.length; s++) if (a.every((v, i) => b[(i + s) % a.length] === v)) out.push(s);
+    return out;
+  };
+  if (n === 2 && m === 2 && C[0][0] !== C[0][1] && C[0][0] !== C[1][0]) return { family: 'plain', name: 'plain weave' };
+
+  // products of two cuts: basket and rib. Cell = a[p] xor b[e].
+  const isProduct = C.every(r => r.every((v, e) => (v ^ C[0][e]) === (r[0] ^ C[0][0])));
+  if (isProduct && n > 1 && m > 1) {
+    const w = notation(C[0]), f = notation(col(0));
+    const even = s => { const parts = s.split('/').map(Number); return parts.length === 2 && parts[0] === parts[1] ? parts[0] : 0; };
+    const a = even(w), b = even(f);
+    if (a && b) {
+      if (a === b) return { family: 'basket', name: `${a}/${a} basket` };
+      if (a === 1) return { family: 'rib', name: `warp rib over ${b} picks` };
+      if (b === 1) return { family: 'rib', name: `weft rib over ${a} ends` };
+    }
+    return { family: 'basket', name: `irregular basket, ${w} across and ${f} down` };
+  }
+
+  if (m === n && n >= 3) {
+    const step = shiftOf(C[0], C[1]).find(s => C.every((r, p) => r.every((v, e) => v === C[0][(((e - s * p) % n) + n) % n])));
+    if (step !== undefined) {
+      const ups = C[0].reduce((a, b) => a + b, 0), one = ups === 1 || ups === n - 1;
+      if (step === 1 || step === n - 1) {
+        return { family: 'twill', name: `${notation(col(0))} twill, ${step === n - 1 ? 'rising to the right' : 'falling to the right'}`, step, notation: notation(col(0)) };
+      }
+      if (one && gcd(step, n) === 1) {
+        const k = Math.min(step, n - step);
+        return { family: 'satin', name: `${n}-end ${ups === 1 ? 'weft-faced satin (sateen)' : 'warp-faced satin'}, counter ${k}`, step };
+      }
+      return { family: 'shifted', name: `regular ${n}-end weave, each pick stepping ${step}`, step };
+    }
+  }
+  // columns that are all shifts of one another by one: point and broken twills
+  const base = col(0), at = [];
+  for (let e = 0; e < n; e++) { const s = shiftOf(base, col(e)); if (s.length !== 1) { at.length = 0; break; } at.push(s[0]); }
+  if (at.length && m >= 3) {
+    const steps = at.map((s, e) => (((at[(e + 1) % n] - s) % m) + m) % m);
+    const nt = notation(base);
+    if (steps.every(s => s === 1 || s === m - 1)) return { family: 'twill', name: `${nt} pointed twill` };
+    const at1 = steps.map(s => (s === 1 ? 1 : s === m - 1 ? -1 : 0)), turns = at1.filter(s => !s).length;
+    if (turns === 2 && at1.includes(1) && at1.includes(-1)) return { family: 'twill', name: `${nt} herringbone` };
+    return { family: 'twill', name: `${nt} broken twill` };
+  }
+  const rbase = C[0], rat = [];
+  for (const r of C) { const s = shiftOf(rbase, r); if (s.length !== 1) { rat.length = 0; break; } rat.push(s[0]); }
+  if (rat.length && n >= 3) {
+    const steps = rat.map((s, p) => (((rat[(p + 1) % m] - s) % n) + n) % n);
+    if (steps.every(s => s === 1 || s === n - 1)) return { family: 'twill', name: `${notation(rbase)} twill, reversing down the cloth` };
+    return { family: 'twill', name: `${notation(rbase)} broken twill, broken down the cloth` };
+  }
+  return { family: 'fancy', name: 'fancy weave (no simple family)' };
+}
+
+/** Everything at once. `swatch` treats the edges as real edges instead of repeating for ever. */
+function analyse(D, { swatch = false } = {}) {
+  const rep = repeatOf(D);
+  const target = swatch ? D : rep.cloth;
+  const ls = layers(target);
+  const one = ls.length === 1 && ls[0].woven;
+  const total = target.length * target[0].length;
+  const ups = target.reduce((s, r) => s + r.reduce((a, b) => a + b, 0), 0);
+  for (const l of ls) {
+    if (!l.woven) continue;
+    const sub = l.picks.map(p => Uint8Array.from(l.ends, e => target[p][e]));
+    l.weave = classify(sub);
+  }
+  let certificate = null;
+  if (!one) certificate = { ends: ls[0].ends, picks: ls[0].picks };
+  return {
+    repeat: { ends: rep.ends, picks: rep.picks }, swatch, cloth: target,
+    weave: one ? classify(D) : null,
+    layers: ls, holds: one, certificate,
+    floats: floats(target, !swatch),
+    warpFaced: ups / total,
+    shafts: distinctColumns(D).reps.length, lifts: distinctRows(D).reps.length,
+  };
+}
+
+return { repeatOf, runs, floats, layers, holdsTogether, liftsOff, holdsByCounts, classify, analyse };
+})();
+const $fit = (() => {
+const { HeddleError, distinctColumns, distinctRows, makeDraft } = $draft;
+
+// From a cloth back to a loom.
+//
+// Shafts: ends that move alike share a shaft and ends that differ cannot, so the least number of shafts is the
+// number of distinct columns. Treadles, one pressed at a time: the number of distinct non-empty rows.
+//
+// If the weaver may press several treadles together, the shed is the union of what they lift, and fewer treadles
+// can do. Finding the fewest is the set-basis problem. Instead of guessing treadles, the search guesses which
+// treadles each lift presses. A treadle can then always be taken as large as possible, the intersection of the lifts
+// that press it, so every decision only ever shrinks treadles, and a branch dies as soon as some lift already placed
+// is no longer covered. Trying 1, 2, 3, ... treadles in turn proves the first success minimal.
+
+const popcount = x => { let c = 0; while (x) { x &= x - 1; c++; } return c; };
+
+/** Fewest treadles so that each lift (a bit mask) is a union of at most `feet` of them. */
+function skeleton(lifts, feet, { budget = 3000000, seed = 1 } = {}) {
+  const want = [...new Set(lifts)].filter(x => x !== 0);
+  if (!want.length) return finish({ treadles: [], proved: true, lower: 0 }, lifts, feet, 0);
+  if (feet < 2) return finish({ treadles: want.slice(), proved: true, lower: want.length }, lifts, feet, 0);
+
+  // With k treadles there are only so many combinations, and different lifts need different ones.
+  const combos = k => { let sets = 0; for (let i = 1, c = 1; i <= Math.min(feet, k); i++) { c = c * (k - i + 1) / i; sets += c; } return sets; };
+  let lower = 1;
+  while (combos(lower) < want.length) lower++;
+
+  let best = heuristic(want, feet, lower, seed);
+  let nodes = 0;
+  while (lower < best.length && nodes < budget) {
+    const r = exact(want, feet, lower, budget - nodes);
+    nodes += r.nodes;
+    if (r.treadles) best = r.treadles;
+    else if (r.done) lower++;
+    else break;
+  }
+  return finish({ treadles: best, proved: best.length <= lower, lower: Math.min(lower, best.length) }, lifts, feet, nodes);
+}
+
+// All sets of 1..feet treadles out of k, as arrays.
+function subsets(k, feet) {
+  const out = [];
+  const go = (from, got) => {
+    if (got.length) out.push(got);
+    if (got.length < feet) for (let i = from; i < k; i++) go(i + 1, [...got, i]);
+  };
+  go(0, []);
+  return out.sort((a, b) => a.length - b.length);
+}
+
+function exact(want, feet, k, budget) {
+  const subs = subsets(k, feet);
+  const T = Array(k).fill(-1);           // -1 is every shaft
+  const users = Array.from({ length: k }, () => []); // lifts pressing each treadle
+  const placed = new Map();              // lift -> its set of treadles
+  let nodes = 0, out = false;
+  const fits = (lift, S) => {
+    // unused treadles are interchangeable: take them lowest number first
+    let fresh = -1;
+    for (const t of S) if (!users[t].length) { if (fresh < 0) { for (let i = 0; i < t; i++) if (!users[i].length) return false; } else for (let i = fresh + 1; i < t; i++) if (!users[i].length) return false; fresh = t; }
+    let u = 0;
+    for (const t of S) u |= T[t] & lift;
+    if (u !== lift) return false;
+    for (const t of S) for (const l of users[t]) {
+      let v = 0;
+      for (const x of placed.get(l)) v |= S.includes(x) ? T[x] & lift : T[x];
+      if (v !== l) return false;
+    }
+    return true;
+  };
+  const go = () => {
+    if (placed.size === want.length) return true;
+    if (++nodes > budget) { out = true; return false; }
+    let pick = null, options = null;
+    for (const l of want) {
+      if (placed.has(l)) continue;
+      const o = subs.filter(S => fits(l, S));
+      if (!o.length) return false;
+      if (!options || o.length < options.length) { pick = l; options = o; if (o.length === 1) break; }
+    }
+    for (const S of options) {
+      const old = S.map(t => T[t]);
+      S.forEach(t => { T[t] &= pick; users[t].push(pick); });
+      placed.set(pick, S);
+      if (go()) return true;
+      placed.delete(pick);
+      S.forEach((t, i) => { T[t] = old[i]; users[t].pop(); });
+      if (out) return false;
+    }
+    return false;
+  };
+  // each node looks at every lift and combination, so charge for that
+  budget = Math.max(200, Math.floor(budget / Math.max(1, want.length * subs.length / 40)));
+  const ok = go();
+  return { treadles: ok ? T.filter((_, t) => users[t].length) : null, done: !out, nodes: nodes * Math.max(1, Math.ceil(want.length * subs.length / 40)) };
+}
+
+// Annealing over the same choice (who presses what), working down from one treadle per lift.
+function heuristic(want, feet, lower, seed) {
+  let a = seed >>> 0;
+  const rand = () => { a = (Math.imul(a, 1664525) + 1013904223) >>> 0; return a / 4294967296; };
+  let best = want.slice();
+  for (let k = Math.min(best.length - 1, 14); k >= lower; k--) {
+    const subs = subsets(k, feet);
+    let found = null;
+    for (let run = 0; run < 6 && !found; run++) {
+      const choice = want.map(() => Math.floor(rand() * subs.length));
+      const cost = () => {
+        const T = Array(k).fill(-1);
+        want.forEach((l, i) => { for (const t of subs[choice[i]]) T[t] &= l; });
+        let c = 0;
+        want.forEach((l, i) => { let u = 0; for (const t of subs[choice[i]]) u |= T[t]; c += popcount(l & ~u); });
+        return [c, T];
+      };
+      let [c, T] = cost();
+      const steps = 2500;
+      for (let s = 0; s < steps && c; s++) {
+        const i = Math.floor(rand() * want.length), was = choice[i];
+        choice[i] = Math.floor(rand() * subs.length);
+        const [c2, T2] = cost();
+        if (c2 <= c || rand() < Math.exp((c - c2) / (0.15 + 1.6 * (1 - s / steps)))) { c = c2; T = T2; } else choice[i] = was;
+      }
+      if (!c) { const used = new Set(choice.flatMap(j => subs[j])); found = T.filter((_, t) => used.has(t)); }
+    }
+    if (!found) break;
+    best = found;
+  }
+  return best;
+}
+
+/** Which treadles (at most `feet`) make this lift, fewest first; null if none do. */
+function press(lift, treadles, feet) {
+  if (!lift) return [];
+  const use = treadles.map((t, i) => [t, i]).filter(([t]) => (t & lift) === t);
+  for (let n = 1; n <= feet; n++) {
+    const go = (made, from, got) => {
+      if (made === lift) return got;
+      if (got.length === n) return null;
+      for (let i = from; i < use.length; i++) {
+        if (n > 1 && (use[i][0] & ~made) === 0) continue;
+        const r = go(made | use[i][0], i + 1, [...got, use[i][1]]);
+        if (r) return r;
+      }
+      return null;
+    };
+    const r = go(0, 0, []);
+    if (r) return r;
+  }
+  return null;
+}
+
+function finish(r, lifts, feet, nodes) {
+  // number treadles by first use, so the treadling reads naturally
+  const order = [];
+  for (const l of lifts) for (const i of press(l, r.treadles, feet)) if (!order.includes(i)) order.push(i);
+  const treadles = order.map(i => r.treadles[i]);
+  return { treadles, presses: lifts.map(l => press(l, treadles, feet).sort((a, b) => a - b)), proved: r.proved, lower: r.lower, nodes };
+}
+
+const bits = (m, n) => Array.from({ length: n }, (_, i) => i).filter(i => (m >> i) & 1);
+
+/**
+ * Find a loom set-up for a cloth.
+ * opts: feet (treadles pressed at once), rising, treadles / shafts (what the loom has), colours, title
+ */
+function fitCloth(D, opts = {}) {
+  const feet = opts.feet || 1, rising = opts.rising !== false;
+  const cols = distinctColumns(D), rows = distinctRows(D);
+  const shafts = cols.reps.length;
+  const result = { shafts, lifts: rows.reps.length, feet, rising };
+  if (shafts > 31) {
+    result.draft = null;
+    result.reason = `This cloth needs ${shafts} shafts, too many to tie to treadles; it wants a dobby or a drawloom.`;
+  } else {
+    const full = 2 ** shafts - 1;
+    const masks = D.map(row => {
+      let m = 0;
+      cols.reps.forEach((e, s) => { if (row[e]) m |= 1 << s; });
+      return rising ? m : full & ~m;
+    });
+    const sk = skeleton(masks, feet, opts);
+    result.treadles = sk.treadles.length;
+    result.proved = sk.proved;
+    result.lower = sk.lower;
+    result.mostPressed = Math.max(...sk.presses.map(p => p.length));
+    result.draft = makeDraft({
+      title: opts.title, notes: opts.notes, shafts, rising, threading: cols.classOf,
+      tieup: sk.treadles.map(t => bits(t, shafts)), treadling: sk.presses,
+      warpColors: opts.warpColors, weftColors: opts.weftColors,
+    });
+  }
+  if (opts.shafts && shafts > opts.shafts) {
+    result.fits = false;
+    result.why = `It needs ${shafts} shafts and the loom has ${opts.shafts}. No threading can avoid that: ${shafts} ends all move differently.`;
+  } else if (opts.treadles && result.draft) {
+    if (result.treadles <= opts.treadles) result.fits = true;
+    else if (result.lower > opts.treadles) {
+      result.fits = false;
+      result.why = `It needs ${result.proved ? '' : 'at least '}${result.lower} treadles pressing up to ${feet} at once, and the loom has ${opts.treadles}.`;
+    } else {
+      result.fits = null;
+      result.why = `The best set-up found uses ${result.treadles} treadles; whether ${opts.treadles} could do was not settled.`;
+    }
+  } else if (opts.shafts && result.draft) result.fits = true;
+  return result;
+}
+
+function parseFeet(v) {
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 1 || n > 4) throw new HeddleError('--feet should be 1, 2, 3 or 4 treadles pressed at once.');
+  return n;
+}
+
+return { skeleton, press, fitCloth, parseFeet };
+})();
+const $colour = (() => {
+const { HeddleError, draftFromCloth, distinctColumns, distinctRows } = $draft;
+const { floats, holdsTogether } = $structure;
+const { satinCounters } = $library;
+
+// Colour-and-weave: which pictures can a cloth show?
+//
+// The face at (pick p, end e) shows either warp colour W[e] or weft colour F[p]. So picture P is weavable iff
+// colours exist with, for every cell,   W[e] = P[p][e]  or  F[p] = P[p][e].
+//
+// Giving a thread colour c forces every crossing thread whose cell is not c to take that cell's colour, and so on.
+// Follow the consequences: either they clash, or they settle. Once settled, every clause touching a decided thread
+// is satisfied, so the choice never has to be revisited. That makes the problem polynomial for any number of
+// colours, and a thread that clashes with every colour it might take is a complete proof of impossibility.
+
+const MAX_PICTURE = 400;
+
+function checkPicture(P) {
+  if (!P.length || !P[0].length) throw new HeddleError('The picture is empty.');
+  if (P.some(r => r.length !== P[0].length)) throw new HeddleError('The rows of the picture have different lengths.');
+  if (P.length > MAX_PICTURE || P[0].length > MAX_PICTURE) throw new HeddleError(`Pictures are limited to ${MAX_PICTURE} threads each way.`);
+}
+
+/** Threads are numbered 0..n-1 for warp ends, then n.. for picks. */
+function propagate(P, colour, start, c) {
+  const n = P[0].length, m = P.length;
+  const set = new Map([[start, { c, from: -1 }]]);
+  const queue = [start];
+  for (let i = 0; i < queue.length; i++) {
+    const v = queue[i], cv = set.get(v).c, warp = v < n;
+    for (let k = 0; k < (warp ? m : n); k++) {
+      const cell = warp ? P[k][v] : P[v - n][k];
+      if (cell === cv) continue;
+      const u = warp ? n + k : k;
+      const known = set.get(u);
+      if (known) {
+        if (known.c !== cell) return { clash: { thread: u, a: known.c, b: cell, via: v }, set };
+      } else if (colour[u] === -1) { set.set(u, { c: cell, from: v }); queue.push(u); }
+      // An already settled thread satisfies its clauses whatever this one does.
+    }
+  }
+  return { set };
+}
+
+function trail(set, v) {
+  const out = [];
+  for (let u = v; u !== -1; u = set.get(u).from) out.push({ thread: u, colour: set.get(u).c });
+  return out.reverse();
+}
+
+/**
+ * @param P  rows of small integers (colour indexes)
+ * @param rand  optional random source; different streams give different valid colourings
+ * @returns {warp, weft} colour indexes, or {proof} when impossible
+ */
+function solveColours(P, rand = null) {
+  checkPicture(P);
+  const n = P[0].length, m = P.length, N = n + m;
+  const colour = new Int32Array(N).fill(-1);
+  const order = Array.from({ length: N }, (_, i) => i);
+  const shuffle = a => { if (rand) for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  shuffle(order);
+  for (const v of order) {
+    if (colour[v] !== -1) continue;
+    // A colour not on this thread's own line can only force more, so only colours on the line matter.
+    const freq = new Map();
+    for (let k = 0; k < (v < n ? m : n); k++) { const c = v < n ? P[k][v] : P[v - n][k]; freq.set(c, (freq.get(c) || 0) + 1); }
+    const options = shuffle([...freq.keys()]);
+    if (!rand) options.sort((a, b) => freq.get(b) - freq.get(a));
+    const cases = [];
+    let ok = false;
+    for (const c of options) {
+      const r = propagate(P, colour, v, c);
+      if (!r.clash) { for (const [u, s] of r.set) colour[u] = s.c; ok = true; break; }
+      // Two chains, one to each of the contradictory demands.
+      cases.push({
+        colour: c, thread: r.clash.thread,
+        first: trail(r.set, r.clash.thread),
+        second: [...trail(r.set, r.clash.via), { thread: r.clash.thread, colour: r.clash.b }],
+      });
+    }
+    if (!ok) return { proof: { thread: v, ends: n, cases } };
+  }
+  return { warp: Array.from(colour.slice(0, n)), weft: Array.from(colour.slice(n)) };
+}
+
+/** Independent check of an impossibility proof. Returns true only if every step follows from the picture. */
+function checkProof(P, proof) {
+  const n = P[0].length, m = P.length, v0 = proof.thread;
+  const crosses = (a, b) => (a < n) !== (b < n);
+  const cell = (a, b) => (a < n ? P[b - n][a] : P[a - n][b]);
+  const line = new Set(v0 < n ? P.map(r => r[v0]) : P[v0 - n]);
+  const follows = (chain, c) => {
+    if (!chain.length || chain[0].thread !== v0 || chain[0].colour !== c) return false;
+    for (let i = 1; i < chain.length; i++) {
+      const a = chain[i - 1], b = chain[i];
+      if (!(b.thread >= 0 && b.thread < n + m) || !crosses(a.thread, b.thread)) return false;
+      const x = cell(a.thread, b.thread);
+      if (x === a.colour || b.colour !== x) return false; // a must fail to show the cell, so b has to
+    }
+    return true;
+  };
+  const covered = new Set();
+  for (const k of proof.cases) {
+    if (!follows(k.first, k.colour) || !follows(k.second, k.colour)) return false;
+    const x = k.first[k.first.length - 1], y = k.second[k.second.length - 1];
+    if (x.thread !== y.thread || x.colour === y.colour) return false;
+    covered.add(k.colour);
+  }
+  // Any colour not on the thread's own line forces everything that a colour on it forces, so it fails too.
+  return [...line].every(c => covered.has(c));
+}
+
+/** The picture a cloth shows. */
+function faceOf(D, warp, weft) {
+  return D.map((row, p) => Array.from(row, (v, e) => (v ? warp[e] : weft[p])));
+}
+
+function mulberry(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Colours that show as much of P as possible: alternate the best warp for the weft and the best weft for the warp. */
+function nearestColours(P, colours, { seed = 1, tries = 24 } = {}) {
+  checkPicture(P);
+  const n = P[0].length, m = P.length, rand = mulberry(seed);
+  let best = null;
+  for (let t = 0; t < tries; t++) {
+    const weft = P.map(r => (t % 2 ? r[Math.floor(rand() * n)] : mode(r, colours)));
+    let warp = Array.from({ length: n }, (_, e) => P[Math.floor(rand() * m)][e]);
+    let wrong = Infinity;
+    for (;;) {
+      for (let e = 0; e < n; e++) warp[e] = pick(colours, warp[e], c => { let s = 0; for (let p = 0; p < m; p++) if (weft[p] !== P[p][e] && c === P[p][e]) s++; return s; });
+      let bad = 0;
+      for (let p = 0; p < m; p++) {
+        weft[p] = pick(colours, weft[p], c => { let s = 0; for (let e = 0; e < n; e++) if (warp[e] !== P[p][e] && c === P[p][e]) s++; return s; });
+        for (let e = 0; e < n; e++) if (warp[e] !== P[p][e] && weft[p] !== P[p][e]) bad++;
+      }
+      if (bad >= wrong) break;
+      wrong = bad;
+    }
+    if (!best || wrong < best.wrong) best = { warp: warp.slice(), weft: weft.slice(), wrong };
+    if (!wrong) break;
+  }
+  return best;
+}
+function mode(r, colours) { const f = new Int32Array(colours); for (const c of r) f[c]++; return f.indexOf(Math.max(...f)); }
+function pick(colours, cur, score) {
+  let b = cur, s = score(cur);
+  for (let c = 0; c < colours; c++) { if (c === cur) continue; const x = score(c); if (x > s) { s = x; b = c; } }
+  return b;
+}
+
+// ---------------------------------------------------------------- choosing the interlacement
+//
+// With colours fixed, a cell is 1 (only the warp shows the right colour), 0 (only the weft) or 2 (free: both do).
+
+function demands(P, warp, weft) {
+  return P.map((r, p) => Uint8Array.from(r, (c, e) => {
+    const w = warp[e] === c, f = weft[p] === c;
+    return w === f ? 2 : w ? 1 : 0;
+  }));
+}
+
+/** Longest float the demands alone make unavoidable (cyclic). */
+function forcedFloat(M) {
+  let best = 0;
+  const scan = line => {
+    const n = line.length;
+    for (const v of [0, 1]) {
+      if (line.every(x => x === v)) { best = Infinity; return; }
+      const start = line.findIndex(x => x !== v);
+      let run = 0;
+      for (let i = 1; i <= n; i++) { if (line[(start + i) % n] === v) best = Math.max(best, ++run); else run = 0; }
+    }
+  };
+  M.forEach(r => scan(Array.from(r)));
+  for (let e = 0; e < M[0].length; e++) scan(M.map(r => r[e]));
+  return best;
+}
+
+/** Fewest groups of mutually agreeable lines, exactly if the budget allows. Lines are compatible cell by cell, and
+ *  lines that agree in pairs agree all together, so this is graph colouring of the "disagree" graph. */
+function fewestGroups(lines, budget = 200000) {
+  const keyOf = l => Array.from(l).join('');
+  const uniq = [...new Map(lines.map(l => [keyOf(l), l])).values()];
+  const n = uniq.length;
+  const clash = uniq.map(a => uniq.map(b => a.some((x, i) => x !== 2 && b[i] !== 2 && x !== b[i])));
+  const deg = clash.map(r => r.filter(Boolean).length);
+  // a greedy clique gives a lower bound
+  let clique = 0;
+  for (let s = 0; s < Math.min(n, 60); s++) {
+    const c = [s];
+    for (const v of [...uniq.keys()].sort((a, b) => deg[b] - deg[a])) if (c.every(u => clash[u][v])) c.push(v);
+    clique = Math.max(clique, c.length);
+  }
+  let best = null, nodes = 0;
+  const col = Array(n).fill(-1);
+  const go = (done, used) => {
+    if (best && used >= best.used) return;
+    if (done === n) { best = { used, col: col.slice() }; return; }
+    if (++nodes > budget && best) return;
+    let v = -1, sat = -1; // DSATUR: most constrained line first
+    for (let i = 0; i < n; i++) if (col[i] < 0) {
+      const s = new Set();
+      for (let j = 0; j < n; j++) if (col[j] >= 0 && clash[i][j]) s.add(col[j]);
+      if (s.size > sat || (s.size === sat && deg[i] > deg[v])) { sat = s.size; v = i; }
+    }
+    for (let c = 0; c <= used && !(best && best.used === clique); c++) {
+      if (uniq.some((_, j) => col[j] === c && clash[v][j])) continue;
+      col[v] = c;
+      go(done + 1, Math.max(used, c + 1));
+      col[v] = -1;
+    }
+  };
+  go(0, 0);
+  const index = new Map(uniq.map((l, i) => [keyOf(l), best.col[i]]));
+  return { groups: best.used, of: lines.map(l => index.get(keyOf(l))), proved: best.used === clique || nodes <= budget };
+}
+
+/** Merge lines group by group: a group's cell is whatever any member demands. */
+function merge(lines, of, groups) {
+  const out = Array.from({ length: groups }, () => new Uint8Array(lines[0].length).fill(2));
+  lines.forEach((l, i) => l.forEach((x, k) => { if (x !== 2) out[of[i]][k] = x; }));
+  return out;
+}
+const flip = M => Array.from({ length: M[0].length }, (_, e) => Uint8Array.from(M, r => r[e]));
+
+/**
+ * Fill the free cells of a shaft-by-lift table so that no float in the full cloth exceeds `limit`.
+ * Local search: take a too-long float, flip one free cell inside it, prefer flips that leave least excess.
+ * With `bind`, cells the picture has decided may be flipped too, at a price: they become specks of the wrong colour.
+ */
+function repair(T, endOf, pickOf, limit, base, rand, steps, bind = false) {
+  const m = pickOf.length, n = endOf.length;
+  const V = T.map((r, l) => Uint8Array.from(r, (x, s) => (x === 2 ? base(l, s) : x)));
+  if (bind) tieDown(V, T, endOf, pickOf, limit);
+  const lineCost = (len, at) => {
+    // sum of excess over the limit, cyclic
+    let start = -1;
+    for (let i = 0; i < len; i++) if (at(i) !== at((i + len - 1) % len)) { start = i; break; }
+    if (start < 0) return { cost: len, runs: [[0, len]] };
+    let cost = 0; const bad = [];
+    for (let i = 0; i < len;) {
+      const v = at((start + i) % len); let r = 1;
+      while (i + r < len && at((start + i + r) % len) === v) r++;
+      if (r > limit) { cost += r - limit; bad.push([(start + i) % len, r]); }
+      i += r;
+    }
+    return { cost, runs: bad };
+  };
+  const cols = V[0].length, lifts = V.length;
+  const endsOf = Array.from({ length: cols }, () => 0), picksOf = Array.from({ length: lifts }, () => 0);
+  endOf.forEach(s => endsOf[s]++); pickOf.forEach(l => picksOf[l]++);
+  const colC = s => lineCost(m, p => V[pickOf[p]][s]);
+  const rowC = l => lineCost(n, e => V[l][endOf[e]]);
+  const cc = Array.from({ length: cols }, (_, s) => colC(s)), rc = Array.from({ length: lifts }, (_, l) => rowC(l));
+  for (let step = 0; step < steps; step++) {
+    const bad = [];
+    cc.forEach((c, s) => { if (c.cost) bad.push([0, s]); });
+    rc.forEach((c, l) => { if (c.cost) bad.push([1, l]); });
+    if (!bad.length) return V;
+    const [kind, i] = bad[Math.floor(rand() * bad.length)];
+    const rs = (kind ? rc : cc)[i].runs, [a, len] = rs[Math.floor(rand() * rs.length)];
+    const cells = new Map();
+    for (let k = 0; k < len; k++) {
+      const [l, s] = kind ? [i, endOf[(a + k) % n]] : [pickOf[(a + k) % m], i];
+      if (bind || T[l][s] === 2) cells.set(l * cols + s, [l, s]);
+    }
+    if (!cells.size) return null; // this float is forced
+    let choice = null, bestCost = Infinity;
+    const list = [...cells.values()];
+    const noise = rand() < 0.15;
+    const trial = noise ? [list[Math.floor(rand() * list.length)]] : list.length > 12 ? Array.from({ length: 12 }, () => list[Math.floor(rand() * list.length)]) : list;
+    for (const [l, s] of trial) {
+      V[l][s] ^= 1;
+      let c = (colC(s).cost - cc[s].cost) * endsOf[s] + (rowC(l).cost - rc[l].cost) * picksOf[l] + rand() * 0.5;
+      if (T[l][s] !== 2) c += (V[l][s] === T[l][s] ? -2 : 2) * endsOf[s] * picksOf[l];
+      V[l][s] ^= 1;
+      if (c < bestCost) { bestCost = c; choice = [l, s]; }
+    }
+    const [l, s] = choice;
+    V[l][s] ^= 1; cc[s] = colC(s); rc[l] = rowC(l);
+  }
+  return null;
+}
+
+// The damask weaver's answer to long floats: tie them down at the points of a satin, so the ties are spread evenly.
+function tieDown(V, T, endOf, pickOf, limit) {
+  const m = pickOf.length, n = endOf.length;
+  let k = limit + 1;
+  while (k > 4 && !satinCounters(k).length) k--;
+  const step = k > 4 ? satinCounters(k)[0] : 1;
+  const before = V.map(r => r.slice());
+  const long = (len, at, i) => { // is position i inside a run longer than the limit?
+    let r = 1;
+    for (let d = 1; d < len && at((i + d) % len) === at(i); d++) r++;
+    for (let d = 1; d < len && r <= limit && at((i - d + len) % len) === at(i); d++) r++;
+    return r > limit;
+  };
+  for (let p = 0; p < m; p++) for (let e = 0; e < n; e++) {
+    const l = pickOf[p], s = endOf[e], v = before[l][s];
+    // face and back ties are half a satin apart, so they do not line up across an edge
+    if ((e + step * p + (v ? 0 : k >> 1)) % k) continue;
+    if (long(m, q => before[pickOf[q]][s], p) || long(n, f => before[l][endOf[f]], e)) V[l][s] = v ^ 1;
+  }
+}
+
+const BASES = [
+  ['plain', (p, e) => (p + e) % 2 === 0],
+  ['2/2 twill', (p, e) => (((e - p) % 4) + 4) % 4 < 2],
+  ['weft-faced twill', (p, e) => (((e - p) % 4) + 4) % 4 === 0],
+  ['warp-faced twill', (p, e) => (((e - p) % 4) + 4) % 4 !== 0],
+];
+
+/**
+ * Turn a picture into a cloth.
+ * opts.limit      longest float wanted (default 5)
+ * opts.bind       tie down floats longer than the limit even where that shows a speck of the wrong colour
+ * opts.nearest    if the picture cannot be woven, weave the closest one found instead of returning a proof
+ */
+function weavePicture(P, opts = {}) {
+  const limit = opts.limit || 5, seed = opts.seed || 1, colours = Math.max(...P.map(r => Math.max(...r))) + 1;
+  checkPicture(P);
+  const exact = solveColours(P);
+  if (exact.proof && !opts.nearest) return { weavable: false, proof: exact.proof };
+  const rand = mulberry(seed);
+  const big = P.length * P[0].length > 6400;
+  const colourings = [];
+  if (!exact.proof) {
+    colourings.push(exact);
+    for (let i = 0; i < (big ? 3 : 14); i++) colourings.push(solveColours(P, rand));
+  } else {
+    const near = nearestColours(P, colours, { seed, tries: big ? 8 : 24 });
+    colourings.push(near);
+  }
+  // Prefer colourings that leave short forced floats and many free cells.
+  const seen = new Set();
+  const ranked = colourings.filter(c => { const k = `${c.warp}|${c.weft}`; return !seen.has(k) && seen.add(k); }).map(c => {
+    const M = demands(P, c.warp, c.weft);
+    return { ...c, M, forced: forcedFloat(M), free: M.reduce((s, r) => s + r.filter(x => x === 2).length, 0) };
+  }).sort((a, b) => Math.max(a.forced, limit) - Math.max(b.forced, limit) || b.free - a.free).slice(0, big ? 1 : 4);
+
+  let best = null;
+  const consider = (D, c, how) => {
+    const f = floats(D).longest, joined = holdsTogether(D), shafts = distinctColumns(D).reps.length;
+    const wrong = opts.bind ? countWrong(P, faceOf(D, c.warp, c.weft)) : 0; // without binding every filling shows the same face
+    const rank = [joined ? 0 : 1, Math.max(f, limit), wrong, shafts, distinctRows(D).reps.length];
+    const less = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i]; return false; };
+    if (!best || less(rank, best.rank)) best = { rank, D, c, how, longest: f, joined, shafts };
+  };
+  let minimal = null;
+  for (const c of ranked) {
+    const { M } = c, m = M.length, n = M[0].length;
+    const idE = Array.from({ length: n }, (_, i) => i), idP = Array.from({ length: m }, (_, i) => i);
+    // the smallest loom that can show it at all
+    const S = fewestGroups(flip(M), big ? 2000 : 40000);
+    if (!minimal || S.groups < minimal.groups) minimal = S;
+    const byShaft = flip(merge(flip(M), S.of, S.groups));
+    const L = fewestGroups(byShaft, big ? 2000 : 40000);
+    const T = merge(byShaft, L.of, L.groups);
+    const bind = !!opts.bind && c.forced > limit;
+    const lim = bind ? limit : Math.max(limit, c.forced === Infinity ? limit : c.forced);
+    const steps = bind ? Math.min(40000, 4000 + 2 * m * n) : big ? 1500 : 4000;
+    const expand = (V, endOf, pickOf) => pickOf.map(l => Uint8Array.from(endOf, s => V[l][s]));
+    for (const [name, b] of BASES) {
+      const bit = (p, e) => (b(p, e) ? 1 : 0);
+      for (const [tab, eo, po, how] of [[T, S.of, L.of, 'fewest shafts'], [byShaft, S.of, idP, 'fewest shafts, free lifts'], [M, idE, idP, `on a ${name} ground`]]) {
+        const V = repair(tab, eo, po, lim, bit, rand, steps, bind);
+        consider(expand(V || tab.map((r, p) => Uint8Array.from(r, (x, e) => (x === 2 ? bit(p, e) : x))), eo, po), c, how);
+      }
+    }
+  }
+  const { D, c } = best;
+  const palette = opts.palette || PALETTE;
+  const face = faceOf(D, c.warp, c.weft);
+  const wrong = countWrong(P, face), unavoidable = countWrong(P, faceOf(c.M.map((r, p) => Uint8Array.from(r, (x, e) => (x === 2 ? D[p][e] : x))), c.warp, c.weft));
+  return {
+    weavable: !exact.proof, proof: exact.proof, wrong, specks: wrong - unavoidable, cells: P.length * P[0].length, face,
+    warp: c.warp, weft: c.weft, cloth: D, how: best.how, longest: best.longest, forced: c.forced, limit,
+    joined: best.joined, shafts: best.shafts, leastShafts: minimal.groups,
+    draft: draftFromCloth(D, { title: opts.title || 'Picture', warpColors: c.warp.map(i => palette[i]), weftColors: c.weft.map(i => palette[i]) }),
+  };
+}
+
+function countWrong(P, face) {
+  let k = 0;
+  P.forEach((r, p) => r.forEach((v, e) => { if (face[p][e] !== v) k++; }));
+  return k;
+}
+
+const PALETTE = ['#1f3352', '#efe6d2', '#a8322a', '#c9962f', '#2e5b41', '#6f93b8', '#5d3a63', '#8a8780'];
+
+function threadName(v, ends) { return v < ends ? `end ${v + 1}` : `pick ${v - ends + 1}`; }
+
+/** Say an impossibility proof in words. */
+function explainProof(proof, name = c => `colour ${c + 1}`) {
+  const N = proof.ends, t = v => threadName(v, N);
+  const lines = [`Consider ${t(proof.thread)}. Whatever colour it is, some crossing thread is asked to be two colours at once.`];
+  const say = ch => ch.slice(1).map((s, i) => `${t(ch[i].thread)} is ${name(ch[i].colour)}, so ${t(s.thread)} must be ${name(s.colour)}`).join('; ');
+  for (const k of proof.cases) {
+    const parts = [say(k.first), say(k.second)].filter(Boolean);
+    lines.push(`If ${t(proof.thread)} is ${name(k.colour)}: ${parts.join('. But also: ')}. Contradiction.`);
+  }
+  if (proof.cases.length) lines.push(`Any other colour appears nowhere along ${t(proof.thread)}, so it forces even more and fails as well.`);
+  return lines;
+}
+
+return { MAX_PICTURE, checkPicture, solveColours, checkProof, faceOf, mulberry, nearestColours, demands, forcedFloat, fewestGroups, weavePicture, PALETTE, threadName, explainProof };
+})();
+const $image = (() => {
+const { HeddleError } = $draft;
+const { MAX_PICTURE, mulberry } = $colour;
+
+/** Shrink an RGBA image to `ends` wide and reduce it to a few yarn colours. Returns {P, palette}. */
+function imageToPicture({ w, h, data }, { ends = 48, colours = 2, seed = 1 } = {}) {
+  if (!Number.isInteger(ends) || ends < 2 || ends > MAX_PICTURE) throw new HeddleError(`The width should be from 2 to ${MAX_PICTURE} ends.`);
+  if (!Number.isInteger(colours) || colours < 2 || colours > 8) throw new HeddleError('Use from 2 to 8 colours.');
+  const n = Math.min(ends, w), m = Math.max(2, Math.min(MAX_PICTURE, Math.round(h * n / w)));
+  const pts = [];
+  for (let p = 0; p < m; p++) for (let e = 0; e < n; e++) {
+    // average the block, laid over white where transparent
+    const x0 = Math.floor(e * w / n), x1 = Math.max(x0 + 1, Math.floor((e + 1) * w / n));
+    const y0 = Math.min(h - 1, Math.floor(p * h / m)), y1 = Math.max(y0 + 1, Math.floor((p + 1) * h / m));
+    const s = [0, 0, 0]; let k = 0;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const i = (y * w + x) * 4, a = data[i + 3] / 255;
+      for (let c = 0; c < 3; c++) s[c] += data[i + c] * a + 255 * (1 - a);
+      k++;
+    }
+    pts.push(s.map(v => v / k));
+  }
+  // k-means, seeded far apart
+  const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+  const rand = mulberry(seed);
+  const mid = [pts[Math.floor(rand() * pts.length)]];
+  while (mid.length < colours) {
+    let far = null, fd = 0;
+    for (const p of pts) { const d = Math.min(...mid.map(c => d2(p, c))); if (d > fd) { fd = d; far = p; } }
+    if (!far) break; // fewer different colours than asked for
+    mid.push(far);
+  }
+  let of = [];
+  for (let it = 0; it < 30; it++) {
+    of = pts.map(p => { let b = 0; for (let i = 1; i < mid.length; i++) if (d2(p, mid[i]) < d2(p, mid[b])) b = i; return b; });
+    let moved = false;
+    mid.forEach((c, i) => {
+      const mine = pts.filter((_, k) => of[k] === i);
+      if (!mine.length) return;
+      const nc = [0, 1, 2].map(k => mine.reduce((s, p) => s + p[k], 0) / mine.length);
+      if (d2(nc, c) > 0.01) moved = true;
+      mid[i] = nc;
+    });
+    if (!moved) break;
+  }
+  const palette = mid.map(c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join(''));
+  return { P: Array.from({ length: m }, (_, p) => of.slice(p * n, (p + 1) * n)), palette };
+}
+
+return { imageToPicture };
+})();
+const $project = (() => {
+const { HeddleError, drawdown } = $draft;
+const { layers, repeatOf } = $structure;
+
+// How close should the threads be, and how much yarn is that?
+//
+// Ashenhurst's rule: a yarn lies D diameters to the centimetre. In a repeat of R ends where the pick passes between
+// the ends I times, the ends must leave room for those I crossings, so at most D * R / (R + I) ends fit.
+// D is measured here as 0.9 * sqrt(yards per pound) per inch, his figure for spun yarn.
+
+const YPP_PER_MKG = 0.4960546;
+const diametersPerCm = mPerKg => 0.9 * Math.sqrt(mPerKg * YPP_PER_MKG) / 2.54;
+
+const crossings = line => line.reduce((s, v, i) => s + (v !== line[(i + line.length - 1) % line.length] ? 1 : 0), 0);
+
+/** Closest possible sett in ends per cm. In a many-layered cloth the layers stack, so their setts add. */
+function fullestSett(D, mPerKg) {
+  const C = repeatOf(D).cloth, d = diametersPerCm(mPerKg);
+  let sum = 0;
+  for (const l of layers(C)) {
+    if (!l.woven) { if (l.ends.length) sum += d; continue; }
+    const rows = l.picks.map(p => l.ends.map(e => C[p][e]));
+    const I = rows.reduce((s, r) => s + crossings(r), 0) / rows.length, R = l.ends.length;
+    sum += d * R / (R + I);
+  }
+  return sum;
+}
+
+const FIRMNESS = { firm: 0.85, medium: 0.75, soft: 0.65 };
+
+/**
+ * o: width, length (cm, finished), yarn (metres per kg), firmness, sett and picks (per cm; default from the rule),
+ *    shrink and takeup (fractions), waste (cm of warp the loom cannot weave)
+ */
+function plan(draft, o) {
+  const num = (k, lo, hi, dflt) => {
+    const v = o[k] === undefined || o[k] === '' ? dflt : Number(o[k]);
+    if (v === undefined) throw new HeddleError(`The ${k} is needed.`);
+    if (!Number.isFinite(v) || v < lo || v > hi) throw new HeddleError(`The ${k} should be between ${lo} and ${hi}.`);
+    return v;
+  };
+  const width = num('width', 1, 1000), length = num('length', 1, 100000);
+  const yarn = num('yarn', 50, 200000), shrink = num('shrink', 0, 0.5, 0.1), takeup = num('takeup', 0, 0.5, 0.1);
+  const waste = num('waste', 0, 500, 70), firmness = o.firmness || 'medium';
+  if (!(firmness in FIRMNESS)) throw new HeddleError(`Firmness should be one of ${Object.keys(FIRMNESS).join(', ')}.`);
+  const D = drawdown(draft), full = fullestSett(D, yarn);
+  const sett = num('sett', 0.5, 200, Math.max(0.5, Math.round(full * FIRMNESS[firmness] * 2) / 2));
+  const picksCm = num('picks', 0.5, 200, sett);
+
+  const onLoomWidth = width / (1 - shrink);
+  const unit = draft.threading.length;
+  const ends = Math.round(onLoomWidth * sett), repeats = ends / unit;
+  const woven = length / (1 - shrink);
+  const warpEach = woven * (1 + takeup) + waste;           // cm of warp per end
+  const picks = Math.round(woven * picksCm);
+  const weftEach = onLoomWidth * (1 + takeup);             // cm of weft per pick
+
+  const tally = new Map();
+  const add = (c, key, cm) => {
+    if (!tally.has(c)) tally.set(c, { colour: c, warp: 0, weft: 0 });
+    tally.get(c)[key] += cm / 100;
+  };
+  const count = (total, n) => i => Math.floor(total / n) + (i < total % n ? 1 : 0);
+  const ce = count(ends, unit), cp = count(picks, draft.weftColors.length);
+  draft.warpColors.forEach((c, i) => add(c, 'warp', ce(i) * warpEach));
+  draft.weftColors.forEach((c, i) => add(c, 'weft', cp(i) * weftEach));
+  const heddles = Array(draft.shafts).fill(0);
+  draft.threading.forEach((s, i) => s.forEach(x => { heddles[x] += ce(i); }));
+  const colours = [...tally.values()].map(t => ({ ...t, total: t.warp + t.weft, grams: (t.warp + t.weft) / yarn * 1000 }));
+  return {
+    fullest: full, sett, picksCm, tooDense: sett > full, onLoomWidth, ends, repeats, picks, warpEach, weftEach, heddles, colours,
+    metres: colours.reduce((s, c) => s + c.total, 0), grams: colours.reduce((s, c) => s + c.grams, 0),
+  };
+}
+
+return { diametersPerCm, fullestSett, FIRMNESS, plan };
+})();
+const $census = (() => {
+const { HeddleError } = $draft;
+const { holdsTogether } = $structure;
+const { satinCounters } = $library;
+
+/** Count, by building every one of them, the ends x picks interlacements that hold together. */
+function countByTrial(ends, picks) {
+  if (ends * picks > 20) throw new HeddleError('Counting one by one is limited to 20 crossings (such as 4 x 5).');
+  let held = 0;
+  const D = Array.from({ length: picks }, () => new Uint8Array(ends));
+  for (let x = 0; x < 2 ** (ends * picks); x++) {
+    for (let i = 0; i < ends * picks; i++) D[Math.floor(i / ends)][i % ends] = (x >> i) & 1;
+    if (holdsTogether(D)) held++;
+  }
+  return held;
+}
+
+/**
+ * The same count by a recurrence, for any size. Look at the top of the cloth. Either some end lies over every pick,
+ * or some pick lies over every end (never both), or the top layer is a woven piece of a ends and b picks that lies
+ * over everything else, and what is left is arbitrary. The first two are easy to count, so
+ *    2^(mn) = topEnds + topPicks + sum over (a, b) of C(m,a) C(n,b) held(a,b) 2^((m-a)(n-b)).
+ */
+function heldByFormula(ends, picks, memo = new Map()) {
+  const key = `${ends},${picks}`;
+  if (memo.has(key)) return memo.get(key);
+  const m = BigInt(ends), n = BigInt(picks), two = 2n;
+  let v = two ** (m * n);
+  v -= two ** (m * n) - (two ** n - 1n) ** m;  // some end over every pick
+  v -= two ** (m * n) - (two ** m - 1n) ** n;  // some pick over every end
+  for (let a = 1; a <= ends; a++) for (let b = 1; b <= picks; b++) {
+    if (a === ends && b === picks) continue;
+    v -= choose(ends, a) * choose(picks, b) * heldByFormula(a, b, memo) * two ** BigInt((ends - a) * (picks - b));
+  }
+  memo.set(key, v);
+  return v;
+}
+function choose(n, k) { let r = 1n; for (let i = 1; i <= k; i++) r = r * BigInt(n - i + 1) / BigInt(i); return r; }
+
+/** Different n-shaft twills, counting a twill, its mirror image and its reverse side as one. */
+function twillList(n) {
+  if (n > 16) throw new HeddleError('Twills are listed for up to 16 shafts.');
+  const seen = new Set(), out = [];
+  const full = 2 ** n - 1;
+  for (let x = 1; x < full; x++) {
+    if (seen.has(x)) continue;
+    const line = Array.from({ length: n }, (_, i) => (x >> i) & 1);
+    // is the true repeat shorter than n?
+    let own = true;
+    for (let p = 1; p < n && own; p++) if (n % p === 0 && line.every((v, i) => v === line[(i + p) % n])) own = false;
+    for (const l of [line, line.slice().reverse()]) for (let r = 0; r < n; r++) {
+      let y = 0;
+      for (let i = 0; i < n; i++) y |= l[(i + r) % n] << i;
+      seen.add(y); seen.add(full & ~y);
+    }
+    if (own) out.push(line);
+  }
+  return out.map(line => {
+    const s = line.findIndex((v, i) => v && !line[(i + n - 1) % n]);
+    const parts = [];
+    for (let i = 0; i < n; i++) { const v = line[(s + i) % n]; if (i && v === line[(s + i - 1) % n]) parts[parts.length - 1]++; else parts.push(1); }
+    return parts.join('/');
+  });
+}
+
+function satinTable(from = 3, to = 16) {
+  return Array.from({ length: to - from + 1 }, (_, i) => ({ shafts: from + i, counters: satinCounters(from + i) }));
+}
+
+return { countByTrial, heldByFormula, twillList, satinTable };
+})();
+const $render = (() => {
+const { drawdown } = $draft;
+const { layers } = $structure;
+
+const rgb = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16));
+
+/**
+ * Picture the cloth, thread by thread. Returns {w, h, data} with RGBA bytes.
+ * o.px     size of one thread in pixels
+ * o.apart  distance, in threads, to slide each layer away from the one below
+ */
+function renderCloth(D, warpColors, weftColors, o = {}) {
+  const px = o.px || 12, m = D.length, n = D[0].length, apart = o.apart || 0;
+  const W = warpColors.map(rgb), F = weftColors.map(rgb);
+  const ls = apart ? (o.layers || layers(D)) : [null];
+  const shift = Math.round(apart * px), extra = shift * (ls.length - 1);
+  const w = n * px + extra, h = m * px + extra;
+  const data = new Uint8ClampedArray(w * h * 4);
+
+  // brightness of a yarn at (across, along); `before`/`after` = the yarn dives under at that end of the cell
+  const half = 0.46;
+  const yarn = (across, along, before, after) => {
+    const u = (across - 0.5) / half;
+    let b = 1.08 - 0.42 * u * u;
+    const dip = 0.34;
+    if (before && along < dip) b *= 0.62 + 0.38 * (along / dip);
+    if (after && 1 - along < dip) b *= 0.62 + 0.38 * ((1 - along) / dip);
+    return b * (1 + 0.05 * Math.sin((along * 2 + across) * Math.PI * 2)); // a hint of twist
+  };
+  const at = Array.from({ length: px }, (_, i) => (i + 0.5) / px);
+
+  for (let li = ls.length - 1; li >= 0; li--) {
+    const l = ls[li];
+    const E = l && new Set(l.ends), P = l && new Set(l.picks);
+    const ox = li * shift, oy = (ls.length - 1 - li) * shift;
+    for (let p = 0; p < m; p++) for (let e = 0; e < n; e++) {
+      const hasW = !l || E.has(e), hasF = !l || P.has(p);
+      if (!hasW && !hasF) continue;
+      const v = D[p][e];
+      const own = (q, f) => !l || (P.has(q) && E.has(f));
+      // does the thread go under a neighbour, within its own layer?
+      const wb = p > 0 && own(p - 1, e) && !D[p - 1][e], wa = p < m - 1 && own(p + 1, e) && !D[p + 1][e];
+      const fb = e > 0 && own(p, e - 1) && !!D[p][e - 1], fa = e < n - 1 && own(p, e + 1) && !!D[p][e + 1];
+      const warpTop = hasW && (!hasF || v);
+      for (let y = 0; y < px; y++) for (let x = 0; x < px; x++) {
+        const X = at[x], Y = at[y];
+        const inW = hasW && Math.abs(X - 0.5) <= half, inF = hasF && Math.abs(Y - 0.5) <= half;
+        let c, b;
+        if (warpTop ? inW : !inF && inW) { c = W[e]; b = yarn(X, Y, wb, wa); if (!warpTop) b *= 0.5; }
+        else if (inF) { c = F[p]; b = yarn(Y, X, fb, fa); if (warpTop) b *= 0.5; }
+        else if (l) continue;
+        else { c = W[e]; b = 0.25; }
+        const k = ((oy + p * px + y) * w + ox + e * px + x) * 4;
+        data[k] = c[0] * b; data[k + 1] = c[1] * b; data[k + 2] = c[2] * b; data[k + 3] = 255;
+      }
+    }
+  }
+  return { w, h, data };
+}
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/** The draft in the usual layout: threading above, tie-up in the corner, treadling (or lift plan) at the side. */
+function draftSVG(d, { cell = 12, colour = true } = {}) {
+  const D = drawdown(d), n = D[0].length, m = D.length;
+  const side = d.liftplan || d.treadling, sideN = d.liftplan ? d.shafts : Math.max(1, d.tieup.length);
+  const g = cell, gap = g, top = d.shafts * g + gap * 2 + g, left = n * g + gap * 2 + g, title = d.title ? 26 : 8;
+  const w = left + sideN * g + 8 + 8, h = title + top + m * g + 8;
+  const parts = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" font-family="Georgia, serif">`,
+    `<rect width="${w}" height="${h}" fill="#fbf8f1"/>`];
+  if (d.title) parts.push(`<text x="8" y="18" font-size="14" fill="#2a2620">${esc(d.title)}</text>`);
+  const ink = '#2a2620';
+  const box = (x, y, cols, rows) => {
+    let path = '';
+    for (let i = 0; i <= cols; i++) path += `M${x + i * g} ${y}v${rows * g}`;
+    for (let i = 0; i <= rows; i++) path += `M${x} ${y + i * g}h${cols * g}`;
+    return `<path d="${path}" stroke="#b9b09c" stroke-width=".6" fill="none"/>`;
+  };
+  const sq = (x, y, f) => `<rect x="${x}" y="${y}" width="${g}" height="${g}" fill="${f}"/>`;
+  const X0 = 8, Y0 = title, YD = Y0 + top, XT = X0 + left;
+  // shaft 1 is the row nearest the cloth
+  const ys = s => Y0 + (d.shafts - 1 - s) * g;
+  d.threading.forEach((list, e) => list.forEach(s => parts.push(sq(X0 + e * g, ys(s), ink))));
+  parts.push(box(X0, Y0, n, d.shafts));
+  if (!d.liftplan) {
+    d.tieup.forEach((list, t) => list.forEach(s => parts.push(sq(XT + t * g, ys(s), ink))));
+    parts.push(box(XT, Y0, sideN, d.shafts));
+  }
+  side.forEach((list, p) => list.forEach(t => parts.push(sq(XT + t * g, YD + p * g, ink))));
+  parts.push(box(XT, YD, sideN, m));
+  d.warpColors.forEach((c, e) => parts.push(sq(X0 + e * g, YD - gap - g, c)));
+  d.weftColors.forEach((c, p) => parts.push(sq(XT - gap - g, YD + p * g, c)));
+  D.forEach((r, p) => r.forEach((v, e) => {
+    const f = colour ? (v ? d.warpColors[e] : d.weftColors[p]) : v ? ink : '#fff';
+    parts.push(sq(X0 + e * g, YD + p * g, f));
+  }));
+  parts.push(box(X0, YD, n, m), '</svg>');
+  return parts.join('\n');
+}
+
+return { renderCloth, draftSVG };
+})();
+const Heddle = Object.assign({}, $draft, $wif, $library, $structure, $fit, $colour, $image, $project, $census, $render);
+</script>
+<script>
+(() => {
+'use strict';
+const H = Heddle, $ = id => document.getElementById(id);
+const clone = d => structuredClone(d);
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const EDIT_MAX = 160;
+
+// ------------------------------------------------------------ messages, yarns, tabs
+
+let messageTimer = 0;
+function say(text, sticky) {
+  $('message').textContent = text; $('message').hidden = !text;
+  clearTimeout(messageTimer);
+  if (text && !sticky) messageTimer = setTimeout(() => { $('message').hidden = true; }, 9000);
+}
+/** Run something a user asked for; show our own errors as text and let real bugs surface in the console too. */
+function attempt(f) {
+  try { return f(); } catch (e) {
+    say(e instanceof H.HeddleError ? e.message : `Something went wrong: ${e.message}`);
+    if (!(e instanceof H.HeddleError)) console.error(e);
+    return undefined;
+  }
+}
+
+const yarns = H.PALETTE.slice();
+const yarnNames = ['navy', 'cream', 'madder', 'gold', 'green', 'sky', 'plum', 'grey'];
+let yarn = 2;
+function drawYarns() {
+  $('yarns').replaceChildren(...yarns.map((c, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.style.background = c; b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', i === yarn); b.setAttribute('aria-label', yarnNames[i] || c); b.title = yarnNames[i] || c;
+    b.tabIndex = i === yarn ? 0 : -1;
+    b.onclick = () => { yarn = i; drawYarns(); };
+    b.onkeydown = e => {
+      const s = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+      if (s) { e.preventDefault(); yarn = (i + s + yarns.length) % yarns.length; drawYarns(); $('yarns').children[yarn].focus(); }
+    };
+    return b;
+  }), Object.assign(document.createElement('input'), {
+    type: 'color', value: yarns[yarn], title: 'Dye the chosen yarn another colour',
+    ariaLabel: 'Dye the chosen yarn another colour',
+    onchange: e => dye(yarn, e.target.value),
+  }));
+}
+function dye(i, c) {
+  if (yarns.includes(c)) { yarn = yarns.indexOf(c); drawYarns(); return; }
+  remember();
+  const old = yarns[i], swap = x => (x === old ? c : x);
+  yarns[i] = c; yarnNames[i] = '';
+  draft.warpColors = draft.warpColors.map(swap); draft.weftColors = draft.weftColors.map(swap);
+  drawYarns(); refresh(); drawPicture(); solveSoon();
+}
+
+let tab = 'loom';
+function showTab(t) {
+  tab = t;
+  for (const k of ['loom', 'picture']) { $(k).hidden = k !== t; $(`tab-${k}`).setAttribute('aria-selected', k === t); $(`tab-${k}`).tabIndex = k === t ? 0 : -1; }
+  stopWeaving(); showUndo();
+  if (t === 'loom') refresh(); else { drawPicture(); solveSoon(); }
+}
+for (const k of ['loom', 'picture']) {
+  $(`tab-${k}`).onclick = () => showTab(k);
+  $(`tab-${k}`).onkeydown = e => { if (e.key.startsWith('Arrow')) { const o = k === 'loom' ? 'picture' : 'loom'; showTab(o); $(`tab-${o}`).focus(); } };
+}
+
+const past = []; // one history for both workspaces, since they share the yarns
+function remember() {
+  past.push({ tab, draft: clone(draft), pic: clone(pic), bind: $('g-bind').checked, yarns: yarns.slice(), names: yarnNames.slice() });
+  if (past.length > 100) past.shift();
+  showUndo();
+}
+function showUndo() { $('undo').disabled = !past.length; }
+$('undo').onclick = () => {
+  const s = past.pop();
+  if (!s) return;
+  stopWeaving();
+  s.yarns.forEach((c, i) => { yarns[i] = c; yarnNames[i] = s.names[i]; });
+  draft = s.draft; pic = s.pic; result = null; chain = null; $('g-bind').checked = s.bind;
+  drawYarns(); showSizes(); showTab(s.tab);
+};
+
+// ------------------------------------------------------------ the loom
+
+let draft = H.fromSpec('doubleweave');
+let analysis = null, fitted = null, cursor = { zone: 'cloth', x: 0, y: 0 };
+let geo = null;
+
+const INK = '#17211f', GRID = '#aab4b0';
+function setCanvas(cv, w, h) {
+  const r = window.devicePixelRatio || 1;
+  cv.width = Math.round(w * r); cv.height = Math.round(h * r);
+  cv.style.width = `${w}px`; cv.style.height = `${h}px`;
+  const g = cv.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0);
+  return g;
+}
+
+function layout() {
+  const n = draft.threading.length, m = draft.weftColors.length;
+  const side = draft.liftplan ? draft.shafts : draft.tieup.length;
+  const room = Math.max(280, $('draft').parentElement.clientWidth - 4);
+  const c = Math.max(9, Math.min(22, Math.floor((room - 30) / (n + side + 2.5))));
+  const gap = 8, bar = c;
+  const top = draft.shafts * c + gap + bar + 3, left = n * c + gap + bar + 3;
+  return {
+    c, w: left + side * c + 2, h: top + m * c + 2,
+    zones: {
+      threading: { x: 1, y: 1, cols: n, rows: draft.shafts },
+      warp: { x: 1, y: top - bar - 3, cols: n, rows: 1 },
+      cloth: { x: 1, y: top, cols: n, rows: m },
+      weft: { x: left - bar - 3, y: top, cols: 1, rows: m },
+      treadling: { x: left, y: top, cols: side, rows: m },
+      ...(draft.liftplan ? {} : { tieup: { x: left, y: 1, cols: side, rows: draft.shafts } }),
+    },
+  };
+}
+
+function drawDraft() {
+  geo = layout();
+  const { c, w, h, zones: Z } = geo, g = setCanvas($('draft'), w, h);
+  const D = H.drawdown(draft);
+  const sq = (z, x, y, f) => { g.fillStyle = f; g.fillRect(z.x + x * c, z.y + y * c, c, c); };
+  for (const [name, z] of Object.entries(Z)) { if (name !== 'warp' && name !== 'weft') { g.fillStyle = '#fff'; g.fillRect(z.x, z.y, z.cols * c, z.rows * c); } }
+  const up = weaving ? H.shedOf(draft, weaving.pick) : null;
+  if (up) up.forEach((u, s) => { if (u) for (const z of [Z.threading, Z.tieup]) if (z) { g.fillStyle = '#f3d896'; g.fillRect(z.x, z.y + (draft.shafts - 1 - s) * c, z.cols * c, c); } });
+  draft.threading.forEach((l, e) => l.forEach(s => sq(Z.threading, e, draft.shafts - 1 - s, INK)));
+  if (Z.tieup) draft.tieup.forEach((l, t) => l.forEach(s => sq(Z.tieup, t, draft.shafts - 1 - s, INK)));
+  (draft.liftplan || draft.treadling).forEach((l, p) => l.forEach(t => sq(Z.treadling, t, p, INK)));
+  draft.warpColors.forEach((k, e) => sq(Z.warp, e, 0, k));
+  draft.weftColors.forEach((k, p) => sq(Z.weft, 0, p, k));
+  D.forEach((r, p) => {
+    if (weaving && p > weaving.pick) { draft.warpColors.forEach((k, e) => { g.fillStyle = k; g.fillRect(Z.cloth.x + e * c + c * .3, Z.cloth.y + p * c, c * .4, c); }); return; }
+    r.forEach((v, e) => sq(Z.cloth, e, p, v ? draft.warpColors[e] : draft.weftColors[p]));
+  });
+  g.strokeStyle = GRID; g.lineWidth = 1;
+  for (const z of Object.values(Z)) {
+    g.beginPath();
+    for (let i = 0; i <= z.cols; i++) { g.moveTo(z.x + i * c + .5, z.y); g.lineTo(z.x + i * c + .5, z.y + z.rows * c); }
+    for (let i = 0; i <= z.rows; i++) { g.moveTo(z.x, z.y + i * c + .5); g.lineTo(z.x + z.cols * c, z.y + i * c + .5); }
+    g.stroke();
+  }
+  if (document.activeElement === $('draft') && keyed) {
+    const z = Z[cursor.zone] || Z.cloth;
+    g.strokeStyle = '#d08a12'; g.lineWidth = 3; g.strokeRect(z.x + cursor.x * c + .5, z.y + cursor.y * c + .5, c, c);
+  }
+}
+let keyed = false;
+
+const HINTS = {
+  threading: 'Threading: which shaft each end hangs on.',
+  tieup: 'Tie-up: which shafts each treadle moves.',
+  treadling: 'Treadling: which treadle each pick presses. Shift adds a second treadle.',
+  lift: 'Lift plan: which shafts are up for each pick.',
+  warp: 'Warp colours: paint with the chosen yarn.', weft: 'Weft colours: paint with the chosen yarn.',
+  cloth: 'Cloth: change any crossing and the loom is set up again to weave it.',
+};
+function hint(zone) { $('draft-hint').textContent = HINTS[zone === 'treadling' && draft.liftplan ? 'lift' : zone] || 'Point at a part of the draft to see what it does.'; }
+
+const toggle = (list, v, on) => (on ? [...list.filter(x => x !== v), v].sort((a, b) => a - b) : list.filter(x => x !== v));
+/** Read the state of a square, so that a drag paints one state throughout. */
+function isSet(zone, x, y) {
+  const s = draft.shafts - 1 - y;
+  if (zone === 'threading') return draft.threading[x].includes(s);
+  if (zone === 'tieup') return draft.tieup[x].includes(s);
+  if (zone === 'treadling') return (draft.liftplan || draft.treadling)[y].includes(x);
+  if (zone === 'cloth') return !!H.drawdown(draft)[y][x];
+  return false;
+}
+function setSquare(zone, x, y, on, add) {
+  const s = draft.shafts - 1 - y;
+  if (zone === 'threading') draft.threading[x] = [s]; // an end always hangs on one shaft
+  else if (zone === 'tieup') draft.tieup[x] = toggle(draft.tieup[x], s, on);
+  else if (zone === 'treadling') {
+    if (draft.liftplan) draft.liftplan[y] = toggle(draft.liftplan[y], x, on);
+    else draft.treadling[y] = add ? toggle(draft.treadling[y], x, on) : on ? [x] : [];
+  } else if (zone === 'warp') draft.warpColors[x] = yarns[yarn];
+  else if (zone === 'weft') draft.weftColors[y] = yarns[yarn];
+  else if (zone === 'cloth') {
+    const D = H.drawdown(draft);
+    if (!!D[y][x] === on) return;
+    D[y][x] = on ? 1 : 0;
+    refit(D);
+  }
+}
+function refit(D) {
+  const same = { title: draft.title, notes: draft.notes, warpColors: draft.warpColors, weftColors: draft.weftColors };
+  const r = H.fitCloth(D, { feet: 1, rising: draft.rising, ...same });
+  draft = r.draft && r.treadles <= 32 && !draft.liftplan ? r.draft : H.draftFromCloth(D, same);
+}
+
+function hit(e) {
+  const b = $('draft').getBoundingClientRect(), px = e.clientX - b.left, py = e.clientY - b.top;
+  for (const [zone, z] of Object.entries(geo.zones)) {
+    const x = Math.floor((px - z.x) / geo.c), y = Math.floor((py - z.y) / geo.c);
+    if (x >= 0 && y >= 0 && x < z.cols && y < z.rows) return { zone, x, y };
+  }
+  return null;
+}
+let drag = null;
+$('draft').onpointerdown = e => {
+  const h = hit(e);
+  if (!h) return;
+  stopWeaving(); keyed = false;
+  remember();
+  drag = { zone: h.zone, on: !isSet(h.zone, h.x, h.y), last: '' };
+  cursor = h;
+  $('draft').setPointerCapture(e.pointerId);
+  moveDrag(e);
+};
+function moveDrag(e) {
+  const h = hit(e);
+  if (!h || h.zone !== drag.zone || drag.last === `${h.x},${h.y}`) return;
+  drag.last = `${h.x},${h.y}`;
+  attempt(() => setSquare(h.zone, h.x, h.y, drag.on, e.shiftKey));
+  drawDraft(); drawCloth();
+}
+$('draft').onpointermove = e => { if (drag) moveDrag(e); else { const h = hit(e); hint(h && h.zone); } };
+$('draft').onpointerup = $('draft').onpointercancel = () => { if (drag) { drag = null; refresh(); } };
+$('draft').onfocus = $('draft').onblur = () => drawDraft();
+$('draft').onkeydown = e => {
+  const zones = ['threading', 'tieup', 'warp', 'treadling', 'weft', 'cloth'].filter(z => geo.zones[z]);
+  const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (!zones.includes(cursor.zone)) cursor.zone = 'cloth';
+  if (e.key === ']' || e.key === '[') { cursor = { zone: zones[(zones.indexOf(cursor.zone) + (e.key === ']' ? 1 : -1) + zones.length) % zones.length], x: 0, y: 0 }; }
+  else if (step) { const z = geo.zones[cursor.zone]; cursor.x = Math.max(0, Math.min(z.cols - 1, cursor.x + step[0])); cursor.y = Math.max(0, Math.min(z.rows - 1, cursor.y + step[1])); }
+  else if (e.key === ' ' || e.key === 'Enter') { stopWeaving(); remember(); attempt(() => setSquare(cursor.zone, cursor.x, cursor.y, !isSet(cursor.zone, cursor.x, cursor.y), e.shiftKey)); keyed = true; refresh(); }
+  else return;
+  e.preventDefault(); keyed = true; hint(cursor.zone); drawDraft();
+};
+
+// ------------------------------------------------------------ cloth picture
+
+const off = document.createElement('canvas');
+function paintCloth(cv, stage, D, warp, weft, px, apart, ls) {
+  const W = stage.clientWidth, Ht = stage.clientHeight, r = window.devicePixelRatio || 1;
+  if (!W) return;
+  const n = D[0].length, m = D.length;
+  // repeat to fill the stage, but keep the whole piece small enough to separate its layers in view
+  const k = apart ? apart : 0, count = ls ? ls.length : 1, room = k * (count - 1);
+  // a complete swatch when apart; otherwise run off every edge
+  const wide = Math.max(1, k ? Math.floor((W / px - room) / n) : Math.ceil(W / px / n)), high = Math.max(1, k ? Math.floor((Ht / px - room) / m) : Math.ceil(Ht / px / m));
+  const cols = Math.min(n * wide, Math.ceil(W / px)), rows = Math.min(m * high, Math.ceil(Ht / px));
+  const T = Array.from({ length: rows }, (_, p) => Uint8Array.from({ length: cols }, (_, e) => D[p % m][e % n]));
+  const cut = (list, len, max) => { const s = new Set(list), out = []; for (let i = 0; i < max; i++) if (s.has(i % len)) out.push(i); return out; };
+  const tls = ls && ls.map(l => ({ ends: cut(l.ends, n, cols), picks: cut(l.picks, m, rows) }));
+  const img = H.renderCloth(T, Array.from({ length: cols }, (_, i) => warp[i % n]), Array.from({ length: rows }, (_, i) => weft[i % m]), { px: Math.max(2, Math.round(px * r)), apart: k, layers: tls });
+  off.width = img.w; off.height = img.h;
+  off.getContext('2d').putImageData(new ImageData(img.data, img.w, img.h), 0, 0);
+  const g = setCanvas(cv, W, Ht);
+  const s = px / Math.max(2, Math.round(px * r)), w = img.w * s, h = img.h * s;
+  g.drawImage(off, k ? Math.max(0, (W - w) / 2) : 0, k ? Math.max(0, (Ht - h) / 2) : 0, w, h);
+}
+function face() {
+  let D = H.drawdown(draft), warp = draft.warpColors, weft = draft.weftColors;
+  if (weaving) { D = D.slice(0, weaving.pick + 1); weft = weft.slice(0, weaving.pick + 1); }
+  if ($('back').checked) { D = H.backOf(D); warp = warp.slice().reverse(); }
+  return { D, warp, weft };
+}
+function drawCloth() {
+  const { D, warp, weft } = face(), px = +$('zoom').value;
+  const ls = H.layers(D), apart = weaving || ls.length < 2 ? 0 : +$('apart').value / 100;
+  const span = Math.min($('stage').clientWidth, $('stage').clientHeight) / px;
+  paintCloth($('cloth'), $('stage'), D, warp, weft, px, apart * span * 0.55 / Math.max(1, ls.length - 1), ls);
+}
+for (const id of ['apart', 'back', 'zoom']) $(id).oninput = drawCloth;
+
+// ------------------------------------------------------------ verdict, fit, plan
+
+function facts(dl, pairs) {
+  dl.replaceChildren(...pairs.flatMap(([k, v]) => [Object.assign(document.createElement('dt'), { textContent: k }), Object.assign(document.createElement('dd'), { textContent: v })]));
+}
+function verdict(el, good, head, detail) {
+  el.className = good ? 'verdict' : 'verdict no';
+  el.replaceChildren(head, ...(detail ? [Object.assign(document.createElement('small'), { textContent: detail })] : []));
+}
+const floatText = f => (f.len === Infinity ? 'endless' : f.len || 'none');
+
+function refresh() {
+  if (weaving) return;
+  // tidy up through the constructor, which checks everything
+  const D = H.drawdown(draft), a = analysis = H.analyse(D);
+  const woven = a.layers.filter(l => l.woven).length;
+  if (a.holds) verdict($('verdict'), true, 'One cloth. It holds together.');
+  else {
+    const top = a.layers[0], parts = [top.ends.length && plural(top.ends.length, 'end'), top.picks.length && plural(top.picks.length, 'pick')].filter(Boolean).join(' and ');
+    verdict($('verdict'), false,
+      woven === 0 ? 'Nothing interlaces. This is loose thread.' : woven === a.layers.length ? `It falls apart into ${woven} cloths.` : `Some threads lie loose: ${plural(woven, 'cloth')} and loose thread.`,
+      `In each repeat, ${parts} lie on top of everything else and lift straight off. Pull the layers apart to see.`);
+  }
+  $('apart').disabled = a.holds;
+  $('apart-label').title = a.holds ? 'There is only one layer' : '';
+  const f = a.floats;
+  facts($('facts'), [
+    ['Weave', a.weave ? a.weave.name : a.layers.map(l => (l.woven ? l.weave.name : 'loose thread')).join(', over ')],
+    ['Repeat', `${plural(a.repeat.ends, 'end')} by ${plural(a.repeat.picks, 'pick')}`],
+    ['Longest float', `warp ${floatText(f.warpFace)}, weft ${floatText(f.weftFace)}; on the back, warp ${floatText(f.warpBack)}, weft ${floatText(f.weftBack)}`],
+    ['Face', `${Math.round(a.warpFaced * 100)}% warp`],
+  ]);
+  $('n-ends').value = draft.threading.length; $('n-picks').value = draft.weftColors.length; $('n-shafts').value = draft.shafts;
+  $('treadle-label').hidden = !!draft.liftplan; if (!draft.liftplan) $('n-treadles').value = draft.tieup.length;
+  showFit(D); showPlan(); drawDraft(); drawCloth();
+}
+
+function showFit(D) {
+  const feet = +$('feet').value, rising = !$('sinking').checked;
+  const r = fitted = H.fitCloth(D, { feet, rising, title: draft.title, notes: draft.notes, warpColors: draft.warpColors, weftColors: draft.weftColors, budget: 600000 });
+  if (!r.draft) $('fit-text').textContent = r.reason;
+  else {
+    $('fit-text').textContent = `${plural(r.shafts, 'shaft')} and ${plural(r.treadles, 'treadle')}${r.mostPressed > 1 ? `, sometimes pressing ${r.mostPressed} at once` : ''}. `
+      + (r.proved ? 'No loom can do it with fewer.' : `At least ${r.lower} treadles are needed; whether fewer than ${r.treadles} would do was not settled.`);
+  }
+  $('use-fit').disabled = !r.draft || r.shafts > 32 || r.treadles > 64;
+}
+$('feet').onchange = $('sinking').onchange = () => showFit(H.drawdown(draft));
+$('use-fit').onclick = () => { stopWeaving(); remember(); draft = clone(fitted.draft); refresh(); };
+
+function showPlan() {
+  const out = $('plan-out');
+  try {
+    const o = {};
+    for (const k of ['width', 'length', 'yarn', 'firmness', 'waste', 'sett']) if ($(`p-${k}`).value !== '') o[k] = $(`p-${k}`).value;
+    const r = H.plan(draft, o), t = document.createElement('table');
+    t.innerHTML = '<thead><tr><th>Yarn</th><th>warp, m</th><th>weft, m</th><th>grams</th></tr></thead>';
+    for (const c of r.colours) {
+      const row = t.insertRow(), chip = Object.assign(document.createElement('span'), { className: 'chip', title: c.colour });
+      chip.style.background = c.colour; row.insertCell().append(chip);
+      for (const v of [c.warp, c.weft, c.grams]) row.insertCell().textContent = Math.round(v);
+    }
+    const p = document.createElement('p');
+    p.textContent = `${r.sett.toFixed(1)} ends per cm: ${r.ends} ends, each ${(r.warpEach / 100).toFixed(2)} m, and ${r.picks} picks. This weave and yarn allow at most ${r.fullest.toFixed(1)}.`;
+    const w = document.createElement('p'); w.className = 'warn';
+    w.textContent = r.tooDense ? 'That is closer than the threads can lie.' : '';
+    out.replaceChildren(p, ...(r.tooDense ? [w] : []), t);
+  } catch (e) {
+    if (!(e instanceof H.HeddleError)) throw e;
+    out.replaceChildren(Object.assign(document.createElement('p'), { className: 'warn', textContent: e.message }));
+  }
+}
+$('plan-form').oninput = showPlan;
+$('plan-form').onsubmit = e => e.preventDefault();
+
+// ------------------------------------------------------------ size, presets, files, weaving
+
+function resize(kind, value) {
+  const max = kind === 'ends' || kind === 'picks' ? EDIT_MAX : 32, n = Number(value);
+  if (!Number.isInteger(n) || n < 1 || n > max) throw new H.HeddleError(`Choose from 1 to ${max} ${kind}.`);
+  remember();
+  const fitTo = (a, len) => Array.from({ length: len }, (_, i) => structuredClone(a[i % a.length]));
+  if (kind === 'ends') { draft.threading = fitTo(draft.threading, n); draft.warpColors = fitTo(draft.warpColors, n); }
+  if (kind === 'picks') { for (const k of ['treadling', 'liftplan']) if (draft[k]) draft[k] = fitTo(draft[k], n); draft.weftColors = fitTo(draft.weftColors, n); }
+  if (kind === 'shafts') {
+    draft.threading = draft.threading.map(l => l.map(s => s % n)); draft.shafts = n;
+    for (const k of ['tieup', 'liftplan']) if (draft[k]) draft[k] = draft[k].map(l => l.filter(s => s < n));
+  }
+  if (kind === 'treadles') {
+    draft.tieup = Array.from({ length: n }, (_, i) => draft.tieup[i] || []);
+    draft.treadling = draft.treadling.map(l => l.filter(t => t < n));
+  }
+}
+for (const k of ['ends', 'picks', 'shafts', 'treadles']) $(`n-${k}`).onchange = e => { stopWeaving(); attempt(() => resize(k, e.target.value)); refresh(); };
+
+for (const l of H.LIBRARY) $('preset').add(new Option(l.name, l.usage.replace(/"/g, '')));
+$('preset').value = 'doubleweave'; $('spec').value = 'doubleweave';
+function useSpec() {
+  stopWeaving();
+  attempt(() => {
+    let d = H.fromSpec($('spec').value);
+    if (d.threading.length > EDIT_MAX || d.weftColors.length > EDIT_MAX) throw new H.HeddleError(`That weave has a repeat of ${d.threading.length} threads. The studio edits up to ${EDIT_MAX}; the command line has no such limit.`);
+    // show enough repeats to read the pattern
+    const by = n => Math.max(1, Math.floor(24 / n));
+    d = H.tileDraft(d, by(d.threading.length), by(d.weftColors.length));
+    remember(); draft = d; say(''); refresh();
+  });
+}
+$('preset').onchange = () => { $('spec').value = $('preset').value; useSpec(); };
+$('spec-form').onsubmit = e => { e.preventDefault(); useSpec(); };
+
+$('open-wif').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  const bytes = await f.arrayBuffer();
+  stopWeaving();
+  attempt(() => {
+    const d = H.readWif(H.decodeWif(bytes));
+    const notes = d.warnings.slice(), n = d.threading.length, m = d.weftColors.length;
+    if (d.shafts > 32 || d.tieup.length > 64) throw new H.HeddleError(`The studio shows up to 32 shafts and 64 treadles; this file has ${d.shafts} and ${d.tieup.length}.`);
+    let out = d;
+    if (n > EDIT_MAX || m > EDIT_MAX) {
+      const cut = a => a && a.slice(0, EDIT_MAX);
+      out = H.makeDraft({ ...d, threading: cut(d.threading), warpColors: cut(d.warpColors), treadling: cut(d.treadling), liftplan: cut(d.liftplan), weftColors: cut(d.weftColors) });
+      notes.unshift(`Showing the first ${out.threading.length} of ${n} ends and ${out.weftColors.length} of ${m} picks. Saving will save only these.`);
+    }
+    remember(); draft = out; refresh();
+    say(notes.length ? notes.join(' ') : `Opened ${d.title || f.name}.`, notes.length > 0);
+  });
+};
+function download(name, blob) {
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+const fileName = ext => `${(draft.title || 'cloth').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'cloth'}.${ext}`;
+$('save-wif').onclick = () => download(fileName('wif'), new Blob([H.writeWif(draft)], { type: 'text/plain' }));
+$('save-svg').onclick = () => download(fileName('svg'), new Blob([H.draftSVG(draft)], { type: 'image/svg+xml' }));
+$('save-png').onclick = () => $('cloth').toBlob(b => download(fileName('png'), b));
+
+let weaving = null;
+function stopWeaving() { if (!weaving) return; clearInterval(weaving.timer); weaving = null; $('play').textContent = 'Weave it'; refresh(); }
+$('play').onclick = () => {
+  if (weaving) { stopWeaving(); return; }
+  const m = draft.weftColors.length;
+  weaving = { pick: 0, timer: setInterval(() => {
+    if (weaving.pick + 1 >= m) { stopWeaving(); return; }
+    weaving.pick++; drawDraft(); drawWoven();
+  }, Math.max(60, Math.min(420, 9000 / m))) };
+  $('play').textContent = 'Stop'; drawDraft(); drawWoven();
+};
+/** While weaving, the cloth grows from the top of the stage and is not repeated downwards. */
+function drawWoven() {
+  const { D, warp, weft } = face(), px = +$('zoom').value, r = window.devicePixelRatio || 1, st = $('stage');
+  const rows = Math.max(1, Math.floor(st.clientHeight / px) - 2), from = Math.max(0, D.length - rows);
+  const cols = Math.ceil(st.clientWidth / px), n = D[0].length;
+  const T = D.slice(from).map(row => Uint8Array.from({ length: cols }, (_, e) => row[e % n]));
+  const p = Math.max(2, Math.round(px * r));
+  const colours = Array.from({ length: cols }, (_, i) => warp[i % n]);
+  const img = H.renderCloth(T, colours, weft.slice(from), { px: p });
+  off.width = img.w; off.height = img.h;
+  off.getContext('2d').putImageData(new ImageData(img.data, img.w, img.h), 0, 0);
+  const g = setCanvas($('cloth'), st.clientWidth, st.clientHeight);
+  colours.forEach((k, e) => { g.fillStyle = k; g.fillRect(e * px + px * .3, 0, px * .4, st.clientHeight); });
+  g.drawImage(off, 0, 0, img.w * px / p, img.h * px / p);
+}
+
+// ------------------------------------------------------------ pictures
+
+const blank = (m, n, v = 1) => Array.from({ length: m }, () => Array(n).fill(v));
+const from = (m, n, f) => Array.from({ length: m }, (_, p) => Array.from({ length: n }, (_, e) => f(p, e)));
+const SAMPLES = {
+  // the face of a real cloth: always weavable
+  stars: () => { const s = [0, 0, 1, 1, 0, 0, 1, 1], q = i => s[i % 8]; return from(16, 16, (p, e) => ((((e - p) % 4) + 4) % 4 < 2 ? (q(e) ? 0 : 1) : (q(p) ? 2 : 1))); },
+  squares: () => from(16, 16, (p, e) => { const a = p % 8, b = e % 8; return a > 1 && a < 6 && b > 1 && b < 6 ? 2 : 1; }),
+  hearts: () => ['................', '...###....###...', '..#####..#####..', '.##############.', '.##############.', '.##############.', '..############..', '...##########...', '....########....', '.....######.....', '......####......', '.......##.......', '................'].map(r => [...r].map(c => (c === '#' ? 2 : 1))),
+  // three colours on the diagonal: every pair of lines quarrels
+  stripes: () => from(12, 12, (p, e) => [2, 1, 0][Math.floor(((p + e) % 12) / 4)]),
+  rings: () => from(17, 17, (p, e) => { const d = Math.max(Math.abs(p - 8), Math.abs(e - 8)); return d % 4 < 2 ? 0 : 3; }),
+};
+let pic = SAMPLES.stars(), result = null, chain = null, picCursor = { x: 0, y: 0 }, picKeyed = false, cell = 16;
+
+function showSizes() { $('g-ends').value = pic[0].length; $('g-picks').value = pic.length; }
+function drawPicture() {
+  if ($('picture').hidden) return;
+  const n = pic[0].length, m = pic.length, room = Math.max(240, $('grid').parentElement.clientWidth - 30);
+  cell = Math.max(6, Math.min(28, Math.floor(room / n)));
+  const g = setCanvas($('grid'), n * cell + 26, m * cell + 26), o = 22;
+  pic.forEach((r, p) => r.forEach((c, e) => { g.fillStyle = yarns[c]; g.fillRect(o + e * cell, o + p * cell, cell, cell); }));
+  g.strokeStyle = '#0000002e'; g.lineWidth = 1; g.beginPath();
+  for (let i = 0; i <= n; i++) { g.moveTo(o + i * cell + .5, o); g.lineTo(o + i * cell + .5, o + m * cell); }
+  for (let i = 0; i <= m; i++) { g.moveTo(o, o + i * cell + .5); g.lineTo(o + n * cell, o + i * cell + .5); }
+  g.stroke();
+  if (result && result.warp && !chain) { // the threads' own colours along the edges
+    result.warp.forEach((c, e) => { g.fillStyle = yarns[c]; g.fillRect(o + e * cell + 1, 4, cell - 2, 12); });
+    result.weft.forEach((c, p) => { g.fillStyle = yarns[c]; g.fillRect(4, o + p * cell + 1, 12, cell - 2); });
+  }
+  if (chain) {
+    // dim everything, then draw the threads and crossings the argument uses
+    g.fillStyle = '#f3f5f4b8'; g.fillRect(o, o, n * cell, m * cell);
+    const N = n, mid = v => (v < N ? { e: v } : { p: v - N });
+    const seen = new Set();
+    for (const s of [...chain.first, ...chain.second]) {
+      if (seen.has(s.thread)) continue; seen.add(s.thread);
+      const t = mid(s.thread);
+      g.fillStyle = yarns[s.colour];
+      if (t.e !== undefined) { g.fillRect(o + t.e * cell + cell * .36, 2, cell * .28, m * cell + o); } else g.fillRect(2, o + t.p * cell + cell * .36, n * cell + o, cell * .28);
+    }
+    for (const ch of [chain.first, chain.second]) for (let i = 1; i < ch.length; i++) {
+      const a = ch[i - 1].thread, b = ch[i].thread, e = Math.min(a, b), p = Math.max(a, b) - N;
+      g.fillStyle = yarns[pic[p][e]]; g.fillRect(o + e * cell, o + p * cell, cell, cell);
+      g.strokeStyle = i === ch.length - 1 ? '#a6291f' : INK; g.lineWidth = 2.5; g.strokeRect(o + e * cell, o + p * cell, cell, cell);
+    }
+  }
+  if (document.activeElement === $('grid') && picKeyed) { g.strokeStyle = '#d08a12'; g.lineWidth = 3; g.strokeRect(o + picCursor.x * cell, o + picCursor.y * cell, cell, cell); }
+}
+
+let painting = false;
+function paintAt(e) {
+  const b = $('grid').getBoundingClientRect(), x = Math.floor((e.clientX - b.left - 22) / cell), y = Math.floor((e.clientY - b.top - 22) / cell);
+  if (x < 0 || y < 0 || y >= pic.length || x >= pic[0].length || pic[y][x] === yarn) return;
+  pic[y][x] = yarn; result = null; chain = null; drawPicture(); solveSoon();
+}
+$('grid').onpointerdown = e => { painting = true; picKeyed = false; remember(); $('grid').setPointerCapture(e.pointerId); paintAt(e); };
+$('grid').onpointermove = e => { if (painting) paintAt(e); };
+$('grid').onpointerup = $('grid').onpointercancel = () => { painting = false; };
+$('grid').onfocus = $('grid').onblur = () => drawPicture();
+$('grid').onkeydown = e => {
+  const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (step) { picCursor = { x: Math.max(0, Math.min(pic[0].length - 1, picCursor.x + step[0])), y: Math.max(0, Math.min(pic.length - 1, picCursor.y + step[1])) }; }
+  else if (e.key === ' ' || e.key === 'Enter') { remember(); pic[picCursor.y][picCursor.x] = yarn; result = null; chain = null; solveSoon(); }
+  else return;
+  e.preventDefault(); picKeyed = true; drawPicture();
+};
+function newPicture(p, bind) { remember(); pic = p; picCursor = { x: 0, y: 0 }; result = null; chain = null; $('g-bind').checked = !!bind; showSizes(); drawPicture(); solveSoon(); }
+document.querySelectorAll('[data-try]').forEach(b => { b.onclick = () => newPicture(SAMPLES[b.dataset.try](), false); });
+$('g-clear').onclick = () => newPicture(blank(pic.length, pic[0].length, yarn), false);
+for (const k of ['ends', 'picks']) $(`g-${k}`).onchange = e => {
+  const n = Number(e.target.value);
+  if (!Number.isInteger(n) || n < 2 || n > 96) { say(`Choose from 2 to 96 ${k}.`); showSizes(); return; }
+  const m = k === 'picks' ? n : pic.length, w = k === 'ends' ? n : pic[0].length;
+  newPicture(from(m, w, (p, x) => pic[p % pic.length][x % pic[0].length]), $('g-bind').checked);
+};
+$('g-limit').onchange = $('g-bind').onchange = () => solveSoon();
+$('g-image').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  let bmp;
+  try { bmp = await createImageBitmap(f); } catch { say('That file is not an image this browser can open.'); return; }
+  attempt(() => {
+    const k = Math.min(1, 800 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+    const g = c.getContext('2d'); g.drawImage(bmp, 0, 0, c.width, c.height);
+    const id = g.getImageData(0, 0, c.width, c.height);
+    // the picture must fit in 96 threads both ways
+    const ends = Math.max(2, Math.min(64, Math.floor(96 * c.width / c.height)));
+    const { P, palette } = H.imageToPicture({ w: c.width, h: c.height, data: id.data }, { ends, colours: +$('g-colours').value });
+    if (P[0].length < 2) throw new H.HeddleError('That image is too small to weave.');
+    remember();
+    palette.forEach((p, i) => { yarns[i] = p; yarnNames[i] = ''; });
+    drawYarns();
+    pic = P; result = null; chain = null; $('g-bind').checked = true; showSizes(); drawPicture(); solveSoon();
+  });
+};
+
+// Solve in a worker, so painting never stalls; fall back to this thread if workers are not allowed.
+let worker = null, job = 0, soon = 0;
+function makeWorker() {
+  try {
+    const src = `${$('engine').textContent}\nonmessage = e => { try { postMessage({ job: e.data.job, r: Heddle.weavePicture(e.data.P, e.data.o) }); } catch (x) { postMessage({ job: e.data.job, error: x.message }); } };`;
+    const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+    w.onmessage = e => { if (e.data.job !== job) return; busy = false; if (e.data.error) say(e.data.error); else showResult(e.data.r); };
+    w.onerror = () => { worker = false; if (busy) solve(); };
+    return w;
+  } catch { return false; }
+}
+let busy = false;
+function solveSoon() {
+  clearTimeout(soon);
+  $('g-send').disabled = true;
+  soon = setTimeout(solve, 120);
+}
+function solve() {
+  if ($('picture').hidden) return;
+  const limit = Number($('g-limit').value);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 40) { say('The longest float should be from 1 to 40.'); return; }
+  if (busy && worker) { worker.terminate(); worker = null; }
+  if (worker === null) worker = makeWorker();
+  const o = { limit, bind: $('g-bind').checked, nearest: true };
+  // the engine numbers colours from 0 without gaps; ours are places in the yarn row
+  job++; busy = true;
+  if (!result) verdict($('g-verdict'), true, 'Working it out…');
+  if (worker) worker.postMessage({ job, P: pic, o });
+  else { busy = false; attempt(() => showResult(H.weavePicture(pic, o))); }
+}
+
+function showResult(r) {
+  result = r;
+  const pct = (100 * (1 - r.wrong / r.cells));
+  if (!r.proof) {
+    verdict($('g-verdict'), true, 'Yes, this can be woven.', r.specks ? `${plural(r.specks, 'cell')} of ${r.cells} given up as tie-downs, so that no thread floats too far.` : 'Every cell shows exactly the colour you painted.');
+  } else {
+    verdict($('g-verdict'), false, 'No loom can weave this.', `The closest cloth found shows ${pct.toFixed(pct > 99.9 ? 2 : 1)}% of it${r.specks ? `, with ${plural(r.specks, 'cell')} used to tie down long floats` : ''}.`);
+  }
+  facts($('g-facts'), [
+    ['Longest float', r.longest === Infinity ? 'endless' : r.longest > r.limit ? `${r.longest}, forced by the picture. Tie-downs would shorten it.` : String(r.longest)],
+    ['Holds together', r.joined ? 'yes' : 'no'],
+    ['Shafts', `${r.shafts}${r.leastShafts < r.shafts ? ` (${r.leastShafts} if floats did not matter)` : ''}`],
+  ]);
+  $('g-proof').hidden = !r.proof;
+  if (r.proof) showCase(-1);
+  const s = $('g-stage'), n = r.cloth[0].length;
+  $('g-send').disabled = r.cloth.length > EDIT_MAX || n > EDIT_MAX;
+  paintCloth($('g-cloth'), s, r.cloth, r.warp.map(c => yarns[c]), r.weft.map(c => yarns[c]), Math.max(3, Math.min(14, Math.max(s.clientWidth / n / 2, s.clientHeight / r.cloth.length / 2))), 0, null);
+  drawPicture();
+}
+
+const colourName = c => yarnNames[c] || yarns[c];
+function showCase(i) {
+  const pr = result.proof, t = H.threadName(pr.thread, pr.ends);
+  $('g-cases').replaceChildren(...pr.cases.map((k, j) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: `${t} ${colourName(k.colour)}` });
+    b.setAttribute('aria-pressed', j === i);
+    b.onclick = () => showCase(j === i ? -1 : j);
+    return b;
+  }));
+  const li = (text, cls) => Object.assign(document.createElement('li'), { textContent: text, className: cls || '' });
+  chain = i < 0 ? null : pr.cases[i];
+  if (!chain) {
+    $('g-steps').replaceChildren();
+    $('g-steps').before(Object.assign($('g-lead') || document.createElement('p'), { id: 'g-lead', textContent: `Whatever colour ${t} is, two crossings contradict each other. Choose a colour to follow the argument on the picture.` }));
+  } else {
+    $('g-lead')?.remove();
+    const step = (ch, last) => ch.slice(1).map((s, j) => li(`${H.threadName(ch[j].thread, pr.ends)} is ${colourName(ch[j].colour)}, so ${H.threadName(s.thread, pr.ends)} must be ${colourName(s.colour)}.`, last && j === ch.length - 2 ? 'clash' : ''));
+    $('g-steps').replaceChildren(...step(chain.first), ...step(chain.second, true), li(`${H.threadName(chain.thread, pr.ends)} cannot be both.`, 'clash'));
+  }
+  drawPicture();
+}
+
+$('g-send').onclick = () => {
+  const r = result, D = r.cloth, base = { title: 'Picture', warpColors: r.warp.map(c => yarns[c]), weftColors: r.weft.map(c => yarns[c]) };
+  const f = H.fitCloth(D, { feet: 1, ...base, budget: 1 });
+  if (f.shafts > 32) { say(`This cloth needs ${f.shafts} shafts, more than the studio's loom has (32). The command line can save it as a WIF lift plan.`); return; }
+  tab = 'loom'; remember();
+  draft = f.treadles <= 32 ? f.draft : H.draftFromCloth(D, base);
+  showTab('loom');
+};
+
+let resized = 0;
+addEventListener('resize', () => { cancelAnimationFrame(resized); resized = requestAnimationFrame(() => { if (tab === 'loom') { drawDraft(); if (weaving) drawWoven(); else drawCloth(); } else { drawPicture(); if (result) showResult(result); } }); });
+
+draft = H.tileDraft(draft, 6, 6);
+$('apart').value = 45;
+drawYarns(); showSizes(); hint(); showTab('loom');
+window.heddleStudio = { get draft() { return draft; }, get result() { return result; }, get pic() { return pic; } };
+})();
+
+</script>
+</body>
+</html>

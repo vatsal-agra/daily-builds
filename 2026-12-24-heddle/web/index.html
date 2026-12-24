@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heddle</title>
+<style>
+/*STYLE*/
+</style>
+</head>
+<body>
+<header>
+  <h1>Heddle</h1>
+  <nav role="tablist" aria-label="Workspace">
+    <button role="tab" id="tab-loom" aria-controls="loom" aria-selected="true">Loom</button>
+    <button role="tab" id="tab-picture" aria-controls="picture" aria-selected="false">Picture</button>
+  </nav>
+  <div class="yarns" id="yarns" role="radiogroup" aria-label="Yarn colour to paint with"></div>
+  <button id="undo" disabled>Undo</button>
+</header>
+<p id="message" role="status" hidden></p>
+
+<main id="loom" role="tabpanel" aria-labelledby="tab-loom">
+  <section class="bench" aria-label="Draft">
+    <form class="bar" id="spec-form">
+      <label>Weave <select id="preset"></select></label>
+      <label>as written <input id="spec" size="16" spellcheck="false" autocomplete="off"></label>
+      <button class="main">Set up</button>
+    </form>
+    <div class="bar">
+      <label>Ends <input type="number" id="n-ends" min="1" max="160"></label>
+      <label>Picks <input type="number" id="n-picks" min="1" max="160"></label>
+      <label>Shafts <input type="number" id="n-shafts" min="1" max="32"></label>
+      <label id="treadle-label">Treadles <input type="number" id="n-treadles" min="1" max="32"></label>
+    </div>
+    <div class="scroll"><canvas id="draft" tabindex="0" aria-label="Weaving draft. Arrow keys move, space changes a square, square brackets move between threading, tie-up, treadling and cloth."></canvas></div>
+    <p class="hint" id="draft-hint"></p>
+    <div class="bar">
+      <button id="play">Weave it</button>
+      <label class="file">Open WIF<input type="file" id="open-wif" accept=".wif"></label>
+      <button id="save-wif">Save WIF</button><button id="save-svg">Save draft</button><button id="save-png">Save cloth</button>
+    </div>
+  </section>
+
+  <section class="cloth" aria-label="Cloth">
+    <div class="stage" id="stage"><canvas id="cloth" role="img" aria-label="Picture of the cloth"></canvas></div>
+    <div class="bar">
+      <label class="grow" id="apart-label">Pull the layers apart <input type="range" id="apart" min="0" max="100" value="0"></label>
+      <label><input type="checkbox" id="back"> Back</label>
+      <label>Zoom <input type="range" id="zoom" min="4" max="28" value="12"></label>
+    </div>
+    <div class="verdict" id="verdict" aria-live="polite"></div>
+    <dl id="facts"></dl>
+  </section>
+
+  <section class="side" aria-label="Loom and yarn">
+    <h2>Fit it to a loom</h2>
+    <div class="bar">
+      <label>Treadles pressed at once <select id="feet"><option>1</option><option selected>2</option><option>3</option></select></label>
+      <label><input type="checkbox" id="sinking"> Sinking shed</label>
+    </div>
+    <p id="fit-text"></p>
+    <button id="use-fit">Use this set-up</button>
+    <h2>Yarn for a piece</h2>
+    <form id="plan-form" class="fields">
+      <label>Width, cm <input id="p-width" type="number" value="40" min="1" step="any"></label>
+      <label>Length, cm <input id="p-length" type="number" value="180" min="1" step="any"></label>
+      <label>Yarn, m per kg <input id="p-yarn" type="number" value="8000" min="50" step="any"></label>
+      <label>Hand <select id="p-firmness"><option value="soft">soft</option><option value="medium" selected>medium</option><option value="firm">firm</option></select></label>
+      <label>Loom waste, cm <input id="p-waste" type="number" value="70" min="0" step="any"></label>
+      <label>Ends per cm <input id="p-sett" type="number" min="0.5" step="any" placeholder="from the weave"></label>
+    </form>
+    <div id="plan-out"></div>
+  </section>
+</main>
+
+<main id="picture" role="tabpanel" aria-labelledby="tab-picture" hidden>
+  <section class="bench" aria-label="Picture">
+    <div class="bar">
+      <label>Ends <input type="number" id="g-ends" min="2" max="96" value="16"></label>
+      <label>Picks <input type="number" id="g-picks" min="2" max="96" value="16"></label>
+      <button id="g-clear">Clear</button>
+      <label class="file">From an image<input type="file" id="g-image" accept="image/*"></label>
+      <label>in <select id="g-colours"><option>2</option><option>3</option><option>4</option><option>5</option></select> colours</label>
+    </div>
+    <div class="bar">Try
+      <button data-try="stars">Stars</button><button data-try="squares">Squares</button><button data-try="hearts">Heart</button><button data-try="rings">Rings</button><button data-try="stripes">Slanted stripes</button>
+    </div>
+    <div class="scroll"><canvas id="grid" tabindex="0" aria-label="Picture to weave. Arrow keys move, space paints."></canvas></div>
+    <p class="hint">Drag to paint one repeat with the chosen yarn. Each cell can show only its own warp end or its own pick.</p>
+  </section>
+  <section class="cloth" aria-label="Woven picture">
+    <div class="stage" id="g-stage"><canvas id="g-cloth" role="img" aria-label="Picture of the woven cloth"></canvas></div>
+    <div class="bar">
+      <label>Longest float <input type="number" id="g-limit" min="1" max="40" value="5"></label>
+      <label><input type="checkbox" id="g-bind"> Tie down longer floats</label>
+      <button id="g-send" class="main">Take it to the loom</button>
+    </div>
+  </section>
+  <section class="side" aria-label="Verdict">
+    <div class="verdict" id="g-verdict" aria-live="polite"></div>
+    <dl id="g-facts"></dl>
+    <div id="g-proof" hidden>
+      <h2>Why it is impossible</h2>
+      <div class="bar" id="g-cases"></div>
+      <ol id="g-steps"></ol>
+    </div>
+  </section>
+</main>
+<script id="engine">
+/*ENGINE*/
+</script>
+<script>
+/*APP*/
+</script>
+</body>
+</html>

@@ -30,4 +30,21 @@ to somebody else's reader (PyWeaving), abuse the command line, then time the lar
 - Colour solver: 3,000 small pictures against all colourings; every impossibility proof passes the separate checker.
 - Fitted drafts reproduce their cloth, one or two feet, rising or sinking shed, 2,000 cases.
 - PyWeaving reads our WIF files to the same cloth, 26 of 26. (It cannot read the two Fiberworks files; Heddle can.)
-- A 4,000 x 4,000 draft is analysed in 14 s and a 400 x 400 picture is solved in about 2 s.
+- A 4,000 x 4,000 draft is analysed in 14 s and a 400 x 400 picture is solved in about 2 s
+  (about 18 s with tie-downs).
+
+## Found and fixed, phase 4 (the studio)
+
+12. **The selected tab turned white on white** when pointed at.
+13. **Yarn swatches were oval**, squashed by a general button rule.
+14. **Undo kept a separate history for each workspace though both share the yarns**, so undoing a dye in one left the
+    other with the new colour. There is one history now.
+15. **None of the sample pictures was impossible**, so the most interesting part, the proof, was never seen. Added
+    slanted stripes in three colours, and the argument is drawn on the picture itself.
+16. **Solving froze the page.** It runs in a worker, with a fallback where workers are not allowed.
+
+## Known limits, left as they are
+
+- "Nearest weavable" is a search, not a proof. It was optimal on the small impossible pictures compared with all
+  colourings (15 to 18 per run), but that says little about large ones.
+- Skeleton tie-ups above roughly a dozen different lifts may end as "best found; at least N are needed".
