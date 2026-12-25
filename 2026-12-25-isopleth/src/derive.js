@@ -1,7 +1,7 @@
 // From an equation to a determinant. Two independent routes:
 //   direct:   sample F as a tensor, find rows A(u), B(v), C(w) with F = det[A;B;C]
 //   additive: find f1(x1)+...+fn(xn) = 0 hiding behind F (Saint-Robert's criterion, any n)
-import { clearFractions, peel, compile, subst, subexpressions, show, vars, num, variable, fn, mul, pow, div, add, sub, fmt } from './expr.js';
+import { clearFractions, peel, compile, subst, subexpressions, show, vars, num, variable, fn, mul, pow, div, add, sub, FormulaError } from './expr.js';
 import { svd, transpose, matmul, nullspace, lstsq, rref, zeros, cross, det3, dot, norm, rng } from './linalg.js';
 
 const RANK_TOL = 1e-9, NULL_TOL = 1e-7;
@@ -137,26 +137,44 @@ export function directForm(problem, relation) {
     return picked.length === r ? picked : null;
   });
   if (funcs.some(f => !f)) return { ok: false, info, reason: 'could not isolate one-variable functions' };
-  // core tensor in those bases
-  const P = funcs.map(fs => { const A = transpose(fs.map(f => f.y)); const I = zeros(n, n).map((r, i) => { r[i] = 1; return r; }); return lstsq(A, I); });
-  const [r1, r2, r3] = ranks, core = zeros(r1, r2).map(r => r.map(() => new Array(r3).fill(0)));
+  // core tensor in the orthonormal bases (well conditioned), changed to the readable functions afterwards
+  const [r1, r2, r3] = ranks, core = zeros(r1, r2).map(r => r.map(() => new Array(r3).fill(0))), P = bases.map(b => transpose(b.U));
   for (let k = 0; k < r3; k++) {
     const S = zeros(n, n).map((r, i) => r.map((_, j) => { let s = 0; for (let c = 0; c < n; c++) s += P[2][k][c] * T[i][j][c] * W[0][i] * W[1][j] * W[2][c]; return s; }));
     const X = matmul(matmul(P[0], S), transpose(P[1])); for (let i = 0; i < r1; i++) for (let j = 0; j < r2; j++) core[i][j][k] = X[i][j];
   }
+  // phi(t) = K^T q(t), so G q = (G K^-T) phi
+  const toReadable = funcs.map((fs, m) => { const sz = fs.map(f => norm(f.y)), K = matmul(P[m], transpose(fs.map((f, j) => f.y.map(v => v / sz[j])))), r = ranks[m]; return lstsq(transpose(K), zeros(r, r).map((q, i) => { q[i] = 1; return q; })); });
+  const sizes = funcs.flatMap(fs => fs.map(f => norm(f.y)));
   const big = Math.max(...core.flat(2).map(Math.abs)); core.forEach(a => a.forEach(b => b.forEach((v, k) => { if (Math.abs(v) < 1e-12 * big) b[k] = 0; })));
   const fac = factorCore(core); Object.assign(info, fac.info);
   if (!fac.ok) return { ok: false, info, reason: fac.reason };
-  const charts = fac.solutions.map(G => {
-    const R = rref([0, 1, 2].map(i => [...G[0][i], ...G[1][i], ...G[2][i]])), cut = [0, r1, r1 + r2, r1 + r2 + r3];
+  const charts = fac.solutions.map(G0 => {
+    const G = G0.map((g, m) => matmul(g, toReadable[m]));
+    const R = rref([0, 1, 2].map(i => [...G[0][i], ...G[1][i], ...G[2][i]]), sizes), cut = [0, r1, r1 + r2, r1 + r2 + r3];
+    balance(R, cut);
     const rows = [0, 1, 2].map(m => {
       const exprs = funcs[m].map(f => f.e), row = [0, 1, 2].map(i => tidy(R[i].slice(cut[m], cut[m + 1])));
-      const s = Math.max(...row.flat().map(Math.abs));
-      return row.map(c => combination(c.map(v => v / (s > 1e3 || s < 1e-3 ? s : 1)), exprs));
+      return row.map(c => combination(c, exprs));
     });
     return { rows, straight: ranks.map(r => r === 2) };
   });
   return { ok: true, info, charts, relation };
+}
+/** Rows of the determinant and whole scales may be rescaled freely; use that to turn coefficients into 1. */
+function balance(R, cut) {
+  const d = [1, null, null], g = [null, null, null], block = (i, m) => R[i].slice(cut[m], cut[m + 1]);
+  for (let step = 0; step < 5; step++) {
+    let best = null;
+    for (let i = 0; i < 3; i++) for (let m = 0; m < 3; m++) {
+      if ((d[i] === null) === (g[m] === null)) continue;
+      const nz = block(i, m).filter(v => v !== 0); if (nz.length && (!best || nz.length < best.n)) best = { i, m, n: nz.length, c: nz[nz.length - 1] };
+    }
+    if (!best) break;
+    if (d[best.i] === null) d[best.i] = 1 / (best.c * g[best.m]); else g[best.m] = 1 / (best.c * d[best.i]);
+  }
+  const near = v => { const k = Math.round(v); return k !== 0 && Math.abs(v - k) < 1e-9 * Math.abs(k) ? k : v; };
+  for (let i = 0; i < 3; i++) for (let m = 0; m < 3; m++) for (let j = cut[m]; j < cut[m + 1]; j++) R[i][j] = near(R[i][j] * (d[i] ?? 1) * (g[m] ?? 1));
 }
 const tidy = c => c.map(v => { const r = Number(v.toPrecision(13)); return r; });
 
@@ -310,7 +328,9 @@ const neg1 = e => ({ k: 'neg', a: e });
 
 /** Everything known about a problem: candidate charts plus a log of what was tried. */
 export function derive(problem) {
-  const pts = problem.sample(160, 11), log = [], charts = []; let additive = null;
+  const pts = problem.sample(160, 11);
+  problem.grad.forEach((g, i) => { if (pts.every(p => Math.abs(g(p)) < 1e-14)) throw new FormulaError(`${problem.names[i]} cancels out of the formula; remove it`); });
+  const log = [], charts = []; let additive = null;
   if (problem.n === 3) {
     const seen = new Set(); let eq = problem.eq;
     for (let step = 0; eq && step < 8; step++) {

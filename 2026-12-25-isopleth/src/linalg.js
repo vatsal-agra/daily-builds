@@ -54,9 +54,12 @@ export function solveSPD(A, b) {
   return x;
 }
 
-/** Reduced row echelon form of a 3-row matrix; rows are cleaned of round-off. */
-export function rref(M) {
-  const A = M.map(r => r.slice()), n = A[0].length; let row = 0;
+/**
+ * Reduced row echelon form, cleaned of round-off. Column j of M belongs to a function of size `size[j]`
+ * that has been normalised to 1; decisions use the normalised numbers, the result refers to the originals.
+ */
+export function rref(M, size) {
+  const A = M.map(r => r.slice()), n = A[0].length, piv = []; let row = 0;
   const big = Math.max(...A.flat().map(Math.abs));
   for (let c = 0; c < n && row < A.length; c++) {
     let p = row; for (let i = row; i < A.length; i++) if (Math.abs(A[i][c]) > Math.abs(A[p][c])) p = i;
@@ -64,9 +67,10 @@ export function rref(M) {
     [A[p], A[row]] = [A[row], A[p]];
     const d = A[row][c]; A[row] = A[row].map(v => v / d);
     for (let i = 0; i < A.length; i++) if (i !== row) { const f = A[i][c]; A[i] = A[i].map((v, j) => v - f * A[row][j]); }
-    row++;
+    piv[row++] = c;
   }
-  return A.map(r => r.map(v => Math.abs(v) < 1e-10 ? 0 : Math.abs(v - Math.round(v)) < 1e-10 ? Math.round(v) : v));
+  const near = v => { const k = Math.round(v); return k !== 0 && Math.abs(v - k) < 1e-10 * Math.abs(k) ? k : v; };
+  return A.map((r, i) => r.map((v, j) => Math.abs(v) < 1e-11 ? 0 : near(v / size[j] * size[piv[i]])));
 }
 
 /** Deterministic random numbers (mulberry32). */

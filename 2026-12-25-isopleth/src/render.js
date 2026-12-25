@@ -12,7 +12,7 @@ const width = (s, size) => [...String(s)].reduce((w, c) => w + (/[.,'il|]/.test(
 export function pageBox(page = 'a4', landscape = false, legend = 3) {
   let [W, H] = PAGES[page] || PAGES.a4; if (landscape) [W, H] = [H, W];
   const mx = W * 0.115, top = 34, foot = 22 + 4.6 * legend;
-  return { W, H, box: { x: mx, y: top, w: W - 2 * mx, h: H - top - foot }, foot };
+  return { W, H, box: { x: mx, y: top, w: W - 2 * mx, h: H - top - foot - 3 }, foot };
 }
 
 const hit = (a, b, pad = 0.35) => a.x0 < b.x1 + pad && b.x0 < a.x1 + pad && a.y0 < b.y1 + pad && b.y0 < a.y1 + pad;

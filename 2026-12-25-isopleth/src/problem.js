@@ -13,16 +13,17 @@ function parseVar(name, text) {
   const q = /"([^"]*)"\s*$/.exec(rest);
   if (q) { desc = q[1]; rest = rest.slice(0, q.index).trim(); }
   const m = RANGE.exec(rest);
-  if (m) { lo = +m[1]; hi = +m[2]; rest = m[3].trim(); }
+  if (m) { lo = +m[1]; hi = +m[2]; rest = m[3].trim(); if (rest.startsWith('.')) throw new FormulaError(`range of ${name}: too many limits`); }
   else if (/^auto\b/.test(rest)) rest = rest.slice(4).trim();
   else if (rest && /^[\d.+-]/.test(rest)) throw new FormulaError(`range of ${name}: expected something like "1..10", got "${rest}"`);
+  if (lo !== undefined && !(Number.isFinite(lo) && Number.isFinite(hi))) throw new FormulaError(`range of ${name}: the limits must be ordinary finite numbers`);
   if (lo !== undefined && !(lo < hi)) throw new FormulaError(`range of ${name}: ${fmt(lo)}..${fmt(hi)} must run from low to high`);
   return { lo, hi, unit: rest, desc };
 }
 
 /** Parse the text format (see README) into a spec object. */
 export function parseSpec(text) {
-  const spec = { title: '', formula: '', vars: {}, consts: {}, example: {}, order: [] };
+  const spec = { title: '', formula: '', vars: Object.create(null), consts: Object.create(null), example: Object.create(null), order: [] };
   text.split(/\r?\n/).forEach((raw, i) => {
     const line = raw.replace(/#.*$/, '').trim(); if (!line) return;
     const fail = m => { throw new FormulaError(`line ${i + 1}: ${m}`); };
@@ -51,6 +52,13 @@ export function parseSpec(text) {
     fail(`cannot understand "${line}"`);
   });
   return spec;
+}
+
+/** Golden-section minimum of a function with one dip in [a, b]. */
+export function lowest(f, a, b) {
+  const G = (Math.sqrt(5) - 1) / 2; let c = b - G * (b - a), d = a + G * (b - a), fc = f(c), fd = f(d);
+  for (let i = 0; i < 60; i++) { if (fc < fd) { b = d; d = c; fd = fc; c = b - G * (b - a); fc = f(c); } else { a = c; c = d; fc = fd; d = a + G * (b - a); fd = f(d); } }
+  return (a + b) / 2;
 }
 
 export function niceRange(lo, hi) {
@@ -126,21 +134,19 @@ export class Problem {
     const y = x.slice();
     if (this.f && i === this.iout) { const r = this.f(y); return Number.isFinite(r) && this.inRange(i, r) ? [r] : []; }
     const at = t => { y[i] = t; return this.F(y); }, K = 240, roots = [];
-    let t0 = this.t(i, 0), f0 = at(t0);
-    // range ends are roots too, up to round-off in the caller's values
     const g = t => { y[i] = t; return this.grad[i](y); };
-    const nearEnd = (t, f) => { const s = f / g(t); return Number.isFinite(s) && Math.abs(this.frac(i, t, s)) < 1e-9; };
-    if (nearEnd(t0, f0)) { roots.push(t0); }
+    const near = (t, f) => { const s = f / g(t); return Number.isFinite(s) && Math.abs(this.frac(i, t, s)) < 1e-9; };
+    const T = Array.from({ length: K + 1 }, (_, k) => this.t(i, k / K)), v = T.map(at);
+    const bisect = (a, b, fa) => { for (let it = 0; it < 80; it++) { const c = (a + b) / 2; if (c === a || c === b) break; const fc = at(c); if (fc === 0) return c; if (fa * fc < 0) b = c; else { a = c; fa = fc; } } return (a + b) / 2; };
+    if (v[0] === 0 || near(T[0], v[0])) roots.push(T[0]); // range ends count, up to round-off in the caller's values
     for (let k = 1; k <= K; k++) {
-      const t1 = this.t(i, k / K), f1 = at(t1);
-      if (f1 === 0) { roots.push(t1); }
-      else if (f0 * f1 < 0) {
-        let a = t0, b = t1, fa = f0;
-        for (let it = 0; it < 80; it++) { const c = (a + b) / 2; if (c === a || c === b) break; const fc = at(c); if (fc === 0) { a = b = c; break; } if (fa * fc < 0) b = c; else { a = c; fa = fc; } }
-        const r = (a + b) / 2, fr = Math.abs(at(r));
-        if (fr <= Math.max(Math.abs(f0), Math.abs(f1)) * 1e-3) roots.push(r); // otherwise a pole
-      } else if (k === K && nearEnd(t1, f1)) roots.push(t1);
-      t0 = t1; f0 = f1;
+      if (v[k] === 0) roots.push(T[k]);
+      else if (v[k - 1] * v[k] < 0) { const r = bisect(T[k - 1], T[k], v[k - 1]); if (Math.abs(at(r)) <= Math.max(Math.abs(v[k - 1]), Math.abs(v[k])) * 1e-3) roots.push(r); } // else a pole
+      else if (k === K && near(T[K], v[K])) roots.push(T[K]);
+      else if (k < K && v[k - 1] * v[k] > 0 && v[k] * v[k + 1] > 0 && Math.abs(v[k]) <= Math.abs(v[k - 1]) && Math.abs(v[k]) <= Math.abs(v[k + 1])) {
+        const sg = Math.sign(v[k]), m = lowest(t => sg * at(t), T[k - 1], T[k + 1]), fm = at(m); // two close roots, or a tangent one
+        if (fm * sg < 0) roots.push(bisect(T[k - 1], m, v[k - 1]), bisect(m, T[k + 1], fm)); else if (Math.abs(fm) < 1e-12 * Math.max(Math.abs(v[k - 1]), Math.abs(v[k + 1]))) roots.push(m);
+      }
     }
     return roots.filter((r, k) => k === 0 || this.frac(i, r, r - roots[k - 1]) > 1e-9);
   }

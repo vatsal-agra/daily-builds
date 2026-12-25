@@ -29,6 +29,7 @@ export function graduate(problem, scale, { min = 1.15, fits } = {}) {
     // [0, m] is crowded only near the top (a logarithmic scale): keep what fits of 1, 2, 5 and carry on below 1
     const [marks, ee] = m === 1 ? [[5, 2, 1], e - 1] : [m === 5 ? [2, 1] : [1], e]; let last = b;
     if (tight(Math.max(v.lo, a), Math.min(v.hi, b))) return;
+    put(m, e, level + 1);
     for (const q of marks) { const t = q * 10 ** ee; if (t > v.hi + eps || t < v.lo - eps) { if (t > v.hi) last = Infinity; continue; } if (last > v.hi + eps || !tight(t, last)) { put(q, ee, level + 1); if (q === 5 && last === b) go(5, 5, ee, level + 1); if (q === 1 && last === 2 * t) go(1, 1, ee, level + 1); last = t; } }
     go(0, 1, ee, level + 1);
   };

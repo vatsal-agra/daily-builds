@@ -52,7 +52,7 @@ export function layoutChart(problem, chart, box, pts, opts = {}) {
     let c = Math.sqrt(sum / P.length) + 0.15 * worst;
     // scales that touch cannot be labelled
     const M = C.map(o => o.map(([x, y]) => [(x - x0) * ax, (y - y0) * ay])); let close = 0;
-    for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) { let n = 0; for (let a = 0; a < NS; a += 2) { let best = Infinity; for (let b = 0; b < NS; b++) { const e = Math.hypot(M[i][a][0] - M[j][b][0], M[i][a][1] - M[j][b][1]); if (e < best) best = e; } if (best < 16) n += (1 - best / 16); } close += n / 17; }
+    for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) { let n = 0; for (let a = 0; a < NS; a += 2) { let best = Infinity; for (let b = 0; b < NS; b++) { const dx = M[i][a][0] - M[j][b][0], dy = M[i][a][1] - M[j][b][1], e = dx * dx + dy * dy; if (e < best) best = e; } if (best < 256) n += (1 - Math.sqrt(best) / 16); } close += n / 17; }
     for (const o of M) { let len = 0; for (let k = 1; k < NS; k++) len += Math.hypot(o[k][0] - o[k - 1][0], o[k][1] - o[k - 1][1]); if (len < 0.45 * BH) c *= 1 + (0.45 * BH - len) / (0.45 * BH) * 1.5; }
     c *= 1 + 2.5 * close;
     return full ? { c, map: p => map(wh(p)) } : c;
@@ -78,7 +78,10 @@ const unit = v => { const n = norm(v); return v.map(x => x / n); };
 export function layoutAll(problem, charts, box, pts, style) {
   const pick = !style || style === 'auto' ? charts : charts.filter(c => c.style === style);
   const out = [], seen = new Set();
-  for (const c of pick) { const l = layoutChart(problem, c, box, pts); if (l) out.push(l); }
+  // geometry variants with other exponents are ranked roughly first; only the best of each style is polished
+  const rough = pick.map(c => ({ c, r: c.k === undefined ? { cost: 0 } : layoutChart(problem, c, box, pts, { rough: true, tries: 250 }) })).filter(o => o.r).sort((a, b) => a.r.cost - b.r.cost);
+  const used = {}, final = rough.filter(o => o.c.k === undefined || !(used[o.c.style] = (used[o.c.style] || 0) + 1, used[o.c.style] > 1)).map(o => o.c);
+  for (const c of final) { const l = layoutChart(problem, c, box, pts); if (l) out.push(l); }
   // a plain chart wins unless an exotic one is clearly easier to read
   const rank = l => l.cost * (l.style === 'triangle' || l.style === 'conic' ? 1.2 : 1);
   out.sort((a, b) => rank(a) - rank(b));

@@ -2,19 +2,23 @@
 // crosses the third scale. Uses only positions on the page, never the formula.
 import { rng } from './linalg.js';
 import { SIGMA } from './layout.js';
+import { lowest } from './problem.js';
 
 /** Parameter values where the line P-Q crosses scale s of the chart. */
 export function crossings(problem, scale, P, Q, slack = 0) {
   const dx = Q[0] - P[0], dy = Q[1] - P[1], L = Math.hypot(dx, dy); if (L < 1e-9) return [];
   const side = u => { const [x, y] = scale.pos(problem.t(scale.i, u)); return ((x - P[0]) * dy - (y - P[1]) * dx) / L; };
-  const K = 160, out = []; let u0 = 0, f0 = side(0);
-  const tol = Math.max(slack, 1e-7);
-  if (Math.abs(f0) <= tol) out.push(0);
+  const K = 160, out = [], tol = Math.max(slack, 1e-7), f = Array.from({ length: K + 1 }, (_, k) => side(k / K));
+  const bisect = (a, b, fa) => { for (let i = 0; i < 60; i++) { const m = (a + b) / 2, fm = side(m); if (fa * fm <= 0) b = m; else { a = m; fa = fm; } } return (a + b) / 2; };
+  if (Math.abs(f[0]) <= tol) out.push(0);
   for (let k = 1; k <= K; k++) {
-    const u1 = k / K, f1 = side(u1);
-    if (f0 * f1 < 0) { let a = u0, b = u1, fa = f0; for (let i = 0; i < 60; i++) { const m = (a + b) / 2, fm = side(m); if (fa * fm <= 0) b = m; else { a = m; fa = fm; } } out.push((a + b) / 2); }
-    else if (f1 === 0 || (k === K && Math.abs(f1) <= tol)) out.push(u1);
-    u0 = u1; f0 = f1;
+    const a = f[k - 1], b = f[k], c = f[k + 1];
+    if (a * b < 0) out.push(bisect((k - 1) / K, k / K, a));
+    else if (b === 0 || (k === K && Math.abs(b) <= tol)) out.push(k / K);
+    else if (k < K && a * b > 0 && b * c > 0 && Math.abs(b) <= Math.abs(a) && Math.abs(b) <= Math.abs(c)) { // ruler nearly tangent to a curved scale
+      const sg = Math.sign(b), m = lowest(u => sg * side(u), (k - 1) / K, (k + 1) / K), fm = side(m);
+      if (fm * sg < 0) out.push(bisect((k - 1) / K, m, a), bisect(m, (k + 1) / K, fm)); else if (Math.abs(fm) <= tol) out.push(m);
+    }
   }
   return out.filter((u, i) => i === 0 || u - out[i - 1] > 1e-7).map(u => ({ value: problem.t(scale.i, u), at: scale.pos(problem.t(scale.i, u)) }));
 }
@@ -44,7 +48,7 @@ export function verify(problem, chart, { n = 300, seed = 99, sigma = SIGMA } = {
     for (const p of pts) {
       const r = readChart(problem, chart, p, i, undefined, 0.02).readings; if (!r.length) { missed++; continue; }
       const e = Math.min(...r.map(q => problem.frac(i, p[i], q.value - p[i]))); max = Math.max(max, e); sum2 += e * e;
-      if (r.length > 1 && r.length > problem.solve(i, p).length + (chart.kind === 'approximate' ? 0 : 1e9)) ghosts++;
+      if (r.length > 1) { const real = problem.solve(i, p); if (r.some(q => real.every(t => problem.frac(i, t, q.value - t) > 0.02))) ghosts++; }
     }
     return { name, max, rms: Math.sqrt(sum2 / Math.max(1, pts.length - missed)), missed, ghosts };
   });
@@ -53,5 +57,5 @@ export function verify(problem, chart, { n = 300, seed = 99, sigma = SIGMA } = {
   for (const p of pts) { const r = readChart(problem, chart, p, o, jog, 1).readings; if (r.length) errs.push(Math.min(...r.map(q => v.log ? Math.abs(q.value / p[o] - 1) : Math.abs(q.value - p[o])))); }
   errs.sort((a, b) => a - b);
   const pct = q => errs[Math.min(errs.length - 1, Math.floor(q * errs.length))];
-  return { points: pts.length, per, max: Math.max(...per.map(p => p.max)), missed: per.reduce((s, p) => s + p.missed, 0), hand: { relative: v.log, median: pct(0.5), p95: pct(0.95), name: v.name, unit: v.unit } };
+  return { points: pts.length, per, max: Math.max(...per.map(p => p.max)), ghosts: per.reduce((s, p) => s + p.ghosts, 0), missed: per.reduce((s, p) => s + p.missed, 0), hand: { relative: v.log, median: pct(0.5), p95: pct(0.95), name: v.name, unit: v.unit } };
 }

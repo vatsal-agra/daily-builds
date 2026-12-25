@@ -9,6 +9,7 @@ import { renderSVG, pageBox, PAGES } from './render.js';
 import { fmt } from './expr.js';
 export { Problem, FormulaError, parseSpec, readChart, verify, PAGES };
 
+export const MAX_APPROX = 0.05; // a fitted chart worse than this is refused
 export const STYLES = ['auto', 'straight', 'curved', 'parallel', 'triangle', 'conic', 'approximate'];
 
 export function design(spec, opts = {}) {
@@ -29,7 +30,9 @@ export function design(spec, opts = {}) {
   if (!charts.length && problem.n === 3) {
     const a = approximateCharts(problem); charts = layoutAll(problem, a.charts, sheet.box, a.pts);
     charts.forEach(c => { c.kind = 'approximate'; c.check = verify(problem, c, { n: 150 }); });
-    charts.sort((x, y) => x.check.missed - y.check.missed || x.check.max - y.check.max);
+    charts.sort((x, y) => x.check.missed + x.check.ghosts - y.check.missed - y.check.ghosts || x.check.max - y.check.max);
+    const c = charts[0]?.check;
+    if (c && (c.max > MAX_APPROX || c.missed > 3 || c.ghosts > 5)) throw new FormulaError(`no usable nomogram: this formula has no exact chart, and the best fitted one is off by up to ${(100 * c.max).toPrecision(2)}% of a scale. Narrower ranges may help`);
   }
   if (!charts.length) throw new FormulaError('a chart exists but no layout keeps every scale on the page; try narrower ranges');
   return { problem, sheet, derivation: d, charts };
@@ -61,6 +64,7 @@ export function draw(des, k = 0, opts = {}) {
   if (chart.kind === 'compound') { const nm = q => q < problem.n ? problem.names[q] : `pivot ${q - problem.n + 1}`; notes.push(...chart.steps.map((s, i) => `${i + 1}. ${nm(s[0])} and ${nm(s[1])} ${i < chart.steps.length - 1 ? 'mark' : 'read'} ${nm(s[2])}`)); }
   else notes.push(`Lay a ruler across two known values and read the third`);
   if (chart.kind === 'approximate') notes.push(`APPROXIMATE chart: marks are off by up to ${(100 * check.max).toPrecision(2)}% of a scale`);
+  if (check.ghosts && chart.kind !== 'approximate') notes.push('Caution: a ruler can also cross a scale at a false solution');
   const h = check.hand; notes.push(`Typical hand error in ${h.name}: ${h.relative ? `${(100 * h.median).toPrecision(2)}%` : `${fmt(h.median, 2)}${h.unit ? ' ' + h.unit : ''}`}`);
   const out = renderSVG(problem, chart, sheet, { rulers: opts.example === false ? null : r.rulers, notes });
   return { ...out, chart, check, example: ex, reading: r };
