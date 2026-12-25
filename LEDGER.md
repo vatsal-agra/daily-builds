@@ -1205,3 +1205,19 @@
     - yarn and sett planner;
     - census of weaves, counted by enumeration and by recurrence.
 - **Verdict:** Shipped. 4/4 required + 4/4 stretch. Solvers agree with brute force on every small random case tried, and PyWeaving read our WIF files identically in 26 of 26 cases. Nicest result: an 8-shaft satin needs only 5 treadles pressed in pairs, proved least. The review found 16 issues, all fixed; the worst was a tie-up search that gave up on that satin and answered 8. 31 tests green. Limits: nearest pictures are not proved best, and images usually need a jacquard's worth of shafts.
+
+## 2026-12-25 — Isopleth
+- **What:** A from-scratch **formula-to-nomogram compiler**, and the repo's first nomography / graphical-computation build. Type an equation and it works out whether it can be drawn as a chart you solve with a ruler, derives the 3×3 determinant behind the chart, lays it out for the least reading error, and prints it as a graduated SVG sheet.
+- **Stack:** Plain JavaScript modules with no dependencies, one engine shared by a Node command line and a single-file offline browser studio; Playwright for the studio test only.
+- **Features shipped:**
+  - All 4 required:
+    - formula front end with units, constants and automatic ranges;
+    - derivation engine: tensor-rank test plus linear algebra gives the determinant or the reason there is none, and a second route finds hidden sums;
+    - drawing engine: projective optimiser, 1-2-5 graduation, label placement;
+    - reader that solves from the finished drawing and estimates hand error.
+  - All 4 stretch:
+    - studio with a draggable ruler that solves for any variable;
+    - 4 to 6 variables through pivot lines;
+    - fitted charts, with measured error, when no exact one is found;
+    - parallel, triangle and parabola versions of the same relation.
+- **Verdict:** Shipped. 4/4 required + 4/4 stretch. In the review, all 117 random determinants, multiplied out, were recovered and all 29 perturbed ones refused; tests also solve gallery formulas from the printed labels alone. Nicest result: `x²+px+q=0` comes back as the textbook determinant with a curved scale that shows both roots. The review found 20 issues, all fixed; the worst was offering "fitted" charts up to 90% wrong for formulas that have none (now refused above 5%). 34 tests green. Limits: a refusal covers the equation as written and simple rewrites, not every possible transformation; formulas with 4 or more variables must reduce to a sum.
