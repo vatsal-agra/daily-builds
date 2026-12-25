@@ -42,7 +42,7 @@ function source(pos, opts) {
   else throw new FormulaError(`"${src}" is not a file, a formula (no "=") or a built-in example (${Object.keys(GALLERY).join(', ')})`);
   const spec = parseSpec(text);
   for (const r of ranges) {
-    const m = /^\s*([\p{L}_][\p{L}\p{N}_]*)\s*[=:]\s*(.+)$/u.exec(r); if (!m) throw new FormulaError(`cannot understand "${r}"; ranges look like u=1..10`);
+    const m = /^\s*([\p{L}_][\p{L}\p{Nd}_]*)\s*[=:]\s*(.+)$/u.exec(r); if (!m) throw new FormulaError(`cannot understand "${r}"; ranges look like u=1..10`);
     const one = parseSpec(`${m[1]}: ${m[2]}`), v = one.vars[m[1]]; if (!v) throw new FormulaError(`"${m[1]}" is a reserved word; put it in a spec file`);
     if (!spec.vars[m[1]]) spec.order.push(m[1]); const old = spec.vars[m[1]]; spec.vars[m[1]] = old ? { ...old, lo: v.lo, hi: v.hi, unit: v.unit || old.unit } : v;
   }

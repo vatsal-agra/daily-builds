@@ -8,7 +8,7 @@ and looking at the rendered sheets.
 | # | Finding | Fix |
 |---|---|---|
 | 1 | A valid 3x3x3 determinant was refused ("only singular matrices"): the core tensor was built in badly scaled functions | Core solved in orthonormal bases, converted to readable functions afterwards |
-| 2 | The first fix for 1 then lost correct charts, because row reduction compared unscaled columns | Pivoting on normalised columns; 117 of 117 later random cases recovered, 34 of 34 perturbed ones refused |
+| 2 | The first fix for 1 then lost correct charts, because row reduction compared unscaled columns | Pivoting on normalised columns; 117 of 117 later random cases recovered, 29 of 29 perturbed ones refused |
 | 3 | `w=u*sqrt(u+v)` with negative `u` is squared during derivation, so the chart shows a false second answer. The checker counted these but the count was disabled | False crossings are now counted for every chart, reported by `check`, and printed on the sheet as a caution |
 | 4 | A formula with no nomogram (`abs(u-v)`, `sin(u*v)+u`) produced a "fitted" chart up to 90% wrong | Fitted charts worse than 5% of a scale are refused with the measured error |
 | 5 | The ruler reader and the solver missed pairs of close roots and tangent rulers (top of a thrown ball's flight) | Both look for dips between samples |
@@ -29,3 +29,12 @@ Known limits, stated rather than hidden:
 - "Not a determinant" is a decision about the equation as written and the forms reached by undoing its outer
   operations. It is not a proof that no nomogram exists under some cleverer transformation.
 - With 4 to 6 variables only formulas that reduce to a sum of one-variable functions are supported.
+
+## Found while building the studio and the tests
+| # | Finding | Fix |
+|---|---|---|
+| 16 | `a²` was read as a variable called "a²" | Superscripts are no longer letters |
+| 17 | On scales covering ten decades the lowest marks were lost: the end tolerance was relative to the top value | Tolerance follows each end |
+| 18 | Editing an example's formula kept its old title, units and descriptions | Dropped when the variables change |
+| 19 | Printed determinants contained `-(-1/v)` | Simplified |
+| 20 | The first studio test swallowed timeouts, so it could pass without checking | Rewritten without a catch |

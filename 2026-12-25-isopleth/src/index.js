@@ -60,7 +60,7 @@ export function exampleFor(problem, chart) {
 export function draw(des, k = 0, opts = {}) {
   const { problem, sheet } = des, chart = des.charts[k], ex = exampleFor(problem, chart), check = chart.check || (chart.check = verify(problem, chart));
   const r = readChart(problem, chart, ex.x, ex.target, undefined, 0.05), v = problem.v, name = i => `${v[i].name} = ${fmt(ex.x[i], 3)}`;
-  const notes = [`Example: ${problem.names.map((_, i) => i).filter(i => i !== ex.target).map(name).join(', ')} gives ${name(ex.target)}`];
+  const notes = opts.example === false ? [] : [`Example: ${problem.names.map((_, i) => i).filter(i => i !== ex.target).map(name).join(', ')} gives ${name(ex.target)}`];
   if (chart.kind === 'compound') { const nm = q => q < problem.n ? problem.names[q] : `pivot ${q - problem.n + 1}`; notes.push(...chart.steps.map((s, i) => `${i + 1}. ${nm(s[0])} and ${nm(s[1])} ${i < chart.steps.length - 1 ? 'mark' : 'read'} ${nm(s[2])}`)); }
   else notes.push(`Lay a ruler across two known values and read the third`);
   if (chart.kind === 'approximate') notes.push(`APPROXIMATE chart: marks are off by up to ${(100 * check.max).toPrecision(2)}% of a scale`);

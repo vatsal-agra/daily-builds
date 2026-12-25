@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Isopleth</title>
+<style>
+:root{--ink:#14243b;--soft:#55657a;--table:#c3d2cc;--panel:#f4f8f6;--field:#fff;--line:#b4c4be;--mark:#c5321e;--good:#1f6b4a;--sheet:0 1px 2px #14243b22,0 14px 34px #14243b2e}
+@media (prefers-color-scheme:dark){:root{--ink:#e3ebe8;--soft:#9db0aa;--table:#101a18;--panel:#182523;--field:#0f1917;--line:#33463f;--mark:#ff7a63;--good:#7ccfa6;--sheet:0 14px 34px #0009}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:15px/1.45 "Avenir Next","Segoe UI",Inter,"Helvetica Neue",Arial,sans-serif;color:var(--ink);background:var(--table);display:grid;grid-template-columns:360px minmax(0,1fr) 340px;height:100vh}
+aside{background:var(--panel);padding:22px;overflow:auto;display:flex;flex-direction:column;gap:20px}
+#left{border-right:1px solid var(--line)}#right{border-left:1px solid var(--line)}
+h1{font-size:25px;letter-spacing:-.02em;margin:0;line-height:1.1}
+h1 svg{width:27px;height:27px;vertical-align:-5px;margin-right:9px}
+h2{font-size:14px;font-weight:650;margin:0 0 9px}
+p{margin:0}.soft{color:var(--soft);font-size:13.5px}
+label{font-size:13.5px;font-weight:600;display:block;margin-bottom:5px}
+input,select,button,textarea{font:inherit;color:inherit}
+input,select,textarea{background:var(--field);border:1px solid var(--line);border-radius:5px;padding:7px 9px;width:100%;min-width:0}
+textarea{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:14px;resize:vertical;min-height:62px;line-height:1.5}
+:focus-visible{outline:2px solid var(--mark);outline-offset:1px}
+button{background:var(--field);border:1px solid var(--line);border-radius:5px;padding:8px 13px;cursor:pointer;font-weight:600}
+button:hover{border-color:var(--ink)}button.main{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:9px}.row>*{flex:1}
+.var{display:grid;grid-template-columns:1fr 1fr 1.05fr;gap:6px;margin-bottom:13px}
+.var b{grid-column:1/-1;font-size:15px;display:flex;align-items:baseline;gap:8px}.var b input{border:0;background:none;padding:1px 0;font-weight:400;font-size:13.5px;color:var(--soft)}
+.var b input:focus{color:var(--ink)}
+#error{color:var(--mark);font-size:14px;font-weight:550}#error:empty{display:none}
+main{overflow:auto;display:grid;place-items:center;padding:26px;position:relative}
+#sheet{position:relative;height:calc(100vh - 52px);background:#fff;box-shadow:var(--sheet);transition:opacity .15s}
+#sheet.busy{opacity:.45}#sheet svg{display:block;width:100%;height:100%}#sheet #over{position:absolute;inset:0;touch-action:pan-y}
+#over .grab{cursor:grab;touch-action:none}#over .grab:active{cursor:grabbing}#over .grab:focus{outline:none}#over .grab:focus-visible .halo{stroke-opacity:1}
+.read{display:grid;grid-template-columns:auto 1fr auto;gap:8px 10px;align-items:center}
+.read input{font-variant-numeric:tabular-nums;font-size:17px;font-weight:600}.read .v{font-weight:700;font-size:17px;min-width:1.4em}
+.read .u{color:var(--soft);font-size:13.5px}.read input.answer{border-color:var(--mark);color:var(--mark);background:none;border-width:2px;padding:6px 8px}
+.det{display:inline-grid;grid-template-columns:repeat(3,auto);gap:6px 18px;border:solid var(--ink);border-width:0 1.5px;padding:3px 13px;font-family:"STIX Two Text","Cambria Math",Cambria,Georgia,serif;font-size:16px;justify-items:center}
+.detwrap{overflow-x:auto;white-space:nowrap;padding:3px 0 8px;display:flex;align-items:center;gap:10px;font-family:Georgia,serif}
+.det i{font-style:italic}.det sup{font-size:.72em;line-height:0}
+ol.log{margin:0;padding:0;list-style:none;font-size:13.5px;display:grid;gap:9px}ol.log li{padding-left:20px;position:relative}
+ol.log li::before{content:"✕";position:absolute;left:0;color:var(--soft)}ol.log li.ok::before{content:"✓";color:var(--good);font-weight:700}
+ol.log code{font-size:12.5px;overflow-wrap:anywhere}
+table{border-collapse:collapse;font-size:13.5px;width:100%;font-variant-numeric:tabular-nums}td{padding:3px 0;border-bottom:1px solid var(--line)}td+td{text-align:right}
+#print{display:none}
+@media (max-width:1180px){body{grid-template-columns:320px minmax(0,1fr);height:auto;min-height:100vh}#left{grid-row:1/3}#right{border-left:0;border-top:1px solid var(--line)}#sheet{height:auto;width:min(100%,760px)}main{padding:18px}}
+@media (max-width:760px){body{display:flex;flex-direction:column}#left{border-right:0;border-bottom:1px solid var(--line)}main{padding:10px}aside{padding:18px;overflow:visible}}
+@media print{@page{margin:0}body{display:block;background:#fff;height:auto}aside,main{display:none}#print{display:block}#print svg{display:block}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<aside id="left">
+  <header><h1><svg viewBox="0 0 27 27" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 2v23M13.5 2v23M23 2v23M4 6h3M4 12h3M4 18h3M13.5 9h3M13.5 16h3M23 6h-3M23 12h-3M23 18h-3"/><path d="M1 20 26 7" stroke="var(--mark)" stroke-width="2"/></svg>Isopleth</h1>
+  <p class="soft" style="margin-top:7px">Type a formula, get a chart that solves it with a ruler.</p></header>
+  <div><label for="gal">Start from an example</label><select id="gal"></select></div>
+  <div><label for="formula">Formula</label><textarea id="formula" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+  <p class="soft" style="margin-top:5px">ln, log (base 10), sqrt, sin, sind (degrees), x^2 and so on</p></div>
+  <div id="error" role="alert"></div>
+  <div><label for="title">Title</label><input id="title" autocomplete="off"></div>
+  <div><h2>Ranges</h2><div id="vars"></div></div>
+  <div class="row"><div><label for="page">Sheet</label><select id="page"><option value="a4">A4</option><option value="letter">Letter</option><option value="a5">A5</option><option value="a3">A3</option></select></div>
+  <div><label for="orient">Orientation</label><select id="orient"><option value="">Portrait</option><option value="1">Landscape</option></select></div></div>
+  <div class="row"><button class="main" id="print-btn">Print</button><button id="svg-btn">Save SVG</button></div>
+</aside>
+<main><div id="sheet"><div id="art"></div><svg id="over" aria-label="Ruler over the chart"></svg></div></main>
+<aside id="right">
+  <div><h2>Reading</h2><div class="read" id="read"></div><p class="soft" id="how" style="margin-top:10px"></p></div>
+  <div><h2>Geometry</h2><select id="alt" aria-label="Geometry"></select></div>
+  <div id="detbox"><h2>The chart as a determinant</h2><div class="detwrap"><div class="det" id="det"></div><span>= 0</span></div><p class="soft">Each row holds one variable, so each row is a scale. The determinant is zero exactly when the three marks are in line.<span id="tab" hidden> f, g or h of a variable is a function worked out numerically.</span></p></div>
+  <div><h2>How it was found</h2><ol class="log" id="log"></ol></div>
+  <div><h2>Accuracy</h2><table id="acc"></table></div>
+</aside>
+<div id="print"></div>
+<script id="engine">/*ENGINE*/</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),{parseSpec,Problem,readChart}=M['index.js'],{parseEquation,vars:varsOf,fmt,FUNCS}=M['expr.js'],{GALLERY}=M['gallery.js'];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// ---------- the engine runs in a worker so typing and dragging stay smooth ----------
+function server(){
+  let des=null;const {design,draw}=M['index.js'];
+  const pack=k=>{const {problem:p}=des,c=des.charts[k],r=draw(des,k,{example:false}),N=1600;
+    return {k,svg:r.svg,W:des.sheet.W,H:des.sheet.H,v:p.v.map(({name,lo,hi,log,unit,desc,auto})=>({name,lo,hi,log,unit,desc,auto})),x:r.example.x,target:r.example.target,
+      kind:c.kind,style:c.style,rows:c.rows,steps:c.steps,pivots:c.pivots,pts:c.scales.map(s=>Float64Array.from({length:2*N+2},(_,j)=>s.pos(p.t(s.i,(j>>1)/N))[j&1])),
+      check:r.check,log:des.derivation.log,alts:des.charts.map(c=>({style:c.style,cost:c.cost,kind:c.kind}))}};
+  return m=>{try{
+    if(m.type==='design'){des=design(m.text,m.opts);return pack(0)}
+    if(m.type==='pick')return pack(m.k);
+    if(m.type==='export'){const old=des.problem.spec.example;des.problem.spec.example=m.example||{};try{return {svg:draw(des,m.k).svg}}finally{des.problem.spec.example=old}}
+  }catch(e){if(e.name!=='FormulaError')console.error(e);return {error:e.name==='FormulaError'?e.message:'Something went wrong while drawing: '+e.message}}};
+}
+let post;
+{ const wait=new Map();let id=0,w=null;
+  try{w=new Worker(URL.createObjectURL(new Blob([$('engine').textContent,';const serve=(',server.toString(),')();onmessage=e=>postMessage({id:e.data.id,r:serve(e.data)})'],{type:'text/javascript'})))}catch(e){}
+  if(w){w.onmessage=e=>{const f=wait.get(e.data.id);wait.delete(e.data.id);f&&f(e.data.r)};post=m=>new Promise(r=>{wait.set(++id,r);w.postMessage({...m,id})})}
+  else{const s=server();post=m=>new Promise(r=>setTimeout(()=>r(s(m)),20))}
+}
+
+// ---------- form ----------
+const form={vars:{},order:[],consts:''};let current=null,serial=0,timer=0;
+function load(text){
+  const s=parseSpec(text);$('formula').value=(text.match(/^let .*$/gm)||[]).concat(s.formula).join('\n');$('title').value=s.title;form.vars={};
+  for(const k of s.order){const v=s.vars[k];form.vars[k]={lo:v.lo??'',hi:v.hi??'',unit:v.unit,desc:v.desc}}form.example=s.example;form.order=s.order;form.stock=true;form.typed=false;fields();go(0);
+}
+function names(){const lines=$('formula').value.split('\n').map(l=>l.replace(/#.*/,'').trim()).filter(Boolean),cs=lines.filter(l=>/^let\s/.test(l)).map(l=>/^let\s+([^\s=]+)/.exec(l)?.[1]),f=lines.find(l=>!/^let\s/.test(l));if(!f)throw new Error('Type a formula such as w = u*v');
+  const eq=parseEquation(f),all=[...varsOf(eq.rhs,varsOf(eq.lhs))].filter(n=>!cs.includes(n)),lone=(a,b)=>a.k==='var'&&!varsOf(b).has(a.n)?a.n:null,out=lone(eq.lhs,eq.rhs)||lone(eq.rhs,eq.lhs);
+  const at=n=>{const i=form.order.indexOf(n);return i<0?99:i};return {all:all.sort((a,b)=>(a===out)-(b===out)||at(a)-at(b)),out}}
+function fields(){
+  const {all,out}=names(),key=all.join()+out;if($('vars').dataset.key===key)return;
+  if($('vars').dataset.key&&form.stock&&form.typed){form.stock=false;$('title').value='';for(const v of Object.values(form.vars)){v.desc='';v.unit=''}} // an example's names no longer describe this formula
+  $('vars').dataset.key=key;
+  $('vars').innerHTML=all.map(n=>{const v=form.vars[n]||(form.vars[n]={lo:n===out?'':1,hi:n===out?'':10,unit:'',desc:''}),a=n===out?'auto':'';const f=(k,ph,l)=>`<input data-v="${esc(n)}" data-k="${k}" value="${esc(v[k])}" placeholder="${ph}" aria-label="${esc(n)} ${l}" ${k==='lo'||k==='hi'?'inputmode="decimal"':''}>`;
+    return `<div class="var"><b>${esc(n)}${f('desc','description','description')}</b>${f('lo',a||'from','from')}${f('hi',a||'to','to')}${f('unit','unit','unit')}</div>`}).join('');
+}
+function specText(){
+  const {all}=names(),L=[];if($('title').value.trim())L.push('title: '+$('title').value.replace(/[#\n]/g,' '));L.push(...$('formula').value.split('\n'));
+  for(const n of all){const v=form.vars[n],lo=String(v.lo).trim().replace(',','.').replace('−','-'),hi=String(v.hi).trim().replace(',','.').replace('−','-');
+    if((lo==='')!==(hi===''))throw new Error(`Give ${n} both a lower and an upper limit`);
+    if(lo!==''&&!(Number.isFinite(+lo)&&Number.isFinite(+hi)))throw new Error(`The limits of ${n} must be numbers`);
+    L.push(`${n}: ${lo===''?'auto':`${+lo}..${+hi}`} ${String(v.unit).replace(/["#]/g,'')}${v.desc?` "${v.desc.replace(/["#]/g,'')}"`:''}`)}
+  return L.join('\n');
+}
+function fail(m){$('error').textContent=m;$('sheet').classList.toggle('busy',!!m)}
+function go(delay=420){clearTimeout(timer);const me=++serial;timer=setTimeout(async()=>{
+  let text;try{fields();text=specText()}catch(e){return fail(e.message)}
+  $('sheet').classList.add('busy');const r=await post({type:'design',text,opts:{page:$('page').value,landscape:!!$('orient').value}});if(me!==serial)return;
+  if(r.error)return fail(r.error);fail('');current=r;current.text=text;const ex=form.example;form.example=null;show(ex);
+  try{history.replaceState(null,'','#'+encodeURIComponent(text))}catch(e){}
+},delay)}
+
+// ---------- chart and ruler ----------
+let P=null,chart=null,x=[],target=0,recent=[];
+function show(ex){
+  const r=current;$('art').innerHTML=r.svg;const s=$('sheet');s.style.aspectRatio=`${r.W}/${r.H}`;$('over').setAttribute('viewBox',`0 0 ${r.W} ${r.H}`);
+  P=new Problem(r.text);r.v.forEach((v,i)=>Object.assign(P.v[i],v));
+  const at=(pts,u)=>{const N=pts.length/2-1,f=Math.min(1,Math.max(0,u))*N,k=Math.min(N-1,Math.floor(f)),t=f-k;return [pts[2*k]+(pts[2*k+2]-pts[2*k])*t,pts[2*k+1]+(pts[2*k+3]-pts[2*k+1])*t]};
+  chart={kind:r.kind,steps:r.steps,pivots:r.pivots,scales:r.pts.map((p,i)=>({i,pos:t=>at(p,P.s(i,t))}))};
+  x=r.x.slice();target=r.target;
+  if(ex&&Object.keys(ex).length===P.n-1){const m=P.names.findIndex(n=>!(n in ex)),y=P.names.map(n=>ex[n]??0);const q=P.solve(m,y);if(q.length&&y.every((t,i)=>i===m||P.inRange(i,t))){x=y;x[m]=q[0];target=m}}
+  recent=P.names.map((_,i)=>i).filter(i=>i!==target);
+  $('alt').innerHTML=r.alts.map((a,i)=>`<option value="${i}">${{straight:'Straight scales',curved:'With a curved scale',parallel:'Parallel scales (logarithms or sums)',triangle:'Triangle',conic:'Two scales on a parabola',compound:'Chain of parallel scales with pivots',approximate:'Fitted curves (approximate)'}[a.style]}${r.alts.filter(b=>b.style===a.style).length>1?`, version ${r.alts.slice(0,i+1).filter(b=>b.style===a.style).length}`:''}</option>`).join('');$('alt').value=r.k;$('alt').disabled=r.alts.length<2;
+  $('detbox').hidden=!r.rows;if(r.rows)$('det').innerHTML=r.rows.flat().map(e=>`<span>${math(e)}</span>`).join('');
+  $('tab').hidden=!r.rows||!r.rows.flat().some(e=>/\b[fgh]\(/.test(M['expr.js'].show(e)));
+  $('log').innerHTML=r.log.map(l=>{const sum=l.route==='additive';return `<li class="${l.ok?'ok':''}">${sum?(l.ok?`As a sum of one-variable functions: <code>${esc(l.form)}</code>`:`Not a sum of one-variable functions: ${esc(l.reason)}`):(l.ok?`As a determinant, from <code>${esc(l.form)}</code>`:`Not a determinant as <code>${esc(l.form)}</code>: ${esc(l.reason)}`)}</li>`}).join('')+(r.kind==='approximate'?'<li class="ok">Fitted three curves by least squares instead</li>':'');
+  const c=r.check,h=c.hand,q=v=>h.relative?`${(100*v).toPrecision(2)}%`:`${fmt(v,2)} ${esc(h.unit)}`;
+  $('acc').innerHTML=`<tr><td>Largest error of the drawing</td><td>${c.max<1e-6?'below 0.0001%':(100*c.max).toPrecision(2)+'%'} of a scale</td></tr><tr><td>Your hand, typically</td><td>${q(h.median)} in ${esc(h.name)}</td></tr><tr><td>Your hand, 1 time in 20</td><td>${q(h.p95)}</td></tr>`+(c.ghosts?`<tr><td colspan="2" style="text-align:left;color:var(--mark)">A ruler can also cross a scale at a false solution here.</td></tr>`:'');
+  $('read').innerHTML=P.v.map((v,i)=>`<span class="v">${esc(v.name)}</span><input data-i="${i}" inputmode="decimal" aria-label="${esc(v.desc||v.name)}"><span class="u">${esc(v.unit)}</span>`).join('');
+  update();
+}
+function math(e){const {show}=M['expr.js'],pr={'+':1,'-':1,neg:2,'*':3,'/':3,'^':5},p=e=>e.k==='num'?(e.v<0?2:9):pr[e.k]??9,w=(a,m)=>p(a)<m?`(${math(a)})`:math(a);
+  switch(e.k){case 'num':return fmt(e.v,5).replace('-','−');case 'var':return `<i>${esc(e.n)}</i>`;case 'neg':return '−'+w(e.a,3);case 'fn':return e.f==='sqrt'?`√${p(e.a)>=9&&e.a.k!=='fn'?math(e.a):`(${math(e.a)})`}`:`${e.f} ${p(e.a)>=9&&e.a.k!=='fn'?math(e.a):`(${math(e.a)})`}`;
+    case '+':return `${w(e.a,1)} + ${w(e.b,3)}`;case '-':return `${w(e.a,1)} − ${w(e.b,3)}`;case '*':return `${w(e.a,2)}${e.b.k==='num'?' · ':'\u2009'}${w(e.b,4)}`;case '/':return `${w(e.a,3)}/${w(e.b,4)}`;case '^':return `${w(e.a,6)}<sup>${math(e.b)}</sup>`}}
+const digits=(i,t)=>{const v=P.v[i];return v.log?fmt(t,4):fmt(Number(t.toFixed(Math.max(0,3-Math.floor(Math.log10(v.hi-v.lo))))),7)};
+function update(skip){
+  const prev=x[target],r=readChart(P,chart,x,target,undefined,0.05),hits=r.readings,ok=hits.length>0;
+  if(ok)x[target]=hits.reduce((a,b)=>Math.abs(P.s(target,b.value)-P.s(target,prev))<Math.abs(P.s(target,a.value)-P.s(target,prev))?b:a).value;
+  const o=[],n=v=>v.toFixed(2);
+  for(const s of r.rulers){const pts=[s.P,s.Q];if(s.to<P.n?ok:s.hit)pts.push(s.to<P.n?chart.scales[target].pos(x[target]):s.hit);
+    const dx=s.Q[0]-s.P[0],dy=s.Q[1]-s.P[1],L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,t=pts.map(p=>(p[0]-s.P[0])*ux+(p[1]-s.P[1])*uy),ext=ok||s.to>=P.n?7:400,a=Math.min(...t)-ext,b=Math.max(...t)+ext,A=[s.P[0]+a*ux,s.P[1]+a*uy],B=[s.P[0]+b*ux,s.P[1]+b*uy],w=8.5,side=ux<0?-1:1,nx=-uy*w*side,ny=ux*w*side;
+    o.push(`<path d="M${n(A[0])} ${n(A[1])}L${n(B[0])} ${n(B[1])}L${n(B[0]+nx)} ${n(B[1]+ny)}L${n(A[0]+nx)} ${n(A[1]+ny)}Z" fill="#7fb4c4" fill-opacity="${r.rulers.length>1?.1:.17}" pointer-events="none"/><path d="M${n(A[0])} ${n(A[1])}L${n(B[0])} ${n(B[1])}" stroke="#c5321e" stroke-width=".38" ${ok?'':'stroke-dasharray="2 1.5"'} pointer-events="none"/>`);
+    if(s.to>=P.n)o.push(`<circle cx="${n(s.hit[0])}" cy="${n(s.hit[1])}" r="1" fill="#fff" stroke="#c5321e" stroke-width=".38" pointer-events="none"/>`)}
+  P.v.forEach((v,i)=>{if(i===target&&!ok)return;const p=chart.scales[i].pos(x[i]),t=i===target;o.push(`<g class="grab" data-i="${i}" tabindex="0" role="slider" aria-label="${esc(v.desc||v.name)}" aria-valuemin="${v.lo}" aria-valuemax="${v.hi}" aria-valuenow="${fmt(x[i],5)}"><circle cx="${n(p[0])}" cy="${n(p[1])}" r="6" fill="transparent"/><circle class="halo" cx="${n(p[0])}" cy="${n(p[1])}" r="3.2" fill="none" stroke="#14243b" stroke-opacity="0" stroke-width=".5"/><circle cx="${n(p[0])}" cy="${n(p[1])}" r="${t?2:1.7}" fill="${t?'#c5321e':'#fff'}" stroke="#c5321e" stroke-width=".6"/></g>`)});
+  const f=document.activeElement?.dataset?.i&&document.activeElement.closest('#over')?document.activeElement.dataset.i:null;$('over').innerHTML=o.join('');if(f!==null)$('over').querySelector(`[data-i="${f}"]`)?.focus();
+  for(const e of $('read').querySelectorAll('input')){const i=+e.dataset.i,t=i===target;e.classList.toggle('answer',t);if(e!==skip)e.value=t&&!ok?'off the scale':digits(i,x[i])}
+  const others=hits.length>1?` The ruler crosses ${P.names[target]} ${hits.length} times: ${hits.map(h=>digits(target,h.value)).join(', ')}.`:'';
+  const nm=q=>q<P.n?P.names[q]:`pivot ${q-P.n+1}`;
+  $('how').textContent=(ok?'Drag any mark along its scale. The red box follows; change it to solve for another variable.':`With these values ${P.names[target]} is outside its range.`)+others+(P.n>3?' Order: '+chart.steps.map(s=>`${nm(s[0])} and ${nm(s[1])} to ${nm(s[2])}`).join(', then ')+'.':'');
+}
+/** Variable i gets value t; if it was the answer, the longest-untouched variable becomes the answer. */
+function set(i,t,skip){const v=P.v[i];t=Math.min(v.hi,Math.max(v.lo,t));if(i===target){target=recent[0]}recent=recent.filter(j=>j!==i&&j!==target).concat(i);x[i]=t;update(skip)}
+let drag=null;
+const local=e=>{const m=$('over').getScreenCTM().inverse(),p=new DOMPoint(e.clientX,e.clientY).matrixTransform(m);return [p.x,p.y]};
+$('over').addEventListener('pointerdown',e=>{const g=e.target.closest('.grab');if(!g||!P)return;drag=+g.dataset.i;$('over').setPointerCapture(e.pointerId);e.preventDefault()});
+$('over').addEventListener('pointermove',e=>{if(drag===null)return;const [a,b]=local(e),pts=current.pts[drag];let best=Infinity,k=0;for(let j=0;j<pts.length;j+=2){const d=(pts[j]-a)**2+(pts[j+1]-b)**2;if(d<best){best=d;k=j/2}}set(drag,P.t(drag,k/(pts.length/2-1)))});
+for(const t of ['pointerup','pointercancel'])$('over').addEventListener(t,()=>{drag=null});
+$('over').addEventListener('keydown',e=>{const g=e.target.closest('.grab');if(!g)return;const i=+g.dataset.i,d={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1,PageUp:10,PageDown:-10}[e.key];if(!d)return;e.preventDefault();set(i,P.t(i,Math.min(1,Math.max(0,P.s(i,x[i])+d*(e.shiftKey?.001:.005)))))});
+$('read').addEventListener('change',e=>{const i=+e.target.dataset.i,t=parseFloat(e.target.value.replace(',','.').replace('−','-'));if(Number.isFinite(t))set(i,t);else update()});
+$('read').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur()});
+
+// ---------- wiring ----------
+$('gal').innerHTML='<option value="">Choose…</option>'+Object.entries(GALLERY).map(([k,t])=>`<option value="${k}">${esc(parseSpec(t).title)}</option>`).join('');
+$('gal').onchange=()=>{if($('gal').value){delete $('vars').dataset.key;load(GALLERY[$('gal').value])}};
+$('formula').oninput=()=>{$('gal').value='';form.typed=true;go()};$('title').oninput=()=>go();$('page').onchange=$('orient').onchange=()=>go(0);
+$('vars').oninput=e=>{form.vars[e.target.dataset.v][e.target.dataset.k]=e.target.value;go()};
+$('alt').onchange=async()=>{const me=++serial;$('sheet').classList.add('busy');const keep=Object.fromEntries(P.names.map((n,i)=>[n,x[i]]).filter((_,i)=>i!==target)),r=await post({type:'pick',k:+$('alt').value});if(me!==serial)return;if(r.error)return fail(r.error);r.text=current.text;current=r;fail('');show(keep)};
+async function exported(){const ex=Object.fromEntries(P.names.map((n,i)=>[n,Number(digits(i,x[i]))]).filter((_,i)=>i!==target));let r=await post({type:'export',k:current.k,example:ex});if(r.error)r=await post({type:'export',k:current.k});return r.svg}
+$('svg-btn').onclick=async()=>{if(!current)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([await exported()],{type:'image/svg+xml'}));a.download=($('title').value.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'')||'nomogram')+'.svg';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+$('print-btn').onclick=async()=>{if(!current)return;$('print').innerHTML=await exported();print()};
+let start=GALLERY.lens;if(location.hash.length>1){try{start=decodeURIComponent(location.hash.slice(1));parseSpec(start)}catch(e){start=GALLERY.lens}}else $('gal').value='lens';
+try{load(start)}catch(e){fail(e.message)}
+</script>
+</body>
+</html>

@@ -6,7 +6,7 @@ export { FormulaError };
 
 const NUM = '[+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?';
 const RANGE = new RegExp(`^(${NUM})\\s*(?:\\.\\.|to\\b|…)\\s*(${NUM})(.*)$`);
-const IDENT = '[\\p{L}_][\\p{L}\\p{N}_]*';
+const IDENT = '[\\p{L}_][\\p{L}\\p{Nd}_]*';
 
 function parseVar(name, text) {
   let rest = text.trim(), lo, hi, desc = '';

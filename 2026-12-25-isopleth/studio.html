@@ -1,0 +1,1742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Isopleth</title>
+<style>
+:root{--ink:#14243b;--soft:#55657a;--table:#c3d2cc;--panel:#f4f8f6;--field:#fff;--line:#b4c4be;--mark:#c5321e;--good:#1f6b4a;--sheet:0 1px 2px #14243b22,0 14px 34px #14243b2e}
+@media (prefers-color-scheme:dark){:root{--ink:#e3ebe8;--soft:#9db0aa;--table:#101a18;--panel:#182523;--field:#0f1917;--line:#33463f;--mark:#ff7a63;--good:#7ccfa6;--sheet:0 14px 34px #0009}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:15px/1.45 "Avenir Next","Segoe UI",Inter,"Helvetica Neue",Arial,sans-serif;color:var(--ink);background:var(--table);display:grid;grid-template-columns:360px minmax(0,1fr) 340px;height:100vh}
+aside{background:var(--panel);padding:22px;overflow:auto;display:flex;flex-direction:column;gap:20px}
+#left{border-right:1px solid var(--line)}#right{border-left:1px solid var(--line)}
+h1{font-size:25px;letter-spacing:-.02em;margin:0;line-height:1.1}
+h1 svg{width:27px;height:27px;vertical-align:-5px;margin-right:9px}
+h2{font-size:14px;font-weight:650;margin:0 0 9px}
+p{margin:0}.soft{color:var(--soft);font-size:13.5px}
+label{font-size:13.5px;font-weight:600;display:block;margin-bottom:5px}
+input,select,button,textarea{font:inherit;color:inherit}
+input,select,textarea{background:var(--field);border:1px solid var(--line);border-radius:5px;padding:7px 9px;width:100%;min-width:0}
+textarea{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:14px;resize:vertical;min-height:62px;line-height:1.5}
+:focus-visible{outline:2px solid var(--mark);outline-offset:1px}
+button{background:var(--field);border:1px solid var(--line);border-radius:5px;padding:8px 13px;cursor:pointer;font-weight:600}
+button:hover{border-color:var(--ink)}button.main{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:9px}.row>*{flex:1}
+.var{display:grid;grid-template-columns:1fr 1fr 1.05fr;gap:6px;margin-bottom:13px}
+.var b{grid-column:1/-1;font-size:15px;display:flex;align-items:baseline;gap:8px}.var b input{border:0;background:none;padding:1px 0;font-weight:400;font-size:13.5px;color:var(--soft)}
+.var b input:focus{color:var(--ink)}
+#error{color:var(--mark);font-size:14px;font-weight:550}#error:empty{display:none}
+main{overflow:auto;display:grid;place-items:center;padding:26px;position:relative}
+#sheet{position:relative;height:calc(100vh - 52px);background:#fff;box-shadow:var(--sheet);transition:opacity .15s}
+#sheet.busy{opacity:.45}#sheet svg{display:block;width:100%;height:100%}#sheet #over{position:absolute;inset:0;touch-action:pan-y}
+#over .grab{cursor:grab;touch-action:none}#over .grab:active{cursor:grabbing}#over .grab:focus{outline:none}#over .grab:focus-visible .halo{stroke-opacity:1}
+.read{display:grid;grid-template-columns:auto 1fr auto;gap:8px 10px;align-items:center}
+.read input{font-variant-numeric:tabular-nums;font-size:17px;font-weight:600}.read .v{font-weight:700;font-size:17px;min-width:1.4em}
+.read .u{color:var(--soft);font-size:13.5px}.read input.answer{border-color:var(--mark);color:var(--mark);background:none;border-width:2px;padding:6px 8px}
+.det{display:inline-grid;grid-template-columns:repeat(3,auto);gap:6px 18px;border:solid var(--ink);border-width:0 1.5px;padding:3px 13px;font-family:"STIX Two Text","Cambria Math",Cambria,Georgia,serif;font-size:16px;justify-items:center}
+.detwrap{overflow-x:auto;white-space:nowrap;padding:3px 0 8px;display:flex;align-items:center;gap:10px;font-family:Georgia,serif}
+.det i{font-style:italic}.det sup{font-size:.72em;line-height:0}
+ol.log{margin:0;padding:0;list-style:none;font-size:13.5px;display:grid;gap:9px}ol.log li{padding-left:20px;position:relative}
+ol.log li::before{content:"✕";position:absolute;left:0;color:var(--soft)}ol.log li.ok::before{content:"✓";color:var(--good);font-weight:700}
+ol.log code{font-size:12.5px;overflow-wrap:anywhere}
+table{border-collapse:collapse;font-size:13.5px;width:100%;font-variant-numeric:tabular-nums}td{padding:3px 0;border-bottom:1px solid var(--line)}td+td{text-align:right}
+#print{display:none}
+@media (max-width:1180px){body{grid-template-columns:320px minmax(0,1fr);height:auto;min-height:100vh}#left{grid-row:1/3}#right{border-left:0;border-top:1px solid var(--line)}#sheet{height:auto;width:min(100%,760px)}main{padding:18px}}
+@media (max-width:760px){body{display:flex;flex-direction:column}#left{border-right:0;border-bottom:1px solid var(--line)}main{padding:10px}aside{padding:18px;overflow:visible}}
+@media print{@page{margin:0}body{display:block;background:#fff;height:auto}aside,main{display:none}#print{display:block}#print svg{display:block}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<aside id="left">
+  <header><h1><svg viewBox="0 0 27 27" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 2v23M13.5 2v23M23 2v23M4 6h3M4 12h3M4 18h3M13.5 9h3M13.5 16h3M23 6h-3M23 12h-3M23 18h-3"/><path d="M1 20 26 7" stroke="var(--mark)" stroke-width="2"/></svg>Isopleth</h1>
+  <p class="soft" style="margin-top:7px">Type a formula, get a chart that solves it with a ruler.</p></header>
+  <div><label for="gal">Start from an example</label><select id="gal"></select></div>
+  <div><label for="formula">Formula</label><textarea id="formula" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+  <p class="soft" style="margin-top:5px">ln, log (base 10), sqrt, sin, sind (degrees), x^2 and so on</p></div>
+  <div id="error" role="alert"></div>
+  <div><label for="title">Title</label><input id="title" autocomplete="off"></div>
+  <div><h2>Ranges</h2><div id="vars"></div></div>
+  <div class="row"><div><label for="page">Sheet</label><select id="page"><option value="a4">A4</option><option value="letter">Letter</option><option value="a5">A5</option><option value="a3">A3</option></select></div>
+  <div><label for="orient">Orientation</label><select id="orient"><option value="">Portrait</option><option value="1">Landscape</option></select></div></div>
+  <div class="row"><button class="main" id="print-btn">Print</button><button id="svg-btn">Save SVG</button></div>
+</aside>
+<main><div id="sheet"><div id="art"></div><svg id="over" aria-label="Ruler over the chart"></svg></div></main>
+<aside id="right">
+  <div><h2>Reading</h2><div class="read" id="read"></div><p class="soft" id="how" style="margin-top:10px"></p></div>
+  <div><h2>Geometry</h2><select id="alt" aria-label="Geometry"></select></div>
+  <div id="detbox"><h2>The chart as a determinant</h2><div class="detwrap"><div class="det" id="det"></div><span>= 0</span></div><p class="soft">Each row holds one variable, so each row is a scale. The determinant is zero exactly when the three marks are in line.<span id="tab" hidden> f, g or h of a variable is a function worked out numerically.</span></p></div>
+  <div><h2>How it was found</h2><ol class="log" id="log"></ol></div>
+  <div><h2>Accuracy</h2><table id="acc"></table></div>
+</aside>
+<div id="print"></div>
+<script id="engine">const M={};
+M["expr.js"]=(()=>{
+// Expression language: tokenizer, parser, printer, evaluator, derivative, rewriting.
+// Nodes: {k:'num',v} {k:'var',n} {k:'+'|'-'|'*'|'/'|'^',a,b} {k:'neg',a} {k:'fn',f,a}
+
+class FormulaError extends Error {
+  constructor(msg, pos) { super(msg); this.name = 'FormulaError'; this.pos = pos; }
+}
+const D = Math.PI / 180;
+// name: [value, derivative as a function of the argument node, inverse name or builder]
+const N = v => ({ k: 'num', v });
+const V = n => ({ k: 'var', n });
+const FN = (f, a) => ({ k: 'fn', f, a });
+const FUNCS = {
+  sin: Math.sin, cos: Math.cos, tan: Math.tan,
+  asin: Math.asin, acos: Math.acos, atan: Math.atan,
+  sind: x => Math.sin(x * D), cosd: x => Math.cos(x * D), tand: x => Math.tan(x * D),
+  asind: x => Math.asin(x) / D, acosd: x => Math.acos(x) / D, atand: x => Math.atan(x) / D,
+  sinh: Math.sinh, cosh: Math.cosh, tanh: Math.tanh,
+  asinh: Math.asinh, acosh: Math.acosh, atanh: Math.atanh,
+  exp: Math.exp, ln: Math.log, log: Math.log10, sqrt: Math.sqrt, cbrt: Math.cbrt, abs: Math.abs,
+};
+const ALIAS = { log10: 'log', arcsin: 'asin', arccos: 'acos', arctan: 'atan' };
+const INVERSE = {
+  sin: 'asin', cos: 'acos', tan: 'atan', asin: 'sin', acos: 'cos', atan: 'tan',
+  sind: 'asind', cosd: 'acosd', tand: 'atand', asind: 'sind', acosd: 'cosd', atand: 'tand',
+  sinh: 'asinh', tanh: 'atanh', asinh: 'sinh', acosh: 'cosh', atanh: 'tanh', exp: 'ln', ln: 'exp',
+};
+
+function tokenize(s) {
+  const out = []; let i = 0;
+  while (i < s.length) {
+    const c = s[i];
+    if (/\s/.test(c)) { i++; continue; }
+    let m;
+    if ((m = /^(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?/.exec(s.slice(i)))) { out.push({ t: 'num', v: parseFloat(m[0]), i }); i += m[0].length; continue; }
+    if ((m = /^[\p{L}_][\p{L}\p{Nd}_]*/u.exec(s.slice(i)))) { out.push({ t: 'id', v: m[0], i }); i += m[0].length; continue; }
+    if (s.startsWith('**', i)) { out.push({ t: '^', i }); i += 2; continue; }
+    const alt = { '·': '*', '×': '*', '÷': '/', '−': '-' }[c] || c;
+    if ('+-*/^()='.includes(alt)) { out.push({ t: alt, i }); i++; continue; }
+    if (c === '²') { out.push({ t: '^', i }, { t: 'num', v: 2, i }); i++; continue; }
+    if (c === '³') { out.push({ t: '^', i }, { t: 'num', v: 3, i }); i++; continue; }
+    if (c === '[' || c === ']' || c === '{' || c === '}') throw new FormulaError(`use round brackets ( ) instead of "${c}"`, i);
+    throw new FormulaError(`unexpected character "${c}"`, i);
+  }
+  out.push({ t: 'end', i: s.length });
+  return out;
+}
+
+/** Parse "lhs = rhs" into {lhs, rhs}. A formula with no "=" is rejected. */
+function parseEquation(s) {
+  const toks = tokenize(s); let p = 0;
+  const peek = () => toks[p];
+  const name = t => t.t === 'end' ? 'the end of the formula' : `"${t.v ?? t.t}"`;
+  const eat = t => { if (peek().t !== t) throw new FormulaError(`expected "${t}" but found ${name(peek())}`, peek().i); return toks[p++]; };
+  function sum() {
+    let a = term();
+    while (peek().t === '+' || peek().t === '-') { const k = toks[p++].t; a = { k, a, b: term() }; }
+    return a;
+  }
+  function term() {
+    let a = unary();
+    for (;;) {
+      const t = peek().t;
+      if (t === '*' || t === '/') { p++; a = { k: t, a, b: unary() }; }
+      else if (t === '(' || t === 'id' || t === 'num') a = { k: '*', a, b: power() }; // implicit product
+      else return a;
+    }
+  }
+  function unary() {
+    if (peek().t === '-') { p++; return { k: 'neg', a: unary() }; }
+    if (peek().t === '+') { p++; return unary(); }
+    return power();
+  }
+  function power() {
+    const a = atom();
+    if (peek().t === '^') { p++; return { k: '^', a, b: unary() }; }
+    return a;
+  }
+  function atom() {
+    const t = toks[p];
+    if (t.t === 'num') { p++; return N(t.v); }
+    if (t.t === '(') { p++; const e = sum(); eat(')'); return e; }
+    if (t.t === 'id') {
+      p++;
+      const f = ALIAS[t.v] || t.v;
+      if (Object.hasOwn(FUNCS, f)) {
+        if (peek().t !== '(') throw new FormulaError(`${t.v} needs brackets, e.g. ${t.v}(x)`, t.i);
+        p++; const e = sum(); eat(')'); return FN(f, e);
+      }
+      if (peek().t === '(' && t.v.length > 1 && t.v !== 'pi' && peek().i === t.i + t.v.length)
+        throw new FormulaError(`unknown function "${t.v}" (for a product write ${t.v}*(...))`, t.i);
+      if (t.v === 'pi' || t.v === 'π') return N(Math.PI);
+      return V(t.v);
+    }
+    throw new FormulaError(`expected a value but found ${name(t)}`, t.i);
+  }
+  const lhs = sum();
+  if (peek().t !== '=') throw new FormulaError(peek().t === 'end' ? 'this needs to be an equation, e.g. "w = u*v"' : `unexpected ${name(peek())}`, peek().i);
+  p++;
+  const rhs = sum();
+  if (peek().t !== 'end') throw new FormulaError(`unexpected ${name(peek())}`, peek().i);
+  return { lhs, rhs };
+}
+
+// ---------- structure ----------
+function vars(e, s = new Set()) {
+  if (e.k === 'var') s.add(e.n);
+  if (e.a) vars(e.a, s); if (e.b) vars(e.b, s);
+  return s;
+}
+const isN = (e, v) => e.k === 'num' && (v === undefined || e.v === v);
+function add(a, b) { if (isN(a, 0)) return b; if (isN(b, 0)) return a; if (isN(a) && isN(b)) return N(a.v + b.v); return { k: '+', a, b }; }
+function sub(a, b) { if (isN(b, 0)) return a; if (isN(a, 0)) return neg(b); if (isN(a) && isN(b)) return N(a.v - b.v); return { k: '-', a, b }; }
+function mul(a, b) { if (isN(a, 0) || isN(b, 0)) return N(0); if (isN(a, 1)) return b; if (isN(b, 1)) return a; if (isN(a) && isN(b)) return N(a.v * b.v); return { k: '*', a, b }; }
+function div(a, b) { if (isN(a, 0)) return N(0); if (isN(b, 1)) return a; if (isN(a) && isN(b)) return N(a.v / b.v); return { k: '/', a, b }; }
+function pow(a, b) { if (isN(b, 1)) return a; if (isN(b, 0)) return N(1); if (isN(a) && isN(b)) return N(a.v ** b.v); return { k: '^', a, b }; }
+function neg(a) { if (isN(a)) return N(-a.v); if (a.k === 'neg') return a.a; return { k: 'neg', a }; }
+const num = N, variable = V, fn = FN;
+
+/** Substitute constants and fold. */
+function subst(e, env) {
+  switch (e.k) {
+    case 'num': return e;
+    case 'var': return Object.hasOwn(env, e.n) ? N(env[e.n]) : e;
+    case 'neg': return neg(subst(e.a, env));
+    case 'fn': { const a = subst(e.a, env); return isN(a) ? N(FUNCS[e.f](a.v)) : FN(e.f, a); }
+    default: return { '+': add, '-': sub, '*': mul, '/': div, '^': pow }[e.k](subst(e.a, env), subst(e.b, env));
+  }
+}
+
+/** Compile to a function of a positional array, names giving the order. */
+function compile(e, names) {
+  const slow = closures(e, names); // also checks every variable is known
+  try { return new Function('F', 'sq', 'pow', `return x=>${source(e, names)}`)(FUNCS, t => t * t, Math.pow); } catch { return slow; } // pages may forbid generated code
+}
+/** JavaScript text built only from numbers, x[i] and our own function names, never from user text. */
+function source(e, names) {
+  switch (e.k) {
+    case 'num': return `(${e.v})`;
+    case 'var': return `x[${names.indexOf(e.n)}]`;
+    case 'neg': return `(-${source(e.a, names)})`;
+    case 'fn': return `F.${e.f}(${source(e.a, names)})`;
+    case '^': return isN(e.b, 2) ? `sq(${source(e.a, names)})` : `pow(${source(e.a, names)},${source(e.b, names)})`;
+    default: return `(${source(e.a, names)}${e.k}${source(e.b, names)})`;
+  }
+}
+function closures(e, names) {
+  switch (e.k) {
+    case 'num': { const v = e.v; return () => v; }
+    case 'var': { const i = names.indexOf(e.n); if (i < 0) throw new FormulaError(`unknown variable "${e.n}"`); return x => x[i]; }
+    case 'neg': { const a = closures(e.a, names); return x => -a(x); }
+    case 'fn': { const a = closures(e.a, names), f = FUNCS[e.f]; return x => f(a(x)); }
+  }
+  const a = closures(e.a, names), b = closures(e.b, names);
+  switch (e.k) {
+    case '+': return x => a(x) + b(x);
+    case '-': return x => a(x) - b(x);
+    case '*': return x => a(x) * b(x);
+    case '/': return x => a(x) / b(x);
+    case '^': if (isN(e.b, 2)) return x => { const t = a(x); return t * t; };
+      return x => Math.pow(a(x), b(x));
+  }
+}
+
+function diff(e, v) {
+  switch (e.k) {
+    case 'num': return N(0);
+    case 'var': return N(e.n === v ? 1 : 0);
+    case 'neg': return neg(diff(e.a, v));
+    case '+': return add(diff(e.a, v), diff(e.b, v));
+    case '-': return sub(diff(e.a, v), diff(e.b, v));
+    case '*': return add(mul(diff(e.a, v), e.b), mul(e.a, diff(e.b, v)));
+    case '/': return div(sub(mul(diff(e.a, v), e.b), mul(e.a, diff(e.b, v))), pow(e.b, N(2)));
+    case '^': {
+      const da = diff(e.a, v), db = diff(e.b, v);
+      if (isN(db, 0)) return mul(mul(e.b, pow(e.a, sub(e.b, N(1)))), da);
+      return mul(e, add(mul(db, FN('ln', e.a)), mul(e.b, div(da, e.a))));
+    }
+    case 'fn': {
+      const a = e.a, da = diff(a, v); if (isN(da, 0)) return N(0);
+      const one = N(1), sq = x => pow(x, N(2));
+      const d = {
+        sin: () => FN('cos', a), cos: () => neg(FN('sin', a)), tan: () => add(one, sq(FN('tan', a))),
+        asin: () => div(one, FN('sqrt', sub(one, sq(a)))), acos: () => div(N(-1), FN('sqrt', sub(one, sq(a)))), atan: () => div(one, add(one, sq(a))),
+        sind: () => mul(N(D), FN('cosd', a)), cosd: () => mul(N(-D), FN('sind', a)), tand: () => mul(N(D), add(one, sq(FN('tand', a)))),
+        asind: () => div(N(1 / D), FN('sqrt', sub(one, sq(a)))), acosd: () => div(N(-1 / D), FN('sqrt', sub(one, sq(a)))), atand: () => div(N(1 / D), add(one, sq(a))),
+        sinh: () => FN('cosh', a), cosh: () => FN('sinh', a), tanh: () => sub(one, sq(FN('tanh', a))),
+        asinh: () => div(one, FN('sqrt', add(sq(a), one))), acosh: () => div(one, FN('sqrt', sub(sq(a), one))), atanh: () => div(one, sub(one, sq(a))),
+        exp: () => e, ln: () => div(one, a), log: () => div(N(1 / Math.LN10), a),
+        sqrt: () => div(N(0.5), e), cbrt: () => div(N(1 / 3), sq(e)), abs: () => div(a, e),
+      }[e.f]();
+      return mul(d, da);
+    }
+  }
+}
+
+// ---------- printing ----------
+function fmt(v, digits = 6) {
+  if (!Number.isFinite(v)) return String(v);
+  if (v === 0) return '0';
+  const r = Number(v.toPrecision(digits));
+  const s = String(r);
+  return s.includes('e') ? s.replace('e+', 'e') : s;
+}
+const PREC = { '+': 1, '-': 1, neg: 2, '*': 3, '/': 3, '^': 5 };
+function show(e, digits = 6) {
+  const p = x => x.k === 'num' ? (x.v < 0 ? 2 : 9) : PREC[x.k] ?? 9;
+  const w = (x, min) => p(x) < min ? `(${show(x, digits)})` : show(x, digits);
+  switch (e.k) {
+    case 'num': return fmt(e.v, digits);
+    case 'var': return e.n;
+    case 'neg': return '-' + w(e.a, 3);
+    case 'fn': return `${e.f}(${show(e.a, digits)})`;
+    case '+': return `${w(e.a, 1)} + ${w(e.b, 3)}`;
+    case '-': return `${w(e.a, 1)} - ${w(e.b, 3)}`;
+    case '*': return `${w(e.a, 2)}*${w(e.b, 4)}`;
+    case '/': return `${w(e.a, 3)}/${w(e.b, 4)}`;
+    case '^': return `${w(e.a, 6)}^${w(e.b, 6)}`;
+  }
+}
+
+// ---------- rewriting ----------
+/** Expression as numerator/denominator, clearing nested fractions. */
+function fraction(e) {
+  switch (e.k) {
+    case 'neg': { const f = fraction(e.a); return { n: neg(f.n), d: f.d }; }
+    case '+': case '-': {
+      const x = fraction(e.a), y = fraction(e.b), op = e.k === '+' ? add : sub;
+      if (show(x.d, 17) === show(y.d, 17)) return { n: op(x.n, y.n), d: x.d };
+      return { n: op(mul(x.n, y.d), mul(y.n, x.d)), d: mul(x.d, y.d) };
+    }
+    case '*': { const x = fraction(e.a), y = fraction(e.b); return { n: mul(x.n, y.n), d: mul(x.d, y.d) }; }
+    case '/': { const x = fraction(e.a), y = fraction(e.b); return { n: mul(x.n, y.d), d: mul(x.d, y.n) }; }
+    case '^': if (isN(e.b) && Number.isInteger(e.b.v)) {
+      const x = fraction(e.a);
+      return e.b.v < 0 ? { n: pow(x.d, N(-e.b.v)), d: pow(x.n, N(-e.b.v)) } : { n: pow(x.n, e.b), d: pow(x.d, e.b) };
+    }
+  }
+  return { n: e, d: N(1) };
+}
+const clearFractions = ({ lhs, rhs }) => {
+  const l = fraction(lhs), r = fraction(rhs);
+  if (show(l.d, 17) === show(r.d, 17)) return sub(l.n, r.n);
+  return sub(mul(l.n, r.d), mul(r.n, l.d));
+};
+
+/** Undo the outermost operation of the many-variable side; null when nothing can be peeled. */
+function peel({ lhs, rhs }) {
+  const nl = vars(lhs).size, nr = vars(rhs).size;
+  if (nl > 1 && nr > 1) return null;
+  if (nl > nr) { const r = peel({ lhs: rhs, rhs: lhs }); return r; }
+  const c = x => vars(x).size === 0, L = lhs, R = rhs;
+  const to = (l, r) => ({ lhs: l, rhs: r });
+  if (nr < 2) return null;
+  switch (R.k) {
+    case 'neg': return to(neg(L), R.a);
+    case '+': if (c(R.a)) return to(sub(L, R.a), R.b); if (c(R.b)) return to(sub(L, R.b), R.a); break;
+    case '-': if (c(R.a)) return to(sub(R.a, L), R.b); if (c(R.b)) return to(add(L, R.b), R.a); break;
+    case '*': if (c(R.a)) return to(div(L, R.a), R.b); if (c(R.b)) return to(div(L, R.b), R.a); break;
+    case '/': if (c(R.a)) return to(div(R.a, L), R.b); if (c(R.b)) return to(mul(L, R.b), R.a); break;
+    case '^':
+      if (c(R.b)) return to(pow(L, N(1 / R.b.v)), R.a);
+      if (c(R.a)) return to(div(FN('ln', L), FN('ln', R.a)), R.b);
+      break;
+    case 'fn':
+      if (R.f === 'sqrt') return to(pow(L, N(2)), R.a);
+      if (R.f === 'cbrt') return to(pow(L, N(3)), R.a);
+      if (R.f === 'log') return to(pow(N(10), L), R.a);
+      if (INVERSE[R.f]) return to(FN(INVERSE[R.f], L), R.a);
+  }
+  // product containing a root of several variables: raise both sides to clear it
+  const root = findRoot(R);
+  if (root && root !== 1) return to(pow(L, N(1 / root)), raise(R, 1 / root));
+  return null;
+}
+function findRoot(e) {
+  if (e.k === '*' || e.k === '/') return findRoot(e.a) || findRoot(e.b);
+  if (vars(e).size < 2) return null;
+  if (e.k === 'fn' && e.f === 'sqrt') return 1 / 2;
+  if (e.k === 'fn' && e.f === 'cbrt') return 1 / 3;
+  if (e.k === '^' && isN(e.b)) return e.b.v;
+  return null;
+}
+function raise(e, p) {
+  if (e.k === '*' || e.k === '/') return { k: e.k, a: raise(e.a, p), b: raise(e.b, p) };
+  if (e.k === 'fn' && e.f === 'sqrt') return pow(e.a, N(p / 2));
+  if (e.k === 'fn' && e.f === 'cbrt') return pow(e.a, N(p / 3));
+  if (e.k === '^' && isN(e.b)) return pow(e.a, N(Math.abs(e.b.v * p - Math.round(e.b.v * p)) < 1e-12 ? Math.round(e.b.v * p) : e.b.v * p));
+  return pow(e, N(p));
+}
+
+/** All distinct subexpressions that depend on exactly the variable v. */
+function subexpressions(e, v, out = new Map()) {
+  const s = vars(e);
+  if (s.size === 1 && s.has(v)) out.set(show(e, 17), e);
+  if (e.a) subexpressions(e.a, v, out);
+  if (e.b) subexpressions(e.b, v, out);
+  return out;
+}
+
+return {FormulaError,FUNCS,parseEquation,vars,add,sub,mul,div,pow,neg,num,subst,compile,diff,fmt,show,fraction,clearFractions,peel,subexpressions,variable,fn};})();
+M["linalg.js"]=(()=>{
+// Small dense linear algebra. Matrices are arrays of rows.
+const zeros = (m, n) => Array.from({ length: m }, () => new Array(n).fill(0));
+const transpose = A => A[0].map((_, j) => A.map(r => r[j]));
+const matmul = (A, B) => A.map(r => B[0].map((_, j) => { let s = 0; for (let k = 0; k < B.length; k++) s += r[k] * B[k][j]; return s; }));
+const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
+const norm = a => Math.sqrt(dot(a, a));
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const det3 = (a, b, c) => dot(a, cross(b, c));
+
+/** One-sided Jacobi SVD, accurate for tiny singular values. Returns {U (m x k), s, V (n x k)}, s descending. */
+function svd(A) {
+  const m = A.length, n = A[0].length;
+  if (n > m) { const r = svd(transpose(A)); return { U: r.V, s: r.s, V: r.U }; }
+  const cols = transpose(A).map(c => c.slice()), V = zeros(n, n).map((r, i) => { r[i] = 1; return r; }); // V stored by column
+  for (let sweep = 0; sweep < 60; sweep++) {
+    let off = 0;
+    for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) {
+      const x = cols[p], y = cols[q], a = dot(x, x), b = dot(y, y), c = dot(x, y);
+      if (c === 0 || Math.abs(c) <= 1e-16 * Math.sqrt(a * b)) continue;
+      off = Math.max(off, Math.abs(c) / Math.sqrt(a * b));
+      const z = (b - a) / (2 * c), t = (z >= 0 ? 1 : -1) / (Math.abs(z) + Math.sqrt(1 + z * z)), cs = 1 / Math.sqrt(1 + t * t), sn = cs * t;
+      for (const [P, Q, len] of [[x, y, m], [V[p], V[q], n]])
+        for (let i = 0; i < len; i++) { const u = P[i], v = Q[i]; P[i] = cs * u - sn * v; Q[i] = sn * u + cs * v; }
+    }
+    if (off < 1e-15) break;
+  }
+  const s = cols.map(norm), ord = s.map((_, i) => i).sort((i, j) => s[j] - s[i]);
+  return { s: ord.map(i => s[i]), U: transpose(ord.map(i => cols[i].map(v => s[i] > 0 ? v / s[i] : 0))), V: transpose(ord.map(i => V[i])) };
+}
+
+/** Basis of the null space (rows) with singular values below rel*max, plus the spectrum. */
+function nullspace(A, rel) {
+  const n = A[0].length, B = A.slice(); while (B.length < n) B.push(new Array(n).fill(0));
+  const { s, V } = svd(B), Vt = transpose(V);
+  return { basis: Vt.filter((_, i) => s[i] <= rel * s[0]), s, last: Vt[n - 1] };
+}
+
+/** Least squares min |A x - b| for one or more right-hand sides (b is a matrix of columns), via SVD. */
+function lstsq(A, B, rel = 1e-13) {
+  const { U, s, V } = svd(A), Ut = transpose(U);
+  const Y = matmul(Ut, B).map((r, i) => r.map(x => s[i] > rel * s[0] ? x / s[i] : 0));
+  return matmul(V, Y);
+}
+
+/** Solve a symmetric positive system by Cholesky; null if not positive definite. */
+function solveSPD(A, b) {
+  const n = b.length, L = zeros(n, n);
+  for (let i = 0; i < n; i++) for (let j = 0; j <= i; j++) {
+    let s = A[i][j]; for (let k = 0; k < j; k++) s -= L[i][k] * L[j][k];
+    if (i === j) { if (!(s > 0)) return null; L[i][i] = Math.sqrt(s); } else L[i][j] = s / L[j][j];
+  }
+  const y = []; for (let i = 0; i < n; i++) { let s = b[i]; for (let k = 0; k < i; k++) s -= L[i][k] * y[k]; y[i] = s / L[i][i]; }
+  const x = new Array(n); for (let i = n - 1; i >= 0; i--) { let s = y[i]; for (let k = i + 1; k < n; k++) s -= L[k][i] * x[k]; x[i] = s / L[i][i]; }
+  return x;
+}
+
+/**
+ * Reduced row echelon form, cleaned of round-off. Column j of M belongs to a function of size `size[j]`
+ * that has been normalised to 1; decisions use the normalised numbers, the result refers to the originals.
+ */
+function rref(M, size) {
+  const A = M.map(r => r.slice()), n = A[0].length, piv = []; let row = 0;
+  const big = Math.max(...A.flat().map(Math.abs));
+  for (let c = 0; c < n && row < A.length; c++) {
+    let p = row; for (let i = row; i < A.length; i++) if (Math.abs(A[i][c]) > Math.abs(A[p][c])) p = i;
+    if (Math.abs(A[p][c]) < 1e-6 * big) continue;
+    [A[p], A[row]] = [A[row], A[p]];
+    const d = A[row][c]; A[row] = A[row].map(v => v / d);
+    for (let i = 0; i < A.length; i++) if (i !== row) { const f = A[i][c]; A[i] = A[i].map((v, j) => v - f * A[row][j]); }
+    piv[row++] = c;
+  }
+  const near = v => { const k = Math.round(v); return k !== 0 && Math.abs(v - k) < 1e-10 * Math.abs(k) ? k : v; };
+  return A.map((r, i) => r.map((v, j) => Math.abs(v) < 1e-11 ? 0 : near(v / size[j] * size[piv[i]])));
+}
+
+/** Deterministic random numbers (mulberry32). */
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+/** Nelder-Mead minimiser. */
+function nelderMead(f, x0, step, iters) {
+  const n = x0.length; let S = [x0, ...x0.map((_, i) => x0.map((v, j) => j === i ? v + (Array.isArray(step) ? step[i] : step) : v))].map(x => ({ x, f: f(x) }));
+  for (let it = 0; it < iters; it++) {
+    S.sort((a, b) => a.f - b.f);
+    if (Math.abs(S[n].f - S[0].f) < 1e-10 * (1e-12 + Math.abs(S[0].f))) break;
+    const c = x0.map((_, j) => { let s = 0; for (let i = 0; i < n; i++) s += S[i].x[j]; return s / n; });
+    const at = t => { const x = c.map((v, j) => v + t * (S[n].x[j] - v)); return { x, f: f(x) }; };
+    const r = at(-1);
+    if (r.f < S[0].f) { const e = at(-2); S[n] = e.f < r.f ? e : r; }
+    else if (r.f < S[n - 1].f) S[n] = r;
+    else { const k = at(r.f < S[n].f ? -0.5 : 0.5); if (k.f < Math.min(r.f, S[n].f)) S[n] = k; else S = S.map((p, i) => i ? (x => ({ x, f: f(x) }))(p.x.map((v, j) => (v + S[0].x[j]) / 2)) : p); }
+  }
+  S.sort((a, b) => a.f - b.f); return S[0];
+}
+
+return {zeros,transpose,matmul,dot,norm,cross,det3,svd,nullspace,lstsq,solveSPD,rref,rng,nelderMead};})();
+M["problem.js"]=(()=>{
+// A problem = an equation plus ranges. Knows how to parse the text format, solve for any
+// variable and sample points where the equation holds with every variable in range.
+const { parseEquation, vars, subst, compile, diff, sub, show, fraction, FormulaError, fmt }=M["expr.js"];
+const { rng }=M["linalg.js"];
+
+
+const NUM = '[+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?';
+const RANGE = new RegExp(`^(${NUM})\\s*(?:\\.\\.|to\\b|…)\\s*(${NUM})(.*)$`);
+const IDENT = '[\\p{L}_][\\p{L}\\p{Nd}_]*';
+
+function parseVar(name, text) {
+  let rest = text.trim(), lo, hi, desc = '';
+  const q = /"([^"]*)"\s*$/.exec(rest);
+  if (q) { desc = q[1]; rest = rest.slice(0, q.index).trim(); }
+  const m = RANGE.exec(rest);
+  if (m) { lo = +m[1]; hi = +m[2]; rest = m[3].trim(); if (rest.startsWith('.')) throw new FormulaError(`range of ${name}: too many limits`); }
+  else if (/^auto\b/.test(rest)) rest = rest.slice(4).trim();
+  else if (rest && /^[\d.+-]/.test(rest)) throw new FormulaError(`range of ${name}: expected something like "1..10", got "${rest}"`);
+  if (lo !== undefined && !(Number.isFinite(lo) && Number.isFinite(hi))) throw new FormulaError(`range of ${name}: the limits must be ordinary finite numbers`);
+  if (lo !== undefined && !(lo < hi)) throw new FormulaError(`range of ${name}: ${fmt(lo)}..${fmt(hi)} must run from low to high`);
+  return { lo, hi, unit: rest, desc };
+}
+
+/** Parse the text format (see README) into a spec object. */
+function parseSpec(text) {
+  const spec = { title: '', formula: '', vars: Object.create(null), consts: Object.create(null), example: Object.create(null), order: [] };
+  text.split(/\r?\n/).forEach((raw, i) => {
+    const line = raw.replace(/#.*$/, '').trim(); if (!line) return;
+    const fail = m => { throw new FormulaError(`line ${i + 1}: ${m}`); };
+    let m;
+    if ((m = new RegExp(`^let\\s+(${IDENT})\\s*=\\s*(.+)$`, 'u').exec(line))) {
+      const eq = parseEquation(`${m[1]} = ${m[2]}`), v = subst(eq.rhs, spec.consts);
+      if (v.k !== 'num' || !Number.isFinite(v.v)) fail(`constant ${m[1]} must be a finite number`);
+      spec.consts[m[1]] = v.v; return;
+    }
+    if ((m = new RegExp(`^(${IDENT})\\s*:\\s*(.*)$`, 'u').exec(line))) {
+      const key = m[1], val = m[2].trim();
+      if (key === 'title' || key === 'formula' || key === 'style' || key === 'page') { spec[key] = val; return; }
+      if (key === 'example') {
+        for (const part of val.split(',')) {
+          const e = new RegExp(`^\\s*(${IDENT})\\s*=\\s*(${NUM})\\s*$`, 'u').exec(part);
+          if (!e) fail(`example must look like "u=30, v=60"`);
+          spec.example[e[1]] = +e[2];
+        }
+        return;
+      }
+      if (spec.vars[key]) fail(`${key} is described twice`);
+      try { spec.vars[key] = parseVar(key, val); } catch (e) { fail(e.message); }
+      spec.order.push(key); return;
+    }
+    if (line.includes('=')) { if (spec.formula) fail('only one formula per chart'); spec.formula = line; return; }
+    fail(`cannot understand "${line}"`);
+  });
+  return spec;
+}
+
+/** Golden-section minimum of a function with one dip in [a, b]. */
+function lowest(f, a, b) {
+  const G = (Math.sqrt(5) - 1) / 2; let c = b - G * (b - a), d = a + G * (b - a), fc = f(c), fd = f(d);
+  for (let i = 0; i < 60; i++) { if (fc < fd) { b = d; d = c; fd = fc; c = b - G * (b - a); fc = f(c); } else { a = c; c = d; fc = fd; d = a + G * (b - a); fd = f(d); } }
+  return (a + b) / 2;
+}
+
+function niceRange(lo, hi) {
+  if (lo === hi) { const d = Math.abs(lo) * 0.1 || 1; lo -= d; hi += d; }
+  const oneTwoFive = (x, up) => {
+    const p = 10 ** Math.floor(Math.log10(x) + 1e-12), c = [1, 2, 5, 10].map(k => k * p);
+    return up ? c.find(v => v >= x * (1 - 1e-9)) : c.reverse().find(v => v <= x * (1 + 1e-9));
+  };
+  if (lo > 0 && hi / lo >= 10) return [oneTwoFive(lo, false), oneTwoFive(hi, true)].map(v => Number(v.toPrecision(12)));
+  const s = oneTwoFive((hi - lo) / 10, true);
+  return [Math.floor(lo / s + 1e-9) * s, Math.ceil(hi / s - 1e-9) * s].map(v => Number(v.toPrecision(12)));
+}
+
+class Problem {
+  constructor(spec) {
+    if (typeof spec === 'string') spec = parseSpec(spec);
+    if (!spec.formula) throw new FormulaError('no formula given');
+    this.spec = spec; this.title = spec.title || ''; this.formula = spec.formula;
+    const eq0 = parseEquation(spec.formula);
+    this.eq = { lhs: subst(eq0.lhs, spec.consts || {}), rhs: subst(eq0.rhs, spec.consts || {}) };
+    const { lhs, rhs } = this.eq, present = [...vars(rhs, vars(lhs))];
+    if (present.length < 3) throw new FormulaError(present.length === 0 ? 'the formula has no variables' :
+      `a nomogram needs at least 3 variables; this formula has ${present.length} (${present.join(', ')})`);
+    if (present.length > 6) throw new FormulaError(`at most 6 variables are supported; this formula has ${present.length}. Turn some into constants with "let"`);
+    for (const k of Object.keys(spec.vars)) if (!present.includes(k)) throw new FormulaError(`"${k}" has a range but does not appear in the formula`);
+    // the explicit result variable, if one side is a lone variable absent from the other side
+    const lone = (a, b) => a.k === 'var' && !vars(b).has(a.n);
+    if (lone(lhs, rhs)) { this.out = lhs.n; this.expl = rhs; } else if (lone(rhs, lhs)) { this.out = rhs.n; this.expl = lhs; }
+    const inputs = present.filter(n => n !== this.out).sort((a, b) => idx(spec.order, a) - idx(spec.order, b));
+    this.names = this.out ? [...inputs, this.out] : inputs;
+    if (!this.out) this.out = this.names[this.names.length - 1];
+    this.n = this.names.length; this.iout = this.n - 1;
+    this.relation = sub(lhs, rhs);
+    this.F = compile(this.relation, this.names);
+    this.grad = this.names.map(v => compile(diff(this.relation, v), this.names));
+    this.f = this.expl ? compile(this.expl, this.names) : null;
+    this.v = this.names.map(name => ({ name, unit: '', desc: '', ...(spec.vars[name] || {}) }));
+    const missing = this.v.filter(x => x.lo === undefined && !(this.f && x.name === this.out)).map(x => x.name);
+    if (missing.length) throw new FormulaError(`please give a range for ${missing.join(' and ')}, e.g. "${missing[0]}: 1..10"`);
+    const o = this.v[this.iout];
+    if (o.lo === undefined) { [o.lo, o.hi] = this.autoRange(); o.auto = true; }
+    for (const x of this.v) { x.log = x.lo > 0 && x.hi / x.lo >= 10; }
+    for (const k of Object.keys(spec.example || {})) if (!this.names.includes(k)) throw new FormulaError(`example uses "${k}", which is not in the formula`);
+  }
+  /** Position 0..1 along variable i's range (logarithmic for wide positive ranges), and back. */
+  s(i, t) { const v = this.v[i]; return v.log ? Math.log(t / v.lo) / Math.log(v.hi / v.lo) : (t - v.lo) / (v.hi - v.lo); }
+  t(i, s) { const v = this.v[i]; return s === 0 ? v.lo : s === 1 ? v.hi : v.log ? v.lo * (v.hi / v.lo) ** s : v.lo + s * (v.hi - v.lo); }
+  /** Size of an error d at value t, as a fraction of the scale. */
+  frac(i, t, d) { const v = this.v[i]; return v.log ? Math.abs(d / t) / Math.log(v.hi / v.lo) : Math.abs(d) / (v.hi - v.lo); }
+  inRange(i, t) { const v = this.v[i], e = 1e-9 * (v.hi - v.lo); return t >= v.lo - (v.log ? 1e-9 * v.lo : e) && t <= v.hi + e; }
+
+  autoRange() {
+    const m = this.n - 1, per = Math.max(4, Math.round(4000 ** (1 / m))), x = new Array(this.n).fill(0);
+    const den = compile(fraction(this.expl).d, this.names);
+    let lo = Infinity, hi = -Infinity, bad = 0, sign = 0, pole = false;
+    const total = per ** m;
+    for (let k = 0; k < total; k++) {
+      let q = k;
+      for (let i = 0; i < m; i++) { const v = this.v[i], s = (q % per) / (per - 1); q = Math.floor(q / per); x[i] = v.lo > 0 && v.hi / v.lo >= 10 ? v.lo * (v.hi / v.lo) ** s : v.lo + s * (v.hi - v.lo); }
+      const d = den(x), y = this.f(x);
+      if (Number.isFinite(d)) { if (d === 0 || (sign && Math.sign(d) !== sign)) pole = true; if (d) sign = Math.sign(d); }
+      if (Number.isFinite(y)) { lo = Math.min(lo, y); hi = Math.max(hi, y); } else bad++;
+    }
+    if (!(lo <= hi)) throw new FormulaError(`${this.out} is undefined everywhere in the given ranges`);
+    if (pole) throw new FormulaError(`${this.out} blows up inside the given ranges (division by zero); give it an explicit range, e.g. "${this.out}: 1..10"`);
+    if (lo === hi) throw new FormulaError(`${this.out} is constant over the given ranges`);
+    this.v[this.iout].raw = [lo, hi];
+    return niceRange(lo, hi);
+  }
+
+  /** All values of variable i inside its range that satisfy the equation, the others taken from x. */
+  solve(i, x) {
+    const y = x.slice();
+    if (this.f && i === this.iout) { const r = this.f(y); return Number.isFinite(r) && this.inRange(i, r) ? [r] : []; }
+    const at = t => { y[i] = t; return this.F(y); }, K = 240, roots = [];
+    const g = t => { y[i] = t; return this.grad[i](y); };
+    const near = (t, f) => { const s = f / g(t); return Number.isFinite(s) && Math.abs(this.frac(i, t, s)) < 1e-9; };
+    const T = Array.from({ length: K + 1 }, (_, k) => this.t(i, k / K)), v = T.map(at);
+    const bisect = (a, b, fa) => { for (let it = 0; it < 80; it++) { const c = (a + b) / 2; if (c === a || c === b) break; const fc = at(c); if (fc === 0) return c; if (fa * fc < 0) b = c; else { a = c; fa = fc; } } return (a + b) / 2; };
+    if (v[0] === 0 || near(T[0], v[0])) roots.push(T[0]); // range ends count, up to round-off in the caller's values
+    for (let k = 1; k <= K; k++) {
+      if (v[k] === 0) roots.push(T[k]);
+      else if (v[k - 1] * v[k] < 0) { const r = bisect(T[k - 1], T[k], v[k - 1]); if (Math.abs(at(r)) <= Math.max(Math.abs(v[k - 1]), Math.abs(v[k])) * 1e-3) roots.push(r); } // else a pole
+      else if (k === K && near(T[K], v[K])) roots.push(T[K]);
+      else if (k < K && v[k - 1] * v[k] > 0 && v[k] * v[k + 1] > 0 && Math.abs(v[k]) <= Math.abs(v[k - 1]) && Math.abs(v[k]) <= Math.abs(v[k + 1])) {
+        const sg = Math.sign(v[k]), m = lowest(t => sg * at(t), T[k - 1], T[k + 1]), fm = at(m); // two close roots, or a tangent one
+        if (fm * sg < 0) roots.push(bisect(T[k - 1], m, v[k - 1]), bisect(m, T[k + 1], fm)); else if (Math.abs(fm) < 1e-12 * Math.max(Math.abs(v[k - 1]), Math.abs(v[k + 1]))) roots.push(m);
+      }
+    }
+    return roots.filter((r, k) => k === 0 || this.frac(i, r, r - roots[k - 1]) > 1e-9);
+  }
+
+  /** n random points on the surface with every variable in range, deterministic for a seed. */
+  sample(n, seed = 1) {
+    const R = rng(seed), pts = []; let tries = 0;
+    const order = [this.iout, ...this.names.map((_, i) => i).filter(i => i !== this.iout)];
+    while (pts.length < n && tries < n * 60) {
+      const i = tries % 3 === 2 ? order[1 + Math.floor(R() * (this.n - 1))] : this.iout; tries++;
+      const x = this.names.map((_, j) => this.t(j, R()));
+      for (const r of this.solve(i, x)) { const p = x.slice(); p[i] = r; if (pts.length < n) pts.push(p); }
+      if (tries === 400 && pts.length === 0) break;
+    }
+    if (pts.length < Math.min(n, 12)) throw new FormulaError(`the ranges do not fit together: almost no combination of values satisfies the formula with every variable in range`);
+    return pts;
+  }
+  describe() { return `${show(this.eq.lhs)} = ${show(this.eq.rhs)}`; }
+}
+const idx = (a, x) => { const i = (a || []).indexOf(x); return i < 0 ? 1e9 : i; };
+
+return {FormulaError,parseSpec,lowest,niceRange,Problem};})();
+M["layout.js"]=(()=>{
+// Turning homogeneous scales into millimetres. A nomogram stays a nomogram under any projective map,
+// so we search the 4 degrees of freedom that change its shape (2 for the line sent to infinity,
+// 2 for the axis directions) and stretch the result to fill the page. The objective is what a person
+// with a ruler would get wrong.
+const { svd, transpose, dot, norm, rng, nelderMead }=M["linalg.js"];
+
+const SIGMA = 0.2; // mm, how well a person places a ruler or judges a position
+
+/** Reading error of scale C (tangent dC per unit parameter) when the ruler is laid through P and Q. */
+function readingError(P, Q, C, dC, sigma = SIGMA) {
+  const dx = Q[0] - P[0], dy = Q[1] - P[1], L2 = dx * dx + dy * dy, L = Math.sqrt(L2); if (!(L > 1e-9)) return Infinity;
+  const lam = ((C[0] - P[0]) * dx + (C[1] - P[1]) * dy) / L2;
+  const perp = sigma * Math.sqrt((1 - lam) ** 2 + lam ** 2 + 1);
+  const cut = Math.abs(dC[0] * dy - dC[1] * dx) / L; // mm of crossing speed per unit parameter
+  return perp / cut;
+}
+
+function layoutChart(problem, chart, box, pts, opts = {}) {
+  const NS = 33, S = [0, 1, 2].map(i => Array.from({ length: NS }, (_, k) => unit(chart.pt[i](problem.t(i, k / (NS - 1))))));
+  if (!S.flat(2).every(Number.isFinite)) return null;
+  // whiten so that a uniform search over directions is meaningful
+  const { s, V } = svd(S.flat()), W = transpose(V).map((r, i) => r.map(v => v / Math.max(s[i], 1e-9 * s[0])));
+  const wh = p => W.map(r => dot(r, p)), H = S.map(c => c.map(wh));
+  const h = 1e-4, P = pts.slice(0, 48).map(p => [0, 1, 2].map(i => {
+    const s0 = Math.min(1 - h, Math.max(h, problem.s(i, p[i]))), at = q => wh(chart.pt[i](problem.t(i, q)));
+    return [wh(chart.pt[i](p[i])), at(s0 - h), at(s0 + h)];
+  }));
+  const [BW, BH] = [box.w, box.h];
+  const frame = q => {
+    const L = unit([Math.cos(q[0]) * Math.cos(q[1]), Math.sin(q[0]) * Math.cos(q[1]), Math.sin(q[1])]);
+    const e1 = unit(Math.abs(L[0]) < 0.8 ? [0, -L[2], L[1]] : [-L[2], 0, L[0]]), e2 = [L[1] * e1[2] - L[2] * e1[1], L[2] * e1[0] - L[0] * e1[2], L[0] * e1[1] - L[1] * e1[0]];
+    const row = a => e1.map((v, i) => Math.cos(a) * v + Math.sin(a) * e2[i]);
+    return [row(q[2]), row(q[3]), L];
+  };
+  const cost = (q, full) => {
+    const [X, Y, L] = frame(q); let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; const C = [];
+    for (const c of H) {
+      let sg = 0; const o = [];
+      for (const p of c) { const z = dot(L, p); if (sg === 0) sg = Math.sign(z); if (z * sg <= 1e-9) return 1e9; const x = dot(X, p) / z, y = dot(Y, p) / z; o.push([x, y]); if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      C.push(o);
+    }
+    const ax = BW / (x1 - x0), ay = BH / (y1 - y0); if (!Number.isFinite(ax + ay)) return 1e9;
+    const map = p => { const z = dot(L, p); return [(dot(X, p) / z - x0) * ax, (dot(Y, p) / z - y0) * ay]; };
+    let sum = 0, worst = 0;
+    for (const p of P) {
+      const m = p.map(t => t.map(map));
+      for (let i = 0; i < 3; i++) {
+        const [a, b] = [0, 1, 2].filter(j => j !== i), d = [(m[i][2][0] - m[i][1][0]) / (2 * h), (m[i][2][1] - m[i][1][1]) / (2 * h)];
+        const e = readingError(m[a][0], m[b][0], m[i][0], d), f = Math.min(e, 1) * (i === problem.iout ? 2 : 1); sum += f * f; if (f > worst) worst = f;
+      }
+    }
+    let c = Math.sqrt(sum / P.length) + 0.15 * worst;
+    // scales that touch cannot be labelled
+    const M = C.map(o => o.map(([x, y]) => [(x - x0) * ax, (y - y0) * ay])); let close = 0;
+    for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) { let n = 0; for (let a = 0; a < NS; a += 2) { let best = Infinity; for (let b = 0; b < NS; b++) { const dx = M[i][a][0] - M[j][b][0], dy = M[i][a][1] - M[j][b][1], e = dx * dx + dy * dy; if (e < best) best = e; } if (best < 256) n += (1 - Math.sqrt(best) / 16); } close += n / 17; }
+    for (const o of M) { let len = 0; for (let k = 1; k < NS; k++) len += Math.hypot(o[k][0] - o[k - 1][0], o[k][1] - o[k - 1][1]); if (len < 0.45 * BH) c *= 1 + (0.45 * BH - len) / (0.45 * BH) * 1.5; }
+    c *= 1 + 2.5 * close;
+    return full ? { c, map: p => map(wh(p)) } : c;
+  };
+  const R = rng(5), N = opts.tries || 900, cand = [];
+  for (let k = 0; k < N; k++) { const q = [R() * 2 * Math.PI, Math.asin(R() * 2 - 1), R() * Math.PI, R() * Math.PI]; const c = cost(q); if (c < 1e9) cand.push({ q, c }); }
+  if (!cand.length) return null;
+  cand.sort((a, b) => a.c - b.c);
+  let best = null;
+  for (const { q } of cand.slice(0, opts.starts || 4)) { const r = nelderMead(cost, q, 0.15, 160); if (!best || r.f < best.f) best = r; }
+  if (!(best.f < 1e8)) return null;
+  const { map } = cost(best.x, true);
+  // orientation: result scale increasing upwards, first input on the left
+  const at = (i, t) => map(chart.pt[i](t)), up = i => at(i, problem.v[i].hi)[1] - at(i, problem.v[i].lo)[1];
+  const flipY = up(0) + up(1) + up(2) < 0, flipX = at(0, problem.t(0, 0.5))[0] > at(1, problem.t(1, 0.5))[0];
+  const pos = [0, 1, 2].map(i => t => { const [x, y] = at(i, t); return [box.x + (flipX ? BW - x : x), box.y + (flipY ? y : BH - y)]; });
+  return { cost: best.f, kind: 'simple', style: chart.style, source: chart.source, k: chart.k, rows: chart.rows, straight: chart.straight, box,
+    scales: pos.map((f, i) => ({ i, pos: f })), steps: [[0, 1, 2]] };
+}
+const unit = v => { const n = norm(v); return v.map(x => x / n); };
+
+/** Lay out every candidate chart (or one style) and return them best first. */
+function layoutAll(problem, charts, box, pts, style) {
+  const pick = !style || style === 'auto' ? charts : charts.filter(c => c.style === style);
+  const out = [], seen = new Set();
+  // geometry variants with other exponents are ranked roughly first; only the best of each style is polished
+  const rough = pick.map(c => ({ c, r: c.k === undefined ? { cost: 0 } : layoutChart(problem, c, box, pts, { rough: true, tries: 250 }) })).filter(o => o.r).sort((a, b) => a.r.cost - b.r.cost);
+  const used = {}, final = rough.filter(o => o.c.k === undefined || !(used[o.c.style] = (used[o.c.style] || 0) + 1, used[o.c.style] > 1)).map(o => o.c);
+  for (const c of final) { const l = layoutChart(problem, c, box, pts); if (l) out.push(l); }
+  // a plain chart wins unless an exotic one is clearly easier to read
+  const rank = l => l.cost * (l.style === 'triangle' || l.style === 'conic' ? 1.2 : 1);
+  out.sort((a, b) => rank(a) - rank(b));
+  return out.filter(l => { const k = l.style + l.cost.toPrecision(3); if (seen.has(k)) return false; seen.add(k); return true; });
+}
+
+return {SIGMA,readingError,layoutChart,layoutAll};})();
+M["derive.js"]=(()=>{
+// From an equation to a determinant. Two independent routes:
+//   direct:   sample F as a tensor, find rows A(u), B(v), C(w) with F = det[A;B;C]
+//   additive: find f1(x1)+...+fn(xn) = 0 hiding behind F (Saint-Robert's criterion, any n)
+const { clearFractions, peel, compile, subst, subexpressions, show, vars, num, variable, fn, mul, pow, div, add, sub, FormulaError }=M["expr.js"];
+const { svd, transpose, matmul, nullspace, lstsq, rref, zeros, cross, det3, dot, norm, rng }=M["linalg.js"];
+
+const RANK_TOL = 1e-9, NULL_TOL = 1e-7;
+
+// ---------- expression helpers ----------
+/** c0*e0 + c1*e1 + ... as a tidy expression. */
+function combination(coefs, exprs) {
+  let e = null;
+  coefs.forEach((c, i) => {
+    if (c === 0) return;
+    const t = exprs[i].k === 'num' ? num(c * exprs[i].v) : mul(num(Math.abs(c)), exprs[i]);
+    if (!e) e = t.k === 'num' || c > 0 ? t : c === -1 ? neg1(exprs[i]) : mul(num(c), exprs[i]);
+    else if (t.k === 'num') e = t.v < 0 ? sub(e, num(-t.v)) : add(e, t);
+    else e = c < 0 ? sub(e, t) : add(e, t);
+  });
+  return e || num(0);
+}
+/** Candidate one-variable functions built from what the formula itself contains, simplest first. */
+function candidates(relation, v) {
+  const x = variable(v), two = num(2), subs = [...subexpressions(relation, v).values()].slice(0, 14);
+  const base = [x, pow(x, two), pow(x, num(3)), div(num(1), x), div(num(1), pow(x, two)), fn('sqrt', x), fn('ln', x), ...subs];
+  const out = new Map([['1', num(1)]]);
+  const put = e => { const k = show(e, 17); if (!out.has(k)) out.set(k, e); };
+  base.forEach(put);
+  subs.forEach(a => { put(pow(a, two)); put(div(num(1), a)); put(mul(x, a)); put(fn('ln', a)); if (a.k === 'fn' && a.f === 'ln') put(div(num(1), a)); });
+  put(fn('ln', fn('ln', x)));
+  subs.forEach((a, i) => subs.forEach((b, j) => { if (j > i) { put(mul(a, b)); } }));
+  return [...out.values()].map(e => ({ e, len: show(e, 6).length })).sort((a, b) => a.len - b.len).map(o => o.e);
+}
+
+// ---------- direct route ----------
+/** Canonical core: find 3-row matrices G1,G2,G3 with core[i][j][k] = det(col i of G1, col j of G2, col k of G3). */
+function factorCore(core) {
+  const dims = [core.length, core[0].length, core[0][0].length];
+  const order = [0, 1, 2].sort((a, b) => dims[a] - dims[b]); // smallest ranks first
+  const get = (i, j, k) => { const t = []; t[order[0]] = i; t[order[1]] = j; t[order[2]] = k; return core[t[0]][t[1]][t[2]]; };
+  const [p, q, r] = order.map(o => dims[o]), info = { ranks: dims };
+  const sign = [[0, 1, 2], [1, 2, 0], [2, 0, 1]].some(e => e.every((v, i) => v === order[i])) ? 1 : -1;
+  const back = Gs => { const o = []; order.forEach((m, i) => { o[m] = Gs[i]; }); if (sign < 0) o[2] = o[2].map(row => row.map(v => -v)); return o; };
+  if (r > 3) return { ok: false, info, reason: `rank ${r} (a scale can carry at most 3 independent functions)` };
+  if (p < 2) return { ok: false, info, reason: 'one variable factors out of the equation completely' };
+  const scale = Math.max(...core.flat(2).map(Math.abs));
+
+  if (q === 3) { // C_i M skew for all i is linear in M
+    const slices = []; for (let i = 0; i < p; i++) slices.push(zeros(3, 3).map((row, j) => row.map((_, k) => get(i, j, k) / scale)));
+    const eqs = [];
+    for (const S of slices) for (let a = 0; a < 3; a++) for (let b = a; b < 3; b++) {
+      const row = new Array(9).fill(0); // sum_k S[a][k] M[k][b] + S[b][k] M[k][a] = 0
+      for (let k = 0; k < 3; k++) { row[k * 3 + b] += S[a][k]; row[k * 3 + a] += S[b][k]; }
+      eqs.push(row);
+    }
+    const ns = nullspace(eqs, NULL_TOL); info.gap = ns.s[8] / ns.s[0]; info.test = 'skew';
+    if (!ns.basis.length) return { ok: false, info, reason: `no matrix makes the core skew-symmetric (residual ${info.gap.toExponential(1)}, needs < 1e-7)` };
+    const R = rng(7); let best = null;
+    for (let t = 0; t < 30; t++) {
+      const c = ns.basis.map((_, i) => ns.basis.length === 1 ? 1 : t < ns.basis.length ? +(t === i) : R() * 2 - 1);
+      const m = new Array(9).fill(0); ns.basis.forEach((b, i) => b.forEach((v, j) => { m[j] += c[i] * v; }));
+      const M = [m.slice(0, 3), m.slice(3, 6), m.slice(6, 9)], s = svd(M).s, q2 = s[2] / s[0];
+      if (!best || q2 > best.q) best = { q: q2, M };
+    }
+    if (best.q < 1e-6) return { ok: false, info, reason: 'the only skew-symmetrising matrices are singular' };
+    // C_i M = [s_i]_x with (S)_{jk} = det(s, e_j, e_k); so C_i = [s_i]_x M^-1: rows B = I, C = M^-1 columns
+    const Minv = lstsq(best.M, [[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+    const G1 = zeros(3, p);
+    slices.forEach((S, i) => { const K = matmul(S, best.M); G1[0][i] = (K[1][2] - K[2][1]) / 2 * scale; G1[1][i] = (K[2][0] - K[0][2]) / 2 * scale; G1[2][i] = (K[0][1] - K[1][0]) / 2 * scale; });
+    return { ok: true, info, solutions: [back([G1, [[1, 0, 0], [0, 1, 0], [0, 0, 1]], Minv])] };
+  }
+  // two straight scales: need a, b with C(a,b,.) = 0, i.e. a rank-one matrix orthogonal to all slices
+  const rows = []; for (let k = 0; k < r; k++) rows.push([get(0, 0, k), get(0, 1, k), get(1, 0, k), get(1, 1, k)].map(v => v / scale));
+  while (rows.length < 4) rows.push([0, 0, 0, 0]);
+  const Vt = transpose(svd(rows).V), comp = Vt.slice(r);
+  const d = m => m[0] * m[3] - m[1] * m[2], found = []; info.test = 'rank-one';
+  if (comp.length === 1) { info.gap = Math.abs(d(comp[0])); if (info.gap < NULL_TOL) found.push(comp[0]); else return { ok: false, info, reason: `the two straight scales would have to meet in a point that does not exist (determinant ${info.gap.toExponential(1)}, needs < 1e-7)` }; }
+  else { // det(x*M + y*N) = 0, a quadratic
+    const [M, Nn] = comp, a = d(M), c = d(Nn), b = M[0] * Nn[3] + M[3] * Nn[0] - M[1] * Nn[2] - M[2] * Nn[1];
+    let disc = b * b - 4 * a * c; info.hyperdeterminant = disc; info.gap = Math.max(0, -disc);
+    if (disc < -1e-12) return { ok: false, info, reason: `three straight scales would need complex coordinates (hyperdeterminant ${disc.toExponential(1)} < 0)` };
+    disc = disc < 1e-12 ? 0 : disc;
+    for (const sg of disc ? [1, -1] : [1]) {
+      const h = -(b + (b >= 0 ? 1 : -1) * Math.sqrt(disc)) / 2; // stable roots
+      const [x, y] = Math.abs(a) + Math.abs(b) + Math.abs(c) < 1e-14 ? [1, 0] : disc === 0 ? (Math.abs(a) > Math.abs(c) ? [-b / 2, a] : [c, -b / 2]) : sg > 0 ? [h, a] : [c, h];
+      const m = M.map((v, i) => x * v + y * Nn[i]), n = norm(m); found.push(m.map(v => v / n));
+    }
+  }
+  const solutions = found.map(m => {
+    const { U, V } = svd([[m[0], m[1]], [m[2], m[3]]]), a = [U[0][0], U[1][0]], b = [V[0][0], V[1][0]], a1 = [-a[1], a[0]], b1 = [-b[1], b[0]];
+    // basis change: index-1 basis (a1, a), index-2 basis (b1, b); a and b both map to the common point (0,0,1)
+    const G1 = [[a1[0], a1[1]], [0, 0], [a[0], a[1]]], G2 = [[0, 0], [b1[0], b1[1]], [b[0], b[1]]], G3 = zeros(3, r);
+    const C = (x, y, k) => { let s = 0; for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) s += x[i] * y[j] * get(i, j, k); return s; };
+    for (let k = 0; k < r; k++) { G3[2][k] = C(a1, b1, k); G3[1][k] = -C(a1, b, k); G3[0][k] = -C(a, b1, k); }
+    return back([G1, G2, G3]);
+  });
+  return { ok: true, info, solutions };
+}
+
+function nodes(problem, i, n) { return Array.from({ length: n }, (_, k) => problem.t(i, 0.5 - 0.5 * Math.cos(Math.PI * (k + 0.37) / n))); }
+
+/** Try F = det[A(u);B(v);C(w)] for one polynomial-ised relation. */
+function directForm(problem, relation) {
+  const n = 11, names = problem.names, F = compile(relation, names), g = names.map((_, i) => nodes(problem, i, n));
+  const T = zeros(n, n).map((r, i) => r.map((_, j) => g[2].map(w => F([g[0][i], g[1][j], w]))));
+  if (!T.flat(2).every(Number.isFinite)) return { ok: false, reason: 'undefined at some combinations inside the ranges' };
+  const W = [0, 1, 2].map(() => new Array(n).fill(1)); // slice weights: rank is unchanged, conditioning is not
+  const el = (m, a, b, c) => m === 0 ? T[a][b][c] : m === 1 ? T[b][a][c] : T[b][c][a];
+  const others = m => [0, 1, 2].filter(x => x !== m);
+  for (let it = 0; it < 4; it++) for (let m = 0; m < 3; m++) { const [o1, o2] = others(m);
+    for (let a = 0; a < n; a++) { let s = 0; for (let b = 0; b < n; b++) for (let c = 0; c < n; c++) s += (el(m, a, b, c) * W[o1][b] * W[o2][c]) ** 2; W[m][a] = s > 0 ? 1 / Math.sqrt(s) : 1; } }
+  const bases = [], ranks = [], spectra = [];
+  for (let m = 0; m < 3; m++) {
+    const [o1, o2] = others(m), M = [];
+    for (let a = 0; a < n; a++) { const row = []; for (let b = 0; b < n; b++) for (let c = 0; c < n; c++) row.push(el(m, a, b, c) * W[m][a] * W[o1][b] * W[o2][c]); M.push(row); }
+    const { U, s } = svd(M), r = s.filter(v => v > RANK_TOL * s[0]).length;
+    ranks.push(r); spectra.push(s.map(v => v / s[0])); bases.push({ U: U.map(row => row.slice(0, r)), r });
+  }
+  const info = { ranks, spectra };
+  if (Math.min(...ranks) < 2) return { ok: false, info, reason: `the equation does not really depend on ${names[ranks.indexOf(Math.min(...ranks))]} (it factors out)` };
+  if (Math.max(...ranks) > 3) return { ok: false, info, reason: `the tensor has rank ${ranks.join('x')} in ${names.join(', ')}; a determinant allows at most 3 each` };
+  // pick readable functions spanning each variable's fibres
+  const funcs = bases.map(({ U, r }, m) => {
+    const picked = [], Q = [], mid = names.map((_, i) => g[i][5]), [o1, o2] = others(m);
+    const fibres = []; for (const [a, b] of [[2, 3], [7, 8], [2, 8], [8, 2], [5, 5], [0, 10], [10, 0], [4, 9]]) { const env = {}; env[names[o1]] = g[o1][a]; env[names[o2]] = g[o2][b]; fibres.push(subst(relation, env)); }
+    for (const e of [...candidates(relation, names[m]), ...fibres]) {
+      if (picked.length === r) break;
+      const f = compile(e, names), x = mid.slice(), y = g[m].map((t, k) => { x[m] = t; return f(x) * W[m][k]; });
+      if (!y.every(Number.isFinite)) continue;
+      const ny = norm(y); if (!(ny > 0)) continue;
+      const c = transpose(U).map(u => dot(u, y)), res = y.map((v, k) => v - dot(U[k], c));
+      if (norm(res) > 1e-10 * ny) continue;
+      let z = y.map(v => v / ny); for (let pass = 0; pass < 2; pass++) for (const q of Q) { const d = dot(q, z); z = z.map((v, k) => v - d * q[k]); }
+      const nz = norm(z); if (nz < 1e-4) continue;
+      Q.push(z.map(v => v / nz)); picked.push({ e, y });
+    }
+    return picked.length === r ? picked : null;
+  });
+  if (funcs.some(f => !f)) return { ok: false, info, reason: 'could not isolate one-variable functions' };
+  // core tensor in the orthonormal bases (well conditioned), changed to the readable functions afterwards
+  const [r1, r2, r3] = ranks, core = zeros(r1, r2).map(r => r.map(() => new Array(r3).fill(0))), P = bases.map(b => transpose(b.U));
+  for (let k = 0; k < r3; k++) {
+    const S = zeros(n, n).map((r, i) => r.map((_, j) => { let s = 0; for (let c = 0; c < n; c++) s += P[2][k][c] * T[i][j][c] * W[0][i] * W[1][j] * W[2][c]; return s; }));
+    const X = matmul(matmul(P[0], S), transpose(P[1])); for (let i = 0; i < r1; i++) for (let j = 0; j < r2; j++) core[i][j][k] = X[i][j];
+  }
+  // phi(t) = K^T q(t), so G q = (G K^-T) phi
+  const toReadable = funcs.map((fs, m) => { const sz = fs.map(f => norm(f.y)), K = matmul(P[m], transpose(fs.map((f, j) => f.y.map(v => v / sz[j])))), r = ranks[m]; return lstsq(transpose(K), zeros(r, r).map((q, i) => { q[i] = 1; return q; })); });
+  const sizes = funcs.flatMap(fs => fs.map(f => norm(f.y)));
+  const big = Math.max(...core.flat(2).map(Math.abs)); core.forEach(a => a.forEach(b => b.forEach((v, k) => { if (Math.abs(v) < 1e-12 * big) b[k] = 0; })));
+  const fac = factorCore(core); Object.assign(info, fac.info);
+  if (!fac.ok) return { ok: false, info, reason: fac.reason };
+  const charts = fac.solutions.map(G0 => {
+    const G = G0.map((g, m) => matmul(g, toReadable[m]));
+    const R = rref([0, 1, 2].map(i => [...G[0][i], ...G[1][i], ...G[2][i]]), sizes), cut = [0, r1, r1 + r2, r1 + r2 + r3];
+    balance(R, cut);
+    const rows = [0, 1, 2].map(m => {
+      const exprs = funcs[m].map(f => f.e), row = [0, 1, 2].map(i => tidy(R[i].slice(cut[m], cut[m + 1])));
+      return row.map(c => combination(c, exprs));
+    });
+    return { rows, straight: ranks.map(r => r === 2) };
+  });
+  return { ok: true, info, charts, relation };
+}
+/** Rows of the determinant and whole scales may be rescaled freely; use that to turn coefficients into 1. */
+function balance(R, cut) {
+  const d = [1, null, null], g = [null, null, null], block = (i, m) => R[i].slice(cut[m], cut[m + 1]);
+  for (let step = 0; step < 5; step++) {
+    let best = null;
+    for (let i = 0; i < 3; i++) for (let m = 0; m < 3; m++) {
+      if ((d[i] === null) === (g[m] === null)) continue;
+      const nz = block(i, m).filter(v => v !== 0); if (nz.length && (!best || nz.length < best.n)) best = { i, m, n: nz.length, c: nz[nz.length - 1] };
+    }
+    if (!best) break;
+    if (d[best.i] === null) d[best.i] = 1 / (best.c * g[best.m]); else g[best.m] = 1 / (best.c * d[best.i]);
+  }
+  const near = v => { const k = Math.round(v); return k !== 0 && Math.abs(v - k) < 1e-9 * Math.abs(k) ? k : v; };
+  for (let i = 0; i < 3; i++) for (let m = 0; m < 3; m++) for (let j = cut[m]; j < cut[m + 1]; j++) R[i][j] = near(R[i][j] * (d[i] ?? 1) * (g[m] ?? 1));
+}
+const tidy = c => c.map(v => { const r = Number(v.toPrecision(13)); return r; });
+
+// ---------- additive route ----------
+const GX = [0.1834346424956498, 0.525532409916329, 0.7966664774136267, 0.9602898564975363], GW = [0.362683783378362, 0.3137066458778873, 0.2223810344533745, 0.1012285362903763];
+const gauss = (f, a, b) => { const c = (a + b) / 2, h = (b - a) / 2; let s = 0; for (let i = 0; i < 4; i++) s += GW[i] * (f(c - h * GX[i]) + f(c + h * GX[i])); return s * h; };
+
+const reach = (problem, f, i) => { const v = problem.v[i]; return f.reach ? [Math.max(v.lo, f.reach[0]), Math.min(v.hi, f.reach[1])] : [v.lo, v.hi]; };
+
+/** Newton for variable c so that F(x) = 0, starting from x[c]; mutates x; false when it fails. */
+function restore(problem, x, c) {
+  for (let it = 0; it < 40; it++) {
+    const f = problem.F(x), d = problem.grad[c](x); if (f === 0) return true;
+    let step = f / d; if (!Number.isFinite(step)) return false;
+    let t = 1; const x0 = x[c];
+    while (t > 1e-6) { x[c] = x0 - t * step; const g = problem.F(x); if (Number.isFinite(g) && Math.abs(g) <= Math.abs(f) * (1 + 1e-12)) break; t /= 2; }
+    if (t <= 1e-6) { x[c] = x0; return Math.abs(step) < 1e-12 * (1 + Math.abs(x0)); }
+    if (Math.abs(step) < 1e-14 * (1e-300 + Math.abs(x[c]))) return true;
+  }
+  return Math.abs(problem.F(x) / problem.grad[c](x)) < 1e-9 * (1 + Math.abs(x[c]));
+}
+
+/** Replace an expensive integral by a dense cubic Hermite table (error around 1e-12 of the scale). */
+function tabulate(problem, i, f, N = 1500) {
+  const y = Array.from({ length: N + 1 }, (_, k) => f(problem.t(i, k / N))), at = k => y[k];
+  const slope = k => k >= 2 && k <= N - 2 ? (at(k - 2) - 8 * at(k - 1) + 8 * at(k + 1) - at(k + 2)) / 12 : k < 2 ? edge(k, 1) : edge(k, -1);
+  const edge = (k, d) => d * (-25 * at(k) + 48 * at(k + d) - 36 * at(k + 2 * d) + 16 * at(k + 3 * d) - 3 * at(k + 4 * d)) / 12;
+  return t => { const u = problem.s(i, t) * N, k = Math.max(0, Math.min(N - 1, Math.floor(u))), x = u - k, a = y[k], b = y[k + 1], p = slope(k), q = slope(k + 1); return a + x * (p + x * (3 * (b - a) - 2 * p - q + x * (2 * (a - b) + p + q))); };
+}
+
+/** f_w for the result variable by walking all inputs together so that the sum of their pieces rises steadily. */
+function resultPiece(problem, pieces) {
+  const up = pieces.map((f, i) => f(problem.v[i].hi) > f(problem.v[i].lo));
+  const at = s => { const x = up.map((u, i) => problem.t(i, u ? s : 1 - s)); return { w: problem.f(x), sum: x.reduce((a, t, i) => a + pieces[i](t), 0) }; };
+  const a = at(0), b = at(1); if (!Number.isFinite(a.w) || !Number.isFinite(b.w) || a.w === b.w) return null;
+  const f = w => {
+    let lo = 0, hi = 1; const inc = b.w > a.w, tol = 1e-12 * Math.abs(b.w - a.w);
+    if ((w - a.w) * (w - b.w) > 0) return Math.abs(w - a.w) < tol ? -a.sum : Math.abs(w - b.w) < tol ? -b.sum : NaN;
+    for (let k = 0; k < 60; k++) { const m = (lo + hi) / 2; if ((at(m).w < w) === inc) lo = m; else hi = m; }
+    return -at((lo + hi) / 2).sum;
+  };
+  f.reach = [Math.min(a.w, b.w), Math.max(a.w, b.w)];
+  return f;
+}
+
+/** Find f_i with sum f_i(x_i) = 0. Returns {ok, f:[functions], exprs?, residual}. */
+function additiveForm(problem, pts) {
+  const n = problem.n, PAN = 48; let worst = { residual: Infinity };
+  const bases = pts.slice(0, 8);
+  outer: for (const x0 of bases) {
+    const gr = x => problem.grad.map(g => g(x)), G0 = gr(x0); if (!G0.every(v => Number.isFinite(v) && v !== 0)) continue;
+    const pieces = [];
+    for (let i = 0; i < n; i++) {
+      // sweep x_i, let x_c absorb it, compare against the untouched x_r: F_i/F_r = f_i'(x_i)/f_r'(x_r0)
+      let done = null;
+      for (let c = n - 1; c >= 0 && !done; c--) for (let r = 0; r < n && !done; r++) {
+        if (c === i || r === i || r === c) continue;
+        const cAt = new Array(PAN + 1).fill(NaN), edges = Array.from({ length: PAN + 1 }, (_, k) => problem.t(i, k / PAN));
+        const rate = (t, guess) => { const x = x0.slice(); x[i] = t; x[c] = guess; if (!restore(problem, x, c)) return { v: NaN }; return { v: problem.grad[i](x) / problem.grad[r](x), c: x[c] }; };
+        let k0 = 0; while (k0 < PAN && edges[k0 + 1] <= x0[i]) k0++;
+        // walk outwards from the base point, giving up at the first place the sweep leaves the domain or the slope turns
+        const c0 = rate(edges[k0], x0[c]), sg0 = Math.sign(c0.v) || Math.sign(rate(edges[k0 + 1], x0[c]).v), go = (k, from) => { const q = rate(edges[k], cAt[from]); cAt[k] = q.c; return Number.isFinite(q.v) && (Math.sign(q.v) === sg0 || (q.v === 0 && (k === 0 || k === PAN))); };
+        cAt[k0] = c0.c; let ok = Number.isFinite(c0.v);
+        for (let k = k0 + 1; ok && k <= PAN; k++) ok = go(k, k - 1); for (let k = k0 - 1; ok && k >= 0; k--) ok = go(k, k + 1);
+        if (!ok) continue;
+        const w = G0[r], dens = k => t => rate(t, cAt[k]).v * w, cum = [0];
+        for (let k = 0; k < PAN; k++) cum.push(cum[k] + gauss(dens(k), edges[k], edges[k + 1]));
+        if (!cum.every(Number.isFinite)) continue;
+        const f = t => { const k = Math.max(0, Math.min(PAN - 1, Math.floor(problem.s(i, t) * PAN))); return cum[k] + gauss(dens(k), edges[k], t); };
+        const slopes = edges.map((e, k) => dens(Math.min(k, PAN - 1))(e)), sg = Math.sign(slopes[PAN >> 1]);
+        if (!sg || !slopes.every((v, k) => Math.sign(v) === sg || (v === 0 && (k === 0 || k === PAN)))) continue; // monotone; flat only at an end
+        done = f;
+      }
+      if (!done && i === n - 1 && problem.f) done = resultPiece(problem, pieces);
+      if (!done) continue outer;
+      pieces.push(done);
+    }
+    const S = pts.map(p => pieces.reduce((s, f, i) => s + f(p[i]), 0)), mean = S.reduce((a, b) => a + b, 0) / S.length;
+    const span = Math.min(...pieces.map((f, i) => { const [lo, hi] = reach(problem, f, i); return Math.abs(f(hi) - f(lo)); })), residual = Math.max(...S.map(v => Math.abs(v - mean))) / span;
+    if (!(residual >= 0)) continue;
+    if (residual < worst.residual) worst = { residual, pieces, mean };
+    if (residual < 1e-7) break;
+    if (residual > 1e-2 && x0 === bases[2]) break; // clearly not additive
+  }
+  if (!worst.pieces) return { ok: false, reason: 'partial derivatives vanish or are undefined across the ranges', residual: null };
+  if (!(worst.residual < 1e-7)) return { ok: false, residual: worst.residual, reason: `F_u/F_v is not a product of one-variable functions (mismatch ${worst.residual.toExponential(1)} of a scale)` };
+  // recognise each piece as a + b*candidate
+  const parts = worst.pieces.map((f, i) => {
+    const [lo, hi] = reach(problem, f, i), s0 = problem.s(i, lo), s1 = problem.s(i, hi), ts = Array.from({ length: 9 }, (_, k) => problem.t(i, s0 + (s1 - s0) * (k + 0.5) / 9)), y = ts.map(f), name = problem.names[i], x = ts.map(t => { const p = pts[0].slice(); p[i] = t; return p; });
+    const V = variable(name), cs = [...candidates(problem.relation, name), ...['atan', 'asinh', 'atanh'].map(k => fn(k, V))];
+    for (const e of cs) {
+      if (e.k === 'num') continue; const c = compile(e, problem.names), z = x.map(c); if (!z.every(Number.isFinite)) continue;
+      const zm = z.reduce((a, b) => a + b) / 9, ym = y.reduce((a, b) => a + b) / 9, b = dot(z.map(v => v - zm), y) / dot(z.map(v => v - zm), z.map(v => v - zm)); if (!Number.isFinite(b)) continue;
+      const res = Math.max(...z.map((v, k) => Math.abs(ym + b * (v - zm) - y[k]))) / Math.abs(Math.max(...y) - Math.min(...y));
+      if (res < 1e-9) return { e, b };
+    }
+    return null;
+  });
+  // an unrecognised result scale exists only where some input can reach it
+  const rf = worst.pieces[n - 1];
+  if (rf.reach && !parts[n - 1]) { const [lo, hi] = reach(problem, rf, n - 1); problem.v[n - 1].lo = lo; problem.v[n - 1].hi = hi; }
+  // normalise: overall scale, then one constant
+  const known = parts.filter(Boolean).map(p => Math.abs(p.b)); let k = known.length ? 1 / Math.min(...known) : 1;
+  const snap = v => { for (let q = 1; q <= 12; q++) { const r = Math.round(v * q) / q; if (r !== 0 && Math.abs(v - r) < 1e-8 * Math.abs(v)) return r; } return Number(v.toPrecision(11)); };
+  const fs = [], exprs = [];
+  parts.forEach((p, i) => {
+    if (p) { const b = snap(p.b * k), e = combination([b], [p.e]), c = compile(e, problem.names), x = new Array(n).fill(0); exprs.push(e); fs.push(t => { x[i] = t; return c(x); }); }
+    else { const f = tabulate(problem, i, worst.pieces[i]), o = f(pts[0][i]); exprs.push(null); fs.push(t => k * (f(t) - o)); }
+  });
+  // a rounded-up automatic range must not run into a singularity or far past what the inputs reach
+  const vo = problem.v[n - 1];
+  if (vo.auto && vo.raw && !(rf.reach && !parts[n - 1])) {
+    const F = fs[n - 1], a = F(vo.raw[0]), b = F(vo.raw[1]), room = 0.12 * Math.abs(b - a);
+    if (!(Math.abs(F(vo.lo) - a) <= room)) vo.lo = vo.raw[0];
+    if (!(Math.abs(F(vo.hi) - b) <= room)) vo.hi = vo.raw[1];
+  }
+  let C = pts.map(p => fs.reduce((s, f, i) => s + f(p[i]), 0)); const cbar = C.reduce((a, b) => a + b) / C.length, last = n - 1;
+  const spanL = Math.abs(fs[last](problem.v[last].hi) - fs[last](problem.v[last].lo)), con = Math.abs(cbar) < 1e-9 * spanL ? 0 : Number(cbar.toPrecision(12));
+  if (con !== 0) { const f = fs[last]; fs[last] = t => f(t) - con; if (exprs[last]) exprs[last] = con > 0 ? sub(exprs[last], num(con)) : add(exprs[last], num(-con)); }
+  C = pts.map(p => Math.abs(fs.reduce((s, f, i) => s + f(p[i]), 0)));
+  return { ok: true, f: fs, exprs, residual: Math.max(...C) / spanL };
+}
+
+// ---------- assembling three-variable charts ----------
+const label = (e, name, i) => e || variable(`${'fgh'[i]}(${name})`);
+
+/** Homogeneous charts for f+g+h=0 in the three classical geometries. */
+function additiveCharts(problem, addv) {
+  const [f, g, h] = addv.f, L = addv.exprs.map((e, i) => label(e, problem.names[i], i)), one = num(1), zero = num(0);
+  const charts = [{ style: 'parallel', pt: [t => [1, 0, f(t)], t => [0, 1, g(t)], t => [1, 1, -h(t)]], rows: [[one, zero, L[0]], [zero, one, L[1]], [one, one, combination([-1], [L[2]])]] }];
+  const span = Math.max(...addv.f.map((q, i) => Math.abs(q(problem.v[i].hi) - q(problem.v[i].lo))));
+  const asExp = (k, e) => { // exp(k ln y) prints as a power
+    let c = k, x = e; if (x.k === '*' && x.a.k === 'num') { c *= x.a.v; x = x.b; }
+    if (x.k === 'fn' && x.f === 'ln') return c === -1 ? div(one, x.a) : pow(x.a, num(Number(c.toPrecision(6))));
+    return fn('exp', mul(num(Number(c.toPrecision(6))), x));
+  };
+  const logs = addv.exprs.some(e => e && show(e).includes('ln('));
+  const ks = logs && span < 12 ? [1, -1, 0.5, -0.5] : [1.5 / span, -1.5 / span].map(v => Number(v.toPrecision(3)));
+  for (const k of ks) if (Math.abs(k) * span < 12) charts.push({ style: 'triangle', k,
+    pt: [t => [Math.exp(k * f(t)), 1, 0], t => [0, Math.exp(k * g(t)), 1], t => [1, 0, -Math.exp(k * h(t))]],
+    rows: [[asExp(k, L[0]), one, zero], [zero, asExp(k, L[1]), one], [one, zero, neg1(asExp(k, L[2]))]] });
+  // a*b = c on the parabola y = x^2: a at (a, a^2), b at (-b, b^2), c on the axis at (0, c)
+  const mid = (q, i) => (q(problem.v[i].hi) + q(problem.v[i].lo)) / 2, d = (mid(f, 0) - mid(g, 1)) / 2;
+  for (const k of ks) if (Math.abs(k) * span < 6) {
+    const s = Number(Math.exp(-k * d).toPrecision(4)), a = t => s * Math.exp(k * f(t)), b = t => Math.exp(k * g(t)) / s;
+    const A = mul(num(s), asExp(k, L[0])), B = mul(num(Number((1 / s).toPrecision(8))), asExp(k, L[1])), two = num(2);
+    charts.push({ style: 'conic', k, pt: [t => { const x = a(t); return [x, x * x, 1]; }, t => { const x = b(t); return [-x, x * x, 1]; }, t => [0, Math.exp(-k * h(t)), 1]],
+      rows: [[A, pow(A, two), one], [neg1(B), pow(B, two), one], [zero, asExp(-k, L[2]), one]] });
+  }
+  charts.forEach(c => { c.straight = c.style === 'conic' ? [false, false, true] : [true, true, true]; c.source = 'additive'; });
+  return charts;
+}
+const neg1 = e => e.k === 'neg' ? e.a : { k: 'neg', a: e };
+
+/** Everything known about a problem: candidate charts plus a log of what was tried. */
+function derive(problem) {
+  const pts = problem.sample(160, 11);
+  problem.grad.forEach((g, i) => { if (pts.every(p => Math.abs(g(p)) < 1e-14)) throw new FormulaError(`${problem.names[i]} cancels out of the formula; remove it`); });
+  const log = [], charts = []; let additive = null;
+  if (problem.n === 3) {
+    const seen = new Set(); let eq = problem.eq;
+    for (let step = 0; eq && step < 8; step++) {
+      const rel = clearFractions(eq), key = show(rel, 17);
+      if (!seen.has(key)) {
+        seen.add(key); const r = directForm(problem, rel); log.push({ route: 'direct', form: `${show(eq.lhs)} = ${show(eq.rhs)}`, ok: r.ok, reason: r.reason, ...r.info });
+        if (r.ok) { r.charts.forEach(c => {
+          const fns = c.rows.map((row, m) => row.map(e => compile(e, problem.names))), x = [0, 0, 0];
+          const pt = fns.map((row, m) => t => { x[m] = t; return row.map(q => q(x)); });
+          charts.push({ style: c.straight.every(Boolean) ? 'straight' : 'curved', source: 'direct', straight: c.straight, rows: c.rows, pt });
+        }); break; }
+      }
+      eq = peel(eq);
+    }
+  }
+  additive = additiveForm(problem, pts);
+  log.push({ route: 'additive', ok: additive.ok, reason: additive.reason, residual: additive.residual, form: additive.ok ? sumText(problem, additive) : null });
+  if (additive.ok && problem.n === 3) charts.push(...additiveCharts(problem, additive));
+  // keep only charts that really vanish on the surface
+  const good = charts.filter(c => {
+    c.residual = chartResidual(c, pts); return c.residual < 1e-6;
+  });
+  return { charts: good, additive, log, pts };
+}
+function sumText(problem, a) {
+  return combination(a.f.map(() => 1), a.exprs.map((e, i) => e || variable(`f${i + 1}(${problem.names[i]})`))) && a.exprs.map((e, i) => e ? show(e) : `f${i + 1}(${problem.names[i]})`).join(' + ').replace(/\+ -/g, '- ') + ' = 0';
+}
+/** Largest normalised determinant over surface points: 0 means the three points are collinear. */
+function chartResidual(c, pts) {
+  let m = 0;
+  for (const p of pts) { const q = c.pt.map((f, i) => { const v = f(p[i]), n = norm(v); return v.map(x => x / n); }); const d = Math.abs(det3(...q)); if (!(d <= m)) m = d; if (Number.isNaN(d)) return Infinity; }
+  return m;
+}
+
+return {combination,factorCore,directForm,additiveForm,additiveCharts,derive,sumText,chartResidual};})();
+M["compound.js"]=(()=>{
+// Charts for 4 to 6 variables: f1+f2+...+fn = 0 as a chain of parallel-scale charts that share
+// unlabelled pivot lines. T1 = f1+f2, T2 = T1+f3, ... and the last pair closes on -fn.
+const { rng, nelderMead }=M["linalg.js"];
+const { SIGMA }=M["layout.js"];
+
+/** line = {x, m, c}: value f sits at height m*f + c. Sum of two lines gives the line of the sum. */
+const join = (a, b) => { const s = 1 / a.m + 1 / b.m, wa = 1 / a.m / s, wb = 1 / b.m / s; return { x: wa * a.x + wb * b.x, m: 1 / s, c: wa * a.c + wb * b.c, wa, wb }; };
+
+function permutations(a) { return a.length < 2 ? [a] : a.flatMap((v, i) => permutations([...a.slice(0, i), ...a.slice(i + 1)]).map(p => [v, ...p])); }
+
+function compoundChart(problem, add, box, pts) {
+  const n = problem.n, f = add.f, lo = f.map((g, i) => Math.min(g(problem.v[i].lo), g(problem.v[i].hi))), hi = f.map((g, i) => Math.max(g(problem.v[i].lo), g(problem.v[i].hi)));
+  const span = hi.map((h, i) => h - lo[i]), mid = hi.map((h, i) => (h + lo[i]) / 2);
+  const vals = pts.map(p => p.map((t, i) => f[i](t))), pv = n - 3, last = n - 1;
+  // order: chain positions 0..n-2 are inputs, n-1 is always the result (free choice for the inputs)
+  const build = (perm, q) => { // q: x for the n-1 inputs, then signed log-moduli
+    const L = perm.map((i, k) => { const m = Math.sign(q[n - 1 + k]) * (0.25 + 0.75 / (1 + Math.exp(-Math.abs(q[n - 1 + k])))) / span[i]; return { x: q[k], m, c: -m * mid[i], i }; });
+    const chain = (Ls) => { const T = [join(Ls[0], Ls[1])]; for (let k = 2; k < n - 1; k++) T.push(join(T[k - 2], Ls[k])); return T; };
+    let T = chain(L), end = T[T.length - 1];
+    // height of the result's centre, and how much each input line's offset moves it
+    const w = []; { let acc = 1; for (let k = T.length - 1; k >= 0; k--) { w[k + 1] = acc * T[k].wb; acc *= T[k].wa; } w[0] = acc; }
+    const delta = end.c - end.m * mid[last], k = delta / (1 + w.reduce((s, v) => s + v * v, 0));
+    L.forEach((l, j) => { l.c -= w[j] * k; }); T = chain(L); end = T[T.length - 1];
+    return { L, T, R: { x: end.x, m: -end.m, c: end.c, i: last } };
+  };
+  const cost = (perm, q) => {
+    const { L, T, R } = build(perm, q), all = [...L, R], piv = T.slice(0, -1);
+    const xs = [...all, ...piv].map(l => l.x), x0 = Math.min(...xs), x1 = Math.max(...xs), W = x1 - x0; if (!(W > 1e-6) || !Number.isFinite(W)) return 1e9;
+    let y0 = Infinity, y1 = -Infinity; for (const l of all) for (const v of [lo[l.i], hi[l.i]]) { const y = l.m * v + l.c; y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    // pivot marks must stay on the page
+    for (const l of piv) l.off = 0;
+    let off = 0;
+    for (const v of vals) { let s = v[perm[0]]; for (let k = 0; k < piv.length; k++) { s += v[perm[k + 1]]; const y = piv[k].m * s + piv[k].c; if (y < y0) off = Math.max(off, y0 - y); if (y > y1) off = Math.max(off, y - y1); } }
+    const H = box.h / (y1 - y0), X = box.w / W;
+    // error of reading the result: every ruler placement adds SIGMA at each point it is aimed at
+    let e2 = 0; T.forEach((t, k) => { const a = k === 0 ? 1 : e2 + 1; e2 = t.wa ** 2 * a + t.wb ** 2 + 1; });
+    let c = Math.sqrt(e2) * SIGMA / (Math.abs(R.m) * H * span[last]);
+    for (const l of L) c += 0.25 * SIGMA / (Math.abs(l.m) * H * span[l.i]);
+    const sorted = [...xs].sort((a, b) => a - b), need = 0.75 * box.w / (xs.length - 1); let tight = 0;
+    for (let k = 1; k < sorted.length; k++) { const g = (sorted[k] - sorted[k - 1]) * X; if (g < need) tight += (1 - g / need) ** 2 * 2 + 0.2 * (1 - g / need); }
+    return c * (1 + 3 * tight + 6 * off / (y1 - y0));
+  };
+  const R = rng(3), inputs = [...Array(n - 1).keys()], perms = permutations(inputs).filter(p => p[0] < p[1]);
+  const pool = [];
+  for (let t = 0; t < 14000; t++) {
+    const perm = perms[t % perms.length], q = [...inputs.map(() => R()), ...inputs.map(() => (R() < 0.5 ? -1 : 1) * (0.05 + 4 * R()))], c = cost(perm, q);
+    if (c < 1e9) pool.push({ perm, q, c });
+  }
+  if (!pool.length) return null;
+  pool.sort((a, b) => a.c - b.c);
+  let best = null;
+  for (const { perm, q } of pool.slice(0, 14)) { const r = nelderMead(z => cost(perm, z), q, q.map((_, i) => i < n - 1 ? 0.12 : 0.5), 500); if (!best || r.f < best.f) best = { ...r, perm }; }
+  const { L, T, R: W } = build(best.perm, best.x), piv = T.slice(0, -1), all = [...L, W], xs = [...all, ...piv].map(l => l.x);
+  let y0 = Infinity, y1 = -Infinity; for (const l of all) for (const v of [lo[l.i], hi[l.i]]) { const y = l.m * v + l.c; y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), flip = L[0].x > W.x;
+  const X = x => { const u = (x - x0) / (x1 - x0); return box.x + box.w * (flip ? 1 - u : u); }, Y = y => box.y + box.h * (y1 - y) / (y1 - y0);
+  const scales = all.map(l => ({ i: l.i, pos: t => [X(l.x), Y(l.m * f[l.i](t) + l.c)] }));
+  scales.sort((a, b) => a.i - b.i);
+  const pivots = piv.map((l, k) => ({ pivot: true, name: `pivot ${k + 1}`, x: X(l.x), line: [[X(l.x), box.y], [X(l.x), box.y + box.h]] }));
+  // steps refer to scales 0..n-1 and pivots n, n+1, ...
+  const steps = []; let prev = best.perm[0];
+  for (let k = 1; k < n - 1; k++) { const to = k < n - 2 ? n + k - 1 : last; steps.push([prev, best.perm[k], to]); prev = to; }
+  return { cost: best.f, kind: 'compound', style: 'compound', source: 'additive', rows: null, straight: scales.map(() => true), box, scales, pivots, steps, order: best.perm };
+}
+
+return {compoundChart};})();
+M["approx.js"]=(()=>{
+// When a formula has no exact nomogram we can still look for the best one: three polynomial curves
+// whose marks are as nearly collinear as possible, fitted by Levenberg-Marquardt. The residual is
+// the smallest joint shift of the three marks that would make them line up, as a fraction of a scale.
+const { svd, transpose, solveSPD, rng }=M["linalg.js"];
+
+const cheb = (s, d) => { const x = 2 * s - 1, T = [1, x]; for (let k = 2; k <= d; k++) T.push(2 * x * T[k - 1] - T[k - 2]); return T.slice(0, d + 1); };
+const dcheb = (s, d) => { const x = 2 * s - 1, U = [1, 2 * x]; for (let k = 2; k <= d; k++) U.push(2 * x * U[k - 1] - U[k - 2]); return Array.from({ length: d + 1 }, (_, k) => k ? 2 * k * U[k - 1] : 0); };
+
+function residuals(c, B, D, d) {
+  const m = d + 1, out = new Float64Array(B.length);
+  for (let p = 0; p < B.length; p++) {
+    const X = [0, 0, 0], Y = [0, 0, 0], dX = [0, 0, 0], dY = [0, 0, 0];
+    for (let i = 0; i < 3; i++) { const b = B[p][i], e = D[p][i], o = i * 2 * m; for (let k = 0; k < m; k++) { X[i] += c[o + k] * b[k]; Y[i] += c[o + m + k] * b[k]; dX[i] += c[o + k] * e[k]; dY[i] += c[o + m + k] * e[k]; } }
+    const det = (X[1] - X[0]) * (Y[2] - Y[0]) - (X[2] - X[0]) * (Y[1] - Y[0]);
+    let g = 0; for (let i = 0; i < 3; i++) { const j = (i + 1) % 3, k = (i + 2) % 3, t = dX[i] * (Y[j] - Y[k]) - dY[i] * (X[j] - X[k]); g += t * t; }
+    out[p] = det / Math.sqrt(g + 1e-18);
+  }
+  return out;
+}
+const rmsOf = r => { let s = 0; for (const v of r) s += v * v; return Math.sqrt(s / r.length); };
+
+function fit(c, B, D, d, iters) {
+  const n = c.length, ridge = 1e-7; let r = residuals(c, B, D, d), f = r.reduce((a, v) => a + v * v, 0) + ridge * c.reduce((a, v) => a + v * v, 0), mu = 1e-3;
+  for (let it = 0; it < iters; it++) {
+    const J = []; for (let j = 0; j < n; j++) { const h = 1e-6 * (1 + Math.abs(c[j])), q = c.slice(); q[j] += h; const rp = residuals(q, B, D, d); for (let p = 0; p < r.length; p++) rp[p] = (rp[p] - r[p]) / h; J.push(rp); }
+    const A = J.map((a, i) => J.map((b, j) => { if (j > i) return 0; let s = 0; for (let p = 0; p < a.length; p++) s += a[p] * b[p]; return s; })); for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) A[i][j] = A[j][i];
+    const g = J.map((a, i) => { let s = 0; for (let p = 0; p < a.length; p++) s += a[p] * r[p]; return -s - ridge * c[i]; });
+    let better = false;
+    for (let t = 0; t < 8; t++) {
+      const M = A.map((row, i) => row.map((v, j) => i === j ? v * (1 + mu) + ridge + 1e-12 : v)), dx = solveSPD(M, g); if (!dx) { mu *= 10; continue; }
+      const q = c.map((v, i) => v + dx[i]), rq = residuals(q, B, D, d), fq = rq.reduce((a, v) => a + v * v, 0) + ridge * q.reduce((a, v) => a + v * v, 0);
+      if (fq < f) { const gain = (f - fq) / f; c = q; r = rq; f = fq; mu = Math.max(mu / 5, 1e-12); better = gain > 1e-5; break; }
+      mu *= 6;
+    }
+    if (!better) break;
+  }
+  return { c, rms: rmsOf(r) };
+}
+
+function approximateCharts(problem, { points = 260, degrees = [3, 5, 7], starts = 5 } = {}) {
+  const pts = problem.sample(points, 21), S = pts.map(p => p.map((t, i) => Math.min(1, Math.max(0, problem.s(i, t)))));
+  const basis = d => [S.map(p => p.map(s => cheb(s, d))), S.map(p => p.map(s => dcheb(s, d)))], d0 = degrees[0];
+  // starting point: the best f(u)+g(v)+h(w)=0 in the least-squares sense, drawn as a parallel chart
+  const [B0, D0] = basis(d0), rows = B0.map(p => [1, ...p.flatMap(b => b.slice(1))]), { V } = svd(rows), R = rng(17), done = [];
+  for (let t = 0; t < starts; t++) {
+    const col = V[0].length - 1 - (t % 2), a = transpose(V)[col], size = Math.max(...a.map(Math.abs)), F = i => a.slice(1 + i * d0, 1 + (i + 1) * d0).map(v => v / size), pad = v => [0, ...v];
+    const zero = () => new Array(d0 + 1).fill(0), cst = v => { const z = zero(); z[0] = v; return z; }, h = pad(F(2)).map(v => -v / 2); h[0] -= a[0] / size / 2;
+    let c = [...cst(0), ...pad(F(0)), ...cst(1), ...pad(F(1)), ...cst(0.5), ...h];
+    if (t > 0) c = c.map(v => v + (R() - 0.5) * (t > 1 ? 0.5 : 0.1));
+    let r = fit(c, B0, D0, d0, 40); done.push({ ...r, d: d0 });
+  }
+  done.sort((a, b) => a.rms - b.rms);
+  const charts = [];
+  for (let s of done.slice(0, 2)) {
+    for (const d of degrees.slice(1)) { const m = s.d + 1, up = []; for (let k = 0; k < 6; k++) up.push(...s.c.slice(k * m, (k + 1) * m), ...new Array(d - s.d).fill(0)); const [B, D] = basis(d); s = { ...fit(up, B, D, d, 40), d }; }
+    const m = s.d + 1, C = s.c, ev = (i, t) => { const b = cheb(problem.s(i, t), s.d); let x = 0, y = 0; for (let k = 0; k < m; k++) { x += C[i * 2 * m + k] * b[k]; y += C[i * 2 * m + m + k] * b[k]; } return [x, y, 1]; };
+    charts.push({ style: 'approximate', source: 'fit', straight: [false, false, false], rows: null, pt: [0, 1, 2].map(i => t => ev(i, t)), rms: s.rms });
+  }
+  return { charts, pts };
+}
+
+return {approximateCharts};})();
+M["read.js"]=(()=>{
+// Reads a finished chart the way a person does: lay a line through two known marks, see where it
+// crosses the third scale. Uses only positions on the page, never the formula.
+const { rng }=M["linalg.js"];
+const { SIGMA }=M["layout.js"];
+const { lowest }=M["problem.js"];
+
+/** Parameter values where the line P-Q crosses scale s of the chart. */
+function crossings(problem, scale, P, Q, slack = 0) {
+  const dx = Q[0] - P[0], dy = Q[1] - P[1], L = Math.hypot(dx, dy); if (L < 1e-9) return [];
+  const side = u => { const [x, y] = scale.pos(problem.t(scale.i, u)); return ((x - P[0]) * dy - (y - P[1]) * dx) / L; };
+  const K = 160, out = [], tol = Math.max(slack, 1e-7), f = Array.from({ length: K + 1 }, (_, k) => side(k / K));
+  const bisect = (a, b, fa) => { for (let i = 0; i < 60; i++) { const m = (a + b) / 2, fm = side(m); if (fa * fm <= 0) b = m; else { a = m; fa = fm; } } return (a + b) / 2; };
+  if (Math.abs(f[0]) <= tol) out.push(0);
+  for (let k = 1; k <= K; k++) {
+    const a = f[k - 1], b = f[k], c = f[k + 1];
+    if (a * b < 0) out.push(bisect((k - 1) / K, k / K, a));
+    else if (b === 0 || (k === K && Math.abs(b) <= tol)) out.push(k / K);
+    else if (k < K && a * b > 0 && b * c > 0 && Math.abs(b) <= Math.abs(a) && Math.abs(b) <= Math.abs(c)) { // ruler nearly tangent to a curved scale
+      const sg = Math.sign(b), m = lowest(u => sg * side(u), (k - 1) / K, (k + 1) / K), fm = side(m);
+      if (fm * sg < 0) out.push(bisect((k - 1) / K, m, a), bisect(m, (k + 1) / K, fm)); else if (Math.abs(fm) <= tol) out.push(m);
+    }
+  }
+  return out.filter((u, i) => i === 0 || u - out[i - 1] > 1e-7).map(u => ({ value: problem.t(scale.i, u), at: scale.pos(problem.t(scale.i, u)) }));
+}
+const meet = (P, Q, x) => Math.abs(Q[0] - P[0]) < 1e-9 ? null : [x, P[1] + (Q[1] - P[1]) * (x - P[0]) / (Q[0] - P[0])];
+
+/**
+ * Read variable `target` given the others in x. Returns {readings:[{value,at}], rulers:[[P,Q]...]}.
+ * jog(p) optionally perturbs every point the hand aims at.
+ */
+function readChart(problem, chart, x, target, jog = p => p, slack = 0) {
+  const n = problem.n, at = {}, rulers = []; for (const s of chart.scales) if (s.i !== target) at[s.i] = s.pos(x[s.i]);
+  const todo = chart.steps.slice(); let readings = null;
+  for (let guard = 0; todo.length && guard < 20; guard++) {
+    const k = todo.findIndex(st => st.filter(p => !(p in at)).length === 1); if (k < 0) break;
+    const st = todo.splice(k, 1)[0], miss = st.find(p => !(p in at)), [a, b] = st.filter(p => p !== miss), P = jog(at[a]), Q = jog(at[b]);
+    if (miss < n) { readings = crossings(problem, chart.scales[miss], P, Q, slack); rulers.push({ P: at[a], Q: at[b], ends: [a, b], to: miss, hit: readings[0]?.at }); break; }
+    const h = meet(P, Q, chart.pivots[miss - n].x); if (!h) break;
+    at[miss] = h; rulers.push({ P: at[a], Q: at[b], ends: [a, b], to: miss, hit: h });
+  }
+  return { readings: readings || [], rulers };
+}
+
+/** Exactness and hand-reading statistics, measured on the finished drawing. */
+function verify(problem, chart, { n = 300, seed = 99, sigma = SIGMA } = {}) {
+  const pts = problem.sample(n, seed), per = problem.names.map((name, i) => {
+    let max = 0, sum2 = 0, missed = 0, ghosts = 0;
+    for (const p of pts) {
+      const r = readChart(problem, chart, p, i, undefined, 0.02).readings; if (!r.length) { missed++; continue; }
+      const e = Math.min(...r.map(q => problem.frac(i, p[i], q.value - p[i]))); max = Math.max(max, e); sum2 += e * e;
+      if (r.length > 1) { const real = problem.solve(i, p); if (r.some(q => real.every(t => problem.frac(i, t, q.value - t) > 0.02))) ghosts++; }
+    }
+    return { name, max, rms: Math.sqrt(sum2 / Math.max(1, pts.length - missed)), missed, ghosts };
+  });
+  // a hand that is off by sigma mm at every aim, and again when reading
+  const R = rng(seed + 1), gs = () => Math.sqrt(-2 * Math.log(1 - R())) * Math.cos(2 * Math.PI * R()) * sigma, jog = p => [p[0] + gs(), p[1] + gs()], o = problem.iout, v = problem.v[o], errs = [];
+  for (const p of pts) { const r = readChart(problem, chart, p, o, jog, 1).readings; if (r.length) errs.push(Math.min(...r.map(q => v.log ? Math.abs(q.value / p[o] - 1) : Math.abs(q.value - p[o])))); }
+  errs.sort((a, b) => a - b);
+  const pct = q => errs[Math.min(errs.length - 1, Math.floor(q * errs.length))];
+  return { points: pts.length, per, max: Math.max(...per.map(p => p.max)), ghosts: per.reduce((s, p) => s + p.ghosts, 0), missed: per.reduce((s, p) => s + p.missed, 0), hand: { relative: v.log, median: pct(0.5), p95: pct(0.95), name: v.name, unit: v.unit } };
+}
+
+return {crossings,readChart,verify};})();
+M["ticks.js"]=(()=>{
+// Graduating a scale: recursive 1-2-5 subdivision, stopping where marks would crowd.
+/** Returns [{t, level}] sorted; level 0 is the coarsest. Values are exact multiples, free of drift. */
+function graduate(problem, scale, { min = 1.15, fits } = {}) {
+  const v = problem.v[scale.i], eps = 1e-9 * (v.hi - v.lo), el = v.log ? v.lo * 1e-9 : eps, inside = t => t >= v.lo - el && t <= v.hi + eps;
+  const cache = new Map(), at = t => { const c = Math.min(v.hi, Math.max(v.lo, t)); let p = cache.get(c); if (!p) { p = scale.pos(c); cache.set(c, p); } return p; };
+  const gap = (a, b) => { const p = at(a), q = at(b); return Math.hypot(p[0] - q[0], p[1] - q[1]); };
+  const tight = (a, b) => fits ? !fits(at(a), at(b), a, b) : gap(a, b) < min;
+  const ticks = new Map(), put = (k, e, level) => { const t = Number(`${k}e${e}`); if (!inside(t)) return; const key = t.toPrecision(12); if (!ticks.has(key)) ticks.set(key, { t: Math.min(v.hi, Math.max(v.lo, t)), level }); };
+  let e = Math.ceil(Math.log10(Math.max(Math.abs(v.lo), Math.abs(v.hi)))); if (10 ** e < v.hi - v.lo) e++;
+  // interval [k, k+m] * 10^e with mantissa step m in {1,2,5}
+  const split = { 1: [10, 5, 2], 2: [10, 4, 2], 5: [10, 5] };
+  const go = (k, m, e, level) => {
+    const a = k * 10 ** e, b = (k + m) * 10 ** e; if (b < v.lo - el || a > v.hi + eps || level > 60) return;
+    for (const d of split[m]) {
+      // children are m/d wide, written as an integer step at exponent e-1 (m/d*10 is integral here)
+      const step = m * 10 / d; if (!Number.isInteger(step)) continue;
+      const k0 = k * 10, e1 = e - 1; let ok = true, some = false, solid = 0;
+      for (let j = 0; j < d; j++) { const p = (k0 + j * step) * 10 ** e1, q = (k0 + (j + 1) * step) * 10 ** e1; if (q <= v.lo + el || p >= v.hi - eps) continue; some = true; if (p < v.lo - el || q > v.hi + eps) continue; solid++; if (tight(p, q)) ok = false; }
+      if (!some) return;
+      if (!ok) continue;
+      // steps 1,2,5 stay in the family; a step of 10 at e1 is a step of 1 at e
+      const [mm, ee, f] = step >= 10 ? [step / 10, e1 + 1, 10] : [step, e1, 1];
+      if (solid === 0 && tight(Math.max(v.lo, a), Math.min(v.hi, b))) return;
+      for (let j = 0; j <= d; j++) put(k0 + j * step, e1, level + 1);
+      for (let j = 0; j < d; j++) go((k0 + j * step) / f, mm, ee, level + 1);
+      return;
+    }
+    if (k !== 0) return;
+    // [0, m] is crowded only near the top (a logarithmic scale): keep what fits of 1, 2, 5 and carry on below 1
+    const [marks, ee] = m === 1 ? [[5, 2, 1], e - 1] : [m === 5 ? [2, 1] : [1], e]; let last = b;
+    if (tight(Math.max(v.lo, a), Math.min(v.hi, b))) return;
+    put(m, e, level + 1);
+    for (const q of marks) { const t = q * 10 ** ee; if (t > v.hi + eps || t < v.lo - el) { if (t > v.hi) last = Infinity; continue; } if (last > v.hi + eps || !tight(t, last)) { put(q, ee, level + 1); if (q === 5 && last === b) go(5, 5, ee, level + 1); if (q === 1 && last === 2 * t) go(1, 1, ee, level + 1); last = t; } }
+    go(0, 1, ee, level + 1);
+  };
+  if (v.lo < 0) go(-1, 1, e, 0); if (v.hi > 0) go(0, 1, e, 0);
+  if (inside(0)) put(0, 0, 0);
+  const out = [...ticks.values()].sort((a, b) => a.t - b.t); if (!out.length) return out;
+  // rank by roundness rather than recursion depth: 10s before 5s before 1s
+  const round = t => { if (t === 0) return 99; let k = Math.floor(Math.log10(Math.abs(t)) + 1e-9), n = 0; for (let q = k; q > k - 12; q--) { const m = t / 10 ** q; if (Math.abs(m - Math.round(m)) < 1e-7 * Math.max(1, Math.abs(m))) { n = q; break; } } const m = Math.round(t / 10 ** n); return n + (m % 5 === 0 ? 0.6 : 0) + (Math.abs(m) === 1 ? 0.5 : 0) + (m % 2 === 0 ? 0.1 : 0); };
+  out.forEach(o => { o.round = round(o.t); });
+  return out;
+}
+const tickLabel = t => { const s = String(Number(t.toPrecision(10))); if (Math.abs(t) >= 1e6 || (t !== 0 && Math.abs(t) < 1e-4)) { const [m, e] = t.toExponential().split('e'); return `${Number(Number(m).toPrecision(6))}e${+e}`; } return s.replace('-', '−'); };
+
+return {graduate,tickLabel};})();
+M["render.js"]=(()=>{
+// SVG output in millimetres, sized to the sheet so that it prints true.
+const { graduate, tickLabel }=M["ticks.js"];
+const { fmt }=M["expr.js"];
+
+const PAGES = { a4: [210, 297], letter: [215.9, 279.4], a5: [148, 210], a3: [297, 420] };
+const INK = { ink: '#14243b', faint: '#5b6b80', rule: '#c5321e', paper: '#ffffff' };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const n2 = v => { const s = v.toFixed(3); return s === '-0.000' ? '0.000' : s; };
+const FONT = 'font-family="\'Helvetica Neue\', Arial, \'Liberation Sans\', sans-serif"';
+const width = (s, size) => [...String(s)].reduce((w, c) => w + (/[.,'il|]/.test(c) ? 0.29 : /[mwMW]/.test(c) ? 0.86 : 0.565), 0) * size;
+
+function pageBox(page = 'a4', landscape = false, legend = 3) {
+  let [W, H] = PAGES[page] || PAGES.a4; if (landscape) [W, H] = [H, W];
+  const mx = W * 0.115, top = 34, foot = 22 + 4.6 * legend;
+  return { W, H, box: { x: mx, y: top, w: W - 2 * mx, h: H - top - foot - 3 }, foot };
+}
+
+const hit = (a, b, pad = 0.35) => a.x0 < b.x1 + pad && b.x0 < a.x1 + pad && a.y0 < b.y1 + pad && b.y0 < a.y1 + pad;
+
+/** Choose tick sides and labels for all scales, avoiding each other and the other scales. */
+function graduateAll(problem, chart) {
+  const S = chart.scales.map(sc => {
+    const ticks = graduate(problem, sc), v = problem.v[sc.i], path = Array.from({ length: 121 }, (_, k) => sc.pos(problem.t(sc.i, k / 120)));
+    for (const o of ticks) {
+      const s = problem.s(sc.i, o.t), h = 5e-4, a = sc.pos(problem.t(sc.i, Math.max(0, s - h))), b = sc.pos(problem.t(sc.i, Math.min(1, s + h)));
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; o.p = sc.pos(o.t); o.nx = -(b[1] - a[1]) / l; o.ny = (b[0] - a[0]) / l;
+    }
+    return { i: sc.i, v, ticks, path, name: v.name };
+  });
+  const lines = [...S.map(s => s.path), ...(chart.pivots || []).map(p => { const [a, b] = p.line; return Array.from({ length: 80 }, (_, k) => [a[0], a[1] + (b[1] - a[1]) * k / 79]); })];
+  const size = 2.75;
+  // labels come from the same 1-2-5 recursion with room for text, so they step evenly (5, 6, 7, not 5, 5.4, 6)
+  S.forEach((s, i) => {
+    const fits = (p, q, a, b) => Math.abs(p[1] - q[1]) > 4.1 || Math.abs(p[0] - q[0]) > 1.6 + (width(tickLabel(a), size) + width(tickLabel(b), size)) / 2;
+    const keys = new Set(graduate(problem, chart.scales[i], { fits }).map(o => o.t)); s.want = s.ticks.filter(o => keys.has(o.t));
+  });
+  const place = (sides) => {
+    const boxes = []; let lost = 0; const res = [];
+    S.forEach((s, si) => {
+      const labels = [], used = [], order = [...s.want].sort((a, b) => b.round - a.round || a.t - b.t);
+      for (const o of order) {
+        const sg = sides[si], txt = tickLabel(o.t), w = width(txt, size), d = 3.9, cx = o.p[0] + sg * o.nx * (d + Math.abs(o.nx) * w / 2), cy = o.p[1] + sg * o.ny * (d + size * 0.36);
+        const b = { x0: cx - w / 2, x1: cx + w / 2, y0: cy - size * 0.42, y1: cy + size * 0.42 };
+        if (used.some(u => hit(u, b, 0.9))) continue;
+        const clash = boxes.some(u => hit(u, b, 0.5)) || lines.some((L, li) => L.some(([x, y]) => (li !== si || Math.hypot(x - o.p[0], y - o.p[1]) > 3) && x > b.x0 - 0.5 && x < b.x1 + 0.5 && y > b.y0 - 0.5 && y < b.y1 + 0.5));
+        if (clash) { lost += 1 + (o.round > 0 ? 1 : 0); continue; }
+        used.push(b); labels.push({ o, txt, cx, cy });
+      }
+      boxes.push(...used); res.push(labels); if (labels.length < 2) lost += 20;
+    });
+    return { lost, res };
+  };
+  let best = null; const m = S.length;
+  for (let mask = 0; mask < 1 << m; mask++) { const sides = S.map((_, i) => mask >> i & 1 ? 1 : -1), r = place(sides);
+    // tie-break: labels outside the chart on outer scales
+    const cx = S.reduce((a, s) => a + s.path[60][0], 0) / m, out = S.reduce((a, s, i) => { const t = s.ticks[s.ticks.length >> 1]; return a + (t && (s.path[60][0] - cx) * sides[i] * t.nx < 0 ? 0.3 : 0); }, 0);
+    if (!best || r.lost + out < best.score) best = { score: r.lost + out, sides, ...r }; }
+  S.forEach((s, i) => {
+    s.side = best.sides[i]; s.labels = best.res[i];
+    const lab = new Set(s.labels.map(l => l.o));
+    // tick length: labelled 3 mm; the rest by local roundness
+    s.ticks.forEach((o, k) => { const near = s.ticks.slice(Math.max(0, k - 6), k + 7), top = Math.max(...near.filter(q => !lab.has(q)).map(q => q.round), -99); o.len = lab.has(o) ? 2.9 : o.round >= top - 0.2 && near.some(q => !lab.has(q) && q.round < o.round - 0.2) ? 2.1 : 1.4; });
+  });
+  return S;
+}
+
+/** Full sheet. opts: {page, example:{x, rulers}, note, verify} */
+function renderSVG(problem, chart, sheet, opts = {}) {
+  const S = graduateAll(problem, chart), { W, H, foot } = sheet, o = [], b = chart.box;
+  o.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${H}mm" viewBox="0 0 ${W} ${H}" ${FONT}>`);
+  o.push(`<title>${esc(problem.title || problem.formula)}</title><rect width="${W}" height="${H}" fill="${INK.paper}"/>`);
+  const T = (x, y, s, size, extra = '') => `<text x="${n2(x)}" y="${n2(y)}" font-size="${size}" fill="${INK.ink}" ${extra}>${esc(s)}</text>`;
+  const L = W * 0.075, fitted = (s, size, max) => Math.min(size, size * max / width(s, size));
+  const formulaLines = (s, size, small) => { // break long formulas once, at the operator nearest the middle
+    const one = fitted(s, size, W - 2 * L); if (one >= small) return [{ s, size: one }];
+    const cuts = [...s.matchAll(/(?<![eE])[+\-*\/]/g)].map(m => m.index).sort((a, b) => Math.abs(a - s.length / 2) - Math.abs(b - s.length / 2)); if (!cuts.length) return [{ s, size: one }];
+    const parts = [s.slice(0, cuts[0]), s.slice(cuts[0])], z = Math.min(...parts.map(q => fitted(q, small, W - 2 * L))); return parts.map(q => ({ s: q.trim(), size: z }));
+  };
+  if (problem.title) { o.push(T(L, 14, problem.title, fitted(problem.title, 7, W - 2 * L).toFixed(2), 'font-weight="700"')); formulaLines(problem.formula, 4, 2.9).forEach((t, i, a) => o.push(T(L, 20.5 - (a.length > 1 ? 1.4 : 0) + i * 3.6, t.s, t.size.toFixed(2), `style="fill:${INK.faint}"`))); }
+  else formulaLines(problem.formula, 6, 3.6).forEach((t, i) => o.push(T(L, 16 + i * 4.6, t.s, t.size.toFixed(2), 'font-weight="700"')));
+  for (const p of chart.pivots || []) { const [a, c] = p.line; o.push(`<g class="pivot"><line x1="${n2(a[0])}" y1="${n2(a[1])}" x2="${n2(c[0])}" y2="${n2(c[1])}" stroke="${INK.faint}" stroke-width=".25" stroke-dasharray="3 1"/>${T(a[0], a[1] - 2.2, p.name, 2.6, `text-anchor="middle" style="fill:${INK.faint}"`)}</g>`); }
+  for (const s of S) {
+    o.push(`<g class="scale" data-var="${esc(s.name)}"><polyline fill="none" stroke="${INK.ink}" stroke-width=".3" points="${s.path.map(p => `${n2(p[0])},${n2(p[1])}`).join(' ')}"/>`);
+    const d = s.ticks.map(t => `M${n2(t.p[0])} ${n2(t.p[1])}l${n2(s.side * t.nx * t.len)} ${n2(s.side * t.ny * t.len)}`).join('');
+    o.push(`<path d="${d}" stroke="${INK.ink}" stroke-width=".18" fill="none"/>`);
+    for (const l of s.labels) o.push(`<text class="lab" data-x="${n2(l.o.p[0])}" data-y="${n2(l.o.p[1])}" x="${n2(l.cx)}" y="${n2(l.cy + 0.98)}" font-size="2.75" text-anchor="middle" fill="${INK.ink}">${esc(l.txt)}</text>`);
+    // name at the upper end, pushed on along the curve
+    const e = nameSpot(s, S, sheet, chart);
+    o.push(`<text x="${n2(e[0])}" y="${n2(e[1])}" font-size="4.6" font-weight="700" text-anchor="middle" fill="${INK.ink}">${esc(s.name)}${s.v.unit ? `<tspan font-size="2.9" font-weight="400" dx=".8">${esc(s.v.unit)}</tspan>` : ''}</text></g>`);
+  }
+  if (opts.rulers?.length) {
+    o.push('<g class="example">');
+    for (const r of opts.rulers) {
+      const P = [r.P, r.Q, r.hit].filter(Boolean), ax = Math.abs(r.P[0] - r.Q[0]) > Math.abs(r.P[1] - r.Q[1]) ? 0 : 1; P.sort((p, q) => p[ax] - q[ax]); const A = P[0], B = P[P.length - 1];
+      o.push(`<line x1="${n2(A[0])}" y1="${n2(A[1])}" x2="${n2(B[0])}" y2="${n2(B[1])}" stroke="${INK.rule}" stroke-width=".3" stroke-dasharray="2.4 1.2"/>`);
+      for (const p of P) o.push(`<circle cx="${n2(p[0])}" cy="${n2(p[1])}" r=".9" fill="none" stroke="${INK.rule}" stroke-width=".3"/>`);
+    }
+    o.push('</g>');
+  }
+  // legend
+  let y = H - foot + 9; o.push(`<line x1="${n2(L)}" x2="${n2(W - L)}" y1="${n2(y - 5)}" y2="${n2(y - 5)}" stroke="${INK.ink}" stroke-width=".2"/>`);
+  for (const v of problem.v) { const line = v.desc ? v.desc + (v.unit ? ` (${v.unit})` : '') : `${fmt(v.lo, 3)} to ${fmt(v.hi, 3)}${v.unit ? ' ' + v.unit : ''}`; o.push(T(L, y, v.name, 3.3, 'font-weight="700"')); o.push(T(L + 3 + Math.max(...problem.v.map(q => width(q.name, 3.3))) * 1.15, y, line, 3.1)); y += 4.6; }
+  const notes = opts.notes || [], nx = W * 0.47; let yy = H - foot + 9; for (const t of notes) { o.push(T(nx, yy, t, fitted(t, 2.9, W - L - nx).toFixed(2), `style="fill:${INK.faint}"`)); yy += 4.2; }
+  const by = H - 8; o.push(`<path d="M${n2(L)} ${by - 1.5}v1.5h50v-1.5M${n2(L + 10)} ${by - 1}v1m10 -1v1m10 -1v1m10 -1v1" stroke="${INK.ink}" stroke-width=".2" fill="none"/>`);
+  o.push(T(L + 52, by, 'this bar measures 50 mm when printed at 100%', 2.4, `style="fill:${INK.faint}"`), '</svg>');
+  return { svg: o.join('\n'), graduated: S };
+}
+
+function nameSpot(s, S, sheet, chart) {
+  const p = s.path, a = p[0], z = p[120], top = a[1] < z[1] ? [a, p[4]] : [z, p[116]], end = top[0]; let dx = end[0] - top[1][0], dy = end[1] - top[1][1]; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+  const boxes = S.flatMap(q => (q.labels || []).map(t => ({ x0: t.cx - 3, x1: t.cx + 3, y0: t.cy - 1.4, y1: t.cy + 1.4 }))), w = width(s.name, 4.6) + (s.v.unit ? width(s.v.unit, 2.9) + 1 : 0), taken = S.filter(q => q.nameBox).map(q => q.nameBox);
+  const lines = S.flatMap(q => q.path).concat((chart.pivots || []).map(q => q.line[0]));
+  let best = null;
+  for (let k = 0; k < 16; k++) for (const r of [5.5, 8, 11]) {
+    const th = k * Math.PI / 8, cx = end[0] + Math.cos(th) * (r + Math.abs(Math.cos(th)) * w * 0.4), cy = end[1] + Math.sin(th) * r, b = { x0: cx - w / 2, x1: cx + w / 2, y0: cy - 2.4, y1: cy + 2.4 };
+    const c = 8 * boxes.filter(q => hit(q, b)).length + 20 * taken.filter(q => hit(q, b, 1)).length + lines.filter(q => q[0] > b.x0 - .6 && q[0] < b.x1 + .6 && q[1] > b.y0 - .6 && q[1] < b.y1 + .6).length * 3
+      + (b.x0 < 3 || b.x1 > sheet.W - 3 || b.y0 < 22.5 || b.y1 > sheet.H - sheet.foot + 2 ? 60 : 0) + r * 0.25 + (1 - (Math.cos(th) * dx + Math.sin(th) * dy)) * 1.6;
+    if (!best || c < best.c) best = { c, cx, cy, b };
+  }
+  s.nameBox = best.b; return [best.cx, best.cy + 1.6];
+}
+
+return {PAGES,INK,pageBox,graduateAll,renderSVG};})();
+M["index.js"]=(()=>{
+// The whole pipeline: text in, finished sheet out.
+const { Problem, FormulaError, parseSpec }=M["problem.js"];
+const { derive }=M["derive.js"];
+const { layoutAll }=M["layout.js"];
+const { compoundChart }=M["compound.js"];
+const { approximateCharts }=M["approx.js"];
+const { readChart, verify }=M["read.js"];
+const { renderSVG, pageBox, PAGES }=M["render.js"];
+const { fmt }=M["expr.js"];
+
+
+const MAX_APPROX = 0.05; // a fitted chart worse than this is refused
+const STYLES = ['auto', 'straight', 'curved', 'parallel', 'triangle', 'conic', 'approximate'];
+
+function design(spec, opts = {}) {
+  if (typeof spec === 'string') spec = parseSpec(spec);
+  const style = opts.style || spec.style || 'auto', page = String(opts.page || spec.page || 'a4').toLowerCase();
+  if (!STYLES.includes(style)) throw new FormulaError(`unknown style "${style}"; choose from ${STYLES.join(', ')}`);
+  if (!PAGES[page]) throw new FormulaError(`unknown page size "${page}"; choose from ${Object.keys(PAGES).join(', ')}`);
+  const problem = new Problem(spec), sheet = pageBox(page, opts.landscape, problem.n), d = derive(problem);
+  let charts = [];
+  if (problem.n > 3) {
+    if (style !== 'auto' && style !== 'parallel') throw new FormulaError(`style "${style}" only exists for 3 variables; ${problem.n}-variable charts are always chains of parallel scales`);
+    if (!d.additive.ok) throw new FormulaError(`no nomogram: with ${problem.n} variables Isopleth needs a formula that can be rewritten as a sum of one-variable functions (products and powers count), and this one cannot be. ${d.additive.reason}`);
+    const c = compoundChart(problem, d.additive, sheet.box, d.pts); if (c) charts.push(c);
+  } else if (style !== 'approximate') {
+    charts = layoutAll(problem, d.charts, sheet.box, d.pts, style);
+    if (!charts.length && style !== 'auto' && d.charts.length) throw new FormulaError(`this formula has no "${style}" chart; available: ${[...new Set(d.charts.map(c => c.style))].join(', ')}`);
+  }
+  if (!charts.length && problem.n === 3) {
+    const a = approximateCharts(problem); charts = layoutAll(problem, a.charts, sheet.box, a.pts);
+    charts.forEach(c => { c.kind = 'approximate'; c.check = verify(problem, c, { n: 150 }); });
+    charts.sort((x, y) => x.check.missed + x.check.ghosts - y.check.missed - y.check.ghosts || x.check.max - y.check.max);
+    const c = charts[0]?.check;
+    if (c && (c.max > MAX_APPROX || c.missed > 3 || c.ghosts > 5)) throw new FormulaError(`no usable nomogram: this formula has no exact chart, and the best fitted one is off by up to ${(100 * c.max).toPrecision(2)}% of a scale. Narrower ranges may help`);
+  }
+  if (!charts.length) throw new FormulaError('a chart exists but no layout keeps every scale on the page; try narrower ranges');
+  return { problem, sheet, derivation: d, charts };
+}
+
+/** Pick worked-example values: the user's, or a comfortable point from the middle of the scales. */
+function exampleFor(problem, chart) {
+  const ex = problem.spec.example || {}, o = problem.iout, keys = Object.keys(ex);
+  if (keys.length) {
+    const miss = problem.names.filter(n => !(n in ex)); if (miss.length !== 1) throw new FormulaError(`the example must give all variables but one; it gives ${keys.join(', ')}`);
+    const i = problem.names.indexOf(miss[0]), x = problem.names.map(n => ex[n] ?? 0);
+    problem.names.forEach((n, j) => { if (j !== i && !problem.inRange(j, x[j])) throw new FormulaError(`example value ${n}=${fmt(x[j])} is outside its range`); });
+    const s = problem.solve(i, x); if (!s.length) throw new FormulaError(`the example has no solution for ${miss[0]} inside its range`);
+    x[i] = s[0]; return { x, target: i };
+  }
+  const nice = (t, j) => { const v = problem.v[j]; if (v.log) return Number(t.toPrecision(2)); const q = 10 ** Math.floor(Math.log10((v.hi - v.lo) / 10)); return Number((Math.round(t / q) * q).toPrecision(12)); };
+  const pts = problem.sample(60, 4).map(p => p.map((t, j) => j === o ? t : nice(t, j)));
+  let best = null;
+  for (const p of pts) { if (!p.every((t, j) => j === o || problem.inRange(j, t))) continue; const r = problem.solve(o, p); if (!r.length) continue; const x = p.slice(); x[o] = r[0]; const c = x.reduce((s, t, j) => s + (problem.s(j, t) - (j % 2 ? 0.4 : 0.62)) ** 2, 0); if (!best || c < best.c) best = { c, x }; }
+  if (!best) best = { x: problem.sample(1, 4)[0] };
+  return { x: best.x, target: o };
+}
+
+/** Finished sheet for one chart of a design. */
+function draw(des, k = 0, opts = {}) {
+  const { problem, sheet } = des, chart = des.charts[k], ex = exampleFor(problem, chart), check = chart.check || (chart.check = verify(problem, chart));
+  const r = readChart(problem, chart, ex.x, ex.target, undefined, 0.05), v = problem.v, name = i => `${v[i].name} = ${fmt(ex.x[i], 3)}`;
+  const notes = opts.example === false ? [] : [`Example: ${problem.names.map((_, i) => i).filter(i => i !== ex.target).map(name).join(', ')} gives ${name(ex.target)}`];
+  if (chart.kind === 'compound') { const nm = q => q < problem.n ? problem.names[q] : `pivot ${q - problem.n + 1}`; notes.push(...chart.steps.map((s, i) => `${i + 1}. ${nm(s[0])} and ${nm(s[1])} ${i < chart.steps.length - 1 ? 'mark' : 'read'} ${nm(s[2])}`)); }
+  else notes.push(`Lay a ruler across two known values and read the third`);
+  if (chart.kind === 'approximate') notes.push(`APPROXIMATE chart: marks are off by up to ${(100 * check.max).toPrecision(2)}% of a scale`);
+  if (check.ghosts && chart.kind !== 'approximate') notes.push('Caution: a ruler can also cross a scale at a false solution');
+  const h = check.hand; notes.push(`Typical hand error in ${h.name}: ${h.relative ? `${(100 * h.median).toPrecision(2)}%` : `${fmt(h.median, 2)}${h.unit ? ' ' + h.unit : ''}`}`);
+  const out = renderSVG(problem, chart, sheet, { rulers: opts.example === false ? null : r.rulers, notes });
+  return { ...out, chart, check, example: ex, reading: r };
+}
+
+return {Problem,FormulaError,parseSpec,readChart,verify,PAGES,MAX_APPROX,STYLES,design,exampleFor,draw};})();
+M["gallery.js"]=(()=>{
+// Real formulas, used by the CLI gallery, the studio and the tests.
+const GALLERY = {
+  lens: `title: Thin lens
+1/f = 1/u + 1/v
+u: 10..100 cm "Object distance"
+v: 10..100 cm "Image distance"
+f: 5..50 cm "Focal length"
+example: u=30, v=60`,
+  quadratic: `title: Positive root of a quadratic
+x^2 + p*x + q = 0
+p: -10..10 "Coefficient of x"
+q: -10..10 "Constant term"
+x: 0.1..10 "Root"
+example: p=1, q=-6`,
+  windchill: `title: Wind chill
+W = 13.12 + 0.6215*T - 11.37*v^0.16 + 0.3965*T*v^0.16
+T: -40..10 °C "Air temperature"
+v: 5..100 km/h "Wind speed at 10 m"
+W: auto °C "Feels like"
+example: T=-10, v=30`,
+  dewpoint: `title: Dew point
+D = 243.04*(ln(R/100) + 17.625*T/(243.04+T))/(17.625 - ln(R/100) - 17.625*T/(243.04+T))
+T: 0..40 °C "Air temperature"
+R: 20..100 % "Relative humidity"
+D: -25..40 °C "Dew point"
+example: T=25, R=60`,
+  sunset: `title: Half the length of the day
+H = acosd(-tand(L)*tand(d))/15
+L: 0..60 ° "Latitude"
+d: -23.4..23.4 ° "Declination of the sun"
+H: 3..9 h "Noon to sunset"
+example: L=52, d=15`,
+  bmi: `title: Body mass index
+B = m/h^2
+m: 40..150 kg "Mass"
+h: 1.4..2.1 m "Height"
+B: 12..60 kg/m² "Body mass index"
+example: m=70, h=1.75`,
+  manning: `title: Flow in an open channel (Manning)
+V = R^(2/3)*sqrt(S)/n
+R: 0.05..5 m "Hydraulic radius"
+S: 0.0001..0.05 "Slope"
+n: 0.01..0.1 "Roughness"
+V: 0.1..20 m/s "Mean velocity"
+example: R=1, S=0.001, n=0.03`,
+  pipe: `title: Head loss in a pipe (Darcy-Weisbach)
+let g = 9.81
+h = 8*f*L*Q^2/(pi^2*g*D^5)
+f: 0.01..0.05 "Friction factor"
+L: 10..1000 m "Length"
+Q: 0.01..1 m³/s "Flow"
+D: 0.1..1 m "Diameter"
+h: 0.01..100 m "Head loss"
+example: f=0.02, L=100, Q=0.1, D=0.3`,
+  heatindex: `title: Heat index
+H = -42.379 + 2.04901523*T + 10.14333127*R - 0.22475541*T*R - 0.00683783*T^2 - 0.05481717*R^2 + 0.00122874*T^2*R + 0.00085282*T*R^2 - 0.00000199*T^2*R^2
+T: 80..110 °F "Air temperature"
+R: 40..80 % "Relative humidity"
+H: 80..160 °F "Feels like"
+example: T=90, R=60`,
+  projectile: `title: Height of a thrown ball
+let g = 9.81
+h = v*t - g*t^2/2
+v: 5..30 m/s "Launch speed, straight up"
+t: 0.1..5 s "Time"
+h: 0..45 m "Height"
+example: v=20, t=1.5`,
+};
+
+return {GALLERY};})();</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),{parseSpec,Problem,readChart}=M['index.js'],{parseEquation,vars:varsOf,fmt,FUNCS}=M['expr.js'],{GALLERY}=M['gallery.js'];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// ---------- the engine runs in a worker so typing and dragging stay smooth ----------
+function server(){
+  let des=null;const {design,draw}=M['index.js'];
+  const pack=k=>{const {problem:p}=des,c=des.charts[k],r=draw(des,k,{example:false}),N=1600;
+    return {k,svg:r.svg,W:des.sheet.W,H:des.sheet.H,v:p.v.map(({name,lo,hi,log,unit,desc,auto})=>({name,lo,hi,log,unit,desc,auto})),x:r.example.x,target:r.example.target,
+      kind:c.kind,style:c.style,rows:c.rows,steps:c.steps,pivots:c.pivots,pts:c.scales.map(s=>Float64Array.from({length:2*N+2},(_,j)=>s.pos(p.t(s.i,(j>>1)/N))[j&1])),
+      check:r.check,log:des.derivation.log,alts:des.charts.map(c=>({style:c.style,cost:c.cost,kind:c.kind}))}};
+  return m=>{try{
+    if(m.type==='design'){des=design(m.text,m.opts);return pack(0)}
+    if(m.type==='pick')return pack(m.k);
+    if(m.type==='export'){const old=des.problem.spec.example;des.problem.spec.example=m.example||{};try{return {svg:draw(des,m.k).svg}}finally{des.problem.spec.example=old}}
+  }catch(e){if(e.name!=='FormulaError')console.error(e);return {error:e.name==='FormulaError'?e.message:'Something went wrong while drawing: '+e.message}}};
+}
+let post;
+{ const wait=new Map();let id=0,w=null;
+  try{w=new Worker(URL.createObjectURL(new Blob([$('engine').textContent,';const serve=(',server.toString(),')();onmessage=e=>postMessage({id:e.data.id,r:serve(e.data)})'],{type:'text/javascript'})))}catch(e){}
+  if(w){w.onmessage=e=>{const f=wait.get(e.data.id);wait.delete(e.data.id);f&&f(e.data.r)};post=m=>new Promise(r=>{wait.set(++id,r);w.postMessage({...m,id})})}
+  else{const s=server();post=m=>new Promise(r=>setTimeout(()=>r(s(m)),20))}
+}
+
+// ---------- form ----------
+const form={vars:{},order:[],consts:''};let current=null,serial=0,timer=0;
+function load(text){
+  const s=parseSpec(text);$('formula').value=(text.match(/^let .*$/gm)||[]).concat(s.formula).join('\n');$('title').value=s.title;form.vars={};
+  for(const k of s.order){const v=s.vars[k];form.vars[k]={lo:v.lo??'',hi:v.hi??'',unit:v.unit,desc:v.desc}}form.example=s.example;form.order=s.order;form.stock=true;form.typed=false;fields();go(0);
+}
+function names(){const lines=$('formula').value.split('\n').map(l=>l.replace(/#.*/,'').trim()).filter(Boolean),cs=lines.filter(l=>/^let\s/.test(l)).map(l=>/^let\s+([^\s=]+)/.exec(l)?.[1]),f=lines.find(l=>!/^let\s/.test(l));if(!f)throw new Error('Type a formula such as w = u*v');
+  const eq=parseEquation(f),all=[...varsOf(eq.rhs,varsOf(eq.lhs))].filter(n=>!cs.includes(n)),lone=(a,b)=>a.k==='var'&&!varsOf(b).has(a.n)?a.n:null,out=lone(eq.lhs,eq.rhs)||lone(eq.rhs,eq.lhs);
+  const at=n=>{const i=form.order.indexOf(n);return i<0?99:i};return {all:all.sort((a,b)=>(a===out)-(b===out)||at(a)-at(b)),out}}
+function fields(){
+  const {all,out}=names(),key=all.join()+out;if($('vars').dataset.key===key)return;
+  if($('vars').dataset.key&&form.stock&&form.typed){form.stock=false;$('title').value='';for(const v of Object.values(form.vars)){v.desc='';v.unit=''}} // an example's names no longer describe this formula
+  $('vars').dataset.key=key;
+  $('vars').innerHTML=all.map(n=>{const v=form.vars[n]||(form.vars[n]={lo:n===out?'':1,hi:n===out?'':10,unit:'',desc:''}),a=n===out?'auto':'';const f=(k,ph,l)=>`<input data-v="${esc(n)}" data-k="${k}" value="${esc(v[k])}" placeholder="${ph}" aria-label="${esc(n)} ${l}" ${k==='lo'||k==='hi'?'inputmode="decimal"':''}>`;
+    return `<div class="var"><b>${esc(n)}${f('desc','description','description')}</b>${f('lo',a||'from','from')}${f('hi',a||'to','to')}${f('unit','unit','unit')}</div>`}).join('');
+}
+function specText(){
+  const {all}=names(),L=[];if($('title').value.trim())L.push('title: '+$('title').value.replace(/[#\n]/g,' '));L.push(...$('formula').value.split('\n'));
+  for(const n of all){const v=form.vars[n],lo=String(v.lo).trim().replace(',','.').replace('−','-'),hi=String(v.hi).trim().replace(',','.').replace('−','-');
+    if((lo==='')!==(hi===''))throw new Error(`Give ${n} both a lower and an upper limit`);
+    if(lo!==''&&!(Number.isFinite(+lo)&&Number.isFinite(+hi)))throw new Error(`The limits of ${n} must be numbers`);
+    L.push(`${n}: ${lo===''?'auto':`${+lo}..${+hi}`} ${String(v.unit).replace(/["#]/g,'')}${v.desc?` "${v.desc.replace(/["#]/g,'')}"`:''}`)}
+  return L.join('\n');
+}
+function fail(m){$('error').textContent=m;$('sheet').classList.toggle('busy',!!m)}
+function go(delay=420){clearTimeout(timer);const me=++serial;timer=setTimeout(async()=>{
+  let text;try{fields();text=specText()}catch(e){return fail(e.message)}
+  $('sheet').classList.add('busy');const r=await post({type:'design',text,opts:{page:$('page').value,landscape:!!$('orient').value}});if(me!==serial)return;
+  if(r.error)return fail(r.error);fail('');current=r;current.text=text;const ex=form.example;form.example=null;show(ex);
+  try{history.replaceState(null,'','#'+encodeURIComponent(text))}catch(e){}
+},delay)}
+
+// ---------- chart and ruler ----------
+let P=null,chart=null,x=[],target=0,recent=[];
+function show(ex){
+  const r=current;$('art').innerHTML=r.svg;const s=$('sheet');s.style.aspectRatio=`${r.W}/${r.H}`;$('over').setAttribute('viewBox',`0 0 ${r.W} ${r.H}`);
+  P=new Problem(r.text);r.v.forEach((v,i)=>Object.assign(P.v[i],v));
+  const at=(pts,u)=>{const N=pts.length/2-1,f=Math.min(1,Math.max(0,u))*N,k=Math.min(N-1,Math.floor(f)),t=f-k;return [pts[2*k]+(pts[2*k+2]-pts[2*k])*t,pts[2*k+1]+(pts[2*k+3]-pts[2*k+1])*t]};
+  chart={kind:r.kind,steps:r.steps,pivots:r.pivots,scales:r.pts.map((p,i)=>({i,pos:t=>at(p,P.s(i,t))}))};
+  x=r.x.slice();target=r.target;
+  if(ex&&Object.keys(ex).length===P.n-1){const m=P.names.findIndex(n=>!(n in ex)),y=P.names.map(n=>ex[n]??0);const q=P.solve(m,y);if(q.length&&y.every((t,i)=>i===m||P.inRange(i,t))){x=y;x[m]=q[0];target=m}}
+  recent=P.names.map((_,i)=>i).filter(i=>i!==target);
+  $('alt').innerHTML=r.alts.map((a,i)=>`<option value="${i}">${{straight:'Straight scales',curved:'With a curved scale',parallel:'Parallel scales (logarithms or sums)',triangle:'Triangle',conic:'Two scales on a parabola',compound:'Chain of parallel scales with pivots',approximate:'Fitted curves (approximate)'}[a.style]}${r.alts.filter(b=>b.style===a.style).length>1?`, version ${r.alts.slice(0,i+1).filter(b=>b.style===a.style).length}`:''}</option>`).join('');$('alt').value=r.k;$('alt').disabled=r.alts.length<2;
+  $('detbox').hidden=!r.rows;if(r.rows)$('det').innerHTML=r.rows.flat().map(e=>`<span>${math(e)}</span>`).join('');
+  $('tab').hidden=!r.rows||!r.rows.flat().some(e=>/\b[fgh]\(/.test(M['expr.js'].show(e)));
+  $('log').innerHTML=r.log.map(l=>{const sum=l.route==='additive';return `<li class="${l.ok?'ok':''}">${sum?(l.ok?`As a sum of one-variable functions: <code>${esc(l.form)}</code>`:`Not a sum of one-variable functions: ${esc(l.reason)}`):(l.ok?`As a determinant, from <code>${esc(l.form)}</code>`:`Not a determinant as <code>${esc(l.form)}</code>: ${esc(l.reason)}`)}</li>`}).join('')+(r.kind==='approximate'?'<li class="ok">Fitted three curves by least squares instead</li>':'');
+  const c=r.check,h=c.hand,q=v=>h.relative?`${(100*v).toPrecision(2)}%`:`${fmt(v,2)} ${esc(h.unit)}`;
+  $('acc').innerHTML=`<tr><td>Largest error of the drawing</td><td>${c.max<1e-6?'below 0.0001%':(100*c.max).toPrecision(2)+'%'} of a scale</td></tr><tr><td>Your hand, typically</td><td>${q(h.median)} in ${esc(h.name)}</td></tr><tr><td>Your hand, 1 time in 20</td><td>${q(h.p95)}</td></tr>`+(c.ghosts?`<tr><td colspan="2" style="text-align:left;color:var(--mark)">A ruler can also cross a scale at a false solution here.</td></tr>`:'');
+  $('read').innerHTML=P.v.map((v,i)=>`<span class="v">${esc(v.name)}</span><input data-i="${i}" inputmode="decimal" aria-label="${esc(v.desc||v.name)}"><span class="u">${esc(v.unit)}</span>`).join('');
+  update();
+}
+function math(e){const {show}=M['expr.js'],pr={'+':1,'-':1,neg:2,'*':3,'/':3,'^':5},p=e=>e.k==='num'?(e.v<0?2:9):pr[e.k]??9,w=(a,m)=>p(a)<m?`(${math(a)})`:math(a);
+  switch(e.k){case 'num':return fmt(e.v,5).replace('-','−');case 'var':return `<i>${esc(e.n)}</i>`;case 'neg':return '−'+w(e.a,3);case 'fn':return e.f==='sqrt'?`√${p(e.a)>=9&&e.a.k!=='fn'?math(e.a):`(${math(e.a)})`}`:`${e.f} ${p(e.a)>=9&&e.a.k!=='fn'?math(e.a):`(${math(e.a)})`}`;
+    case '+':return `${w(e.a,1)} + ${w(e.b,3)}`;case '-':return `${w(e.a,1)} − ${w(e.b,3)}`;case '*':return `${w(e.a,2)}${e.b.k==='num'?' · ':'\u2009'}${w(e.b,4)}`;case '/':return `${w(e.a,3)}/${w(e.b,4)}`;case '^':return `${w(e.a,6)}<sup>${math(e.b)}</sup>`}}
+const digits=(i,t)=>{const v=P.v[i];return v.log?fmt(t,4):fmt(Number(t.toFixed(Math.max(0,3-Math.floor(Math.log10(v.hi-v.lo))))),7)};
+function update(skip){
+  const prev=x[target],r=readChart(P,chart,x,target,undefined,0.05),hits=r.readings,ok=hits.length>0;
+  if(ok)x[target]=hits.reduce((a,b)=>Math.abs(P.s(target,b.value)-P.s(target,prev))<Math.abs(P.s(target,a.value)-P.s(target,prev))?b:a).value;
+  const o=[],n=v=>v.toFixed(2);
+  for(const s of r.rulers){const pts=[s.P,s.Q];if(s.to<P.n?ok:s.hit)pts.push(s.to<P.n?chart.scales[target].pos(x[target]):s.hit);
+    const dx=s.Q[0]-s.P[0],dy=s.Q[1]-s.P[1],L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,t=pts.map(p=>(p[0]-s.P[0])*ux+(p[1]-s.P[1])*uy),ext=ok||s.to>=P.n?7:400,a=Math.min(...t)-ext,b=Math.max(...t)+ext,A=[s.P[0]+a*ux,s.P[1]+a*uy],B=[s.P[0]+b*ux,s.P[1]+b*uy],w=8.5,side=ux<0?-1:1,nx=-uy*w*side,ny=ux*w*side;
+    o.push(`<path d="M${n(A[0])} ${n(A[1])}L${n(B[0])} ${n(B[1])}L${n(B[0]+nx)} ${n(B[1]+ny)}L${n(A[0]+nx)} ${n(A[1]+ny)}Z" fill="#7fb4c4" fill-opacity="${r.rulers.length>1?.1:.17}" pointer-events="none"/><path d="M${n(A[0])} ${n(A[1])}L${n(B[0])} ${n(B[1])}" stroke="#c5321e" stroke-width=".38" ${ok?'':'stroke-dasharray="2 1.5"'} pointer-events="none"/>`);
+    if(s.to>=P.n)o.push(`<circle cx="${n(s.hit[0])}" cy="${n(s.hit[1])}" r="1" fill="#fff" stroke="#c5321e" stroke-width=".38" pointer-events="none"/>`)}
+  P.v.forEach((v,i)=>{if(i===target&&!ok)return;const p=chart.scales[i].pos(x[i]),t=i===target;o.push(`<g class="grab" data-i="${i}" tabindex="0" role="slider" aria-label="${esc(v.desc||v.name)}" aria-valuemin="${v.lo}" aria-valuemax="${v.hi}" aria-valuenow="${fmt(x[i],5)}"><circle cx="${n(p[0])}" cy="${n(p[1])}" r="6" fill="transparent"/><circle class="halo" cx="${n(p[0])}" cy="${n(p[1])}" r="3.2" fill="none" stroke="#14243b" stroke-opacity="0" stroke-width=".5"/><circle cx="${n(p[0])}" cy="${n(p[1])}" r="${t?2:1.7}" fill="${t?'#c5321e':'#fff'}" stroke="#c5321e" stroke-width=".6"/></g>`)});
+  const f=document.activeElement?.dataset?.i&&document.activeElement.closest('#over')?document.activeElement.dataset.i:null;$('over').innerHTML=o.join('');if(f!==null)$('over').querySelector(`[data-i="${f}"]`)?.focus();
+  for(const e of $('read').querySelectorAll('input')){const i=+e.dataset.i,t=i===target;e.classList.toggle('answer',t);if(e!==skip)e.value=t&&!ok?'off the scale':digits(i,x[i])}
+  const others=hits.length>1?` The ruler crosses ${P.names[target]} ${hits.length} times: ${hits.map(h=>digits(target,h.value)).join(', ')}.`:'';
+  const nm=q=>q<P.n?P.names[q]:`pivot ${q-P.n+1}`;
+  $('how').textContent=(ok?'Drag any mark along its scale. The red box follows; change it to solve for another variable.':`With these values ${P.names[target]} is outside its range.`)+others+(P.n>3?' Order: '+chart.steps.map(s=>`${nm(s[0])} and ${nm(s[1])} to ${nm(s[2])}`).join(', then ')+'.':'');
+}
+/** Variable i gets value t; if it was the answer, the longest-untouched variable becomes the answer. */
+function set(i,t,skip){const v=P.v[i];t=Math.min(v.hi,Math.max(v.lo,t));if(i===target){target=recent[0]}recent=recent.filter(j=>j!==i&&j!==target).concat(i);x[i]=t;update(skip)}
+let drag=null;
+const local=e=>{const m=$('over').getScreenCTM().inverse(),p=new DOMPoint(e.clientX,e.clientY).matrixTransform(m);return [p.x,p.y]};
+$('over').addEventListener('pointerdown',e=>{const g=e.target.closest('.grab');if(!g||!P)return;drag=+g.dataset.i;$('over').setPointerCapture(e.pointerId);e.preventDefault()});
+$('over').addEventListener('pointermove',e=>{if(drag===null)return;const [a,b]=local(e),pts=current.pts[drag];let best=Infinity,k=0;for(let j=0;j<pts.length;j+=2){const d=(pts[j]-a)**2+(pts[j+1]-b)**2;if(d<best){best=d;k=j/2}}set(drag,P.t(drag,k/(pts.length/2-1)))});
+for(const t of ['pointerup','pointercancel'])$('over').addEventListener(t,()=>{drag=null});
+$('over').addEventListener('keydown',e=>{const g=e.target.closest('.grab');if(!g)return;const i=+g.dataset.i,d={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1,PageUp:10,PageDown:-10}[e.key];if(!d)return;e.preventDefault();set(i,P.t(i,Math.min(1,Math.max(0,P.s(i,x[i])+d*(e.shiftKey?.001:.005)))))});
+$('read').addEventListener('change',e=>{const i=+e.target.dataset.i,t=parseFloat(e.target.value.replace(',','.').replace('−','-'));if(Number.isFinite(t))set(i,t);else update()});
+$('read').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur()});
+
+// ---------- wiring ----------
+$('gal').innerHTML='<option value="">Choose…</option>'+Object.entries(GALLERY).map(([k,t])=>`<option value="${k}">${esc(parseSpec(t).title)}</option>`).join('');
+$('gal').onchange=()=>{if($('gal').value){delete $('vars').dataset.key;load(GALLERY[$('gal').value])}};
+$('formula').oninput=()=>{$('gal').value='';form.typed=true;go()};$('title').oninput=()=>go();$('page').onchange=$('orient').onchange=()=>go(0);
+$('vars').oninput=e=>{form.vars[e.target.dataset.v][e.target.dataset.k]=e.target.value;go()};
+$('alt').onchange=async()=>{const me=++serial;$('sheet').classList.add('busy');const keep=Object.fromEntries(P.names.map((n,i)=>[n,x[i]]).filter((_,i)=>i!==target)),r=await post({type:'pick',k:+$('alt').value});if(me!==serial)return;if(r.error)return fail(r.error);r.text=current.text;current=r;fail('');show(keep)};
+async function exported(){const ex=Object.fromEntries(P.names.map((n,i)=>[n,Number(digits(i,x[i]))]).filter((_,i)=>i!==target));let r=await post({type:'export',k:current.k,example:ex});if(r.error)r=await post({type:'export',k:current.k});return r.svg}
+$('svg-btn').onclick=async()=>{if(!current)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([await exported()],{type:'image/svg+xml'}));a.download=($('title').value.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'')||'nomogram')+'.svg';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+$('print-btn').onclick=async()=>{if(!current)return;$('print').innerHTML=await exported();print()};
+let start=GALLERY.lens;if(location.hash.length>1){try{start=decodeURIComponent(location.hash.slice(1));parseSpec(start)}catch(e){start=GALLERY.lens}}else $('gal').value='lens';
+try{load(start)}catch(e){fail(e.message)}
+</script>
+</body>
+</html>

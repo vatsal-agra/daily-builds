@@ -32,7 +32,7 @@ function tokenize(s) {
     if (/\s/.test(c)) { i++; continue; }
     let m;
     if ((m = /^(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?/.exec(s.slice(i)))) { out.push({ t: 'num', v: parseFloat(m[0]), i }); i += m[0].length; continue; }
-    if ((m = /^[\p{L}_][\p{L}\p{N}_]*/u.exec(s.slice(i)))) { out.push({ t: 'id', v: m[0], i }); i += m[0].length; continue; }
+    if ((m = /^[\p{L}_][\p{L}\p{Nd}_]*/u.exec(s.slice(i)))) { out.push({ t: 'id', v: m[0], i }); i += m[0].length; continue; }
     if (s.startsWith('**', i)) { out.push({ t: '^', i }); i += 2; continue; }
     const alt = { '·': '*', '×': '*', '÷': '/', '−': '-' }[c] || c;
     if ('+-*/^()='.includes(alt)) { out.push({ t: alt, i }); i++; continue; }
@@ -129,13 +129,28 @@ export function subst(e, env) {
 
 /** Compile to a function of a positional array, names giving the order. */
 export function compile(e, names) {
+  const slow = closures(e, names); // also checks every variable is known
+  try { return new Function('F', 'sq', 'pow', `return x=>${source(e, names)}`)(FUNCS, t => t * t, Math.pow); } catch { return slow; } // pages may forbid generated code
+}
+/** JavaScript text built only from numbers, x[i] and our own function names, never from user text. */
+function source(e, names) {
+  switch (e.k) {
+    case 'num': return `(${e.v})`;
+    case 'var': return `x[${names.indexOf(e.n)}]`;
+    case 'neg': return `(-${source(e.a, names)})`;
+    case 'fn': return `F.${e.f}(${source(e.a, names)})`;
+    case '^': return isN(e.b, 2) ? `sq(${source(e.a, names)})` : `pow(${source(e.a, names)},${source(e.b, names)})`;
+    default: return `(${source(e.a, names)}${e.k}${source(e.b, names)})`;
+  }
+}
+function closures(e, names) {
   switch (e.k) {
     case 'num': { const v = e.v; return () => v; }
     case 'var': { const i = names.indexOf(e.n); if (i < 0) throw new FormulaError(`unknown variable "${e.n}"`); return x => x[i]; }
-    case 'neg': { const a = compile(e.a, names); return x => -a(x); }
-    case 'fn': { const a = compile(e.a, names), f = FUNCS[e.f]; return x => f(a(x)); }
+    case 'neg': { const a = closures(e.a, names); return x => -a(x); }
+    case 'fn': { const a = closures(e.a, names), f = FUNCS[e.f]; return x => f(a(x)); }
   }
-  const a = compile(e.a, names), b = compile(e.b, names);
+  const a = closures(e.a, names), b = closures(e.b, names);
   switch (e.k) {
     case '+': return x => a(x) + b(x);
     case '-': return x => a(x) - b(x);

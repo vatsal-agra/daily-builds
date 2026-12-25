@@ -235,8 +235,11 @@ export function additiveForm(problem, pts) {
         const cAt = new Array(PAN + 1).fill(NaN), edges = Array.from({ length: PAN + 1 }, (_, k) => problem.t(i, k / PAN));
         const rate = (t, guess) => { const x = x0.slice(); x[i] = t; x[c] = guess; if (!restore(problem, x, c)) return { v: NaN }; return { v: problem.grad[i](x) / problem.grad[r](x), c: x[c] }; };
         let k0 = 0; while (k0 < PAN && edges[k0 + 1] <= x0[i]) k0++;
-        cAt[k0] = rate(edges[k0], x0[c]).c; for (let k = k0 + 1; k <= PAN; k++) cAt[k] = rate(edges[k], cAt[k - 1]).c; for (let k = k0 - 1; k >= 0; k--) cAt[k] = rate(edges[k], cAt[k + 1]).c;
-        if (!cAt.every(Number.isFinite)) continue;
+        // walk outwards from the base point, giving up at the first place the sweep leaves the domain or the slope turns
+        const c0 = rate(edges[k0], x0[c]), sg0 = Math.sign(c0.v) || Math.sign(rate(edges[k0 + 1], x0[c]).v), go = (k, from) => { const q = rate(edges[k], cAt[from]); cAt[k] = q.c; return Number.isFinite(q.v) && (Math.sign(q.v) === sg0 || (q.v === 0 && (k === 0 || k === PAN))); };
+        cAt[k0] = c0.c; let ok = Number.isFinite(c0.v);
+        for (let k = k0 + 1; ok && k <= PAN; k++) ok = go(k, k - 1); for (let k = k0 - 1; ok && k >= 0; k--) ok = go(k, k + 1);
+        if (!ok) continue;
         const w = G0[r], dens = k => t => rate(t, cAt[k]).v * w, cum = [0];
         for (let k = 0; k < PAN; k++) cum.push(cum[k] + gauss(dens(k), edges[k], edges[k + 1]));
         if (!cum.every(Number.isFinite)) continue;
@@ -324,7 +327,7 @@ export function additiveCharts(problem, addv) {
   charts.forEach(c => { c.straight = c.style === 'conic' ? [false, false, true] : [true, true, true]; c.source = 'additive'; });
   return charts;
 }
-const neg1 = e => ({ k: 'neg', a: e });
+const neg1 = e => e.k === 'neg' ? e.a : { k: 'neg', a: e };
 
 /** Everything known about a problem: candidate charts plus a log of what was tried. */
 export function derive(problem) {

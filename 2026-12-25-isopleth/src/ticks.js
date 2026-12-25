@@ -1,7 +1,7 @@
 // Graduating a scale: recursive 1-2-5 subdivision, stopping where marks would crowd.
 /** Returns [{t, level}] sorted; level 0 is the coarsest. Values are exact multiples, free of drift. */
 export function graduate(problem, scale, { min = 1.15, fits } = {}) {
-  const v = problem.v[scale.i], eps = 1e-9 * (v.hi - v.lo), inside = t => t >= v.lo - Math.min(eps, v.log ? v.lo * 1e-9 : eps) && t <= v.hi + eps;
+  const v = problem.v[scale.i], eps = 1e-9 * (v.hi - v.lo), el = v.log ? v.lo * 1e-9 : eps, inside = t => t >= v.lo - el && t <= v.hi + eps;
   const cache = new Map(), at = t => { const c = Math.min(v.hi, Math.max(v.lo, t)); let p = cache.get(c); if (!p) { p = scale.pos(c); cache.set(c, p); } return p; };
   const gap = (a, b) => { const p = at(a), q = at(b); return Math.hypot(p[0] - q[0], p[1] - q[1]); };
   const tight = (a, b) => fits ? !fits(at(a), at(b), a, b) : gap(a, b) < min;
@@ -10,12 +10,12 @@ export function graduate(problem, scale, { min = 1.15, fits } = {}) {
   // interval [k, k+m] * 10^e with mantissa step m in {1,2,5}
   const split = { 1: [10, 5, 2], 2: [10, 4, 2], 5: [10, 5] };
   const go = (k, m, e, level) => {
-    const a = k * 10 ** e, b = (k + m) * 10 ** e; if (b < v.lo - eps || a > v.hi + eps || level > 60) return;
+    const a = k * 10 ** e, b = (k + m) * 10 ** e; if (b < v.lo - el || a > v.hi + eps || level > 60) return;
     for (const d of split[m]) {
       // children are m/d wide, written as an integer step at exponent e-1 (m/d*10 is integral here)
       const step = m * 10 / d; if (!Number.isInteger(step)) continue;
       const k0 = k * 10, e1 = e - 1; let ok = true, some = false, solid = 0;
-      for (let j = 0; j < d; j++) { const p = (k0 + j * step) * 10 ** e1, q = (k0 + (j + 1) * step) * 10 ** e1; if (q <= v.lo + eps || p >= v.hi - eps) continue; some = true; if (p < v.lo - eps || q > v.hi + eps) continue; solid++; if (tight(p, q)) ok = false; }
+      for (let j = 0; j < d; j++) { const p = (k0 + j * step) * 10 ** e1, q = (k0 + (j + 1) * step) * 10 ** e1; if (q <= v.lo + el || p >= v.hi - eps) continue; some = true; if (p < v.lo - el || q > v.hi + eps) continue; solid++; if (tight(p, q)) ok = false; }
       if (!some) return;
       if (!ok) continue;
       // steps 1,2,5 stay in the family; a step of 10 at e1 is a step of 1 at e
@@ -30,7 +30,7 @@ export function graduate(problem, scale, { min = 1.15, fits } = {}) {
     const [marks, ee] = m === 1 ? [[5, 2, 1], e - 1] : [m === 5 ? [2, 1] : [1], e]; let last = b;
     if (tight(Math.max(v.lo, a), Math.min(v.hi, b))) return;
     put(m, e, level + 1);
-    for (const q of marks) { const t = q * 10 ** ee; if (t > v.hi + eps || t < v.lo - eps) { if (t > v.hi) last = Infinity; continue; } if (last > v.hi + eps || !tight(t, last)) { put(q, ee, level + 1); if (q === 5 && last === b) go(5, 5, ee, level + 1); if (q === 1 && last === 2 * t) go(1, 1, ee, level + 1); last = t; } }
+    for (const q of marks) { const t = q * 10 ** ee; if (t > v.hi + eps || t < v.lo - el) { if (t > v.hi) last = Infinity; continue; } if (last > v.hi + eps || !tight(t, last)) { put(q, ee, level + 1); if (q === 5 && last === b) go(5, 5, ee, level + 1); if (q === 1 && last === 2 * t) go(1, 1, ee, level + 1); last = t; } }
     go(0, 1, ee, level + 1);
   };
   if (v.lo < 0) go(-1, 1, e, 0); if (v.hi > 0) go(0, 1, e, 0);
