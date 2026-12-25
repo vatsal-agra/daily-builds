@@ -1,0 +1,4 @@
+{ "name": "isopleth", "version": "1.0.0", "type": "module", "private": true,
+  "description": "Compile a formula into a nomogram",
+  "bin": { "isopleth": "bin/isopleth.js" },
+  "scripts": { "test": "node --test test/*.test.js", "build": "node web/build.js", "gallery": "node bin/isopleth.js gallery --out gallery" } }
