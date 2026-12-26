@@ -1221,3 +1221,18 @@
     - fitted charts, with measured error, when no exact one is found;
     - parallel, triangle and parabola versions of the same relation.
 - **Verdict:** Shipped. 4/4 required + 4/4 stretch. In the review, all 117 random determinants, multiplied out, were recovered and all 29 perturbed ones refused; tests also solve gallery formulas from the printed labels alone. Nicest result: `x²+px+q=0` comes back as the textbook determinant with a curved scale that shows both roots. The review found 20 issues, all fixed; the worst was offering "fitted" charts up to 90% wrong for formulas that have none (now refused above 5%). 34 tests green. Limits: a refusal covers the equation as written and simple rewrites, not every possible transformation; formulas with 4 or more variables must reduce to a sum.
+
+## 2026-12-26 — Cascade
+- **What:** A from-scratch **juggling laboratory**, and the repo's first juggling / siteswap build. Type a pattern in the number notation jugglers use and it says whether it is possible and why, works out how two hands could do it without the balls colliding, and animates it. It also works backwards, recovering the pattern from unlabelled moving dots or from a GIF.
+- **Stack:** Plain JavaScript modules with no dependencies, one engine shared by a Node command line and a single-file offline browser studio; own GIF writer and reader; Playwright for the studio test only.
+- **Features shipped:**
+  - All 4 required:
+    - notation engine: vanilla, multiplex, two-handed and passing patterns, exact faults, nearest valid patterns, prime loops;
+    - explorer: filtered lists, shortest transitions, longest prime patterns with proof;
+    - body model: gravity, smooth hand paths, collision check for every pair of balls, angle allowed per throw, and a tuner that removes collisions;
+    - transcriber from noisy unlabelled dots in unknown units.
+  - All 3 stretch:
+    - studio with a ladder diagram where clicking two throws swaps their landings;
+    - animated GIFs, written and read back from the pixels;
+    - routines that join patterns into one valid loop.
+- **Verdict:** Shipped. 4/4 required + 3/3 stretch. Pattern counts agree three ways, and longest primes match an unpruned search. In the test suite the transcriber read 95 of 97 random patterns correctly, refused 2 and got none wrong. The review found 22 issues, all fixed; the worst was a collision search that skipped the last 15 ms of an interval and called `b97531` clear when it is not. 38 checks green. Limits: the transcriber has never seen real video, and mixed-height multiplex patterns are often refused.
