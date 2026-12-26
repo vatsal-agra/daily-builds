@@ -30,7 +30,19 @@ command line was fed broken input. Everything below was found that way and fixed
 | 15 | Nothing was printed when no near miss exists. | Said plainly. |
 | 16 | "1 beats". | Plural fixed. |
 
+## Second round, after the studio and the test suite
+
+| # | Finding | Fix |
+|---|---|---|
+| 17 | A hand movement at the very start or end of a film skipped the "is this a throw?" check and could spoil the beat; two films of `(6x,4)*` out of eight failed. | The check now applies everywhere. |
+| 18 | Readings at double tempo, such as `6222` for `42`. | A tempo at which each hand sits out every other turn is marked down. |
+| 19 | An invalid pattern left the old one on stage without a word. | "Still showing 531." |
+| 20 | The page promised that swapping two landings always works; a swap can ask for a ball to land before it is thrown. | Promise removed, refusal explained. |
+| 21 | The ladder left half its box empty, and long routines ran off the edge. | It fills the box and follows the playhead. |
+| 22 | Long patterns pushed the header out of line with the page. | Fixed columns. |
+
 ## Accepted limits, stated in the README
 - The transcriber has only seen simulated films and Cascade's own GIFs, never a real video.
+- Multiplex patterns that mix heights, such as `[54]24`, are refused about one time in four on a six-second film.
 - Hand accelerations are those of the model's smooth path, higher than a person would use.
 - Failing to tune a pattern is not a proof that it cannot be done.

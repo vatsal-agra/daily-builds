@@ -224,7 +224,7 @@ function decode(flights, frames, owner, split, ballCount) {
   const side = (p) => (p[0] >= split ? 0 : 1);
   // Leaving and returning to the same hand in under 0.2 s is a hand moving about with a ball
   // in it, not a throw: the lowest same-hand throw is a 4.
-  const isThrow = flights.map((f) => f.cutStart || f.cutEnd || side(f.p0) !== side(f.p1) || f.t1 - f.t0 >= 0.2);
+  const isThrow = flights.map((f) => side(f.p0) !== side(f.p1) || f.t1 - f.t0 >= 0.2);
   const fl = flights.filter((_, i) => isThrow[i]).map((f) => ({ ...f, hand: side(f.p0), to: side(f.p1) }));
   const inAir = (p) => owner.has(p) && isThrow[owner.get(p)];
   const throws = fl.filter((f) => !f.cutStart);
@@ -347,7 +347,10 @@ function decode(flights, frames, owner, split, ballCount) {
       const tossed = block.some((l) => l.some((q) => q.some((r) => r.h === 2 && !r.cross))) ? 0.2 : 0;
       // Two-handed timing in which the hands never throw together is just twice the beat.
       const never = o.sync && !block.some((l) => l[0].length && l[1].length) ? 0.1 : 0;
-      const score = share - odd - tossed - never - 0.25 * Math.abs(c.balls - ballCount) - 0.25 * Math.min(1, fit) - 0.004 * beats - Math.min(0.3, jitter / tau) - 0.4 * untidy - 0.06 * Math.max(0, 4 - count / n);
+      // The same goes for a tempo at which each hand only ever throws on every other turn.
+      const turn = o.sync ? 2 : 4; const used = new Set(block.flatMap((l, k) => (l.some((q) => q.length) ? [k % turn] : [])));
+      const idle = n % turn === 0 && used.size === 1 ? 0.1 : 0;
+      const score = share - odd - tossed - never - idle - 0.25 * Math.abs(c.balls - ballCount) - 0.25 * Math.min(1, fit) - 0.004 * beats - Math.min(0.3, jitter / tau) - 0.4 * untidy - 0.06 * Math.max(0, 4 - count / n);
       results.push({ score, block: text, c, sync: o.sync, tau, share, jitter, fit, repeats: count / n, throws: throws.length });
     }
   }

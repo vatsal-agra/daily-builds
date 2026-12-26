@@ -1,0 +1,2287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cascade: a juggling laboratory</title>
+<style>
+:root {
+  --page: #e8eef1; --panel: #f8fafb; --ink: #13212b; --soft: #4a5f6c; --line: #c3d0d7;
+  --stage: #13212b; --act: #c93a1c; --good: #11695c;
+  font: 16px/1.45 "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--page);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+header { padding: 20px 28px 16px; display: grid; grid-template-columns: minmax(0, 1fr) 400px; column-gap: 20px; align-items: end; }
+#ask label { display: block; font-size: 14px; color: var(--soft); }
+#pattern { width: 100%; min-width: 0; font: 600 52px/1.1 "Avenir Next Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif; font-variant-numeric: tabular-nums; color: var(--ink); background: none; border: 0; border-bottom: 3px solid var(--ink); padding: 0 0 4px; border-radius: 0; }
+#pattern.long { font-size: 30px; line-height: 1.9; }
+#pattern.bad { border-color: var(--act); }
+#pattern:focus { outline: none; border-color: var(--good); }
+#pattern.bad:focus { border-color: var(--act); }
+#verdict { min-height: 66px; display: flex; flex-direction: column; justify-content: end; }
+#verdict strong { font-weight: 600; font-size: 19px; }
+#verdict.bad strong { color: var(--act); font-size: 16px; line-height: 1.35; }
+#samples { grid-column: 1 / -1; margin-top: 14px; display: flex; flex-wrap: wrap; gap: 6px; }
+button { font: inherit; font-size: 15px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; min-height: 36px; }
+button:hover { border-color: var(--ink); }
+button:disabled { opacity: .5; cursor: default; }
+button.main { background: var(--ink); color: #fff; border-color: var(--ink); width: 100%; padding: 10px; }
+button.main:hover { background: #24404f; }
+:focus-visible { outline: 3px solid #2b7fd4; outline-offset: 2px; }
+.chip { font-variant-numeric: tabular-nums; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 20px; padding: 0 28px 32px; align-items: start; }
+#stage { background: var(--stage); border-radius: 10px; overflow: hidden; }
+#canvas { display: block; width: 100%; height: min(56vh, 540px); }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 10px 14px; background: #1c2f3b; color: #dbe6ec; font-size: 15px; }
+.bar button { background: #2b4555; border-color: #3d5c6d; color: #fff; }
+.bar button#play { min-width: 76px; }
+.bar label { display: flex; align-items: center; gap: 8px; }
+.bar #gif { margin-left: auto; }
+input[type=range] { accent-color: var(--act); }
+.bar input[type=range], .bar input[type=checkbox] { accent-color: #ffc531; }
+.ladderHead { display: flex; gap: 16px; align-items: baseline; margin: 16px 0 6px; }
+h2 { font-size: 18px; margin: 0; } h3 { font-size: 16px; margin: 22px 0 6px; }
+.ladderHead p { margin: 0; font-size: 14px; color: var(--soft); }
+#ladder { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; position: relative; }
+#ladder svg { display: block; font-family: inherit; }
+#ladder .throw { cursor: pointer; }
+#ladder .throw .seen { transition: stroke-width .12s; }
+#ladder .throw:hover .seen, #ladder .throw:focus .seen { stroke-width: 6; }
+#ladder .throw:focus { outline: none; }
+#ladder .throw.picked .seen { stroke-width: 7; stroke-dasharray: 9 4; }
+.right { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+#tabs { display: flex; border-bottom: 1px solid var(--line); }
+#tabs button { flex: 1; border: 0; border-radius: 0; background: none; padding: 12px 4px; border-bottom: 3px solid transparent; color: var(--soft); }
+#tabs button[aria-selected=true] { color: var(--ink); border-color: var(--act); font-weight: 600; }
+[role=tabpanel] { padding: 16px 18px 20px; }
+[role=tabpanel] > p:first-child { margin-top: 0; }
+.call { font-size: 18px; font-weight: 600; } .call.good { color: var(--good); } .call.bad { color: var(--act); }
+.note { color: var(--soft); font-size: 14.5px; }
+.sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; margin: 16px 0; }
+.sliders label { font-size: 14.5px; display: grid; grid-template-columns: 1fr auto; }
+.sliders input { grid-column: 1 / -1; width: 100%; } output { font-variant-numeric: tabular-nums; }
+table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+th { font-weight: 500; color: var(--soft); text-align: right; font-size: 13.5px; } td { text-align: right; border-top: 1px solid var(--line); padding: 5px 0; } th:first-child, td:first-child { text-align: left; }
+td.hot { color: var(--act); font-weight: 600; }
+.row { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end; }
+.row label { font-size: 14.5px; } .row input[type=number] { width: 66px; display: block; } .row input[type=text] { width: 120px; display: block; }
+.row input:not([type=checkbox]), textarea { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); }
+.tick { display: flex; align-items: center; gap: 6px; min-height: 36px; }
+textarea { width: 100%; margin-bottom: 10px; font-variant-numeric: tabular-nums; }
+#results { display: flex; flex-wrap: wrap; gap: 6px; max-height: 260px; overflow-y: auto; }
+#graph svg { width: 100%; height: auto; display: block; }
+.file { display: block; margin: 14px 0; font-size: 14.5px; } .file input { display: block; margin-top: 6px; max-width: 100%; font: inherit; font-size: 14px; }
+#dots { width: 100%; background: var(--stage); border-radius: 8px; }
+#reading strong { font-size: 26px; } #routineOut, #way, #reading, #verdict, #stateText { overflow-wrap: anywhere; }
+@media (max-width: 960px) {
+  header { grid-template-columns: minmax(0, 1fr); padding: 16px 16px 12px; } #verdict { min-height: 72px; justify-content: start; padding-top: 8px; }
+  main { grid-template-columns: minmax(0, 1fr); padding: 0 16px 24px; } #canvas { height: 46vh; } .ladderHead { display: block; }
+  .bar #gif { margin-left: 0; } button { min-height: 42px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <form id="ask" autocomplete="off">
+    <label for="pattern">Siteswap</label>
+    <input id="pattern" spellcheck="false" autocapitalize="off" aria-describedby="verdict">
+  </form>
+  <div id="verdict" role="status"></div>
+  <nav id="samples" aria-label="Patterns to try"></nav>
+</header>
+<main>
+  <section class="left">
+    <div id="stage"><canvas id="canvas" role="img" aria-label="Animated juggler"></canvas>
+      <div class="bar">
+        <button id="play" type="button">Pause</button>
+        <label>Speed <input id="speed" type="range" min="0.1" max="1.5" step="0.05" value="0.6"></label>
+        <label class="tick"><input id="trails" type="checkbox" checked> Paths</label>
+        <button id="gif" type="button">Save GIF</button>
+      </div>
+    </div>
+    <div class="ladderHead"><h2>Ladder</h2><p id="hint">Each line is one throw, from the hand that makes it to the hand that catches it. Click two throws to swap where they land.</p></div>
+    <div id="ladder" tabindex="0" aria-label="Ladder diagram"></div>
+  </section>
+  <section class="right">
+    <div id="tabs" role="tablist">
+      <button role="tab" id="t-body" aria-controls="p-body">Body</button>
+      <button role="tab" id="t-states" aria-controls="p-states">States</button>
+      <button role="tab" id="t-find" aria-controls="p-find">Find</button>
+      <button role="tab" id="t-routine" aria-controls="p-routine">Routine</button>
+      <button role="tab" id="t-read" aria-controls="p-read">Read</button>
+    </div>
+    <div role="tabpanel" id="p-body" aria-labelledby="t-body">
+      <p id="clash" class="call"></p>
+      <button id="tune" type="button" class="main">Move the hands until it is clean</button>
+      <div class="sliders">
+        <label>Beat <output id="o-beat"></output><input id="s-beat" type="range" min="0.1" max="0.5" step="0.005"></label>
+        <label>Hold <output id="o-dwell"></output><input id="s-dwell" type="range" min="0.6" max="1.8" step="0.05"></label>
+        <label>Throw from <output id="o-throwX"></output><input id="s-throwX" type="range" min="-0.1" max="0.4" step="0.01"></label>
+        <label>Catch at <output id="o-catchX"></output><input id="s-catchX" type="range" min="0" max="0.55" step="0.01"></label>
+      </div>
+      <button id="reset" type="button">Reset the body</button>
+      <table id="throws"><thead><tr><th>Beat</th><th>Throw</th><th>Rises</th><th>In air</th><th>May be off by</th></tr></thead><tbody></tbody></table>
+      <p id="effort" class="note"></p>
+    </div>
+    <div role="tabpanel" id="p-states" aria-labelledby="t-states" hidden>
+      <p id="stateText"></p><div id="graph"></div><p id="stateNote" class="note"></p>
+    </div>
+    <div role="tabpanel" id="p-find" aria-labelledby="t-find" hidden>
+      <form id="findForm" class="row">
+        <label>Balls <input id="f-balls" type="number" min="1" max="9" value="3"></label>
+        <label>Period <input id="f-period" type="number" min="1" max="8" value="3"></label>
+        <label>Highest <input id="f-height" type="number" min="1" max="15" value="7"></label>
+        <label class="tick"><input id="f-prime" type="checkbox"> Prime only</label>
+        <label class="tick"><input id="f-ground" type="checkbox"> Easy start</label>
+      </form>
+      <p id="found" class="note" role="status"></p><div id="results"></div>
+      <h3>Get from here to there</h3>
+      <form id="pathForm" class="row"><label>To <input id="f-to" type="text" value="51" spellcheck="false"></label><button type="submit">Find the way</button></form>
+      <p id="way" role="status"></p>
+    </div>
+    <div role="tabpanel" id="p-routine" aria-labelledby="t-routine" hidden>
+      <p class="note">One line for each pattern, with how many times to do it. The throws that link them are worked out for you.</p>
+      <textarea id="script" rows="5" spellcheck="false" aria-label="Routine">3 x4
+531 x3
+51 x4
+441 x2</textarea>
+      <button id="runRoutine" type="button" class="main">Juggle the routine</button>
+      <p id="routineOut" role="status"></p>
+    </div>
+    <div role="tabpanel" id="p-read" aria-labelledby="t-read" hidden>
+      <p class="note">Films the juggler as plain dots, forgets which ball is which, blurs the positions, then works out the pattern from the dots alone.</p>
+      <div class="sliders">
+        <label>Blur <output id="o-noise"></output><input id="s-noise" type="range" min="0" max="12" step="1" value="4"></label>
+        <label>Dots missed <output id="o-drop"></output><input id="s-drop" type="range" min="0" max="10" step="1" value="1"></label>
+      </div>
+      <button id="film" type="button" class="main">Film and read</button>
+      <label class="file">or open a GIF or a t,x,y file <input id="file" type="file" accept=".gif,.csv,.txt,image/gif,text/csv"></label>
+      <canvas id="dots" width="640" height="300" hidden></canvas>
+      <p id="reading" role="status"></p>
+    </div>
+  </section>
+</main>
+<script type="module">
+// notation.js
+// Siteswap notation: text -> events -> throws, with reasons when it cannot work.
+//
+// Hands are numbered 0 = right, 1 = left. Asynchronous patterns throw one hand per
+// beat (right on even beats). Synchronous patterns throw both hands on even beats.
+
+const HAND_NAMES = ['right', 'left'];
+const DIGITS = '0123456789abcdefghijklmnopqrstuvwxyz';
+const MAX_JUGGLERS = 6;
+const MAX_PERIOD = 400;
+
+class PatternError extends Error {
+  constructor(message, detail = {}) {
+    super(message);
+    this.name = 'PatternError';
+    Object.assign(this, detail);
+  }
+}
+
+const digit = (h) => DIGITS[h];
+
+/** Text -> { sync, jugglers, beats: rows[juggler][k] } with source positions. */
+function parsePattern(text) {
+  if (typeof text !== 'string') throw new PatternError('A pattern must be text.');
+  const src = text.toLowerCase();
+  if (!src.trim()) throw new PatternError('Type a pattern, for example 531.', { at: 0 });
+  let i = 0;
+  const skip = () => { while (i < src.length && /\s/.test(src[i])) i++; };
+  const fail = (msg, at = i) => { throw new PatternError(msg, { at }); };
+  let passing = false;
+  let sync = null;
+
+  const readThrow = (inSync) => {
+    skip();
+    const c = src[i];
+    const h = c === undefined ? -1 : DIGITS.indexOf(c);
+    if (h < 0) fail(c === undefined ? 'The pattern stops where a throw is expected.' : `"${c}" is not a throw.`);
+    if (inSync && c === 'x') fail('"x" must follow a number.');
+    if (passing && c === 'p') fail('"p" must follow a number.');
+    const at = i++;
+    const t = { h, cross: false, pass: null, at };
+    for (;;) {
+      if (inSync && src[i] === 'x' && !t.cross) { t.cross = true; i++; }
+      else if (passing && src[i] === 'p' && t.pass === null) {
+        i++;
+        t.pass = -1;
+        // "3p2" names juggler 2. In solo-digit rows that is ambiguous only with three or
+        // more jugglers, where the number is compulsory.
+        if (jugglerCount > 2) {
+          if (!/[1-9]/.test(src[i] || '')) fail('With three or more jugglers say who catches: 3p2 is a 3 to juggler 2.');
+          t.pass = +src[i] - 1; i++;
+        }
+      } else break;
+    }
+    if (inSync && h % 2) fail(`Both hands throw together here, so every number must be even; ${c} is odd.`, at);
+    if (h === 0 && (t.cross || t.pass !== null)) fail('0 means an empty hand, so it cannot cross or be passed.', at);
+    return t;
+  };
+  const readHand = (inSync) => {
+    skip();
+    if (src[i] !== '[') return [readThrow(inSync)];
+    const open = i++;
+    const list = [];
+    for (;;) {
+      skip();
+      if (i >= src.length) fail('This "[" is never closed.', open);
+      if (src[i] === ']') { i++; break; }
+      list.push(readThrow(inSync));
+    }
+    if (!list.length) fail('"[]" is empty; write 0 for an empty hand.', open);
+    if (list.length > 1 && list.some((t) => t.h === 0)) fail('A 0 cannot be part of a multiplex.', open);
+    return list;
+  };
+  const readRow = (ends) => {
+    const row = [];
+    let rowSync = null;
+    skip();
+    while (i < src.length && !ends.includes(src[i])) {
+      const isPair = src[i] === '(';
+      if (src[i] === '*') {
+        if (!rowSync) fail('"*" repeats a two-handed pattern with hands swapped; it needs pairs like (4,2x).');
+        i++; skip();
+        if (i < src.length && !ends.includes(src[i])) fail('"*" must come last.');
+        const n = row.length;
+        for (let k = 0; k < n; k++) row.push({ pair: [row[k].pair[1], row[k].pair[0]] });
+        break;
+      }
+      if (rowSync === null) rowSync = isPair;
+      if (rowSync !== isPair) fail('Two-handed pairs like (4,4) and single throws cannot be mixed.');
+      if (isPair) {
+        const open = i++;
+        const left = readHand(true); skip();
+        if (src[i] !== ',') fail(i >= src.length ? 'This "(" is never closed.' : 'A pair needs a comma: (left,right).', i >= src.length ? open : i);
+        i++;
+        const right = readHand(true); skip();
+        if (src[i] !== ')') fail(i >= src.length ? 'This "(" is never closed.' : 'Expected ")" here.', i >= src.length ? open : i);
+        i++;
+        row.push({ pair: [left, right] });
+      } else row.push({ hand: readHand(false) });
+      skip();
+    }
+    if (!row.length) fail('There are no throws here.');
+    if (sync === null) sync = rowSync;
+    if (sync !== rowSync) fail('Every juggler must use the same kind of timing.');
+    return row;
+  };
+
+  skip();
+  let rows;
+  let jugglerCount = 1;
+  if (src[i] === '<') {
+    passing = true;
+    jugglerCount = (src.match(/\|/g) || []).length + 1;
+    if (jugglerCount > MAX_JUGGLERS) fail(`At most ${MAX_JUGGLERS} jugglers are supported.`);
+    const open = i++;
+    rows = [];
+    for (;;) {
+      rows.push(readRow('|>'));
+      if (i >= src.length) fail('This "<" is never closed.', open);
+      if (src[i++] === '>') break;
+    }
+    skip();
+    if (i < src.length) fail('Nothing may follow ">".');
+    if (rows.length < 2) fail('Passing needs at least two jugglers: <3p|3p>.', open);
+    const n = rows[0].length;
+    const odd = rows.findIndex((r) => r.length !== n);
+    if (odd > 0) fail(`Juggler ${odd + 1} has ${rows[odd].length} beat${rows[odd].length === 1 ? '' : 's'} but juggler 1 has ${n}.`, open);
+    rows.forEach((row, j) => row.forEach((b) => (b.pair ? b.pair.flat() : b.hand).forEach((t) => {
+      if (t.pass === null) return;
+      if (t.pass === -1) t.pass = 1 - j;
+      if (t.pass >= rows.length) fail(`There is no juggler ${t.pass + 1}.`, t.at);
+      if (t.pass === j) fail(`Juggler ${j + 1} cannot pass to themselves.`, t.at);
+    })));
+  } else rows = [readRow('')];
+  const n = rows[0].length * (sync ? 2 : 1);
+  if (n > MAX_PERIOD) fail(`Patterns are limited to ${MAX_PERIOD} beats.`, 0);
+  return { text: text.trim(), sync, jugglers: rows.length, passing, rows, period: n };
+}
+
+const throwText = (t, jugglers) => digit(t.h) + (t.cross ? 'x' : '') +
+  (t.pass === null || t.pass === undefined ? '' : jugglers > 2 ? `p${t.pass + 1}` : 'p');
+const handText = (list, n) => (list.length === 1 ? throwText(list[0], n) : `[${list.map((t) => throwText(t, n)).join('')}]`);
+
+/** Parsed pattern -> canonical text ("*" is written out). */
+function formatPattern(p) {
+  const rows = p.rows.map((row) => row.map((b) => (b.pair
+    ? `(${handText(b.pair[0], p.jugglers)},${handText(b.pair[1], p.jugglers)})`
+    : handText(b.hand, p.jugglers))).join(''));
+  return p.passing ? `<${rows.join('|')}>` : rows[0];
+}
+
+/** Text from a list of async beats; each beat is an array of heights. */
+const beatsToText = (beats) => beats.map((b) => (b.length === 0 ? '0' : b.length === 1 ? digit(b[0]) : `[${b.map(digit).join('')}]`)).join('');
+
+/**
+ * Compile to a full spatial cycle. An odd asynchronous pattern swaps hands every time
+ * round, so its cycle is two periods long.
+ */
+function expand(p) {
+  const cycle = p.sync ? p.period : p.period % 2 ? p.period * 2 : p.period;
+  const throws = [];
+  for (let beat = 0; beat < cycle; beat += p.sync ? 2 : 1) {
+    const k = (p.sync ? beat / 2 : beat) % p.rows[0].length;
+    for (let j = 0; j < p.jugglers; j++) {
+      const cell = p.rows[j][k];
+      const hands = p.sync ? [[1, cell.pair[0]], [0, cell.pair[1]]] : [[beat % 2, cell.hand]];
+      for (const [hand, list] of hands) {
+        list.forEach((t, slot) => {
+          if (t.h === 0) return;
+          const toBeat = beat + t.h;
+          const toJ = t.pass === null ? j : t.pass;
+          const toHand = p.sync ? (t.cross ? 1 - hand : hand) : toBeat % 2;
+          throws.push({
+            id: throws.length, beat, j, hand, h: t.h, toBeat, toJ, toHand, slot, at: t.at,
+            key: `${beat % p.period}.${j}.${p.sync ? hand : 0}`,
+            hold: t.h === 2 && toJ === j && toHand === hand,
+          });
+        });
+      }
+    }
+  }
+  return { cycle, throws };
+}
+
+const siteKey = (beat, j, hand, cycle) => `${((beat % cycle) + cycle) % cycle}.${j}.${hand}`;
+
+/** Why the pattern cannot be juggled, or null. */
+function findFault(p, x = expand(p)) {
+  const out = new Map(); const inn = new Map();
+  for (const t of x.throws) {
+    const a = siteKey(t.beat, t.j, t.hand, x.cycle); const b = siteKey(t.toBeat, t.toJ, t.toHand, x.cycle);
+    if (!out.has(a)) out.set(a, []);
+    out.get(a).push(t);
+    if (!inn.has(b)) inn.set(b, []);
+    inn.get(b).push(t);
+  }
+  const who = (t) => (p.jugglers > 1 ? `juggler ${t.toJ + 1}'s ` : 'the ');
+  const name = (t) => `the ${digit(t.h)} thrown${p.jugglers > 1 ? ` by juggler ${t.j + 1}` : ''} on beat ${(t.beat % p.period) + 1}${p.sync ? ` (${HAND_NAMES[t.hand]})` : ''}`;
+  const avg = x.throws.reduce((s, t) => s + t.h, 0) / x.cycle;
+  for (const [site, list] of inn) {
+    const room = (out.get(site) || []).length;
+    if (list.length > room) {
+      const t = list[0];
+      const tally = new Map(); for (const q of list) tally.set(name(q), (tally.get(name(q)) || 0) + 1);
+      const names = [...tally].map(([w, n]) => (n > 1 ? w.replace(/^the (.) thrown/, `${['', '', 'two', 'three', 'four', 'five'][n] || n} throws of $1`) : w));
+      const landing = (t.toBeat % p.period) + 1;
+      const msg = room === 0
+        ? `${names.join(' and ')} land${list.length > 1 ? '' : 's'} in ${who(t)}${HAND_NAMES[t.toHand]} hand on beat ${landing}, where the pattern says the hand is empty (0).`
+        : `${names.join(' and ')} ${list.length > 2 ? 'all' : 'both'} land in ${who(t)}${HAND_NAMES[t.toHand]} hand on beat ${landing}, which only throws ${room}.`;
+      return { kind: 'landing', message: msg[0].toUpperCase() + msg.slice(1), average: avg, at: list.map((q) => q.at) };
+    }
+  }
+  // Total in equals total out, so an unfilled site always comes with an overfull one.
+  return null;
+}
+
+/** Full compile. Throws PatternError if the pattern is impossible. */
+function compile(input) {
+  const p = typeof input === 'string' ? parsePattern(input) : input;
+  const { cycle, throws } = expand(p);
+  const fault = findFault(p, { cycle, throws });
+  if (fault) throw new PatternError(fault.message, { fault, parsed: p, at: fault.at[0] });
+  // Link each arriving ball to a throw leaving the same hand on that beat. Balls that were
+  // simply held come first so that a held ball stays held.
+  const arrivals = new Map(); const leaves = new Map();
+  for (const t of throws) {
+    const a = siteKey(t.toBeat, t.toJ, t.toHand, cycle);
+    if (!arrivals.has(a)) arrivals.set(a, []);
+    arrivals.get(a).push(t);
+    const b = siteKey(t.beat, t.j, t.hand, cycle);
+    if (!leaves.has(b)) leaves.set(b, []);
+    leaves.get(b).push(t);
+  }
+  for (const [site, list] of arrivals) {
+    const go = [...leaves.get(site)].sort((a, b) => b.hold - a.hold || a.slot - b.slot);
+    list.sort((a, b) => b.hold - a.hold || a.h - b.h || a.beat - b.beat).forEach((t, k) => { t.next = go[k].id; });
+  }
+  // Orbits: follow a ball until it repeats; an orbit of k cycles is shared by k balls.
+  const seen = new Set(); const orbits = [];
+  for (const t of throws) {
+    if (seen.has(t.id)) continue;
+    const path = []; let q = t; let beats = 0;
+    while (!seen.has(q.id)) { seen.add(q.id); path.push(q.id); beats += q.h; q = throws[q.next]; }
+    orbits.push({ throws: path, beats, balls: beats / cycle });
+  }
+  const balls = orbits.reduce((s, o) => s + o.balls, 0);
+  let first = 0;
+  for (const o of orbits) { o.firstBall = first; first += o.balls; for (const id of o.throws) throws[id].orbit = o; }
+  return { ...p, parsed: p, cycle, throws, orbits, balls, maxHeight: throws.reduce((m, t) => Math.max(m, t.h), 0) };
+}
+
+/** Which balls are due where, seen from just before beat t. */
+function stateAt(c, beat) {
+  const rows = [];
+  const H = Math.max(c.maxHeight, 1);
+  for (let j = 0; j < c.jugglers; j++) {
+    const lanes = c.sync ? [[], []] : [[]];
+    for (let k = 0; k < H; k++) lanes.forEach((l) => l.push(0));
+    rows.push(lanes);
+  }
+  for (const t of c.throws) {
+    // Copies of this throw are made at t.beat + m*cycle for every integer m.
+    for (let b = t.beat + Math.floor((beat - 1 - t.beat) / c.cycle) * c.cycle; b + t.h >= beat; b -= c.cycle) {
+      const k = b + t.h - beat;
+      if (k >= 0) rows[t.toJ][c.sync ? 1 - t.toHand : 0][k]++;
+    }
+  }
+  return rows;
+}
+const stateText = (rows) => rows.map((lanes) => lanes.map((l) => l.map((n) => (n > 9 ? '+' : n)).join('')).join('/')).join(' | ');
+
+/** States through one period, prime test and split into prime loops. */
+function analyse(c) {
+  const step = c.sync ? 2 : 1;
+  const states = [];
+  for (let b = 0; b < c.period; b += step) states.push(stateText(stateAt(c, b)));
+  const texts = c.rows[0].map((_, k) => {
+    const cells = c.rows.map((row) => formatPattern({ ...c.parsed, passing: false, rows: [[row[k]]] }));
+    return c.passing ? cells : cells[0];
+  });
+  // Walk round; whenever a state comes back, the loop since then is a prime pattern.
+  const loops = []; const stack = [];
+  const n = states.length;
+  for (let k = 0; k < n; k++) {
+    stack.push(k);
+    const next = states[(k + 1) % n];
+    const at = stack.findIndex((q) => states[q] === next);
+    if (at >= 0) loops.push(stack.splice(at));
+  }
+  const joinLoop = (ks) => (c.passing ? `<${c.rows.map((_, j) => ks.map((k) => texts[k][j]).join('')).join('|')}>` : ks.map((k) => texts[k]).join(''));
+  const ground = groundText(c);
+  return {
+    states, prime: loops.length === 1, loops: loops.map(joinLoop), ground: ground === null ? null : states.includes(ground),
+    beatTexts: texts,
+  };
+}
+
+/** The lowest state, defined for one juggler without multiplexing. */
+function groundText(c) {
+  if (c.jugglers > 1 || c.rows[0].some((b) => (b.pair || [b.hand]).some((l) => l.length > 1))) return null;
+  const H = Math.max(c.maxHeight, 1);
+  if (!c.sync) return Array.from({ length: H }, (_, k) => (k < c.balls ? 1 : 0)).join('');
+  if (c.balls % 2) return null;
+  const lane = Array.from({ length: H }, (_, k) => (k % 2 === 0 && k / 2 < c.balls / 2 ? 1 : 0)).join('');
+  return `${lane}/${lane}`;
+}
+
+/** Valid patterns reached by changing as few numbers as possible (at most two). */
+function repair(p, limit = 6) {
+  const cells = [];
+  p.rows.forEach((row) => row.forEach((b) => (b.pair ? b.pair : [b.hand]).forEach((l) => l.forEach((t) => cells.push(t)))));
+  const top = Math.max(p.sync ? 8 : 7, ...cells.map((t) => t.h));
+  const step = p.sync ? 2 : 1;
+  const found = [];
+  const good = () => {
+    if (cells.every((t) => t.h === 0)) return;
+    if (!findFault(p)) found.push({ text: formatPattern(p), cost: cells.reduce((s, t, k) => s + Math.abs(t.h - orig[k]), 0) });
+  };
+  const orig = cells.map((t) => t.h);
+  const legal = (t) => (t.cross || t.pass !== null || soloFalse(p, t) ? 1 : 0);
+  const tryAll = (t, fn) => { const h = t.h; for (let v = legal(t) * step; v <= top; v += step) if (v !== h) { t.h = v; fn(); } t.h = h; };
+  for (const t of cells) tryAll(t, good);
+  if (!found.length && cells.length <= 16) {
+    for (let a = 0; a < cells.length; a++) for (let b = a + 1; b < cells.length; b++) tryAll(cells[a], () => tryAll(cells[b], good));
+  }
+  found.sort((a, b) => a.cost - b.cost || (a.text < b.text ? -1 : 1));
+  return [...new Set(found.map((f) => f.text))].slice(0, limit);
+}
+/** True when t sits in a multiplex, where 0 is not allowed. */
+const soloFalse = (p, t) => p.rows.some((row) => row.some((b) => (b.pair || [b.hand]).some((l) => l.length > 1 && l.includes(t))));
+
+/**
+ * Exchange the landing sites of two throws: the move siteswap is named after. The result
+ * is always valid as long as both throws still go forward in time.
+ */
+function swapLandings(c, idA, idB) {
+  const [a, b] = [c.throws[idA], c.throws[idB]];
+  if (!a || !b) throw new PatternError('No such throw.');
+  if (c.jugglers > 1) throw new PatternError('Swapping landings works for one juggler.');
+  const base = (t) => ({ beat: t.beat % c.period, k: Math.floor((t.beat % c.period) / (c.sync ? 2 : 1)), slot: t.slot, hand: t.hand });
+  const A = base(a); const B = base(b);
+  if (A.k === B.k && A.slot === B.slot && (!c.sync || A.hand === B.hand)) throw new PatternError('Pick two different throws.');
+  const p = JSON.parse(JSON.stringify(c.parsed)); // a real copy: "*" patterns share their pairs
+  const cell = (q) => (c.sync ? p.rows[0][q.k].pair[1 - q.hand] : p.rows[0][q.k].hand)[q.slot];
+  // Work with the drawn positions, so the swap is the one the reader can see.
+  const ha = b.toBeat - a.beat; const hb = a.toBeat - b.beat;
+  if (ha <= 0 || hb <= 0 || ha > 35 || hb > 35) throw new PatternError('That swap would need a ball to land before it is thrown.');
+  Object.assign(cell(A), { h: ha, cross: c.sync && b.toHand !== a.hand });
+  Object.assign(cell(B), { h: hb, cross: c.sync && a.toHand !== b.hand });
+  return formatPattern(p);
+}
+
+// states.js
+// The state graph of asynchronous one-juggler patterns, and exact searches on it.
+
+
+function binomial(n, k) {
+  if (k < 0 || k > n) return 0;
+  let r = 1;
+  for (let i = 1; i <= k; i++) r = (r * (n - k + i)) / i;
+  return Math.round(r);
+}
+
+const wantInt = (v, lo, hi, name) => {
+  if (!Number.isInteger(v) || v < lo || v > hi) throw new PatternError(`${name} must be a whole number from ${lo} to ${hi}.`);
+};
+
+/** States are bitmasks: bit k set means a ball lands k beats from now. */
+function stateGraph(balls, height) {
+  wantInt(balls, 1, 12, 'Balls');
+  wantInt(height, 1, 16, 'Height');
+  if (height < balls) throw new PatternError(`${balls} balls need a height of at least ${balls}.`);
+  if (binomial(height, balls) > 13000) throw new PatternError('That state graph is too large.');
+  const states = [];
+  for (let m = 0; m < 1 << height; m++) if (popcount(m) === balls) states.push(m);
+  const index = new Map(states.map((s, i) => [s, i]));
+  const edges = states.map((s) => {
+    const rest = s >> 1;
+    if (!(s & 1)) return [{ h: 0, to: index.get(rest) }];
+    const list = [];
+    for (let h = 1; h <= height; h++) if (!(rest & (1 << (h - 1)))) list.push({ h, to: index.get(rest | (1 << (h - 1))) });
+    return list;
+  });
+  return { balls, height, states, index, edges };
+}
+const popcount = (m) => { let c = 0; while (m) { m &= m - 1; c++; } return c; };
+const maskText = (m, H) => Array.from({ length: H }, (_, k) => (m >> k) & 1).join('');
+
+/** Number of periodic sequences of length n (rotations distinct): (b+1)^n - b^n. */
+const countTheorem = (b, n) => (BigInt(b) + 1n) ** BigInt(n) - BigInt(b) ** BigInt(n);
+/** The same, for genuinely period-n patterns up to rotation. */
+function countCyclic(b, n) {
+  let s = 0n;
+  for (let d = 1; d <= n; d++) if (n % d === 0) s += BigInt(mobius(n / d)) * countTheorem(b, d);
+  return s / BigInt(n);
+}
+function mobius(n) {
+  let m = 1;
+  for (let q = 2; q <= n; q++) if (n % q === 0) { n /= q; if (n % q === 0) return 0; m = -m; }
+  return m;
+}
+
+/** Closed walks of length n in the state graph = trace of the n-th power. */
+function countByGraph(b, height, n) {
+  const g = stateGraph(b, height);
+  let total = 0n;
+  for (let s = 0; s < g.states.length; s++) {
+    let v = new Map([[s, 1n]]);
+    for (let k = 0; k < n; k++) {
+      const w = new Map();
+      for (const [i, c] of v) for (const e of g.edges[i]) w.set(e.to, (w.get(e.to) || 0n) + c);
+      v = w;
+    }
+    total += v.get(s) || 0n;
+  }
+  return total;
+}
+
+/**
+ * Every pattern with the given balls and period, one per rotation class, written with its
+ * largest rotation. Searches the landing permutation directly; it does not use the graph.
+ */
+function enumerate({ balls, period, height, exclude = [], include = [], prime = false, ground = null, limit = 5000 }) {
+  wantInt(balls, 1, 12, 'Balls'); wantInt(period, 1, 12, 'Period');
+  height = height ?? Math.min(35, balls + 4);
+  wantInt(height, 1, 35, 'Height');
+  if (height < balls) return { patterns: [], complete: true };
+  const n = period; const a = new Array(n); const out = [];
+  const taken = new Array(n).fill(false);
+  const target = balls * n; let complete = true; let nodes = 0;
+  const banned = new Set(exclude);
+  const isCanonical = () => {
+    for (let r = 1; r < n; r++) {
+      for (let k = 0; k < n; k++) {
+        const d = a[(r + k) % n] - a[k];
+        if (d > 0) return false;
+        if (d < 0) break;
+        if (k === n - 1) return false; // same as a rotation of itself: shorter period
+      }
+    }
+    return true;
+  };
+  const go = (i, sum) => {
+    if (!complete) return;
+    if (++nodes > 3e7) { complete = false; return; }
+    if (i === n) {
+      if (sum !== target || !isCanonical()) return;
+      if (include.some((h) => !a.includes(h))) return;
+      if (prime || ground !== null) {
+        const st = vanillaStates(a, balls);
+        if (prime && new Set(st).size !== n) return;
+        if (ground !== null && st.includes((1n << BigInt(balls)) - 1n) !== ground) return;
+      }
+      if (out.length >= limit) { complete = false; return; }
+      out.push(a.map(digit).join(''));
+      return;
+    }
+    const top = i === 0 ? height : a[0];
+    const need = target - sum; const left = n - i - 1;
+    for (let h = Math.min(top, need); h >= 0; h--) {
+      if (need - h > left * (i === 0 ? h : a[0])) break;
+      const land = (i + h) % n;
+      if (taken[land] || banned.has(h)) continue;
+      taken[land] = true; a[i] = h;
+      go(i + 1, sum + h);
+      taken[land] = false;
+    }
+  };
+  go(0, 0);
+  return { patterns: out, complete };
+}
+
+/** States (as BigInt masks) before each beat of a valid vanilla pattern. */
+function vanillaStates(a) {
+  const n = a.length; const res = [];
+  for (let t = 0; t < n; t++) {
+    let m = 0n;
+    for (let i = 0; i < n; i++) {
+      if (a[i] === 0) continue;
+      // beats congruent to i, thrown before t, landing at or after t
+      for (let b = i - n * Math.ceil((i - t + 1) / n); b + a[i] >= t; b -= n) m |= 1n << BigInt(b + a[i] - t);
+    }
+    res.push(m);
+  }
+  return res;
+}
+
+// ---- transitions; states here are count vectors so multiplex patterns work too ----
+
+function vectorStates(c) {
+  if (c.sync || c.jugglers > 1) throw new PatternError('Transitions work between one-juggler patterns that throw one hand at a time.');
+  const H = c.maxHeight; const st = [];
+  for (let t = 0; t < c.period; t++) {
+    const v = new Array(H).fill(0);
+    for (let i = 0; i < c.period; i++) for (const q of c.rows[0][i].hand) {
+      if (!q.h) continue;
+      for (let b = i - c.period * Math.ceil((i - t + 1) / c.period); b + q.h >= t; b -= c.period) v[b + q.h - t]++;
+    }
+    st.push(v);
+  }
+  return st;
+}
+const pad = (v, H) => { const w = v.slice(0, H); while (w.length < H) w.push(0); return w; };
+const maxHold = (c) => Math.max(...c.rows[0].map((b) => b.hand.length));
+
+/** All ways to throw k balls from a state vector, k = v[0]. */
+function successors(v, H, cap) {
+  const base = v.slice(1); base.push(0);
+  const out = [];
+  const go = (k, top, w, hs) => {
+    if (k === 0) { out.push({ throws: hs, state: w }); return; }
+    for (let h = top; h >= 1; h--) if (w[h - 1] < cap) { const u = w.slice(); u[h - 1]++; go(k - 1, h, u, [...hs, h]); }
+  };
+  go(v[0], H, base, []);
+  return out;
+}
+
+/**
+ * Fewest throws leading from pattern A into pattern B. Any point of A may be left and any
+ * point of B entered. Breadth-first, so the answer is the minimum for this height.
+ */
+function transition(textA, textB, { height } = {}) {
+  const A = compile(textA); const B = compile(textB);
+  const sa = vectorStates(A); const sb = vectorStates(B);
+  if (A.balls !== B.balls) throw new PatternError(`${textA} uses ${A.balls} balls and ${textB} uses ${B.balls}; a transition cannot add or drop one.`);
+  const H = Math.max(height || 0, A.maxHeight, B.maxHeight); const cap = Math.max(maxHold(A), maxHold(B));
+  const goal = new Map();
+  sb.forEach((v, j) => { const k = pad(v, H).join(); if (!goal.has(k)) goal.set(k, j); });
+  const from = new Map(); let frontier = [];
+  sa.forEach((v, i) => { const w = pad(v, H); const k = w.join(); if (!from.has(k)) { from.set(k, { exit: i, prev: null }); frontier.push(w); } });
+  const finish = (k) => {
+    const throws = []; let q = k; let e = from.get(q);
+    while (e.prev !== null) { throws.unshift(e.throws); q = e.prev; e = from.get(q); }
+    return { throws, text: throws.length ? beatsToText(throws) : '', exit: e.exit, entry: goal.get(k), height: H };
+  };
+  while (frontier.length) {
+    for (const v of frontier) if (goal.has(v.join())) return finish(v.join());
+    const next = [];
+    for (const v of frontier) {
+      const k = v.join();
+      for (const s of successors(v, H, cap)) {
+        const q = s.state.join();
+        if (!from.has(q)) { from.set(q, { prev: k, throws: s.throws }); next.push(s.state); }
+      }
+    }
+    if (from.size > 400000) throw new PatternError('The search for a transition grew too large; try a lower height.');
+    frontier = next;
+  }
+  throw new PatternError(`No transition stays at or below height ${H}.`);
+}
+
+/**
+ * Longest prime pattern: the longest simple cycle in the state graph.
+ *
+ * Bound used: call a throw of 0 or `height` a shift; shifts partition the states into
+ * cycles. A state whose top site is full can only be entered by a shift, from one state. So
+ * leaving a shift cycle at s by any other throw makes shift(s) unreachable for good, and
+ * every prime pattern except a shift cycle itself misses at least one state per cycle.
+ */
+function longestPrime(balls, height, { nodeLimit = 2e7 } = {}) {
+  const g = stateGraph(balls, height);
+  const N = g.states.length;
+  const top = 1 << (height - 1);
+  const shift = g.states.map((s) => g.index.get((s >> 1) | (s & 1 ? top : 0)));
+  const cyc = new Array(N).fill(-1); let C = 0; let longestShift = [];
+  for (let s = 0; s < N; s++) {
+    if (cyc[s] >= 0) continue;
+    const list = []; let q = s;
+    while (cyc[q] < 0) { cyc[q] = C; list.push(q); q = shift[q]; }
+    C++;
+    if (list.length > longestShift.length) longestShift = list;
+  }
+  const upper = Math.max(N - C, longestShift.length);
+  let best = longestShift.map((s) => (g.states[s] & 1 ? height : 0));
+  let nodes = 0; let stopped = false;
+  const dead = new Uint8Array(N); const used = new Uint8Array(N);
+  const missed = new Array(C).fill(0); let lost = C; // sum over cycles of max(1, missed)
+  const kill = (s) => { if (dead[s]++) return; if (missed[cyc[s]]++ >= 1) lost++; };
+  const revive = (s) => { if (--dead[s]) return; if (--missed[cyc[s]] >= 1) lost--; };
+  const path = [];
+  const dfs = (s, start) => {
+    if (stopped || best.length >= upper) return;
+    if (++nodes > nodeLimit) { stopped = true; return; }
+    used[s] = 1;
+    for (const e of g.edges[s]) {
+      if (e.to === start && path.length + 1 > best.length) best = [...path, e.h];
+      if (used[e.to] || dead[e.to] || e.to < start) continue;
+      const link = e.to !== shift[s];
+      if (link && used[shift[s]]) continue; // shift(s) is the start, which could then never be re-entered
+      const kills = link ? shift[s] : -1;
+      if (kills >= 0) kill(kills);
+      if (N - lost > best.length) { path.push(e.h); dfs(e.to, start); path.pop(); }
+      if (kills >= 0) revive(kills);
+      if (stopped || best.length >= upper) break;
+    }
+    used[s] = 0;
+  };
+  for (let start = 0; start < N && !stopped && best.length < upper; start++) { dfs(start, start); kill(start); }
+  return { length: best.length, pattern: best.map(digit).join(''), states: N, shiftCycles: C, upper, proved: !stopped, nodes };
+}
+
+// routine.js
+// Chain patterns into one looping sequence, which is itself a valid siteswap.
+
+
+
+/** items: [{ pattern, times }] -> { text, parts } */
+function buildRoutine(items, options = {}) {
+  if (!items.length) throw new PatternError('A routine needs at least one pattern.');
+  const compiled = items.map((it) => {
+    if (!Number.isInteger(it.times) || it.times < 1 || it.times > 50) throw new PatternError('Each pattern must run 1 to 50 times.');
+    return compile(it.pattern);
+  });
+  const m = items.length;
+  const links = items.map((it, i) => transition(it.pattern, items[(i + 1) % m].pattern, options));
+  const beats = []; const parts = [];
+  items.forEach((it, i) => {
+    const c = compiled[i]; const n = c.period;
+    const entry = links[(i - 1 + m) % m].entry; const exit = links[i].exit;
+    // Whole repeats, then on to the exit point.
+    const count = it.times * n + ((exit - entry) % n + n) % n;
+    const from = beats.length;
+    for (let k = 0; k < count; k++) beats.push(c.rows[0][(entry + k) % n].hand.map((t) => t.h).filter((h) => h > 0));
+    parts.push({ kind: 'pattern', pattern: it.pattern, from, length: count, text: beatsToText(beats.slice(from)) });
+    const at = beats.length;
+    beats.push(...links[i].throws);
+    if (links[i].throws.length) parts.push({ kind: 'link', from: at, length: links[i].throws.length, text: links[i].text });
+  });
+  const text = beatsToText(beats);
+  const whole = compile(text); // proves the glued sequence is valid
+  return { text, parts, balls: whole.balls, period: whole.period };
+}
+
+// physics.js
+// From notation to bodies: when balls leave and arrive, where hands go, what collides.
+//
+// Metres and seconds. x points to the juggler's right hand side as drawn, y up, z away
+// from the juggler's chest. No air resistance and no spin. A held ball sits in the hand.
+
+
+const G = 9.81;
+const DEFAULTS = {
+  beat: null, // seconds per beat; null picks one that keeps the highest throw near 1.8 m
+  dwell: 1.3, // beats a ball spends in the hand before being thrown (hand cycle = 2)
+  throwX: 0.10, catchX: 0.32, handY: 1.0, radius: 0.035,
+  reach: 0.10, // how far a hand can be from the ideal spot and still catch
+  spacing: 2.2, // distance between passing jugglers
+};
+const MIN_FLIGHT = 0.55; // beats
+/** Balls leaving or entering one hand together may touch for this long; it is handling, not a collision. */
+const GRACE = 0.08;
+const LIMITS = { throwX: [-0.12, 0.45], catchX: [-0.12, 0.6], z: [-0.18, 0.18] };
+
+const flightBeats = (h, dwell) => Math.max(h - dwell, MIN_FLIGHT);
+
+function defaultBeat(maxHeight, dwell) {
+  return Math.max(0.12, Math.min(0.25, 1.21 / Math.max(flightBeats(maxHeight, dwell), 0.1)));
+}
+
+function checkOptions(o) {
+  const range = (name, lo, hi) => {
+    if (typeof o[name] !== 'number' || !(o[name] >= lo && o[name] <= hi)) throw new PatternError(`${name} must be between ${lo} and ${hi}.`);
+  };
+  if (o.beat !== null) range('beat', 0.05, 1.5);
+  range('dwell', 0.3, 1.9); range('throwX', ...LIMITS.throwX); range('catchX', ...LIMITS.catchX);
+  range('radius', 0.005, 0.1); range('reach', 0.01, 0.5); range('spacing', 0.8, 10);
+}
+
+/** Polynomial pieces: { t0, t1, c: [[x coefs],[y],[z]] } in powers of (t - t0). */
+const evalPoly = (c, s) => c[0] + s * (c[1] + s * (c[2] + s * c[3]));
+const pieceAt = (p, t) => { const s = t - p.t0; return [evalPoly(p.c[0], s), evalPoly(p.c[1], s), evalPoly(p.c[2], s)]; };
+
+function hermite(a, b) {
+  const T = b.t - a.t;
+  const c = [0, 1, 2].map((k) => {
+    const d = b.p[k] - a.p[k];
+    return [a.p[k], a.v[k], (3 * d - T * (2 * a.v[k] + b.v[k])) / (T * T), (T * (a.v[k] + b.v[k]) - 2 * d) / (T * T * T)];
+  });
+  return { t0: a.t, t1: b.t, c };
+}
+
+/**
+ * Build the whole motion.
+ * offsets: { [event key]: { throw: dx, catch: dx, z } } with dx measured outwards.
+ */
+function buildMotion(c, options = {}, offsets = {}) {
+  const o = { ...DEFAULTS, ...options };
+  checkOptions(o);
+  const beat = o.beat ?? defaultBeat(c.maxHeight, o.dwell);
+  const L = c.cycle;
+  const T = L * beat;
+  const bodies = placeJugglers(c.jugglers, o.spacing);
+  const toWorld = (j, p) => {
+    const b = bodies[j];
+    return [b.x + p[0] * b.cos + p[2] * b.sin, p[1], b.z - p[0] * b.sin + p[2] * b.cos];
+  };
+  const mod = (n) => ((n % L) + L) % L;
+  // Events: one per hand per moment that hand acts.
+  const events = new Map();
+  const evKey = (b, j, hand) => `${mod(b)}.${j}.${hand}`;
+  for (let b = 0; b < L; b += c.sync ? 2 : 1) for (let j = 0; j < c.jugglers; j++) for (const hand of c.sync ? [0, 1] : [b % 2]) {
+    const key = `${b % c.period}.${j}.${c.sync ? hand : 0}`;
+    const f = offsets[key] || {}; const side = hand === 0 ? 1 : -1;
+    events.set(evKey(b, j, hand), {
+      b, j, hand, key, out: [], catches: [],
+      throwP: toWorld(j, [side * (o.throwX + (f.throw || 0)), o.handY, f.z || 0]),
+      catchP: toWorld(j, [side * (o.catchX + (f.catch || 0)), o.handY, f.z || 0]),
+    });
+  }
+  const eventOf = (b, j, hand) => events.get(evKey(b, j, hand));
+  for (const t of c.throws) eventOf(t.beat, t.j, t.hand).out.push(t);
+  const gap = 2 * o.radius + 0.004;
+  const slotShift = (t) => { // side-by-side places for balls thrown together
+    const e = eventOf(t.beat, t.j, t.hand); const n = e.out.length;
+    const w = (e.out.indexOf(t) - (n - 1) / 2) * gap; const b = bodies[t.j];
+    return [w * b.cos, 0, -w * b.sin];
+  };
+  const add = (p, q) => [p[0] + q[0], p[1] + q[1], p[2] + q[2]];
+  // Flights, for one cycle.
+  const flights = new Map();
+  for (const t of c.throws) {
+    if (t.hold) continue;
+    const e = eventOf(t.beat, t.j, t.hand); const d = eventOf(t.toBeat, t.toJ, t.toHand);
+    const next = c.throws[t.next];
+    const f = flightBeats(t.h, o.dwell) * beat;
+    const p0 = add(e.throwP, slotShift(t)); const p1 = add(d.catchP, slotShift(next));
+    const v = [(p1[0] - p0[0]) / f, (p1[1] - p0[1]) / f + (G * f) / 2, (p1[2] - p0[2]) / f];
+    const t0 = t.beat * beat;
+    const fl = { t, t0, t1: t0 + f, p0, p1, v, air: f, apex: p0[1] + Math.max(0, v[1]) ** 2 / (2 * G) };
+    flights.set(t.id, fl);
+    // Record the catch relative to the event it feeds.
+    d.catches.push({ lead: (t.h * beat) - f, v: [v[0], v[1] - G * f, v[2]] });
+  }
+  // Hands: keyframes over one cycle, then cubic pieces.
+  const hands = [];
+  for (let j = 0; j < c.jugglers; j++) for (const hand of [0, 1]) {
+    const evs = [...events.values()].filter((e) => e.j === j && e.hand === hand).sort((a, b) => a.b - b.b);
+    const keys = [];
+    for (const e of evs) {
+      const real = e.out.filter((t) => !t.hold);
+      const seen = new Set();
+      for (const q of [...e.catches].sort((a, b) => b.lead - a.lead)) {
+        const id = q.lead.toFixed(9);
+        if (seen.has(id)) continue;
+        seen.add(id);
+        const same = e.catches.filter((r) => r.lead.toFixed(9) === id);
+        const vy = same.reduce((s, r) => s + r.v[1], 0) / same.length;
+        keys.push({ kind: 'catch', t: e.b * beat - q.lead, p: e.catchP, v: [0, Math.max(vy * 0.3, -1.5), 0], e });
+      }
+      if (real.length) {
+        const v = [0, 1, 2].map((k) => real.reduce((s, t) => s + flights.get(t.id).v[k], 0) / real.length);
+        keys.push({ kind: 'throw', t: e.b * beat, p: e.throwP, v, e });
+      }
+    }
+    if (!keys.length) {
+      const p = evs[0].catchP;
+      hands.push({ j, hand, keys: [], pieces: [{ t0: 0, t1: T, c: p.map((q) => [q, 0, 0, 0]) }] });
+      continue;
+    }
+    // Long waits get a resting point, otherwise the hand would follow through for ever.
+    const full = [];
+    keys.forEach((k, i) => {
+      full.push(k);
+      const nx = i + 1 < keys.length ? keys[i + 1] : { ...keys[0], t: keys[0].t + T };
+      const wait = nx.t - k.t;
+      if (k.kind === 'throw' && wait > 0.34) {
+        full.push({ kind: 'rest', t: k.t + 0.22, p: [0, 1, 2].map((q) => (q === 1 ? k.p[1] : (k.p[q] + nx.p[q]) / 2)), v: [0, 0, 0] });
+      }
+      const last = full[full.length - 1];
+      if (nx.kind === 'throw' && nx.t - last.t > 0.5) full.push({ kind: 'rest', t: nx.t - 0.32, p: last.p, v: [0, 0, 0] });
+    });
+    const pieces = full.map((k, i) => hermite(k, i + 1 < full.length ? full[i + 1] : { ...full[0], t: full[0].t + T }));
+    hands.push({ j, hand, keys: full, pieces });
+  }
+  const handOf = (j, hand) => hands[j * 2 + hand];
+  /** Pieces of a hand's path covering [a, b], in absolute time. */
+  const handPieces = (j, hand, a, b) => {
+    const { pieces } = handOf(j, hand); const out = [];
+    const base = pieces[0].t0;
+    let m = Math.floor((a - base) / T);
+    for (; ; m++) for (const p of pieces) {
+      const s = p.t0 + m * T; const e = p.t1 + m * T;
+      if (s >= b - 1e-9) return out;
+      if (e <= a + 1e-9) continue;
+      out.push({ t0: s, t1: e, c: p.c });
+    }
+  };
+  // Each orbit's path: flights and holds one after another; the balls in it are copies
+  // shifted by whole cycles.
+  const paths = c.orbits.map((orb) => {
+    const segs = []; let at = c.throws[orb.throws[0]].beat;
+    orb.throws.forEach((id) => {
+      const t = c.throws[id]; const next = c.throws[t.next];
+      const t0 = at * beat; const end = (at + t.h) * beat;
+      let from = t0;
+      if (!t.hold) {
+        const f = flights.get(id);
+        segs.push({
+          kind: 'air', t0, t1: t0 + f.air, throwId: id, out: `${t.j}.${t.hand}`, into: `${t.toJ}.${t.toHand}`,
+          c: [[f.p0[0], f.v[0], 0, 0], [f.p0[1], f.v[1], -G / 2, 0], [f.p0[2], f.v[2], 0, 0]],
+        });
+        from = t0 + f.air;
+      }
+      const s1 = slotShift(next); const s0 = t.hold ? slotShift(t) : s1;
+      for (const p of handPieces(t.toJ, t.toHand, from, end)) {
+        const a = Math.max(p.t0, from); const b = Math.min(p.t1, end);
+        // Shift the origin of the cubic to a, and slide between places in the hand.
+        const d = a - p.t0; const cc = p.c.map(([k0, k1, k2, k3], q) => {
+          const rate = (s1[q] - s0[q]) / (end - from);
+          return [k0 + d * (k1 + d * (k2 + d * k3)) + s0[q] + rate * (a - from), k1 + d * (2 * k2 + 3 * d * k3) + rate, k2 + 3 * d * k3, k3];
+        });
+        segs.push({ kind: 'held', t0: a, t1: b, hand: `${t.toJ}.${t.toHand}`, throwId: id, c: cc });
+      }
+      at += t.h;
+    });
+    return { segs, start: segs[0].t0, length: orb.beats * beat };
+  });
+  const balls = [];
+  c.orbits.forEach((orb, i) => { for (let k = 0; k < orb.balls; k++) balls.push({ orbit: i, delay: k * T, id: orb.firstBall + k }); });
+  const segmentAt = (ball, t) => {
+    const p = paths[ball.orbit];
+    let s = (t - ball.delay - p.start) % p.length; if (s < 0) s += p.length;
+    s += p.start;
+    let lo = 0; let hi = p.segs.length - 1;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (p.segs[m].t0 <= s) lo = m; else hi = m - 1; }
+    return { seg: p.segs[lo], s: Math.min(s, p.segs[lo].t1) };
+  };
+  return {
+    pattern: c, options: { ...o, beat }, offsets, beat, period: T, flights, hands, paths, balls, bodies, events,
+    ballAt: (i, t) => { const { seg, s } = segmentAt(balls[i], t); return pieceAt(seg, s); },
+    ballState: (i, t) => segmentAt(balls[i], t).seg,
+    handAt: (j, hand, t) => {
+      const { pieces } = handOf(j, hand); const base = pieces[0].t0;
+      let s = (t - base) % T; if (s < 0) s += T; s += base;
+      return pieceAt(pieces.find((p) => s <= p.t1) || pieces[pieces.length - 1], s);
+    },
+  };
+}
+
+/** Jugglers stand on a circle facing its centre (two of them simply face each other). */
+function placeJugglers(n, spacing) {
+  if (n === 1) return [{ x: 0, z: 0, cos: 1, sin: 0 }];
+  const R = spacing / 2 / Math.sin(Math.PI / n);
+  return Array.from({ length: n }, (_, j) => {
+    const a = (2 * Math.PI * j) / n; // juggler 0 stands at z = -R facing +z
+    return { x: -R * Math.sin(a), z: -R * Math.cos(a), cos: Math.cos(a), sin: Math.sin(a) };
+  });
+}
+
+/** Smallest distance between two pieces over [a, b]. */
+function closest(p, q, a, b) {
+  const D = (t) => { const u = pieceAt(p, t); const v = pieceAt(q, t); return Math.hypot(u[0] - v[0], u[1] - v[1], u[2] - v[2]); };
+  if (b < a) return { d: Infinity, t: a };
+  if (p.kind === 'air' && q.kind === 'air') {
+    // Gravity cancels: the relative motion is a straight line, so this is exact.
+    const u = pieceAt(p, a); const v = pieceAt(q, a); const r = [0, 1, 2].map((k) => u[k] - v[k]);
+    const w = [0, 1, 2].map((k) => (p.c[k][1] + 2 * p.c[k][2] * (a - p.t0)) - (q.c[k][1] + 2 * q.c[k][2] * (a - q.t0)));
+    const ww = w[0] ** 2 + w[1] ** 2 + w[2] ** 2;
+    const s = ww < 1e-15 ? 0 : Math.max(0, Math.min(b - a, -(r[0] * w[0] + r[1] * w[1] + r[2] * w[2]) / ww));
+    return { d: Math.hypot(r[0] + w[0] * s, r[1] + w[1] * s, r[2] + w[2] * s), t: a + s };
+  }
+  // Squared distance is a polynomial of degree at most 6: sample, then refine each dip.
+  const N = Math.max(8, Math.ceil((b - a) / 0.015));
+  const at = (k) => a + ((b - a) * k) / N; const f = Array.from({ length: N + 1 }, (_, k) => D(at(k)));
+  let best = { d: Infinity, t: a };
+  for (let k = 0; k <= N; k++) {
+    if (f[k] < best.d) best = { d: f[k], t: at(k) };
+    // The first and last cells count too: a dip can hide between a sample and the end.
+    if ((k === 0 || f[k] <= f[k - 1]) && (k === N || f[k] <= f[k + 1])) {
+      let lo = at(Math.max(0, k - 1)); let hi = at(Math.min(N, k + 1));
+      for (let it = 0; it < 40; it++) { const m = lo + (hi - lo) * 0.382; const n = lo + (hi - lo) * 0.618; if (D(m) < D(n)) hi = n; else lo = m; }
+      const d = D((lo + hi) / 2);
+      if (d < best.d) best = { d, t: (lo + hi) / 2 };
+    }
+  }
+  return best;
+}
+
+/**
+ * Closest approach of every pair of balls over one cycle.
+ * Returns the worst pairs first; `clearance` is the gap between surfaces.
+ */
+function clearances(m, { below = Infinity } = {}) {
+  const T = m.period; const r2 = 2 * m.options.radius;
+  // All pieces, as copies that touch [0, T].
+  const all = [];
+  for (const ball of m.balls) {
+    const p = m.paths[ball.orbit];
+    for (const s of p.segs) {
+      let k = Math.ceil((-s.t1 - ball.delay) / p.length);
+      for (; s.t0 + ball.delay + k * p.length < T; k++) {
+        const t0 = s.t0 + ball.delay + k * p.length; const t1 = t0 + (s.t1 - s.t0);
+        if (t1 <= 0 || t1 - t0 < 1e-9) continue;
+        all.push({ ...s, t0, t1, ball: ball.id });
+      }
+    }
+  }
+  all.sort((p, q) => p.t0 - q.t0 || p.ball - q.ball);
+  const hits = [];
+  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length && all[j].t0 < all[i].t1; j++) {
+    const p = all[i]; const q = all[j];
+    if (p.ball === q.ball) continue;
+    if (p.kind === 'held' && q.kind === 'held' && p.hand === q.hand) continue;
+    let a = Math.max(p.t0, q.t0, 0); let b = Math.min(p.t1, q.t1, T);
+    if (b - a < 1e-9) continue;
+    for (const [u, v] of [[p, q], [q, p]]) {
+      if (u.kind !== 'air') continue;
+      const left = v.kind === 'held' ? v.hand === u.out && v.t0 <= u.t0 + 1e-6 && v.t1 >= u.t0 - 1e-6 : v.out === u.out && Math.abs(v.t0 - u.t0) < 1e-6;
+      const joins = v.kind === 'held' ? v.hand === u.into && v.t1 >= u.t1 - 1e-6 : v.into === u.into && Math.abs(v.t1 - u.t1) < GRACE;
+      if (left) a = Math.max(a, u.t0 + GRACE);
+      if (joins) b = Math.min(b, Math.min(u.t1, v.kind === 'air' ? v.t1 : Infinity) - GRACE);
+    }
+    if (b <= a) continue;
+    const c = closest(p, q, a, b);
+    // Two equal throws from one hand travel as a pair with a constant small gap.
+    const pair = p.kind === 'air' && q.kind === 'air' && p.out === q.out && p.into === q.into && Math.abs(p.t0 - q.t0) < 1e-6 && Math.abs(p.t1 - q.t1) < 1e-6;
+    if (c.d - r2 < below) hits.push({ pair, clearance: c.d - r2, t: c.t, balls: [p.ball, q.ball], throws: [p.throwId, q.throwId], kinds: [p.kind, q.kind] });
+  }
+  hits.sort((x, y) => x.clearance - y.clearance);
+  // One entry per pair of throws is enough to read.
+  const seen = new Set();
+  return hits.filter((h) => { const k = [...h.throws].sort((x, y) => x - y).join(); if (seen.has(k)) return false; seen.add(k); return true; });
+}
+
+/** Largest angle by which a throw may be off, at the right speed, and still be caught. */
+function angleTolerance(f, reach) {
+  const w = Math.hypot(f.v[0], f.v[2]); const s = Math.hypot(w, f.v[1]); const base = Math.atan2(f.v[1], w);
+  const drop = f.p1[1] - f.p0[1]; const range = Math.hypot(f.p1[0] - f.p0[0], f.p1[2] - f.p0[2]);
+  const miss = (d) => {
+    const a = base + d; const vy = s * Math.sin(a); const disc = vy * vy - 2 * G * drop;
+    if (disc < 0) return Infinity;
+    return Math.abs((s * Math.cos(a) * (vy + Math.sqrt(disc))) / G - range);
+  };
+  // The first angle, scanning outwards on either side, at which the catch is missed.
+  const side = (sgn) => {
+    const step = 0.002; let d = 0;
+    while (d < 0.6 && miss(sgn * (d + step)) <= reach) d += step;
+    if (d >= 0.6) return 0.6;
+    let lo = d; let hi = d + step;
+    for (let i = 0; i < 40; i++) { const q = (lo + hi) / 2; if (miss(sgn * q) <= reach) lo = q; else hi = q; }
+    return lo;
+  };
+  return (Math.min(side(1), side(-1)) * 180) / Math.PI;
+}
+
+/** Numbers a juggler would want to know. */
+function bodyReport(m) {
+  const flights = [...m.flights.values()];
+  const base = m.pattern.period;
+  const throws = [];
+  const seen = new Set();
+  for (const f of flights) {
+    if (f.t.beat >= base) continue;
+    const k = `${f.t.key}.${f.t.slot}`; if (seen.has(k)) continue; seen.add(k);
+    throws.push({
+      throw: digit(f.t.h), beat: f.t.beat + 1, juggler: f.t.j + 1, hand: f.t.hand, rise: f.apex - m.options.handY,
+      air: f.air, speed: Math.hypot(...f.v), tolerance: angleTolerance(f, m.options.reach),
+    });
+  }
+  let accel = 0; let reachUp = 0;
+  for (const h of m.hands) for (const p of h.pieces) {
+    const T = p.t1 - p.t0;
+    for (const s of [0, T]) accel = Math.max(accel, Math.hypot(...p.c.map((c) => 2 * c[2] + 6 * c[3] * s)));
+    for (let k = 0; k <= 8; k++) reachUp = Math.max(reachUp, Math.abs(evalPoly(p.c[1], (T * k) / 8) - m.options.handY));
+  }
+  const near = clearances(m);
+  const hits = near.filter((n) => n.clearance < 0);
+  let airborne = 0; for (const f of flights) airborne += f.air;
+  return {
+    beat: m.beat, dwell: m.options.dwell, throws, hits, near: near.slice(0, 5),
+    clearance: near.length ? near[0].clearance : Infinity,
+    hardest: throws.reduce((a, b) => (!a || b.tolerance < a.tolerance ? b : a), null),
+    apex: throws.reduce((a, t) => Math.max(a, t.rise), 0), accel, handTravel: reachUp, inAir: airborne / m.period,
+  };
+}
+
+// tune.js
+// Move the hands until no two balls collide.
+
+
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+/**
+ * Local search over where each throw leaves, where each catch is made and how far forward
+ * each hand works. Keeps the change small. `clean` is measured by clearances(), never assumed.
+ */
+function tune(c, options = {}, { margin = 0.015, budget = 1500, seed = 1, timeLimit = 20000 } = {}) {
+  const o = { ...DEFAULTS, ...options };
+  const rand = rng(seed); const started = Date.now();
+  const spent = { evals: 0 };
+  const score = (dwell, off) => {
+    spent.evals++;
+    const near = clearances(buildMotion(c, { ...o, dwell }, off), { below: margin }).filter((h) => !h.pair || h.clearance < 0);
+    let bad = 0; for (const h of near) bad += ((margin - h.clearance) / 0.01) ** 2;
+    let move = 0; for (const k in off) move += (off[k].throw ** 2 + off[k].catch ** 2 + 2 * off[k].z ** 2) * 4;
+    return { value: bad * 10 + move, bad, near, worst: near.length ? near[0].clearance : margin };
+  };
+  const probe = buildMotion(c, o);
+  const keys = [...new Set([...probe.events.values()].filter((e) => e.out.length).map((e) => e.key))];
+  const zero = () => Object.fromEntries(keys.map((k) => [k, { throw: 0, catch: 0, z: 0 }]));
+  const clamp = (v, [lo, hi], base) => Math.max(lo - base, Math.min(hi - base, v));
+  const before = score(o.dwell, zero());
+  const throwKey = (id) => c.throws[id].key;
+  const landKey = (id) => c.throws[c.throws[id].next].key;
+
+  const attempt = (dwell, tries) => {
+    let off = zero(); let cur = score(dwell, off); let step = 0.12; let stale = 0;
+    for (let n = 0; n < tries && Date.now() - started < timeLimit; n++) {
+      if (cur.bad === 0 && step < 0.012) break;
+      const next = structuredClone(off);
+      // Mostly move the hands involved in the current trouble.
+      let k; let field;
+      if (cur.near.length && rand() < 0.8) {
+        const h = cur.near[Math.floor(rand() * Math.min(cur.near.length, 4))]; const id = h.throws[rand() < 0.5 ? 0 : 1];
+        if (rand() < 0.5) { k = throwKey(id); field = 'throw'; } else { k = landKey(id); field = 'catch'; }
+        if (rand() < 0.25) field = 'z';
+      } else { k = keys[Math.floor(rand() * keys.length)]; field = ['throw', 'catch', 'z'][Math.floor(rand() * 3)]; }
+      if (cur.bad === 0) next[k][field] *= rand() < 0.4 ? 0 : 0.6; // tidy up: undo needless movement
+      else next[k][field] += (rand() * 2 - 1) * step;
+      const q = next[k];
+      q.throw = clamp(q.throw, LIMITS.throwX, o.throwX); q.catch = clamp(q.catch, LIMITS.catchX, o.catchX); q.z = clamp(q.z, LIMITS.z, 0);
+      const s = score(dwell, next);
+      if (s.value < cur.value - 1e-9) { off = next; cur = s; stale = 0; } else if (++stale > 25) { step = step < 0.012 ? 0.12 : step * 0.6; stale = 0; if (cur.bad === 0 && step < 0.03) break; }
+    }
+    return { off, s: cur, dwell };
+  };
+  let best = { off: zero(), s: before, dwell: o.dwell };
+  if (before.bad > 0) {
+    const dwells = [o.dwell, o.dwell, ...[1.1, 1.5, 0.9, 1.6].filter((d) => Math.abs(d - o.dwell) > 0.05)];
+    for (const d of dwells) {
+      const r = attempt(d, Math.ceil(budget / dwells.length));
+      if (r.s.worst > best.s.worst || (r.s.bad === 0 && best.s.bad > 0)) best = r;
+      if (best.s.bad === 0) break;
+    }
+  }
+  for (const k of Object.keys(best.off)) for (const f of ['throw', 'catch', 'z']) best.off[k][f] = Math.round(best.off[k][f] * 1000) / 1000;
+  const final = clearances(buildMotion(c, { ...o, dwell: best.dwell }, best.off));
+  const worst = final.length ? final[0].clearance : Infinity;
+  return { offsets: best.off, options: { ...options, dwell: best.dwell }, before: before.near.length ? before.worst : null, clearance: worst, clean: worst >= 0, evaluations: spent.evals };
+}
+
+// gif.js
+// GIF89a writer and reader, and a detector that turns moving pictures into dots.
+
+
+function writeGIF({ width, height, palette, frames, delay }) {
+  let bits = 1; while (1 << bits < palette.length) bits++;
+  const out = []; const u16 = (v) => out.push(v & 255, (v >> 8) & 255); const str = (s) => { for (const ch of s) out.push(ch.charCodeAt(0)); };
+  str('GIF89a'); u16(width); u16(height); out.push(0xf0 | (bits - 1), 0, 0);
+  for (let i = 0; i < 1 << bits; i++) out.push(...(palette[i] || [0, 0, 0]));
+  out.push(0x21, 0xff, 11); str('NETSCAPE2.0'); out.push(3, 1); u16(0); out.push(0);
+  let prev = null;
+  for (const px of frames) {
+    // Only the rectangle that changed is stored.
+    let x0 = 0; let y0 = 0; let x1 = width - 1; let y1 = height - 1;
+    if (prev) {
+      x0 = width; y0 = height; x1 = -1; y1 = -1;
+      for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (px[y * width + x] !== prev[y * width + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      if (x1 < 0) { x0 = y0 = x1 = y1 = 0; }
+    }
+    const w = x1 - x0 + 1; const h = y1 - y0 + 1; const part = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) part.set(px.subarray((y0 + y) * width + x0, (y0 + y) * width + x0 + w), y * w);
+    out.push(0x21, 0xf9, 4, 0x04); u16(Math.round(delay)); out.push(0, 0);
+    out.push(0x2c); u16(x0); u16(y0); u16(w); u16(h); out.push(0);
+    const min = Math.max(2, bits); out.push(min);
+    const data = lzw(part, min);
+    for (let i = 0; i < data.length; i += 255) { const n = Math.min(255, data.length - i); out.push(n); for (let k = 0; k < n; k++) out.push(data[i + k]); }
+    out.push(0); prev = px;
+  }
+  out.push(0x3b);
+  return Uint8Array.from(out);
+}
+
+function lzw(px, min) {
+  const out = []; let acc = 0; let nb = 0; let size = min + 1; const clear = 1 << min; let next = clear + 2; let dict = new Map();
+  const emit = (c) => { acc |= c << nb; nb += size; while (nb >= 8) { out.push(acc & 255); acc >>>= 8; nb -= 8; } };
+  emit(clear); let cur = px[0];
+  for (let i = 1; i < px.length; i++) {
+    const k = (cur << 8) | px[i]; const hit = dict.get(k);
+    if (hit !== undefined) { cur = hit; continue; }
+    emit(cur);
+    if (next < 4096) { dict.set(k, next); if (next === 1 << size && size < 12) size++; next++; } else { emit(clear); dict = new Map(); next = clear + 2; size = min + 1; }
+    cur = px[i];
+  }
+  emit(cur); emit(clear + 1); if (nb > 0) out.push(acc & 255);
+  return out;
+}
+
+/** Bytes -> { width, height, frames: [{ t, rgb }], duration }. */
+function readGIF(bytes) {
+  const bad = (m) => { throw new PatternError(`This GIF cannot be read: ${m}.`); };
+  const b = bytes; let i = 0; const u8 = () => { if (i >= b.length) bad('the file is cut short'); return b[i++]; }; const u16 = () => u8() | (u8() << 8);
+  const sig = String.fromCharCode(...b.slice(0, 6)); if (!/^GIF8[79]a$/.test(sig)) throw new PatternError('That is not a GIF file.');
+  i = 6; const width = u16(); const height = u16(); const flags = u8(); const bgIndex = u8(); u8();
+  if (!width || !height || width * height > 4e6) bad('the picture size is not usable');
+  const table = (n) => Array.from({ length: n }, () => [u8(), u8(), u8()]);
+  const global = flags & 0x80 ? table(2 << (flags & 7)) : null;
+  const canvas = new Uint8ClampedArray(width * height * 3);
+  const bg = (global && global[bgIndex]) || [0, 0, 0];
+  for (let p = 0; p < width * height; p++) canvas.set(bg, p * 3);
+  const frames = []; let t = 0; let gce = { delay: 10, clear: -1, dispose: 0 };
+  const sub = () => { const parts = []; for (;;) { const n = u8(); if (!n) break; if (i + n > b.length) bad('the file is cut short'); parts.push(b.subarray(i, i + n)); i += n; } return parts; };
+  for (;;) {
+    const c = i < b.length ? b[i++] : 0x3b;
+    if (c === 0x3b) break;
+    if (c === 0x21) {
+      const label = u8();
+      if (label === 0xf9) { u8(); const f = u8(); const d = u16(); const tr = u8(); u8(); gce = { delay: d < 2 ? 10 : d, clear: f & 1 ? tr : -1, dispose: (f >> 2) & 7 }; } else sub();
+      continue;
+    }
+    if (c !== 0x2c) bad('unknown block');
+    const x0 = u16(); const y0 = u16(); const w = u16(); const h = u16(); const f = u8();
+    const pal = f & 0x80 ? table(2 << (f & 7)) : global; if (!pal) bad('no colours');
+    const min = u8(); if (min < 1 || min > 11) bad('bad code size');
+    const parts = sub(); const data = new Uint8Array(parts.reduce((s, q) => s + q.length, 0)); let o = 0; for (const q of parts) { data.set(q, o); o += q.length; }
+    const px = unlzw(data, min, w * h);
+    if ((frames.length + 1) * width * height > 4e8) bad('it is too long');
+    const before = gce.dispose === 3 ? canvas.slice() : null;
+    const rowsOrder = f & 0x40 ? [...step(h, 0, 8), ...step(h, 4, 8), ...step(h, 2, 4), ...step(h, 1, 2)] : null;
+    for (let y = 0; y < h; y++) { const Y = y0 + (rowsOrder ? rowsOrder[y] : y); if (Y >= height) continue; for (let x = 0; x < w && x0 + x < width; x++) { const v = px[y * w + x]; if (v === gce.clear || !pal[v]) continue; const p = (Y * width + x0 + x) * 3; const q = pal[v]; canvas[p] = q[0]; canvas[p + 1] = q[1]; canvas[p + 2] = q[2]; } }
+    frames.push({ t: t / 100, rgb: canvas.slice() }); t += gce.delay;
+    if (before) canvas.set(before);
+    else if (gce.dispose === 2) for (let y = y0; y < Math.min(height, y0 + h); y++) for (let x = x0; x < Math.min(width, x0 + w); x++) canvas.set(bg, (y * width + x) * 3);
+    gce = { delay: 10, clear: -1, dispose: 0 };
+  }
+  if (!frames.length) bad('there are no pictures in it');
+  return { width, height, frames, duration: t / 100 };
+}
+const step = (h, a, d) => { const r = []; for (let y = a; y < h; y += d) r.push(y); return r; };
+
+function unlzw(data, min, count) {
+  const out = new Uint8Array(count); let o = 0; const clear = 1 << min; let size = min + 1; let next = clear + 2;
+  const prefix = new Uint16Array(4096); const suffix = new Uint8Array(4096); const stack = new Uint8Array(4097);
+  for (let k = 0; k < clear; k++) suffix[k] = k;
+  let acc = 0; let nb = 0; let i = 0; let prev = -1; let first = 0;
+  while (o < count) {
+    while (nb < size) { if (i >= data.length) return out; acc |= data[i++] << nb; nb += 8; }
+    const code = acc & ((1 << size) - 1); acc >>>= size; nb -= size;
+    if (code === clear) { size = min + 1; next = clear + 2; prev = -1; continue; }
+    if (code === clear + 1) break;
+    if (code > next || (prev < 0 && code >= clear)) throw new PatternError('This GIF cannot be read: damaged picture data.');
+    let c = code; let n = 0;
+    if (code === next) { stack[n++] = first; c = prev; }
+    while (c >= clear + 2) { stack[n++] = suffix[c]; c = prefix[c]; }
+    first = suffix[c]; stack[n++] = first;
+    while (n > 0 && o < count) out[o++] = stack[--n];
+    if (prev >= 0 && next < 4096) { prefix[next] = prev; suffix[next] = first; next++; if (next === 1 << size && size < 12) size++; }
+    prev = code;
+  }
+  return out;
+}
+
+/**
+ * Find balls in each frame: compact blobs of strong colour that are not part of the still
+ * background. Hands and clothes must be duller than the balls.
+ */
+function detectBalls({ width, height, frames }, { saturation = 0.42 } = {}) {
+  const N = width * height; const rows = []; const all = [];
+  // Background: the most common colour of each pixel over a sample of frames.
+  const pick = frames.filter((_, k) => k % Math.max(1, Math.floor(frames.length / 25)) === 0); const back = new Uint8Array(N * 3);
+  for (let p = 0; p < N * 3; p += 3) {
+    let best = 0; const seen = new Map();
+    for (const f of pick) { const k = (f.rgb[p] << 16) | (f.rgb[p + 1] << 8) | f.rgb[p + 2]; const n = (seen.get(k) || 0) + 1; seen.set(k, n); if (n > best) { best = n; back[p] = f.rgb[p]; back[p + 1] = f.rgb[p + 1]; back[p + 2] = f.rgb[p + 2]; } }
+  }
+  const vivid = (r, g, b) => { const hi = Math.max(r, g, b); return hi > 70 ? (hi - Math.min(r, g, b)) / hi : 0; };
+  const hueKey = (r, g, b) => { const hi = Math.max(r, g, b); const lo = Math.min(r, g, b); const d = hi - lo || 1; return hi === r ? ((g - b) / d + 6) % 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4; };
+  frames.forEach((f, k) => {
+    const mask = new Float32Array(N).fill(-1); const s = f.rgb;
+    for (let q = 0; q < N; q++) {
+      const p = q * 3; const v = vivid(s[p], s[p + 1], s[p + 2]);
+      // A ball held still for the whole film is background as well, so judge by colour there.
+      if (v > saturation && (Math.abs(s[p] - back[p]) + Math.abs(s[p + 1] - back[p + 1]) + Math.abs(s[p + 2] - back[p + 2]) > 40 || Math.max(s[p], s[p + 1], s[p + 2]) > 170)) mask[q] = hueKey(s[p], s[p + 1], s[p + 2]);
+    }
+    const blobs = []; const stack = [];
+    for (let q = 0; q < N; q++) {
+      if (mask[q] < 0) continue;
+      let hue = mask[q]; mask[q] = -1; stack.push(q); let area = 0; let sx = 0; let sy = 0; let x0 = width; let x1 = 0; let y0 = height; let y1 = 0;
+      while (stack.length) {
+        const c = stack.pop(); const x = c % width; const y = (c - x) / width; area++; sx += x; sy += y; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+        for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+          if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue; const e = ny * width + nx; if (mask[e] < 0) continue;
+          const d = Math.abs(mask[e] - hue); if (Math.min(d, 6 - d) < 0.3) { mask[e] = -1; stack.push(e); }
+        }
+      }
+      if (area >= 6) blobs.push({ k, area, x: sx / area + 0.5, y: sy / area + 0.5, w: x1 - x0 + 1, h: y1 - y0 + 1 });
+    }
+    all.push(blobs);
+  });
+  const sizes = all.flat().map((q) => q.area).sort((a, b) => a - b);
+  if (!sizes.length) throw new PatternError('No brightly coloured balls were found in the picture.');
+  const usual = sizes[Math.floor(sizes.length * 0.6)];
+  all.forEach((blobs, k) => { for (const q of blobs) if (q.area > usual * 0.6 && q.area < usual * 1.5 && Math.max(q.w, q.h) < 1.6 * Math.min(q.w, q.h)) rows.push({ t: frames[k].t, x: q.x, y: q.y }); });
+  return rows;
+}
+
+/** Repeat a looping film so that short loops can still be read. */
+function unroll(rows, duration, times) {
+  const out = []; for (let k = 0; k < times; k++) for (const r of rows) out.push({ ...r, t: r.t + k * duration }); return out;
+}
+
+// read.js
+// Watch anonymous dots and write down the siteswap.
+//
+// Input: rows { t, x, y }, one per visible ball per frame, in any order, in any unit, y up
+// or down. Nothing says which dot is which ball. Steps:
+//   1. follow dots from frame to frame just well enough to measure gravity in these units;
+//   2. grow parabolas with that gravity: each is one throw;
+//   3. split throws between two hands and find the beat they share;
+//   4. a caught ball is thrown on that hand's next beat, or held there as a 2;
+//   5. find the repeating block and check it is a valid pattern with the right ball count.
+
+
+
+const median = (a) => { if (!a.length) return NaN; const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+
+function parseTrace(text) {
+  const rows = [];
+  text.split(/\r?\n/).forEach((line, i) => {
+    if (!line.trim() || line.trim().startsWith('#')) return;
+    const c = line.split(/[,;\t]/).map((s) => s.trim());
+    if (c.length < 3) throw new PatternError(`Line ${i + 1} needs three columns: t,x,y.`);
+    const v = c.slice(0, 3).map(Number);
+    if (v.some((q, k) => !Number.isFinite(q) || c[k] === '')) {
+      if (!rows.length && /[a-z]/i.test(line)) return; // header
+      throw new PatternError(`Line ${i + 1} has something that is not a number: ${line.trim().slice(0, 40)}`);
+    }
+    rows.push({ t: v[0], x: v[1], y: v[2] });
+  });
+  return rows;
+}
+const traceText = (rows) => 't,x,y\n' + rows.map((r) => `${r.t.toFixed(4)},${r.x.toFixed(4)},${r.y.toFixed(4)}`).join('\n') + '\n';
+
+function toFrames(rows) {
+  const by = new Map();
+  for (const r of rows) { const k = r.t.toFixed(6); if (!by.has(k)) by.set(k, { t: r.t, pts: [] }); by.get(k).pts.push({ x: r.x, y: r.y }); }
+  const f = [...by.values()].sort((a, b) => a.t - b.t);
+  if (f.length < 20) throw new PatternError('That is too short to read: at least 20 frames are needed.');
+  if (f.length > 40000 || rows.length > 400000) throw new PatternError('That recording is too long; a few seconds are enough.');
+  return f;
+}
+
+/** Step 1. Rough tracks, then the most common curvature among straight-in-x stretches. */
+function measureGravity(frames, dt) {
+  const tracks = []; let live = [];
+  frames.forEach((f, k) => {
+    const pairs = [];
+    live.forEach((tr, i) => {
+      const n = tr.length; const a = tr[n - 1];
+      let px = a.x; let py = a.y;
+      if (n >= 4) { const b = tr[n - 4]; const s = (f.t - a.t) / (a.t - b.t); px += (a.x - b.x) * s; py += (a.y - b.y) * s; }
+      f.pts.forEach((p, j) => pairs.push([Math.hypot(p.x - px, p.y - py), i, j]));
+    });
+    pairs.sort((a, b) => a[0] - b[0]);
+    const ui = new Set(); const uj = new Set();
+    for (const [, i, j] of pairs) if (!ui.has(i) && !uj.has(j)) { ui.add(i); uj.add(j); live[i].push({ ...f.pts[j], t: f.t, k }); }
+    live = live.filter((tr) => k - tr[tr.length - 1].k < 3);
+    f.pts.forEach((p, j) => { if (!uj.has(j)) { const tr = [{ ...p, t: f.t, k }]; tracks.push(tr); live.push(tr); } });
+  });
+  // Quadratic fits over about 0.13 s.
+  const W = Math.max(5, Math.round(0.13 / dt)); const fits = [];
+  for (const tr of tracks) for (let i = 0; i + W <= tr.length; i++) {
+    const w = tr.slice(i, i + W);
+    if (w[W - 1].t - w[0].t > (W + 2) * dt) continue;
+    const q = quadFit(w); fits.push(q);
+  }
+  if (fits.length < 10) throw new PatternError('No dot can be followed for long enough to see a throw.');
+  // Mode of the y curvature, weighting windows that fit well and do not curve in x.
+  const noise = median(fits.map((f) => f.res)) + 1e-12;
+  const good = fits.filter((f) => f.res <= noise * 1.5).map((f) => ({ g: -2 * f.y2, gx: 2 * f.x2 }));
+  const mags = good.map((f) => Math.abs(f.g)).sort((a, b) => a - b);
+  const span = mags[Math.floor(mags.length * 0.9)] || 1;
+  let best = { score: -1 };
+  for (const c of good) {
+    if (Math.abs(c.g) < span * 0.02) continue;
+    const width = Math.abs(c.g) * 0.12; let score = 0;
+    for (const f of good) if (Math.abs(f.g - c.g) < width && Math.abs(f.gx) < Math.abs(c.g) * 0.3) score++;
+    if (score > best.score) best = { score, g: c.g, width };
+  }
+  if (best.score < 5) throw new PatternError('Nothing here falls like a thrown ball.');
+  const near = good.filter((f) => Math.abs(f.g - best.g) < best.width && Math.abs(f.gx) < Math.abs(best.g) * 0.3);
+  return median(near.map((f) => f.g));
+}
+function quadFit(w) {
+  const t0 = w[0].t; const S = [0, 0, 0, 0, 0]; const bx = [0, 0, 0]; const by = [0, 0, 0];
+  const L = w[w.length - 1].t - t0;
+  for (const p of w) { const s = (p.t - t0) / L; let q = 1; for (let k = 0; k < 5; k++) { S[k] += q; if (k < 3) { bx[k] += q * p.x; by[k] += q * p.y; } q *= s; } }
+  const M = [[S[0], S[1], S[2]], [S[1], S[2], S[3]], [S[2], S[3], S[4]]];
+  const cx = solve3(M, bx); const cy = solve3(M, by);
+  let r = 0;
+  for (const p of w) { const s = (p.t - t0) / L; r += (cx[0] + s * (cx[1] + s * cx[2]) - p.x) ** 2 + (cy[0] + s * (cy[1] + s * cy[2]) - p.y) ** 2; }
+  return { x2: cx[2] / (L * L), y2: cy[2] / (L * L), res: Math.sqrt(r / w.length) };
+}
+function solve3(M, b) {
+  const a = M.map((r, i) => [...r, b[i]]);
+  for (let i = 0; i < 3; i++) {
+    let p = i; for (let r = i + 1; r < 3; r++) if (Math.abs(a[r][i]) > Math.abs(a[p][i])) p = r;
+    [a[i], a[p]] = [a[p], a[i]];
+    for (let r = 0; r < 3; r++) if (r !== i) { const f = a[r][i] / a[i][i]; for (let c = i; c < 4; c++) a[r][c] -= f * a[i][c]; }
+  }
+  return a.map((r, i) => r[3] / r[i]);
+}
+
+/** Least squares with known gravity: straight line in x and in y + g t^2 / 2. */
+function fitFlight(pts, g) {
+  const t0 = pts[0].t; let n = 0; let st = 0; let stt = 0; let sx = 0; let sxt = 0; let sy = 0; let syt = 0;
+  for (const p of pts) { const s = p.t - t0; const y = p.y + (g * s * s) / 2; n++; st += s; stt += s * s; sx += p.x; sxt += p.x * s; sy += y; syt += y * s; }
+  const d = n * stt - st * st;
+  const vx = (n * sxt - st * sx) / d; const vy = (n * syt - st * sy) / d;
+  const x0 = (sx - vx * st) / n; const y0 = (sy - vy * st) / n;
+  const at = (t) => { const s = t - t0; return [x0 + vx * s, y0 + vy * s - (g * s * s) / 2]; };
+  let r = 0; for (const p of pts) { const q = at(p.t); r += (q[0] - p.x) ** 2 + (q[1] - p.y) ** 2; }
+  // `spread(t)`: how uncertain the prediction is, in units of one dot's error.
+  const spread = (t) => Math.sqrt(1 + 1 / n + ((t - t0 - st / n) ** 2 * n) / d);
+  return { at, rms: Math.sqrt(r / Math.max(1, 2 * n - 4)), vx, vy, spread };
+}
+
+/** Step 2. */
+function findFlights(frames, g, dt) {
+  const W = Math.max(4, Math.min(10, Math.round(0.085 / dt)));
+  // Seeds: chains of W dots whose fit with gravity is good. Start from pairs one step apart
+  // and extend along the prediction.
+  const seeds = [];
+  const reach = Math.abs(g) * 0.75 * dt; // no throw here is faster than about 7 m/s
+  for (let k = 0; k + W <= frames.length; k++) {
+    if (frames[k + W - 1].t - frames[k].t > (W + 1) * dt) continue;
+    for (const a of frames[k].pts) for (const b of frames[k + W - 1].pts) {
+      const T = frames[k + W - 1].t - frames[k].t;
+      if (Math.hypot(b.x - a.x, b.y - a.y) > reach * W * 1.3) continue;
+      const vx = (b.x - a.x) / T; const vy = (b.y - a.y) / T + (g * T) / 2;
+      const pts = [{ ...a, t: frames[k].t, k, ref: a }]; let worst = 0;
+      for (let m = 1; m < W - 1; m++) {
+        const s = frames[k + m].t - frames[k].t; const px = a.x + vx * s; const py = a.y + vy * s - (g * s * s) / 2;
+        let bd = Infinity; let bp = null;
+        for (const p of frames[k + m].pts) { const d = Math.hypot(p.x - px, p.y - py); if (d < bd) { bd = d; bp = p; } }
+        worst = Math.max(worst, bd); if (bp) pts.push({ ...bp, t: frames[k + m].t, k: k + m, ref: bp });
+      }
+      if (worst > Math.abs(g) * 0.012 * 0.35) continue; // 4 cm in metres
+      pts.push({ ...b, t: frames[k + W - 1].t, k: k + W - 1, ref: b });
+      const f = fitFlight(pts, g);
+      seeds.push({ pts, rms: f.rms });
+    }
+  }
+  if (!seeds.length) throw new PatternError('No throws were found.');
+  seeds.sort((a, b) => a.rms - b.rms);
+  const floor = Math.abs(g) * 1e-4; // 1 mm
+  const sigma = Math.max(floor, seeds[Math.floor(seeds.length * 0.3)].rms);
+  const gate = 3.6 * sigma;
+  const grown = []; const claimed = new Map();
+  for (const seed of seeds) {
+    if (seed.rms > 2.5 * sigma) break;
+    if (seed.pts.filter((p) => claimed.has(p.ref)).length > W * 0.3) continue;
+    const pts = [...seed.pts];
+    for (const dir of [1, -1]) {
+      let k = dir > 0 ? pts[pts.length - 1].k : pts[0].k; let miss = 0;
+      while (miss < 3) {
+        k += dir; const f = frames[k]; if (!f) break;
+        const local = dir > 0 ? pts.slice(-24) : pts.slice(0, 24);
+        const fit = fitFlight(local, g); const q = fit.at(f.t); const lim = gate * fit.spread(f.t);
+        let bd = Infinity; let bp = null;
+        for (const p of f.pts) { const d = Math.hypot(p.x - q[0], p.y - q[1]); if (d < bd) { bd = d; bp = p; } }
+        if (bd <= lim) { pts[dir > 0 ? 'push' : 'unshift']({ ...bp, t: f.t, k, ref: bp }); miss = 0; } else miss++;
+      }
+    }
+    grown.push(pts);
+    pts.forEach((p) => claimed.set(p.ref, true));
+  }
+  // Longest first; drop anything that mostly repeats an accepted flight.
+  grown.sort((a, b) => b.length - a.length);
+  const owner = new Map(); const flights = [];
+  for (const pts of grown) {
+    const fresh = pts.filter((p) => !owner.has(p.ref));
+    if (fresh.length < pts.length * 0.6) continue;
+    const f = fitFlight(pts, g);
+    const a = pts[0]; const b = pts[pts.length - 1];
+    if (b.t - a.t < 0.06) continue;
+    const wide = (k) => Math.max(...pts.map((p) => p[k])) - Math.min(...pts.map((p) => p[k]));
+    if (Math.max(wide('x'), wide('y')) < 9 * sigma) continue; // it hardly moved
+    // Is it really falling? Fit without assuming gravity and compare. A ball resting in a
+    // hand, or carried by one, fits a short parabola loosely but fails this.
+    const n = pts.length; const trim = n > 14 ? 2 : 0; const q = quadFit(pts.slice(trim, n - trim));
+    const m = n - 2 * trim; const step = (b.t - a.t) / (n - 1);
+    const se = sigma * Math.sqrt(720 / (m * (m * m - 1) * (m * m - 4))) / (step * step);
+    if (Math.abs(g) < 2.5 * se || Math.abs(2 * q.y2 + g) > 2.6 * se + 0.08 * Math.abs(g) || Math.abs(2 * q.x2) > 3 * se + 0.08 * Math.abs(g)) continue;
+    pts.forEach((p) => { if (!owner.has(p.ref)) owner.set(p.ref, null); });
+    flights.push({ t0: a.t, t1: b.t, p0: f.at(a.t), p1: f.at(b.t), rms: f.rms, points: pts.length, pts, cutStart: a.k <= 2, cutEnd: b.k >= frames.length - 3 });
+  }
+  flights.sort((a, b) => a.t0 - b.t0);
+  owner.clear(); // now that the order is final
+  flights.forEach((f, i) => f.pts.forEach((p) => { if (!owner.has(p.ref)) owner.set(p.ref, i); }));
+  return { flights, owner, sigma };
+}
+
+/** Free fits to the longest flights; the median ignores the odd bad one. */
+function refineGravity(flights, g) {
+  const long = [...flights].sort((a, b) => (b.t1 - b.t0) - (a.t1 - a.t0)).slice(0, Math.max(5, Math.ceil(flights.length / 3)));
+  const est = long.map((f) => {
+    const n = f.pts.length; const cut = n > 12 ? 2 : 0; // the ends may include the hand
+    return -2 * quadFit(f.pts.slice(cut, n - cut)).y2;
+  });
+  const m = median(est);
+  return Number.isFinite(m) && m * g > 0 && Math.abs(m / g - 1) < 0.4 ? m : g;
+}
+
+/** Step 3b. Largest beat that explains every throw time, given which hand threw. */
+function findBeats(throws) {
+  const options = [];
+  for (const sync of [false, true]) {
+    let run = null;
+    const flush = () => { if (run) options.push(run); run = null; };
+    for (let tau = 1.1; tau > 0.085; tau *= 0.998) {
+      let c = 0; let s = 0;
+      for (const f of throws) { const a = Math.PI * (f.t0 / tau - (sync ? 0 : f.hand)); c += Math.cos(a); s += Math.sin(a); }
+      const R = Math.hypot(c, s) / throws.length;
+      if (R > 0.88) { if (!run || R > run.R) run = { sync, tau, R, phase: Math.atan2(s, c) / Math.PI * tau }; } else flush();
+    }
+    flush();
+  }
+  // Prefer slow beats, then asynchronous.
+  options.sort((a, b) => b.tau - a.tau || a.sync - b.sync);
+  return options;
+}
+
+/** Steps 3-5 for one way of splitting the hands. */
+function decode(flights, frames, owner, split, ballCount) {
+  const side = (p) => (p[0] >= split ? 0 : 1);
+  // Leaving and returning to the same hand in under 0.2 s is a hand moving about with a ball
+  // in it, not a throw: the lowest same-hand throw is a 4.
+  const isThrow = flights.map((f) => side(f.p0) !== side(f.p1) || f.t1 - f.t0 >= 0.2);
+  const fl = flights.filter((_, i) => isThrow[i]).map((f) => ({ ...f, hand: side(f.p0), to: side(f.p1) }));
+  const inAir = (p) => owner.has(p) && isThrow[owner.get(p)];
+  const throws = fl.filter((f) => !f.cutStart);
+  if (throws.length < 4) return [];
+  // A hand works in one region. Lumping both hands together shows up as a wide spread.
+  const span = Math.max(...fl.flatMap((f) => [f.p0[0], f.p1[0]])) - Math.min(...fl.flatMap((f) => [f.p0[0], f.p1[0]]));
+  const spread = (list) => { if (list.length < 2) return 0; const m = list.reduce((a, b) => a + b) / list.length; return Math.sqrt(list.reduce((a, b) => a + (b - m) ** 2, 0) / list.length); };
+  const resting = [[], []];
+  for (const f of frames) for (const p of f.pts) if (!inAir(p)) resting[side([p.x])].push(p.x);
+  const untidy = Math.max(...[0, 1].flatMap((h) => [spread(throws.filter((f) => f.hand === h).map((f) => f.p0[0])), spread(fl.filter((f) => f.to === h && !f.cutEnd).map((f) => f.p1[0])), spread(resting[h])])) / (span || 1);
+  const results = [];
+  for (const o of findBeats(throws).slice(0, 7)) {
+    // Refine by least squares on beat numbers.
+    let { tau, phase } = o;
+    const num = (t, hand) => { const off = o.sync ? 0 : hand; return 2 * Math.round(((t - phase) / tau - off) / 2) + off; };
+    for (let it = 0; it < 3; it++) {
+      let n = 0; let sb = 0; let sbb = 0; let st = 0; let sbt = 0;
+      for (const f of throws) { const b = num(f.t0, f.hand); n++; sb += b; sbb += b * b; st += f.t0; sbt += b * f.t0; }
+      const d = n * sbb - sb * sb; if (!d) break;
+      tau = (n * sbt - sb * st) / d; phase = (st - tau * sb) / n;
+    }
+    const jitter = Math.sqrt(throws.reduce((s, f) => s + (f.t0 - phase - tau * num(f.t0, f.hand)) ** 2, 0) / throws.length);
+    const after = (t, hand) => { const off = o.sync ? 0 : hand; return 2 * Math.ceil(((t - phase) / tau - off) / 2 - 0.04) + off; };
+    const t0 = frames[0].t; const t1 = frames[frames.length - 1].t;
+    const first = Math.ceil((t0 - phase) / tau); const last = Math.floor((t1 - phase) / tau);
+    const step = o.sync ? 2 : 1;
+    const cells = new Map(); // "beat.hand" -> what was thrown, null when the film cut it off
+    let longest = 0; const dwell = [[], []];
+    for (const f of fl) {
+      const land = f.cutEnd ? null : after(f.t1, f.to);
+      if (land !== null) dwell[f.to].push(phase + land * tau - f.t1);
+      if (f.cutStart) continue;
+      const b = num(f.t0, f.hand); const k = `${b}.${f.hand}`;
+      if (!cells.has(k)) cells.set(k, []);
+      cells.get(k).push(land === null ? null : { h: land - b, cross: f.to !== f.hand });
+      if (land !== null) longest = Math.max(longest, land - b);
+    }
+    if (longest < 1 || longest > 35) continue;
+    // How many balls sit in each hand on average: the evidence for holds, which are 2s.
+    const seenHeld = resting.map((l) => l.length / frames.length);
+    const meanDwell = dwell.map((l) => (l.length ? l.reduce((x, y) => x + y) / l.length : 0));
+
+    // Beats whose throws are certain to have been seen from start to finish.
+    let from = first + 1; if (o.sync && from & 1) from++;
+    const until = last - longest;
+    const count = Math.floor((until - from) / step) + 1;
+    const sites = (b) => (o.sync ? [1, 0] : [((b % 2) + 2) % 2]);
+    const textOf = (list) => list.map((q) => digit(q.h) + (q.cross && o.sync ? 'x' : '')).sort().join('');
+    for (let n = 1; n <= Math.min(24, Math.floor(count / 1.5)); n++) {
+      if (n * step > 8 && count < 2 * n) break; // a long block needs to be seen twice
+      // Vote on what each place in the block throws.
+      const block = []; let agree = 0; let seen = 0; let bad = false;
+      for (let k = 0; k < n && !bad; k++) {
+        const lanes = sites(from + k * step).map((_, lane) => {
+          const votes = new Map();
+          for (let i = k; i < count; i += n) {
+            const b = from + i * step; const list = cells.get(`${b}.${sites(b)[lane]}`) || [];
+            if (list.includes(null)) continue;
+            const tx = textOf(list); const v = votes.get(tx) || { n: 0, list }; v.n++; votes.set(tx, v); seen++;
+          }
+          const top = [...votes.values()].sort((p, q) => q.n - p.n)[0];
+          if (!top) { bad = true; return []; }
+          agree += top.n; return top.list;
+        });
+        block.push(lanes);
+      }
+      if (bad || !block.some((l) => l.some((q) => q.length)) || agree / seen < 0.75) continue;
+      // Balls arriving minus balls thrown, followed along each hand, gives the held balls.
+      const L = o.sync ? 2 : 1;
+      const arrive = block.map((l) => l.map(() => 0));
+      block.forEach((lanes, k) => lanes.forEach((list, lane) => list.forEach((q) => { arrive[(k + q.h / step) % n][o.sync && q.cross ? 1 - lane : lane]++; })));
+      const hop = o.sync ? 1 : 2; // blocks from one beat of a hand to its next
+      const hold = block.map((l) => l.map(() => 0)); const chains = [];
+      const done = new Set();
+      for (let lane = 0; lane < L; lane++) for (let k0 = 0; k0 < n; k0++) {
+        if (done.has(`${k0}.${lane}`)) continue;
+        const chain = []; let k = k0; let c = 0;
+        do { done.add(`${k}.${lane}`); c += arrive[k][lane] - block[k][lane].length; hold[k][lane] = c; chain.push([k, lane]); k = (k + hop) % n; } while (k !== k0);
+        const low = Math.min(...chain.map(([q, l]) => hold[q][l]));
+        chain.forEach(([q, l]) => { hold[q][l] -= low; });
+        if (c !== 0) bad = true; // more balls go in than come out
+        chains.push(chain);
+      }
+      if (bad) continue;
+      const beats = n * step;
+      const total = () => (block.reduce((s, l) => s + l.reduce((u, list) => u + list.reduce((v, q) => v + q.h, 0), 0), 0) + 2 * hold.flat().reduce((x, y) => x + y, 0)) / beats;
+      const handOf = (k, lane) => (o.sync ? 1 - lane : (((from + k) % 2) + 2) % 2);
+      // Compare how full each hand should look with how full it did look.
+      const misfit = () => {
+        const want = [0, 0];
+        const both = !o.sync && n % 2 === 1; // the hands take turns at every place in the block
+        const put = (k, lane, v) => { if (both) { want[0] += v / 2; want[1] += v / 2; } else want[handOf(k, lane)] += v; };
+        hold.forEach((l, k) => l.forEach((q, lane) => put(k, lane, (q * 2) / beats)));
+        arrive.forEach((l, k) => l.forEach((q, lane) => put(k, lane, (q * (both ? (meanDwell[0] + meanDwell[1]) / 2 : meanDwell[handOf(k, lane)])) / (beats * tau))));
+        return Math.abs(want[0] - seenHeld[0]) + Math.abs(want[1] - seenHeld[1]);
+      };
+      // Balls that are never thrown at all: add them where the picture shows them.
+      for (;;) {
+        const share = chains.map((c) => (2 * c.length) / beats); // balls one more hold per place adds
+        const missing = ballCount - total();
+        const options = chains.filter((_, i) => share[i] <= missing + 1e-9);
+        if (!options.length) break;
+        const tried = options.map((c) => { c.forEach(([k, l]) => hold[k][l]++); const m = misfit(); c.forEach(([k, l]) => hold[k][l]--); return m; });
+        options[tried.indexOf(Math.min(...tried))].forEach(([k, l]) => hold[k][l]++);
+      }
+      const write = (k, lane) => {
+        const all = [...block[k][lane], ...Array.from({ length: hold[k][lane] }, () => ({ h: 2, cross: false }))].sort((p, q) => q.h - p.h || p.cross - q.cross);
+        const tx = all.map((q) => digit(q.h) + (o.sync && q.cross ? 'x' : ''));
+        return tx.length === 0 ? '0' : tx.length === 1 ? tx[0] : `[${tx.join('')}]`;
+      };
+      const text = block.map((_, k) => (o.sync ? `(${write(k, 0)},${write(k, 1)})` : write(k, 0)));
+      let c; try { c = compile(text.join('')); } catch { continue; }
+      if (!c.balls) continue;
+      const fit = misfit(); const share = agree / seen;
+      // Slow and fast beats can explain the same film. Jugglers hold a ball for roughly one to
+      // one and three quarter beats, so prefer the tempo that says so.
+      const carried = dwell.flat(); const d = carried.reduce((x, y) => x + y, 0) / (carried.length || 1) / tau;
+      const odd = Math.min(0.25, 0.5 * Math.max(0, 0.85 - d, d - 1.75));
+      // A 2 that visibly leaves and returns to the same hand is rare; a slower 4 is not.
+      const tossed = block.some((l) => l.some((q) => q.some((r) => r.h === 2 && !r.cross))) ? 0.2 : 0;
+      // Two-handed timing in which the hands never throw together is just twice the beat.
+      const never = o.sync && !block.some((l) => l[0].length && l[1].length) ? 0.1 : 0;
+      // The same goes for a tempo at which each hand only ever throws on every other turn.
+      const turn = o.sync ? 2 : 4; const used = new Set(block.flatMap((l, k) => (l.some((q) => q.length) ? [k % turn] : [])));
+      const idle = n % turn === 0 && used.size === 1 ? 0.1 : 0;
+      const score = share - odd - tossed - never - idle - 0.25 * Math.abs(c.balls - ballCount) - 0.25 * Math.min(1, fit) - 0.004 * beats - Math.min(0.3, jitter / tau) - 0.4 * untidy - 0.06 * Math.max(0, 4 - count / n);
+      results.push({ score, block: text, c, sync: o.sync, tau, share, jitter, fit, repeats: count / n, throws: throws.length });
+    }
+  }
+  return results;
+}
+
+/** Rows -> { pattern, balls, beat, ... }. Throws PatternError when it cannot tell. */
+function readTrace(rows) {
+  const frames = toFrames(rows);
+  const dt = median(frames.slice(1).map((f, i) => f.t - frames[i].t));
+  if (dt > 0.045) throw new PatternError(`${Math.round(1 / dt)} frames a second is too slow; use 25 or more.`);
+  let g = measureGravity(frames, dt);
+  // Whole throws measure gravity far better than short windows do, so look twice.
+  for (let pass = 0; pass < 2; pass++) g = refineGravity(findFlights(frames, g, dt).flights, g);
+  const { flights, owner, sigma } = findFlights(frames, g, dt);
+  if (flights.length < 4) throw new PatternError('Fewer than four throws are visible. Balls that are only held say nothing about a pattern.');
+  const counts = frames.map((f) => f.pts.length).sort((a, b) => a - b);
+  // Dots go missing and stray ones appear, so take a middling count rather than the largest.
+  const ballCount = counts[Math.floor(counts.length * 0.6)];
+  // Where is the line between the hands? Try the middle of the picture, wide gaps, and
+  // "one hand only".
+  const xs = flights.flatMap((f) => [f.p0[0], f.p1[0]]).sort((a, b) => a - b);
+  const dots = rows.map((r) => r.x).sort((a, b) => a - b);
+  const splits = new Set([(dots[Math.floor(dots.length * 0.005)] + dots[Math.floor(dots.length * 0.995)]) / 2, (xs[0] + xs[xs.length - 1]) / 2, xs[0] - 1, xs[xs.length - 1] + 1]);
+  xs.slice(1).map((x, i) => [x - xs[i], (x + xs[i]) / 2]).sort((a, b) => b[0] - a[0]).slice(0, 4).forEach((q) => splits.add(q[1]));
+  const all = [];
+  for (const s of splits) all.push(...decode(flights, frames, owner, s, ballCount));
+  all.sort((a, b) => b.score - a.score);
+  const best = all[0];
+  if (!best || best.score < 0.6) throw new PatternError(`${flights.length} throws were found, but they do not settle into a repeating pattern. A longer or cleaner recording may help.`);
+  return {
+    pattern: largestRotation(best.block), balls: best.c.balls, dotsSeen: ballCount, beat: best.tau, sync: best.sync,
+    agreement: best.share, repeats: best.repeats, throws: best.throws, timingError: best.jitter,
+    metresPerUnit: 9.81 / Math.abs(g), yDown: g < 0, noise: sigma * 9.81 / Math.abs(g), prime: analyse(best.c).prime, score: best.score, sure: best.score >= 0.73, flights,
+  };
+}
+
+const value = (s) => s.replace(/[[\](),]/g, '');
+function largestRotation(block) {
+  let best = block;
+  for (let r = 1; r < block.length; r++) { const q = [...block.slice(r), ...block.slice(0, r)]; if (cmp(q, best) > 0) best = q; }
+  return best.join('');
+}
+function cmp(a, b) { for (let i = 0; i < a.length; i++) { const p = value(a[i]); const q = value(b[i]); if (p !== q) return p > q ? 1 : -1; } return 0; }
+
+/** Do two texts name the same pattern, up to starting point and swapping hands? */
+function samePattern(a, b) {
+  const forms = (t) => {
+    const c = compile(t); const n = c.rows[0].length; const set = new Set();
+    const tx = (l) => l.map((q) => `${q.h}${q.cross ? 'x' : ''}`).sort().join('+');
+    for (const mirror of c.sync ? [0, 1] : [0]) {
+      const cells = c.rows[0].map((b2) => (c.sync ? `${tx(b2.pair[mirror])},${tx(b2.pair[1 - mirror])}` : tx(b2.hand)));
+      // Smallest repeating unit first, so that 33 equals 3.
+      let m = 1; while (m < n && (n % m || cells.some((s, i) => s !== cells[i % m]))) m++;
+      for (let r = 0; r < m; r++) set.add([...cells.slice(r, m), ...cells.slice(0, r)].join(' '));
+    }
+    return set;
+  };
+  const A = forms(a); return [...forms(b)].some((q) => A.has(q));
+}
+
+/**
+ * Would two patterns look the same from the front, apart from tempo? A 720 is a 3 done at a
+ * third of the speed with a pause in the hand, and 42 with one hand frozen is also (2,4).
+ * No observer can separate such pairs without being told the beat.
+ */
+function looksLike(a, b) {
+  const form = (t) => {
+    const c = compile(t); const seen = c.throws.filter((q) => !q.hold);
+    if (!seen.length) return ['still'];
+    const rows = seen.map((q) => {
+      let age = q.h; let n = c.throws[q.next]; while (n.hold) { age += 2; n = c.throws[n.next]; }
+      return { at: q.beat, hand: q.hand, to: q.toHand, age };
+    });
+    const frozen = [0, 1].map((h) => c.orbits.filter((o) => o.throws.every((id) => c.throws[id].hold) && c.throws[o.throws[0]].hand === h).reduce((s, o) => s + o.balls, 0));
+    const per = c.cycle; const out = [];
+    for (const m of [0, 1]) for (const z of rows) {
+      const list = rows.map((r) => `${(((r.at - z.at + per) % per) / per).toFixed(4)}:${r.hand ^ m}${r.to ^ m}:${(r.age / per).toFixed(4)}`).sort();
+      out.push(`${list.join(' ')}|${frozen[m]}${frozen[1 - m]}`);
+    }
+    return out;
+  };
+  // Patterns may be written with several repeats; compare one shared length.
+  const la = compile(a).throws.filter((q) => !q.hold).length; const lb = compile(b).throws.filter((q) => !q.hold).length;
+  if (!la || !lb) return la === lb && compile(a).balls === compile(b).balls;
+  const many = (t, k) => { const c = compile(t); return t.repeat(c.cycle === c.period ? k : k % 2 ? 2 * k : k); };
+  const lcm = (la * lb) / gcd(la, lb);
+  const A = form(many(compileText(a), lcm / la)); const B = new Set(form(many(compileText(b), lcm / lb)));
+  return A.some((q) => B.has(q));
+}
+const gcd = (x, y) => (y ? gcd(y, x % y) : x);
+const compileText = (t) => formatPattern(compile(t).parsed);
+
+/** Film a simulated pattern: dots only, shuffled, with noise and missed detections. */
+function film(m, { fps = 60, seconds = 6, noise = 0, drop = 0, seed = 1, start = 0, scale = 1, yDown = false } = {}) {
+  let a = seed >>> 0;
+  const rand = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const gauss = () => Math.sqrt(-2 * Math.log(1 - rand())) * Math.cos(2 * Math.PI * rand());
+  const rows = [];
+  for (let k = 0; k < Math.round(fps * seconds); k++) {
+    const t = k / fps; const f = [];
+    for (let b = 0; b < m.balls.length; b++) {
+      if (rand() < drop) continue;
+      const p = m.ballAt(b, t + start);
+      f.push({ t, x: (p[0] + noise * gauss()) * scale, y: (p[1] + noise * gauss()) * scale * (yDown ? -1 : 1), r: rand() });
+    }
+    f.sort((p, q) => p.r - q.r).forEach(({ t: tt, x, y }) => rows.push({ t: tt, x, y }));
+  }
+  return rows;
+}
+
+/** GIF bytes -> reading. Short looping clips are played several times over. */
+function readClip(bytes) {
+  const gif = readGIF(bytes); const rows = detectBalls(gif);
+  let failure = null; let best = null;
+  for (const seconds of [0, 6, 14]) {
+    const times = seconds ? Math.max(1, Math.ceil(seconds / gif.duration)) : 1;
+    if (seconds && times === 1) continue;
+    try { const r = { ...readTrace(unroll(rows, gif.duration, times)), looped: times, frames: gif.frames.length, detected: rows.length }; if (!best || r.score > best.score + 0.02) best = r; } catch (e) { if (!(e instanceof PatternError)) throw e; failure = e; }
+  }
+  if (best) return best;
+  throw failure;
+}
+
+// draw.js
+// Pictures: the juggler as simple shapes, frames as pixels, and ladder diagrams.
+
+
+
+const BALL_COLOURS = ['#ff5a3c', '#ffc531', '#2fc4b2', '#5b8cff', '#e86bd0', '#8bd450', '#ff9a5a', '#a98bff', '#57d3ff', '#f7859b', '#c9b458', '#6fd49a'];
+const ballColour = (i) => BALL_COLOURS[i % BALL_COLOURS.length];
+
+/** World point -> view plane (metres), with depth. One juggler is seen straight on. */
+function viewOf(m, yaw = null) {
+  const a = yaw ?? (m.pattern.jugglers > 1 ? 1.15 : 0);
+  const pitch = m.pattern.jugglers > 1 ? 0.16 : 0;
+  const c = Math.cos(a); const s = Math.sin(a); const cp = Math.cos(pitch); const sp = Math.sin(pitch);
+  return ([x, y, z]) => { const u = x * c + z * s; const w = -x * s + z * c; return [u, y * cp + w * sp, w * cp - y * sp]; };
+}
+
+/** Shapes to draw at time t: { bodies: capsules and head, hands, balls } in view metres. */
+function scene(m, t, view = viewOf(m)) {
+  const out = { limbs: [], heads: [], hands: [], balls: [] };
+  m.bodies.forEach((b, j) => {
+    const w = (x, y, z) => [b.x + x * b.cos + z * b.sin, y, b.z - x * b.sin + z * b.cos];
+    const back = -0.3;
+    out.heads.push({ p: view(w(0, 1.66, back)), r: 0.105 });
+    out.limbs.push({ a: view(w(-0.17, 1.42, back)), b: view(w(0.17, 1.42, back)), r: 0.05, body: true });
+    out.limbs.push({ a: view(w(0, 1.4, back)), b: view(w(0, 0.98, back)), r: 0.085, body: true });
+    out.limbs.push({ a: view(w(-0.05, 0.92, back)), b: view(w(-0.13, 0.1, back)), r: 0.055, body: true });
+    out.limbs.push({ a: view(w(0.05, 0.92, back)), b: view(w(0.13, 0.1, back)), r: 0.055, body: true });
+    for (const hand of [0, 1]) {
+      const side = hand === 0 ? 1 : -1; const h = m.handAt(j, hand, t);
+      const local = [(h[0] - b.x) * b.cos - (h[2] - b.z) * b.sin, h[1] - 0.045, (h[0] - b.x) * b.sin + (h[2] - b.z) * b.cos];
+      const sh = [side * 0.19, 1.4, back];
+      // Two-bone arm with the elbow pushed out and down.
+      const d = local.map((q, k) => q - sh[k]); const D = Math.hypot(...d); const L = Math.max(0.31, D / 2 + 0.005);
+      const off = Math.sqrt(Math.max(0, L * L - (D * D) / 4)); const n = d.map((q) => q / D);
+      let o = [side * 0.55, -0.83, 0]; const dot = o[0] * n[0] + o[1] * n[1] + o[2] * n[2];
+      o = o.map((q, k) => q - dot * n[k]); const ol = Math.hypot(...o) || 1;
+      const el = sh.map((q, k) => q + d[k] / 2 + (o[k] / ol) * off);
+      out.limbs.push({ a: view(w(...sh)), b: view(w(...el)), r: 0.036, body: false });
+      out.limbs.push({ a: view(w(...el)), b: view(w(...local)), r: 0.029, body: false });
+      out.hands.push({ p: view(w(...local)), r: 0.045 });
+    }
+  });
+  m.balls.forEach((b, i) => out.balls.push({ p: view(m.ballAt(i, t)), r: m.options.radius, id: b.id, orbit: b.orbit }));
+  out.balls.sort((p, q) => q.p[2] - p.p[2]);
+  return out;
+}
+
+/** Box, in view metres, that holds the whole motion. */
+function frameBox(m, view = viewOf(m)) {
+  let x0 = Infinity; let x1 = -Infinity; let y1 = 1.85; let y0 = m.pattern.jugglers > 1 ? 0 : 0.62;
+  const N = 160; const span = Math.max(m.period, ...m.paths.map((p) => p.length));
+  for (let k = 0; k < N; k++) {
+    const s = scene(m, (span * k) / N, view);
+    for (const c of [...s.balls, ...s.hands, ...s.heads]) { x0 = Math.min(x0, c.p[0] - c.r); x1 = Math.max(x1, c.p[0] + c.r); y1 = Math.max(y1, c.p[1] + c.r); y0 = Math.min(y0, c.p[1] - c.r); }
+  }
+  return { x0: Math.min(x0, -0.55) - 0.08, x1: Math.max(x1, 0.55) + 0.08, y0, y1: y1 + 0.1 };
+}
+
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+
+/** Render frames to indexed pixels for the GIF writer. */
+function renderFrames(m, { height = 360, fps = 50, seconds = null, background = '#13212b' } = {}) {
+  const view = viewOf(m); const box = frameBox(m, view);
+  const scale = height / (box.y1 - box.y0); const width = Math.min(1200, Math.round((box.x1 - box.x0) * scale));
+  // The loop must close: whole cycles, and colours too if that stays short.
+  const orbits = m.pattern.orbits.map((o) => o.balls); const g = (x, y) => (y ? g(y, x % y) : x);
+  const lcm = orbits.reduce((x, y) => (x * y) / g(x, y), 1);
+  const perBall = lcm * m.period <= 7;
+  const loop = m.period * (perBall ? lcm : 1);
+  const loops = Math.max(1, Math.round((seconds ?? 0) / loop) || 1);
+  const n = Math.max(1, Math.round(loop * loops * fps));
+  if (n > 1500) throw new Error('That animation would be too long; choose fewer seconds.');
+  const bg = rgb(background); const body = rgb('#2b4252'); const arm = rgb('#54758a'); const hand = rgb('#a9bfca');
+  const mix = (a, b, f) => a.map((q, i) => Math.round(q + (b[i] - q) * f));
+  const LV = 6; const palette = [bg];
+  const ramp = (c, from = bg) => { const at = palette.length; for (let k = 1; k <= LV; k++) palette.push(mix(from, c, k / LV)); return at; };
+  const colours = [body, arm, hand].map((c) => ramp(c));
+  const nBalls = perBall ? m.balls.length : m.pattern.orbits.length;
+  const ballRamp = Array.from({ length: Math.min(nBalls, BALL_COLOURS.length) }, (_, i) => ramp(rgb(BALL_COLOURS[i])));
+  const frames = [];
+  const X = (u) => (u - box.x0) * scale; const Y = (v) => (box.y1 - v) * scale;
+  for (let f = 0; f < n; f++) {
+    const px = new Uint8Array(width * height); const s = scene(m, (loop * loops * f) / n, view);
+    const plot = (x0, x1, y0, y1, dist, at) => {
+      for (let y = Math.max(0, Math.floor(y0)); y <= Math.min(height - 1, Math.ceil(y1)); y++) for (let x = Math.max(0, Math.floor(x0)); x <= Math.min(width - 1, Math.ceil(x1)); x++) {
+        const cover = Math.round(Math.max(0, Math.min(1, 0.5 - dist(x + 0.5, y + 0.5))) * LV);
+        // Partly covered pixels never overwrite another shape: the palette has no such mix.
+        if (cover === LV || (cover > 0 && px[y * width + x] === 0)) px[y * width + x] = at + cover - 1;
+      }
+    };
+    const disc = (p, r, at) => { const cx = X(p[0]); const cy = Y(p[1]); const R = r * scale; plot(cx - R - 1, cx + R + 1, cy - R - 1, cy + R + 1, (x, y) => Math.hypot(x - cx, y - cy) - R, at); };
+    const rod = (l, at) => {
+      const ax = X(l.a[0]); const ay = Y(l.a[1]); const dx = X(l.b[0]) - ax; const dy = Y(l.b[1]) - ay; const R = l.r * scale; const q = dx * dx + dy * dy || 1;
+      plot(Math.min(ax, ax + dx) - R - 1, Math.max(ax, ax + dx) + R + 1, Math.min(ay, ay + dy) - R - 1, Math.max(ay, ay + dy) + R + 1, (x, y) => { const u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / q)); return Math.hypot(x - ax - u * dx, y - ay - u * dy) - R; }, at);
+    };
+    s.limbs.filter((l) => l.body).forEach((l) => rod(l, colours[0]));
+    s.heads.forEach((h) => disc(h.p, h.r, colours[0]));
+    s.limbs.filter((l) => !l.body).forEach((l) => rod(l, colours[1]));
+    s.hands.forEach((h) => disc(h.p, h.r, colours[2]));
+    s.balls.forEach((b) => disc(b.p, b.r, ballRamp[(perBall ? b.id : b.orbit) % ballRamp.length]));
+    frames.push(px);
+  }
+  return { width, height, palette, frames, delay: 100 / fps, metresPerPixel: 1 / scale };
+}
+
+/**
+ * Ladder diagram geometry: time runs right, one line per hand, one curve per throw.
+ * Returned as data so that the studio can make the curves clickable.
+ */
+function ladder(c, { beats = null, unit = 46, lane = 74, dwell = 1.3 } = {}) {
+  const total = beats ?? Math.min(60, Math.max(c.cycle, Math.ceil(12 / c.cycle) * c.cycle));
+  const left = 46; const top = 26; const rows = c.jugglers * 2;
+  const y = (j, hand) => top + (j * 2 + (hand === 1 ? 0 : 1)) * lane;
+  const x = (b) => left + b * unit;
+  const curves = []; const marks = [];
+  for (const t of c.throws) for (let m = Math.floor(-c.maxHeight / c.cycle) - 1; t.beat + m * c.cycle < total; m++) {
+    const b = t.beat + m * c.cycle; const e = b + t.h; if (e <= 0) continue;
+    const x0 = x(b); const x1 = x(e); const y0 = y(t.j, t.hand); const y1 = y(t.toJ, t.toHand);
+    let d;
+    if (t.hold) d = `M${x0} ${y0}L${x1} ${y1}`;
+    else if (y0 === y1) { const bow = (t.hand === 1 ? 1 : -1) * Math.min(lane * 0.8, 10 + 9 * t.h); d = `M${x0} ${y0}C${x0 + unit * 0.5} ${y0 + bow} ${x1 - unit * 0.5} ${y0 + bow} ${x1} ${y1}`; } else d = `M${x0} ${y0}C${x0 + (x1 - x0) * 0.35} ${y0} ${x1 - (x1 - x0) * 0.35} ${y1} ${x1} ${y1}`;
+    // Which ball: orbit plus how many cycles in.
+    const orb = t.orbit; let run = 0; for (const id of orb.throws) { if (id === t.id) break; run += c.throws[id].h; }
+    const start = c.throws[orb.throws[0]].beat;
+    const k = (((b - start - run) / c.cycle) % orb.balls + orb.balls) % orb.balls;
+    curves.push({ id: t.id, copy: m, beat: b, d, ball: orb.firstBall + Math.round(k), hold: t.hold, text: digit(t.h), h: t.h, air: t.hold ? 0 : flightBeats(t.h, dwell), x0, y0, x1, y1 });
+  }
+  for (let b = 0; b <= total; b += c.sync ? 2 : 1) {
+    for (let j = 0; j < c.jugglers; j++) for (const hand of c.sync ? [1, 0] : [b % 2]) {
+      const k = b % c.cycle; const list = c.throws.filter((t) => t.beat === k && t.j === j && t.hand === hand).map((t) => digit(t.h) + (c.sync && t.toHand !== t.hand && t.toJ === t.j ? 'x' : '') + (t.toJ !== t.j ? 'p' : ''));
+      marks.push({ x: x(b), y: y(j, hand), beat: b, up: hand === 1, text: b < total ? list.join('') || '0' : '' });
+    }
+  }
+  return { width: x(total) + 20, height: top * 2 + (rows - 1) * lane, left, unit, total, curves, marks, lanes: Array.from({ length: rows }, (_, i) => ({ y: top + i * lane, name: (c.jugglers > 1 ? `${Math.floor(i / 2) + 1} ` : '') + (i % 2 ? 'R' : 'L') })) };
+}
+
+function ladderSVG(c, options = {}) {
+  const l = ladder(c, options); const e = (n) => Math.round(n * 100) / 100;
+  const parts = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${e(l.width)} ${e(l.height)}" width="${e(l.width)}" height="${e(l.height)}" font-family="system-ui, sans-serif">`,
+    `<title>Ladder diagram</title><rect width="100%" height="100%" fill="#f6f8f9"/>`, `<defs><clipPath id="c"><rect x="${l.left}" y="0" width="${e(l.total * l.unit)}" height="${e(l.height)}"/></clipPath></defs>`];
+  for (const q of l.lanes) parts.push(`<line x1="${l.left}" x2="${e(l.left + l.total * l.unit)}" y1="${q.y}" y2="${q.y}" stroke="#b9c6ce"/><text x="12" y="${q.y + 5}" font-size="14" fill="#425663">${q.name}</text>`);
+  parts.push('<g clip-path="url(#c)">');
+  for (const q of l.curves) parts.push(`<path d="${q.d}" fill="none" stroke="${ballColour(q.ball)}" stroke-width="${q.hold ? 5 : 2.6}"${q.hold ? ' stroke-opacity=".55"' : ''}/>`);
+  parts.push('</g>');
+  for (const q of l.marks) parts.push(`<circle cx="${q.x}" cy="${q.y}" r="3" fill="#17242d"/><text x="${q.x}" y="${q.y + (q.up ? -9 : 19)}" font-size="13" text-anchor="middle" fill="#17242d">${q.text}</text>`);
+  return parts.join('\n') + '\n</svg>\n';
+}
+
+// app.js
+
+
+
+
+
+
+
+
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+const cmText = (m) => `${(m * 100).toFixed(1)} cm`;
+const SAMPLES = ['3', '4', '531', '441', '51', '(4,2x)*', '[43]23', '97531', '645', '(6x,4)*', '(4x,4x)', '<3p3|3p3>'];
+
+const app = { c: null, m: null, view: null, box: null, options: {}, offsets: {}, time: 0, playing: !matchMedia('(prefers-reduced-motion: reduce)').matches, picked: null, ladder: null, tab: 'body' };
+
+function setPattern(text, { typed = false } = {}) {
+  if (!typed) $('pattern').value = text;
+  $('pattern').classList.toggle('long', text.length > 11);
+  const v = $('verdict');
+  let c;
+  try { c = compile(text); } catch (e) {
+    if (!(e instanceof PatternError)) throw e;
+    $('pattern').classList.add('bad'); v.className = 'bad';
+    v.replaceChildren(el('strong', { textContent: e.message }));
+    const near = e.parsed ? repair(e.parsed, 5) : [];
+    if (near.length) { const s = el('span', { textContent: 'These work: ' }); near.forEach((p) => s.append(chip(p), ' ')); v.append(s); }
+    if (app.c) v.append(el('span', { className: 'note', textContent: `Still showing ${app.shown}.` }));
+    return false;
+  }
+  $('pattern').classList.remove('bad'); v.className = '';
+  app.c = c; app.options = {}; app.offsets = {}; app.picked = null; app.time = 0; app.shown = text.length > 24 ? 'the last one that worked' : text;
+  const a = analyse(c); app.info = a;
+  const bits = [`${c.period === 1 ? 'repeats every beat' : `repeats every ${c.period} beats`}`];
+  bits.push(a.prime ? 'prime' : a.loops.length <= 6 ? `made of ${a.loops.join(', ')}` : `made of ${a.loops.length} shorter loops`);
+  if (a.ground === false) bits.push('needs a run-up');
+  v.replaceChildren(el('strong', { textContent: `${c.balls} ball${c.balls === 1 ? '' : 's'}${c.jugglers > 1 ? `, ${c.jugglers} jugglers` : ''}` }), el('span', { textContent: `${bits.join('; ')}.` }));
+  try { history.replaceState(null, '', `#${encodeURIComponent(text)}`); } catch { /* a sandboxed page may refuse */ }
+  rebuild(true);
+  return true;
+}
+const chip = (p, on = () => setPattern(p)) => el('button', { type: 'button', className: 'chip', textContent: p, onclick: on });
+
+/** Recompute the motion and everything that depends on it. */
+function rebuild(newPattern = false) {
+  app.m = buildMotion(app.c, app.options, app.offsets);
+  app.view = viewOf(app.m); app.box = frameBox(app.m, app.view); app.trailCache = null;
+  app.report = bodyReport(app.m);
+  if (newPattern) { drawLadder(); $('reading').replaceChildren(); $('dots').hidden = true; $('way').textContent = ''; }
+  showBodyPanel(); showStates();
+}
+
+function showBodyPanel() {
+  const { m, report: r } = app; const o = m.options;
+  const call = $('clash');
+  if (!r.hits.length) { call.className = 'call good'; call.textContent = r.clearance === Infinity ? 'No two balls ever meet.' : `Clean. The closest two balls pass ${cmText(r.clearance)} apart.`; } else { call.className = 'call bad'; call.textContent = `${r.hits.length === 1 ? 'One pair of throws collides' : `${r.hits.length} pairs of throws collide`}, by up to ${cmText(-r.clearance)}.`; }
+  $('tune').hidden = !r.hits.length;
+  $('reset').disabled = !Object.keys(app.options).length && !Object.keys(app.offsets).length;
+  const set = (id, v, t) => { $(`s-${id}`).value = v; $(`o-${id}`).textContent = t; };
+  set('beat', o.beat, `${o.beat.toFixed(3)} s`); set('dwell', o.dwell, `${o.dwell.toFixed(2)} beats`); set('throwX', o.throwX, `${Math.round(o.throwX * 100)} cm`); set('catchX', o.catchX, `${Math.round(o.catchX * 100)} cm`);
+  const body = $('throws').tBodies[0]; body.replaceChildren();
+  const hard = r.hardest; $('throws').hidden = !r.throws.length;
+  for (const t of r.throws.slice(0, 40)) {
+    const row = body.insertRow(); const put = (x) => { row.insertCell().textContent = x; };
+    put(`${t.beat}${app.c.jugglers > 1 ? ` (${t.juggler})` : ''}`); put(t.throw); put(`${t.rise.toFixed(2)} m`); put(`${t.air.toFixed(2)} s`); put(`${t.tolerance.toFixed(1)}°`);
+    if (hard && t.tolerance < hard.tolerance + 0.05) row.lastChild.className = 'hot';
+  }
+  $('effort').textContent = hard ? `The catching hand can reach ${Math.round(o.reach * 100)} cm. A ball is in the air ${((r.inAir / Math.max(1, app.c.balls)) * 100).toFixed(0)}% of the time, and the hands peak at ${(r.accel / 9.81).toFixed(0)} g on this smooth path.` : 'Nothing is thrown.';
+}
+
+// ---- stage ----
+const canvas = $('canvas'); const ctx = canvas.getContext('2d');
+function fit(cv) { const d = Math.min(3, devicePixelRatio || 1); const w = Math.round(cv.clientWidth * d); const h = Math.round(cv.clientHeight * d); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } return d; }
+function drawStage() {
+  const d = fit(canvas); const W = canvas.width; const H = canvas.height; if (!W || !H) return;
+  const b = app.box; const k = Math.min((W - 24 * d) / (b.x1 - b.x0), (H - 16 * d) / (b.y1 - b.y0));
+  const ox = W / 2 - (k * (b.x0 + b.x1)) / 2; const oy = H - 8 * d; const X = (x) => ox + k * x; const Y = (y) => oy - k * (y - b.y0);
+  ctx.fillStyle = '#13212b'; ctx.fillRect(0, 0, W, H);
+  const s = scene(app.m, app.time, app.view);
+  const rod = (l, col) => { ctx.strokeStyle = col; ctx.lineWidth = 2 * l.r * k; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(X(l.a[0]), Y(l.a[1])); ctx.lineTo(X(l.b[0]), Y(l.b[1])); ctx.stroke(); };
+  const disc = (p, r, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(X(p[0]), Y(p[1]), r * k, 0, 7); ctx.fill(); };
+  s.limbs.filter((l) => l.body).forEach((l) => rod(l, '#2b4252')); s.heads.forEach((h) => disc(h.p, h.r, '#2b4252'));
+  if ($('trails').checked) {
+    ctx.lineWidth = 1.5 * d; ctx.globalAlpha = 0.5;
+    for (const f of app.m.flights.values()) {
+      ctx.strokeStyle = app.c.orbits.length > 1 ? ballColour(f.t.orbit.firstBall) : '#6f8d9e'; ctx.beginPath();
+      for (let i = 0; i <= 28; i++) { const t = (f.air * i) / 28; const p = app.view([f.p0[0] + f.v[0] * t, f.p0[1] + f.v[1] * t - 4.905 * t * t, f.p0[2] + f.v[2] * t]); ctx[i ? 'lineTo' : 'moveTo'](X(p[0]), Y(p[1])); }
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+  s.limbs.filter((l) => !l.body).forEach((l) => rod(l, '#54758a')); s.hands.forEach((h) => disc(h.p, h.r, '#a9bfca'));
+  s.balls.forEach((q) => { disc(q.p, q.r, ballColour(q.id)); });
+  // Show each collision where it happens, for a moment.
+  for (const h of app.report.hits) {
+    const T = app.m.period; let age = (app.time - h.t) % T; if (age < 0) age += T;
+    if (age < 0.45) { const p = app.view(app.m.ballAt(app.m.balls.findIndex((q) => q.id === h.balls[0]), app.time - age)); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3 * d; ctx.globalAlpha = 1 - age / 0.45; ctx.beginPath(); ctx.arc(X(p[0]), Y(p[1]), (0.05 + age * 0.35) * k, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
+  }
+}
+
+let lastFrame = 0;
+function tick(now) {
+  const dt = Math.min(0.1, (now - lastFrame) / 1000); lastFrame = now;
+  if (app.m) {
+    if (app.playing) app.time += dt * +$('speed').value;
+    drawStage(); movePlayhead(); if (app.tab === 'states') markState();
+  }
+  requestAnimationFrame(tick);
+}
+
+// ---- ladder ----
+const SVG = 'http://www.w3.org/2000/svg';
+const sv = (tag, attrs, ...kids) => { const n = document.createElementNS(SVG, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); n.append(...kids); return n; };
+function drawLadder() {
+  const room = Math.floor(($('ladder').clientWidth - 70) / 48); const cyc = app.c.cycle;
+  const l = ladder(app.c, { unit: 48, beats: Math.max(cyc, Math.min(Math.ceil(room / cyc) * cyc, 60)) }); app.ladder = l;
+  const root = sv('svg', { width: l.width, height: l.height, viewBox: `0 0 ${l.width} ${l.height}` });
+  root.append(sv('defs', {}, sv('clipPath', { id: 'clip' }, sv('rect', { x: l.left, y: 0, width: l.total * l.unit, height: l.height }))));
+  for (const q of l.lanes) root.append(sv('line', { x1: l.left, x2: l.left + l.total * l.unit, y1: q.y, y2: q.y, stroke: '#c3d0d7' }), sv('text', { x: 12, y: q.y + 5, 'font-size': 14, fill: '#4a5f6c' }, q.name));
+  const g = sv('g', { 'clip-path': 'url(#clip)' });
+  const canSwap = app.c.jugglers === 1;
+  for (const q of l.curves) {
+    const node = sv('g', { class: canSwap ? 'throw' : '', 'data-id': q.id, 'data-copy': q.copy });
+    node.append(sv('path', { class: 'seen', d: q.d, fill: 'none', stroke: ballColour(q.ball), 'stroke-width': q.hold ? 5 : 3, 'stroke-opacity': q.hold ? 0.55 : 1 }), sv('path', { d: q.d, fill: 'none', stroke: 'transparent', 'stroke-width': 16 }));
+    if (canSwap) {
+      node.addEventListener('click', () => pick(q.id));
+      if (q.copy === 0) { node.setAttribute('tabindex', '0'); node.setAttribute('role', 'button'); node.setAttribute('aria-label', `${q.text} on beat ${q.beat + 1}`); node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(q.id); } }); }
+    }
+    g.append(node);
+  }
+  root.append(g);
+  for (const q of l.marks) root.append(sv('circle', { cx: q.x, cy: q.y, r: 3.5, fill: '#13212b' }), sv('text', { x: q.x, y: q.y + (q.up ? -10 : 20), 'font-size': 14, 'text-anchor': 'middle', fill: '#13212b' }, q.text));
+  app.head = sv('line', { y1: 6, y2: l.height - 6, stroke: '#c93a1c', 'stroke-width': 2 }); root.append(app.head);
+  $('ladder').replaceChildren(root);
+  $('hint').textContent = canSwap ? 'Each line is one throw, from the hand that makes it to the hand that catches it. Click two throws to swap where they land.' : 'Each line is one throw, from the hand that makes it to the hand that catches it. Juggler 1 is on top.';
+}
+function movePlayhead() {
+  const l = app.ladder; const x = l.left + (((app.time / app.m.beat) % l.total) + l.total) % l.total * l.unit;
+  app.head.setAttribute('x1', x); app.head.setAttribute('x2', x);
+  // Follow the playhead in long patterns, unless someone is using the diagram.
+  const box = $('ladder');
+  if (app.playing && app.picked === null && box.scrollWidth > box.clientWidth + 4 && !box.matches(':hover, :focus-within')) {
+    if (x < box.scrollLeft + 40 || x > box.scrollLeft + box.clientWidth - 40) box.scrollLeft = x - 60;
+  }
+}
+let resizing = 0;
+addEventListener('resize', () => { clearTimeout(resizing); resizing = setTimeout(() => { if (app.c) { app.picked = null; drawLadder(); } }, 150); });
+function pick(id) {
+  if (app.picked === null || app.picked === id) {
+    app.picked = app.picked === id ? null : id;
+    document.querySelectorAll('#ladder .throw').forEach((n) => n.classList.toggle('picked', +n.dataset.id === app.picked));
+    $('hint').textContent = app.picked === null ? 'Click two throws to swap where they land.' : 'Now click another throw to swap landings with it.';
+    return;
+  }
+  try { const p = swapLandings(app.c, app.picked, id); setPattern(p); $('hint').textContent = `Swapped: now ${p}.`; } catch (e) {
+    if (!(e instanceof PatternError)) throw e;
+    app.picked = null; document.querySelectorAll('#ladder .picked').forEach((n) => n.classList.remove('picked')); $('hint').textContent = `${e.message} Pick two others.`;
+  }
+}
+
+// ---- states ----
+function showStates() {
+  const c = app.c; const box = $('graph'); box.replaceChildren(); app.nodes = null;
+  const simple = !c.sync && c.jugglers === 1 && c.rows[0].every((b) => b.hand.length === 1) && c.balls > 0;
+  $('stateText').textContent = `${new Set(app.info.states).size} state${new Set(app.info.states).size === 1 ? '' : 's'} in ${c.period} beat${c.period === 1 ? '' : 's'}. A state says on which coming beats a ball will land.`;
+  if (!simple) { $('stateNote').textContent = `States: ${app.info.states.slice(0, 12).join(', ')}. The map is drawn for one juggler throwing one ball at a time.`; return; }
+  let H = Math.max(c.maxHeight, c.balls); while (H < c.balls + 2 && binomial(H + 1, c.balls) <= 36) H++;
+  if (H > 16 || binomial(H, c.balls) > 130) { $('stateNote').textContent = `The map for ${c.balls} balls up to height ${H} is too big to draw. States: ${app.info.states.slice(0, 12).join(', ')}.`; return; }
+  const g = stateGraph(c.balls, H); const n = g.states.length;
+  // Around a circle in order of excitement, basic state on top.
+  const order = g.states.map((m, i) => i).sort((a, b) => weight(g.states[a]) - weight(g.states[b]) || g.states[a] - g.states[b]);
+  const R = 150; const pos = []; const C = 185;
+  order.forEach((i, k) => { const side = k % 2 ? 1 : -1; const a = side * Math.ceil(k / 2) * ((2 * Math.PI) / n) - Math.PI / 2; pos[i] = [C + R * Math.cos(a), C + R * Math.sin(a), a]; });
+  const root = sv('svg', { viewBox: '0 0 370 370', role: 'img', 'aria-label': 'State graph' });
+  const line = (i, j) => { const [x, y] = pos[i]; const [u, v] = pos[j]; if (i === j) { const a = pos[i][2]; const ox = Math.cos(a) * 16; const oy = Math.sin(a) * 16; return `M${x} ${y}C${x + ox - oy} ${y + oy + ox} ${x + ox + oy} ${y + oy - ox} ${x} ${y}`; } return `M${x} ${y}Q${(x + u) / 2 * 0.7 + C * 0.3} ${(y + v) / 2 * 0.7 + C * 0.3} ${u} ${v}`; };
+  g.edges.forEach((es, i) => es.forEach((e) => root.append(sv('path', { d: line(i, e.to), fill: 'none', stroke: '#a3b5c0', 'stroke-width': n > 40 ? 0.4 : 0.9 }))));
+  const visited = app.info.states.map((t) => g.index.get([...t.padEnd(H, '0')].reduce((m, q, k) => m | (q === '1' ? 1 << k : 0), 0)));
+  visited.forEach((i, k) => root.append(sv('path', { d: line(i, visited[(k + 1) % visited.length]), fill: 'none', stroke: '#c93a1c', 'stroke-width': 2.4 })));
+  app.nodes = []; g.states.forEach((m, i) => { const on = visited.includes(i); const q = sv('circle', { cx: pos[i][0], cy: pos[i][1], r: on ? 6 : n > 60 ? 2.5 : 4, fill: on ? '#c93a1c' : '#7f97a4' }); q.append(sv('title', {}, maskText(m, H))); root.append(q); app.nodes.push(q); });
+  if (n <= 22) g.states.forEach((m, i) => { const a = pos[i][2]; root.append(sv('text', { x: pos[i][0] + Math.cos(a) * 11, y: pos[i][1] + Math.sin(a) * 13 + 4, 'font-size': 10, fill: '#4a5f6c', 'text-anchor': Math.cos(a) > 0.25 ? 'start' : Math.cos(a) < -0.25 ? 'end' : 'middle' }, maskText(m, H))); });
+  root.append(app.dot = sv('circle', { r: 10, fill: 'none', stroke: '#13212b', 'stroke-width': 3 }));
+  box.append(root); app.visited = visited.map((i) => pos[i]);
+  $('stateNote').textContent = `All ${n} states of ${c.balls} ball${c.balls > 1 ? 's' : ''} up to height ${H}. Grey lines are every possible throw; the red loop is this pattern. A prime pattern never visits a state twice.`;
+}
+const weight = (m) => { let s = 0; for (let k = 0; m >> k; k++) if ((m >> k) & 1) s += k; return s; };
+function markState() { if (!app.nodes) return; const k = Math.ceil(app.time / app.m.beat - 1e-9) % app.c.period; const p = app.visited[(k + app.c.period) % app.c.period]; app.dot.setAttribute('cx', p[0]); app.dot.setAttribute('cy', p[1]); }
+
+// ---- find ----
+function runFind() {
+  const num = (id) => { const n = Number($(id).value); return $(id).value !== '' && Number.isInteger(n) ? n : NaN; };
+  try {
+    const [balls, period, height] = [num('f-balls'), num('f-period'), num('f-height')];
+    const cap = 600; const r = enumerate({ balls, period, height, prime: $('f-prime').checked, ground: $('f-ground').checked ? true : null, limit: cap });
+    $('results').replaceChildren(...r.patterns.map((p) => chip(p)));
+    $('found').textContent = `${r.complete ? r.patterns.length : `First ${r.patterns.length}`} pattern${r.patterns.length === 1 ? '' : 's'}. With no limit on height there are ${countCyclic(balls, period).toLocaleString('en')}.`;
+  } catch (e) { if (!(e instanceof PatternError)) throw e; $('results').replaceChildren(); $('found').textContent = e.message; }
+}
+$('findForm').addEventListener('input', runFind); $('findForm').addEventListener('submit', (e) => { e.preventDefault(); runFind(); });
+$('pathForm').addEventListener('submit', (e) => {
+  e.preventDefault(); const to = $('f-to').value.trim(); const from = formatPattern(app.c.parsed);
+  try {
+    const r = transition(from, to); const out = $('way');
+    out.replaceChildren(`${r.exit ? `After ${r.exit} throw${r.exit > 1 ? 's' : ''} of ${from}` : `At the start of ${from}`}, ${r.text ? `throw ${r.text}` : 'go straight in'}, then join ${to}${r.entry ? ` at its throw ${r.entry + 1}` : ''}. `, chip('Juggle both', () => { const q = buildRoutine([{ pattern: from, times: 3 }, { pattern: to, times: 3 }]); setPattern(q.text); }));
+  } catch (x) { if (!(x instanceof PatternError)) throw x; $('way').textContent = x.message; }
+});
+
+// ---- routine ----
+$('runRoutine').addEventListener('click', () => {
+  const out = $('routineOut');
+  try {
+    const items = $('script').value.split('\n').map((s) => s.trim()).filter(Boolean).map((s) => { const q = s.match(/^(\S+?)(?:\s+x?\s*(\d+))?$/i); if (!q) throw new PatternError(`Write "${s}" as a pattern and a count, like 531 x3.`); return { pattern: q[1], times: q[2] ? +q[2] : 1 }; });
+    const r = buildRoutine(items); if (r.period > 300) throw new PatternError(`That routine is ${r.period} throws long; keep it under 300.`);
+    setPattern(r.text);
+    out.replaceChildren(...r.parts.flatMap((p) => [p.kind === 'link' ? el('em', { textContent: ` ${p.text} ` }) : el('span', { textContent: ` ${p.text} ` })]), el('br'), `${r.period} throws. The slanted ones are the links.`);
+  } catch (e) { if (!(e instanceof PatternError)) throw e; out.textContent = e.message; }
+});
+
+// ---- read ----
+function showReading(work, rows, truth = null) {
+  const out = $('reading');
+  try {
+    const r = work(); out.replaceChildren(el('strong', { textContent: r.pattern }), el('br'),
+      `${r.sure ? '' : 'Unsure: the evidence is thin. '}${r.balls} balls, ${r.beat.toFixed(3)} s a beat, from ${r.throws} throws. `);
+    if (truth !== null) { const ok = samePattern(r.pattern, truth); out.append(ok ? 'That is the pattern being juggled.' : `The juggler was doing ${truth}.`); } else out.append(chip('Juggle it', () => setPattern(r.pattern)));
+  } catch (e) { if (!(e instanceof PatternError)) throw e; out.textContent = e.message; }
+}
+function drawDots(rows) {
+  const cv = $('dots'); cv.hidden = !rows.length; if (!rows.length) return; const g = cv.getContext('2d'); g.fillStyle = '#13212b'; g.fillRect(0, 0, cv.width, cv.height);
+  const lim = (k) => rows.reduce(([a, b], r) => [Math.min(a, r[k]), Math.max(b, r[k])], [Infinity, -Infinity]); const [t0, t1] = lim('t'); const [y0, y1] = lim('y');
+  g.fillStyle = '#dbe6ec'; for (const r of rows) { g.beginPath(); g.arc(12 + ((r.t - t0) / (t1 - t0 || 1)) * (cv.width - 24), cv.height - 12 - ((r.y - y0) / (y1 - y0 || 1)) * (cv.height - 24), 1.7, 0, 7); g.fill(); }
+}
+const readLabels = () => { $('o-noise').textContent = `${$('s-noise').value} mm`; $('o-drop').textContent = `${$('s-drop').value}%`; };
+$('s-noise').addEventListener('input', readLabels); $('s-drop').addEventListener('input', readLabels); readLabels();
+let shot = 1;
+$('film').addEventListener('click', () => {
+  if (app.c.jugglers > 1) { $('reading').textContent = 'Only one juggler can be filmed.'; return; }
+  const seconds = Math.min(40, Math.max(6, app.m.period * 3 + 3));
+  const rows = film(app.m, { noise: +$('s-noise').value / 1000, drop: +$('s-drop').value / 100, seconds, seed: shot++, start: app.time });
+  drawDots(rows.filter((r) => r.t < 6)); showReading(() => readTrace(rows), rows, formatPattern(app.c.parsed));
+});
+$('file').addEventListener('change', async () => {
+  const f = $('file').files[0]; if (!f) return; $('reading').textContent = 'Reading…'; $('dots').hidden = true;
+  if (f.size > 4e7) { $('reading').textContent = 'That file is over 40 MB; use a shorter clip.'; return; }
+  const bytes = new Uint8Array(await f.arrayBuffer()); await new Promise((r) => setTimeout(r, 30));
+  if (String.fromCharCode(...bytes.slice(0, 3)) === 'GIF') showReading(() => readClip(bytes), []);
+  else showReading(() => { const rows = parseTrace(new TextDecoder().decode(bytes)); drawDots(rows); return readTrace(rows); }, []);
+  $('file').value = '';
+});
+
+// ---- body controls ----
+for (const id of ['beat', 'dwell', 'throwX', 'catchX']) $(`s-${id}`).addEventListener('input', () => {
+  const phase = app.time / app.m.beat; app.options = { ...app.options, [id]: +$(`s-${id}`).value };
+  if (id === 'throwX' || id === 'catchX') app.offsets = {};
+  rebuild(); app.time = phase * app.m.beat;
+});
+$('reset').addEventListener('click', () => { app.options = {}; app.offsets = {}; rebuild(); });
+$('tune').addEventListener('click', () => {
+  $('tune').disabled = true; $('clash').textContent = 'Trying other hand positions…';
+  setTimeout(() => {
+    const was = app.report.clearance; const phase = app.time / app.m.beat; const r = tune(app.c, app.options, { timeLimit: 6000 });
+    app.options = r.options; app.offsets = r.offsets; rebuild(); app.time = phase * app.m.beat; $('tune').disabled = false;
+    if (!r.clean) $('clash').textContent = `Still colliding, by ${cmText(-r.clearance)}${r.clearance > was + 1e-4 ? ` instead of ${cmText(-was)}` : ''}. A slower or longer hold may help; this is not proof that it cannot be done.`;
+  }, 30);
+});
+
+// ---- the rest ----
+function showTab(name, focus = false) {
+  app.tab = name; for (const b of $('tabs').children) { const on = b.id === `t-${name}`; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; $(b.getAttribute('aria-controls')).hidden = !on; if (on && focus) b.focus(); }
+}
+const tabNames = [...$('tabs').children].map((b) => b.id.slice(2));
+$('tabs').addEventListener('click', (e) => { if (e.target.id) showTab(e.target.id.slice(2)); });
+$('tabs').addEventListener('keydown', (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) showTab(tabNames[(tabNames.indexOf(app.tab) + d + tabNames.length) % tabNames.length], true); });
+const playLabel = () => { $('play').textContent = app.playing ? 'Pause' : 'Play'; };
+$('play').addEventListener('click', () => { app.playing = !app.playing; playLabel(); });
+$('gif').addEventListener('click', () => {
+  const b = $('gif'); b.disabled = true; b.textContent = 'Drawing…';
+  setTimeout(() => {
+    try { const f = renderFrames(app.m, { height: 360 }); const url = URL.createObjectURL(new Blob([writeGIF(f)], { type: 'image/gif' })); el('a', { href: url, download: `cascade-${$('pattern').value.replace(/[^0-9a-z]+/gi, '_').slice(0, 40)}.gif` }).click(); setTimeout(() => URL.revokeObjectURL(url), 5000); b.textContent = 'Save GIF'; } catch (e) { b.textContent = 'Too long for a GIF'; setTimeout(() => { b.textContent = 'Save GIF'; }, 2500); }
+    b.disabled = false;
+  }, 30);
+});
+$('ask').addEventListener('submit', (e) => e.preventDefault());
+$('pattern').addEventListener('input', () => setPattern($('pattern').value.trim(), { typed: true }));
+SAMPLES.forEach((p) => $('samples').append(chip(p)));
+const fromHash = () => { try { return decodeURIComponent(location.hash.slice(1)); } catch { return ''; } };
+addEventListener('hashchange', () => { const h = fromHash(); if (h && h !== $('pattern').value) setPattern(h); });
+showTab('body'); playLabel(); runFind();
+if (!fromHash() || !setPattern(fromHash())) { const h = fromHash(); if (!app.c) { setPattern('531'); if (h) { $('verdict').replaceChildren(el('strong', { textContent: `${h} cannot be juggled, so here is 531.` })); } } }
+window.cascade = app;
+requestAnimationFrame(tick);
+
+</script>
+</body>
+</html>

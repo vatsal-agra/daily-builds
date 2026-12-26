@@ -261,8 +261,9 @@ export function clearances(m, { below = Infinity } = {}) {
       }
     }
   }
+  all.sort((p, q) => p.t0 - q.t0 || p.ball - q.ball);
   const hits = [];
-  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length && all[j].t0 < all[i].t1; j++) {
     const p = all[i]; const q = all[j];
     if (p.ball === q.ball) continue;
     if (p.kind === 'held' && q.kind === 'held' && p.hand === q.hand) continue;

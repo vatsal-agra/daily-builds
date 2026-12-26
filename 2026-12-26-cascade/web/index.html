@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cascade: a juggling laboratory</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <form id="ask" autocomplete="off">
+    <label for="pattern">Siteswap</label>
+    <input id="pattern" spellcheck="false" autocapitalize="off" aria-describedby="verdict">
+  </form>
+  <div id="verdict" role="status"></div>
+  <nav id="samples" aria-label="Patterns to try"></nav>
+</header>
+<main>
+  <section class="left">
+    <div id="stage"><canvas id="canvas" role="img" aria-label="Animated juggler"></canvas>
+      <div class="bar">
+        <button id="play" type="button">Pause</button>
+        <label>Speed <input id="speed" type="range" min="0.1" max="1.5" step="0.05" value="0.6"></label>
+        <label class="tick"><input id="trails" type="checkbox" checked> Paths</label>
+        <button id="gif" type="button">Save GIF</button>
+      </div>
+    </div>
+    <div class="ladderHead"><h2>Ladder</h2><p id="hint">Each line is one throw, from the hand that makes it to the hand that catches it. Click two throws to swap where they land.</p></div>
+    <div id="ladder" tabindex="0" aria-label="Ladder diagram"></div>
+  </section>
+  <section class="right">
+    <div id="tabs" role="tablist">
+      <button role="tab" id="t-body" aria-controls="p-body">Body</button>
+      <button role="tab" id="t-states" aria-controls="p-states">States</button>
+      <button role="tab" id="t-find" aria-controls="p-find">Find</button>
+      <button role="tab" id="t-routine" aria-controls="p-routine">Routine</button>
+      <button role="tab" id="t-read" aria-controls="p-read">Read</button>
+    </div>
+    <div role="tabpanel" id="p-body" aria-labelledby="t-body">
+      <p id="clash" class="call"></p>
+      <button id="tune" type="button" class="main">Move the hands until it is clean</button>
+      <div class="sliders">
+        <label>Beat <output id="o-beat"></output><input id="s-beat" type="range" min="0.1" max="0.5" step="0.005"></label>
+        <label>Hold <output id="o-dwell"></output><input id="s-dwell" type="range" min="0.6" max="1.8" step="0.05"></label>
+        <label>Throw from <output id="o-throwX"></output><input id="s-throwX" type="range" min="-0.1" max="0.4" step="0.01"></label>
+        <label>Catch at <output id="o-catchX"></output><input id="s-catchX" type="range" min="0" max="0.55" step="0.01"></label>
+      </div>
+      <button id="reset" type="button">Reset the body</button>
+      <table id="throws"><thead><tr><th>Beat</th><th>Throw</th><th>Rises</th><th>In air</th><th>May be off by</th></tr></thead><tbody></tbody></table>
+      <p id="effort" class="note"></p>
+    </div>
+    <div role="tabpanel" id="p-states" aria-labelledby="t-states" hidden>
+      <p id="stateText"></p><div id="graph"></div><p id="stateNote" class="note"></p>
+    </div>
+    <div role="tabpanel" id="p-find" aria-labelledby="t-find" hidden>
+      <form id="findForm" class="row">
+        <label>Balls <input id="f-balls" type="number" min="1" max="9" value="3"></label>
+        <label>Period <input id="f-period" type="number" min="1" max="8" value="3"></label>
+        <label>Highest <input id="f-height" type="number" min="1" max="15" value="7"></label>
+        <label class="tick"><input id="f-prime" type="checkbox"> Prime only</label>
+        <label class="tick"><input id="f-ground" type="checkbox"> Easy start</label>
+      </form>
+      <p id="found" class="note" role="status"></p><div id="results"></div>
+      <h3>Get from here to there</h3>
+      <form id="pathForm" class="row"><label>To <input id="f-to" type="text" value="51" spellcheck="false"></label><button type="submit">Find the way</button></form>
+      <p id="way" role="status"></p>
+    </div>
+    <div role="tabpanel" id="p-routine" aria-labelledby="t-routine" hidden>
+      <p class="note">One line for each pattern, with how many times to do it. The throws that link them are worked out for you.</p>
+      <textarea id="script" rows="5" spellcheck="false" aria-label="Routine">3 x4
+531 x3
+51 x4
+441 x2</textarea>
+      <button id="runRoutine" type="button" class="main">Juggle the routine</button>
+      <p id="routineOut" role="status"></p>
+    </div>
+    <div role="tabpanel" id="p-read" aria-labelledby="t-read" hidden>
+      <p class="note">Films the juggler as plain dots, forgets which ball is which, blurs the positions, then works out the pattern from the dots alone.</p>
+      <div class="sliders">
+        <label>Blur <output id="o-noise"></output><input id="s-noise" type="range" min="0" max="12" step="1" value="4"></label>
+        <label>Dots missed <output id="o-drop"></output><input id="s-drop" type="range" min="0" max="10" step="1" value="1"></label>
+      </div>
+      <button id="film" type="button" class="main">Film and read</button>
+      <label class="file">or open a GIF or a t,x,y file <input id="file" type="file" accept=".gif,.csv,.txt,image/gif,text/csv"></label>
+      <canvas id="dots" width="640" height="300" hidden></canvas>
+      <p id="reading" role="status"></p>
+    </div>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

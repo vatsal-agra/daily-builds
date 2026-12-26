@@ -1,0 +1,75 @@
+:root {
+  --page: #e8eef1; --panel: #f8fafb; --ink: #13212b; --soft: #4a5f6c; --line: #c3d0d7;
+  --stage: #13212b; --act: #c93a1c; --good: #11695c;
+  font: 16px/1.45 "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--page);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+header { padding: 20px 28px 16px; display: grid; grid-template-columns: minmax(0, 1fr) 400px; column-gap: 20px; align-items: end; }
+#ask label { display: block; font-size: 14px; color: var(--soft); }
+#pattern { width: 100%; min-width: 0; font: 600 52px/1.1 "Avenir Next Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif; font-variant-numeric: tabular-nums; color: var(--ink); background: none; border: 0; border-bottom: 3px solid var(--ink); padding: 0 0 4px; border-radius: 0; }
+#pattern.long { font-size: 30px; line-height: 1.9; }
+#pattern.bad { border-color: var(--act); }
+#pattern:focus { outline: none; border-color: var(--good); }
+#pattern.bad:focus { border-color: var(--act); }
+#verdict { min-height: 66px; display: flex; flex-direction: column; justify-content: end; }
+#verdict strong { font-weight: 600; font-size: 19px; }
+#verdict.bad strong { color: var(--act); font-size: 16px; line-height: 1.35; }
+#samples { grid-column: 1 / -1; margin-top: 14px; display: flex; flex-wrap: wrap; gap: 6px; }
+button { font: inherit; font-size: 15px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; min-height: 36px; }
+button:hover { border-color: var(--ink); }
+button:disabled { opacity: .5; cursor: default; }
+button.main { background: var(--ink); color: #fff; border-color: var(--ink); width: 100%; padding: 10px; }
+button.main:hover { background: #24404f; }
+:focus-visible { outline: 3px solid #2b7fd4; outline-offset: 2px; }
+.chip { font-variant-numeric: tabular-nums; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 20px; padding: 0 28px 32px; align-items: start; }
+#stage { background: var(--stage); border-radius: 10px; overflow: hidden; }
+#canvas { display: block; width: 100%; height: min(56vh, 540px); }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 10px 14px; background: #1c2f3b; color: #dbe6ec; font-size: 15px; }
+.bar button { background: #2b4555; border-color: #3d5c6d; color: #fff; }
+.bar button#play { min-width: 76px; }
+.bar label { display: flex; align-items: center; gap: 8px; }
+.bar #gif { margin-left: auto; }
+input[type=range] { accent-color: var(--act); }
+.bar input[type=range], .bar input[type=checkbox] { accent-color: #ffc531; }
+.ladderHead { display: flex; gap: 16px; align-items: baseline; margin: 16px 0 6px; }
+h2 { font-size: 18px; margin: 0; } h3 { font-size: 16px; margin: 22px 0 6px; }
+.ladderHead p { margin: 0; font-size: 14px; color: var(--soft); }
+#ladder { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; position: relative; }
+#ladder svg { display: block; font-family: inherit; }
+#ladder .throw { cursor: pointer; }
+#ladder .throw .seen { transition: stroke-width .12s; }
+#ladder .throw:hover .seen, #ladder .throw:focus .seen { stroke-width: 6; }
+#ladder .throw:focus { outline: none; }
+#ladder .throw.picked .seen { stroke-width: 7; stroke-dasharray: 9 4; }
+.right { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+#tabs { display: flex; border-bottom: 1px solid var(--line); }
+#tabs button { flex: 1; border: 0; border-radius: 0; background: none; padding: 12px 4px; border-bottom: 3px solid transparent; color: var(--soft); }
+#tabs button[aria-selected=true] { color: var(--ink); border-color: var(--act); font-weight: 600; }
+[role=tabpanel] { padding: 16px 18px 20px; }
+[role=tabpanel] > p:first-child { margin-top: 0; }
+.call { font-size: 18px; font-weight: 600; } .call.good { color: var(--good); } .call.bad { color: var(--act); }
+.note { color: var(--soft); font-size: 14.5px; }
+.sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; margin: 16px 0; }
+.sliders label { font-size: 14.5px; display: grid; grid-template-columns: 1fr auto; }
+.sliders input { grid-column: 1 / -1; width: 100%; } output { font-variant-numeric: tabular-nums; }
+table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+th { font-weight: 500; color: var(--soft); text-align: right; font-size: 13.5px; } td { text-align: right; border-top: 1px solid var(--line); padding: 5px 0; } th:first-child, td:first-child { text-align: left; }
+td.hot { color: var(--act); font-weight: 600; }
+.row { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end; }
+.row label { font-size: 14.5px; } .row input[type=number] { width: 66px; display: block; } .row input[type=text] { width: 120px; display: block; }
+.row input:not([type=checkbox]), textarea { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); }
+.tick { display: flex; align-items: center; gap: 6px; min-height: 36px; }
+textarea { width: 100%; margin-bottom: 10px; font-variant-numeric: tabular-nums; }
+#results { display: flex; flex-wrap: wrap; gap: 6px; max-height: 260px; overflow-y: auto; }
+#graph svg { width: 100%; height: auto; display: block; }
+.file { display: block; margin: 14px 0; font-size: 14.5px; } .file input { display: block; margin-top: 6px; max-width: 100%; font: inherit; font-size: 14px; }
+#dots { width: 100%; background: var(--stage); border-radius: 8px; }
+#reading strong { font-size: 26px; } #routineOut, #way, #reading, #verdict, #stateText { overflow-wrap: anywhere; }
+@media (max-width: 960px) {
+  header { grid-template-columns: minmax(0, 1fr); padding: 16px 16px 12px; } #verdict { min-height: 72px; justify-content: start; padding-top: 8px; }
+  main { grid-template-columns: minmax(0, 1fr); padding: 0 16px 24px; } #canvas { height: 46vh; } .ladderHead { display: block; }
+  .bar #gif { margin-left: 0; } button { min-height: 42px; }
+}
