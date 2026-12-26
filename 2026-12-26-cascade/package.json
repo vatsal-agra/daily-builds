@@ -1,0 +1,10 @@
+{
+  "name": "cascade-juggling",
+  "version": "1.0.0",
+  "description": "Juggling laboratory: siteswap proofs, body physics, and reading patterns from moving dots",
+  "type": "module",
+  "bin": { "cascade": "bin/cascade.js" },
+  "scripts": { "build": "node scripts/build.js", "test": "node --test test/*.test.js", "demo": "bash demo.sh" },
+  "engines": { "node": ">=18" },
+  "license": "MIT"
+}
