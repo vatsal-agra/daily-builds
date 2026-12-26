@@ -231,8 +231,9 @@ export function closest(p, q, a, b) {
   let best = { d: Infinity, t: a };
   for (let k = 0; k <= N; k++) {
     if (f[k] < best.d) best = { d: f[k], t: at(k) };
-    if (k > 0 && k < N && f[k] <= f[k - 1] && f[k] <= f[k + 1]) {
-      let lo = at(k - 1); let hi = at(k + 1);
+    // The first and last cells count too: a dip can hide between a sample and the end.
+    if ((k === 0 || f[k] <= f[k - 1]) && (k === N || f[k] <= f[k + 1])) {
+      let lo = at(Math.max(0, k - 1)); let hi = at(Math.min(N, k + 1));
       for (let it = 0; it < 40; it++) { const m = lo + (hi - lo) * 0.382; const n = lo + (hi - lo) * 0.618; if (D(m) < D(n)) hi = n; else lo = m; }
       const d = D((lo + hi) / 2);
       if (d < best.d) best = { d, t: (lo + hi) / 2 };

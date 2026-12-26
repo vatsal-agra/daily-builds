@@ -47,7 +47,7 @@ export function scene(m, t, view = viewOf(m)) {
 /** Box, in view metres, that holds the whole motion. */
 export function frameBox(m, view = viewOf(m)) {
   let x0 = Infinity; let x1 = -Infinity; let y1 = 1.85; let y0 = m.pattern.jugglers > 1 ? 0 : 0.62;
-  const N = 160; const span = Math.max(...m.paths.map((p) => p.length));
+  const N = 160; const span = Math.max(m.period, ...m.paths.map((p) => p.length));
   for (let k = 0; k < N; k++) {
     const s = scene(m, (span * k) / N, view);
     for (const c of [...s.balls, ...s.hands, ...s.heads]) { x0 = Math.min(x0, c.p[0] - c.r); x1 = Math.max(x1, c.p[0] + c.r); y1 = Math.max(y1, c.p[1] + c.r); y0 = Math.min(y0, c.p[1] - c.r); }

@@ -123,7 +123,7 @@ export function parsePattern(text) {
     if (rows.length < 2) fail('Passing needs at least two jugglers: <3p|3p>.', open);
     const n = rows[0].length;
     const odd = rows.findIndex((r) => r.length !== n);
-    if (odd > 0) fail(`Juggler ${odd + 1} has ${rows[odd].length} beats but juggler 1 has ${n}.`, open);
+    if (odd > 0) fail(`Juggler ${odd + 1} has ${rows[odd].length} beat${rows[odd].length === 1 ? '' : 's'} but juggler 1 has ${n}.`, open);
     rows.forEach((row, j) => row.forEach((b) => (b.pair ? b.pair.flat() : b.hand).forEach((t) => {
       if (t.pass === null) return;
       if (t.pass === -1) t.pass = 1 - j;
@@ -200,7 +200,8 @@ export function findFault(p, x = expand(p)) {
     const room = (out.get(site) || []).length;
     if (list.length > room) {
       const t = list[0];
-      const names = list.map(name);
+      const tally = new Map(); for (const q of list) tally.set(name(q), (tally.get(name(q)) || 0) + 1);
+      const names = [...tally].map(([w, n]) => (n > 1 ? w.replace(/^the (.) thrown/, `${['', '', 'two', 'three', 'four', 'five'][n] || n} throws of $1`) : w));
       const landing = (t.toBeat % p.period) + 1;
       const msg = room === 0
         ? `${names.join(' and ')} land${list.length > 1 ? '' : 's'} in ${who(t)}${HAND_NAMES[t.toHand]} hand on beat ${landing}, where the pattern says the hand is empty (0).`
@@ -338,7 +339,7 @@ export function swapLandings(c, idA, idB) {
   const base = (t) => ({ beat: t.beat % c.period, k: Math.floor((t.beat % c.period) / (c.sync ? 2 : 1)), slot: t.slot, hand: t.hand });
   const A = base(a); const B = base(b);
   if (A.k === B.k && A.slot === B.slot && (!c.sync || A.hand === B.hand)) throw new PatternError('Pick two different throws.');
-  const p = structuredClone(c.parsed);
+  const p = JSON.parse(JSON.stringify(c.parsed)); // a real copy: "*" patterns share their pairs
   const cell = (q) => (c.sync ? p.rows[0][q.k].pair[1 - q.hand] : p.rows[0][q.k].hand)[q.slot];
   // Work with the drawn positions, so the swap is the one the reader can see.
   const ha = b.toBeat - a.beat; const hb = a.toBeat - b.beat;

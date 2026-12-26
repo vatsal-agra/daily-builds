@@ -76,7 +76,7 @@ const COMMANDS = {
       else {
         console.log(`${pos[0]}  not a valid pattern`); console.log(e.message);
         if (!e.parsed && Number.isInteger(e.at)) console.log(`  ${pos[0]}\n  ${' '.repeat(e.at)}^`);
-        if (near.length) console.log(`Near misses that work: ${near.join('  ')}`);
+        if (e.parsed) console.log(near.length ? `Near misses that work: ${near.join('  ')}` : 'No valid pattern is within two changes.');
       }
       process.exitCode = 1; return;
     }
@@ -155,7 +155,7 @@ const COMMANDS = {
     need(pos, 1, 'read <file.csv | file.gif>'); const raw = fs.readFileSync(pos[0]);
     const r = raw.subarray(0, 3).toString('latin1') === 'GIF' ? readClip(raw) : readTrace(parseTrace(raw.toString('utf8')));
     if (opt.json) { const { flights, ...rest } = r; console.log(JSON.stringify(rest)); return; }
-    say([['pattern', r.pattern], ['balls', `${r.balls}${r.dotsSeen !== r.balls ? ` (but ${r.dotsSeen} dots are usually visible)` : ''}`], ['beat', `${r.beat.toFixed(3)} s`],
+    say([['pattern', `${r.pattern}${r.sure ? '' : '   (unsure: the evidence is thin, film it again or for longer)'}`], ['balls', `${r.balls}${r.dotsSeen !== r.balls ? ` (but ${r.dotsSeen} dots are usually visible)` : ''}`], ['beat', `${r.beat.toFixed(3)} s`],
       ['evidence', `${r.throws} throws, ${r.repeats.toFixed(1)} repeats${r.looped > 1 ? ` (clip played ${r.looped} times)` : ''}, ${(r.agreement * 100).toFixed(0)}% agree`],
       ['timing', `throws within ${(r.timingError * 1000).toFixed(0)} ms of the beat`], ['scale', `one unit is ${r.metresPerUnit.toPrecision(3)} m, judged from how fast things fall`]]);
   },

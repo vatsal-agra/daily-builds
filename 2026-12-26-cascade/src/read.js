@@ -172,6 +172,8 @@ function findFlights(frames, g, dt) {
     const f = fitFlight(pts, g);
     const a = pts[0]; const b = pts[pts.length - 1];
     if (b.t - a.t < 0.06) continue;
+    const wide = (k) => Math.max(...pts.map((p) => p[k])) - Math.min(...pts.map((p) => p[k]));
+    if (Math.max(wide('x'), wide('y')) < 9 * sigma) continue; // it hardly moved
     // Is it really falling? Fit without assuming gravity and compare. A ball resting in a
     // hand, or carried by one, fits a short parabola loosely but fails this.
     const n = pts.length; const trim = n > 14 ? 2 : 0; const q = quadFit(pts.slice(trim, n - trim));
@@ -272,6 +274,7 @@ function decode(flights, frames, owner, split, ballCount) {
     const sites = (b) => (o.sync ? [1, 0] : [((b % 2) + 2) % 2]);
     const textOf = (list) => list.map((q) => digit(q.h) + (q.cross && o.sync ? 'x' : '')).sort().join('');
     for (let n = 1; n <= Math.min(24, Math.floor(count / 1.5)); n++) {
+      if (n * step > 8 && count < 2 * n) break; // a long block needs to be seen twice
       // Vote on what each place in the block throws.
       const block = []; let agree = 0; let seen = 0; let bad = false;
       for (let k = 0; k < n && !bad; k++) {
@@ -360,9 +363,10 @@ export function readTrace(rows) {
   // Whole throws measure gravity far better than short windows do, so look twice.
   for (let pass = 0; pass < 2; pass++) g = refineGravity(findFlights(frames, g, dt).flights, g);
   const { flights, owner, sigma } = findFlights(frames, g, dt);
-  if (flights.length < 4) throw new PatternError('Fewer than four throws are visible.');
+  if (flights.length < 4) throw new PatternError('Fewer than four throws are visible. Balls that are only held say nothing about a pattern.');
   const counts = frames.map((f) => f.pts.length).sort((a, b) => a - b);
-  const ballCount = counts[Math.floor(counts.length * 0.9)];
+  // Dots go missing and stray ones appear, so take a middling count rather than the largest.
+  const ballCount = counts[Math.floor(counts.length * 0.6)];
   // Where is the line between the hands? Try the middle of the picture, wide gaps, and
   // "one hand only".
   const xs = flights.flatMap((f) => [f.p0[0], f.p1[0]]).sort((a, b) => a - b);
@@ -377,7 +381,7 @@ export function readTrace(rows) {
   return {
     pattern: largestRotation(best.block), balls: best.c.balls, dotsSeen: ballCount, beat: best.tau, sync: best.sync,
     agreement: best.share, repeats: best.repeats, throws: best.throws, timingError: best.jitter,
-    metresPerUnit: 9.81 / Math.abs(g), yDown: g < 0, noise: sigma * 9.81 / Math.abs(g), prime: analyse(best.c).prime, score: best.score, flights,
+    metresPerUnit: 9.81 / Math.abs(g), yDown: g < 0, noise: sigma * 9.81 / Math.abs(g), prime: analyse(best.c).prime, score: best.score, sure: best.score >= 0.73, flights,
   };
 }
 
