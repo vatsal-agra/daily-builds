@@ -55,7 +55,7 @@ npm run build       # rebuild dist/cascade.html after changing src/ or web/
 - Validity agrees with the textbook modulo test on 20,000 random strings. Pattern counts agree
   three ways: search, walks on the state graph, and the formula (b+1)ⁿ − bⁿ.
 - Longest prime patterns equal an unpruned search on every small graph tried.
-- Collision distances were compared with 5,000 samples of the motion for 21 patterns.
+- Collision distances were compared with 5,000 samples of the motion for 20 patterns.
 - In the test suite the transcriber got 95 of 97 random patterns right from 60 frames a second
   with 3 mm of noise and 1% of dots missing. It refused the other two and got none wrong.
 
