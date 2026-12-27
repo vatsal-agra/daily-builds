@@ -1,0 +1,7 @@
+# Flat front, hyperbolic back with k = -n^2: one colour from infinity meets in a point exactly.
+name Hyperbolic singlet
+aperture f/2
+field 0
+waves 587.56*
+stop inf 8 1.5/60
+s -25 focus k=-2.25

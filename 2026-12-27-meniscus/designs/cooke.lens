@@ -1,0 +1,11 @@
+# A classic Cooke triplet, 50 mm f/5, a standard teaching example.
+name Cooke triplet
+aperture 10
+field 0 14 20
+waves 480 550* 650
+s    22.01359   3.25896  N-SK16
+s    -435.76044 6.00755
+s    -22.21328  0.99997  F2
+stop 20.29192   4.75041
+s    79.6836    2.95208  N-SK16
+s    -18.39533  42.20778

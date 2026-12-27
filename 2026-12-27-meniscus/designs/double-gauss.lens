@@ -1,0 +1,16 @@
+# A classic six-element double Gauss, f/5, a standard teaching example.
+name Double Gauss
+aperture f/5
+field 0 10 14
+waves 486.1 587.6* 656.3
+s    56.20238   8.75       N-SSK2
+s    152.2858   0.5
+s    37.68262   12.5       N-SK2
+s    inf        3.8        F5
+s    24.2313    16.369445
+stop inf        13.747957
+s    -28.37731  3.8        F5
+s    inf        11         N-SK16
+s    -37.92546  0.5
+s    177.41176  7          N-SK16
+s    -79.41143  61.487536

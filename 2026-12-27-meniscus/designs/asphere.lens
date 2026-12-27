@@ -1,0 +1,7 @@
+# One plastic lens for one colour. The ~ marks are what `optimise` may change.
+name Aspheric singlet
+aperture f/1.8
+field 0 1
+waves 650*
+stop 6~  3    PMMA  k=-0.5~ a4=0~ a6=0~
+s    -30~ focus~

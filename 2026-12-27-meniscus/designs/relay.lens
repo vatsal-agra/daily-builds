@@ -1,0 +1,13 @@
+# Near object: copies a 20 mm wide original at life size.
+name Life-size relay
+aperture f/8
+object 100
+field 0 7 10
+waves 486.1 587.6* 656.3
+s    45~  5~   N-BK7~
+s    -40~ 2~   N-SF5~
+s    -120~ 6~
+stop inf  6~
+s    120~  2~   N-SF5~
+s    40~  5~   N-BK7~
+s    -45~ focus~

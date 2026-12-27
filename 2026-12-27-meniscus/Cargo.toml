@@ -1,0 +1,21 @@
+[package]
+name = "meniscus"
+version = "1.0.0"
+edition = "2021"
+description = "Lens-design laboratory: trace, diagnose, optimise and invent lenses"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "meniscus"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+
+[profile.dev]
+opt-level = 2
