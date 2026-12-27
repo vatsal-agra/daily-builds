@@ -164,7 +164,7 @@ impl<T: Num> First<T> {
             return Err("the lens has no focal length: it neither gathers nor spreads light".into());
         }
         if a.h[sys.stop].v().abs() < 1e-9 {
-            return Err("the stop sits at a focus, so it cannot limit the beam".into());
+            return Err("the stop sits at a focus of the glass in front of it, which puts the entrance pupil at infinity; such lenses are not supported".into());
         }
         let ep = b.h[sys.stop] / a.h[sys.stop];
         let mix = |x: T, y: T| Par {
@@ -478,8 +478,8 @@ impl Model {
             }
             if i + 1 < self.count() {
                 let nx = &self.lens.surfaces[i + 1];
-                // Glass must be ground to the larger of its two faces; air gaps are met by both.
-                let r = semi[i].max(semi[i + 1]).min(s.reach()).min(nx.reach());
+                // Glass is ground to the larger of its two faces; across air only the overlap can touch.
+                let r = if s.glass.is_air() { semi[i].min(semi[i + 1]) } else { semi[i].max(semi[i + 1]) }.min(s.reach()).min(nx.reach());
                 let gap = |r: f64| self.sys.s[i].t + nx.sag(r) - s.sag(r);
                 let worst = (0..=40).map(|j| gap(r * j as f64 / 40.0)).fold(f64::INFINITY, f64::min);
                 if worst < -1e-9 {

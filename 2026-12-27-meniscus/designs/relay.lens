@@ -1,5 +1,5 @@
-# Near object: copies a 20 mm wide original at life size.
-name Life-size relay
+# Near object, about two-thirds size as it stands. For life size: optimise designs/relay.lens --mag -1
+name Relay
 aperture f/8
 object 100
 field 0 7 10

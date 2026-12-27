@@ -161,6 +161,7 @@ fn run(cmd: &str, o: &mut String) -> Result<(), String> {
             eprintln!("{} variables. RMS spot over all fields: {was} -> {:.2} um. Focal length {:.4} mm.", r.vars, r.after * 1e3, m.first.efl);
             for s in &r.swaps { eprintln!("  glass {s}"); }
             for f in m.faults() { eprintln!("  PROBLEM: {f}"); }
+            if r.breach > 1e-3 * m.first.efl.abs() { eprintln!("  PROBLEM: a limit on thickness or length is still broken by {:.3} mm", r.breach); }
             match a.text("o") { Some(p) => { save(p, b.write().as_bytes())?; say!(o, "wrote {p}") } None => o.push_str(&b.write()) }
         }
         "invent" => {

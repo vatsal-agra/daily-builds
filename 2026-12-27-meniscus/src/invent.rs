@@ -64,7 +64,8 @@ impl Spec {
             Glass::parse(list[g.below(list.len())]).expect("starter glass")
         }).collect();
         let lam = self.waves[self.primary].0;
-        let stop_at = g.below(n + 1);
+        // On the axis alone the place of the stop makes no difference.
+        let stop_at = if self.field == 0.0 { 0 } else { g.below(n + 1) };
         let mut s: Vec<Surface> = vec![];
         let mut stop = 0;
         let mut joined = false;
@@ -131,7 +132,7 @@ impl Spec {
         let (l, _) = swap_glasses(l, c, &self.opts(0), 7, 3, &mut log);
         let (mut l, merit) = descend(&l, &self.opts(150), &mut |_| {}).ok()?;
         let m = Model::new(&l).ok()?;
-        if !m.faults().is_empty() { return None; }
+        if !m.faults().is_empty() || Task::new(&l, Kind::Real, &self.opts(0)).ok()?.breach() > 2e-3 * self.efl { return None; }
         let rms = overall(&m).ok()?;
         let (shape, kin) = shape(&l);
         l.name = format!("{}mm f/{} {}deg {shape}", self.efl, self.fno, self.field);
@@ -162,14 +163,16 @@ pub fn shape(l: &Lens) -> (String, &'static str) {
         ["-", "+"] => "reversed telephoto",
         ["+", "-"] => "telephoto pair",
         ["+", "+"] if inside => "periscopic pair",
-        ["+", "-", "+"] => "Cooke triplet",
-        ["+", "-", "-+"] | ["+", "-", "+-"] => "Tessar",
+        ["+", "-", "+"] if inside => "Cooke triplet",
+        ["+", "-", "+"] => "triplet, stop outside",
+        ["+", "-", "-+"] | ["+", "-", "+-"] if inside => "Tessar",
         ["+-", "-", "+"] | ["-+", "-", "+"] => "reversed Tessar",
         ["+-", "-", "+-"] | ["+-", "-", "-+"] | ["-+", "-", "+-"] | ["-+", "-", "-+"] => "Heliar",
         ["+-", "-+"] if inside => "Rapid Rectilinear",
-        ["+", "-", "-", "+"] => "dialyte",
+        ["+", "-", "-", "+"] if inside => "dialyte",
         ["+", "-", "+", "+"] | ["+", "+", "-", "+"] => "split triplet",
-        ["+", "+", "-", "-", "+", "+"] | ["+", "+-", "-+", "+"] => "double Gauss",
+        ["+", "+", "-", "-", "+", "+"] | ["+", "+-", "-+", "+"] if inside => "double Gauss",
+        ["+"] if l.max_field() == 0.0 => "singlet",
         ["+"] => "landscape lens",
         _ => "no name I know",
     };

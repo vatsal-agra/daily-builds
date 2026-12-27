@@ -2,6 +2,6 @@
 name Hyperbolic singlet
 aperture f/2
 field 0
-waves 587.56*
+waves 587.5618*
 stop inf 8 1.5/60
 s -25 focus k=-2.25

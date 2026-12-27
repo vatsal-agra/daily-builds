@@ -77,12 +77,13 @@ impl Glass {
         }
         let up = s.to_uppercase();
         // "SK16" when only "N-SK16" exists, "BK7" for "N-BK7", and so on.
-        let near: Vec<&str> = cat
+        let mut near: Vec<&str> = cat
             .iter()
             .filter(|e| up.len() > 1 && (e.name.contains(&up) || up.contains(e.name.as_str())))
             .map(|e| e.name.as_str())
-            .take(4)
             .collect();
+        near.sort_by_key(|n| (!n.ends_with(&format!("-{up}")), !up.starts_with(n), n.len().abs_diff(up.len())));
+        near.truncate(4);
         Err(if near.is_empty() {
             format!("unknown glass \"{s}\" (see `meniscus glass`; or write index/Abbe, like 1.62/60)")
         } else {

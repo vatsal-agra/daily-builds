@@ -261,6 +261,16 @@ impl Task {
         least(-total, -self.lim[3]);
     }
 
+    /// Largest amount, in mm, by which a limit on thickness or length is broken.
+    pub fn breach(&self) -> f64 {
+        let mut r = vec![];
+        match First::new(&self.sys, self.base.primary, self.base.aperture) {
+            Ok(f) => self.walls(&self.sys, &f, &mut r),
+            Err(_) => return f64::INFINITY,
+        }
+        r.iter().fold(0.0, |a: f64, b| a.max(b.abs() / 0.5))
+    }
+
     /// Sum of squares and constraint error.
     pub fn cost(&self, x: &[f64]) -> Option<(f64, f64)> {
         let s = self.plain(x);
@@ -393,6 +403,8 @@ pub struct Report {
     pub after: f64,
     pub swaps: Vec<String>,
     pub vars: usize,
+    /// Millimetres by which the worst limit is still broken.
+    pub breach: f64,
 }
 
 fn shrink(l: &Lens, s: f64) -> Lens {
@@ -517,5 +529,6 @@ pub fn optimise(l: &Lens, o: &Opts, watch: &mut dyn FnMut(f64)) -> Result<(Lens,
     let (cur, _) = descend(&cur, &o, watch)?;
     l = cur;
     let m = Model::new(&l)?;
-    Ok((l, Report { before, after: crate::analyse::overall(&m)?, swaps, vars }))
+    let breach = Task::new(&l, Kind::Real, &o)?.breach();
+    Ok((l, Report { breach, before, after: crate::analyse::overall(&m)?, swaps, vars }))
 }
