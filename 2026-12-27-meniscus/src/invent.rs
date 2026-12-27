@@ -219,25 +219,58 @@ pub fn distinct(mut v: Vec<(f64, Lens)>, f: f64, most: usize) -> Vec<(f64, Lens)
     out
 }
 
-pub fn invent(s: &Spec, say: &mut dyn FnMut(String)) -> Result<Vec<Found>, String> {
-    s.check()?;
-    let ids: Vec<usize> = (0..s.starts).collect();
-    let a: Vec<_> = spread(&ids, |&i| s.sketch(i)).into_iter().flatten().collect();
-    say(format!("{} random starts, {} usable", s.starts, a.len()));
-    let a = distinct(a, s.efl, (s.starts / 6).clamp(40, 400));
-    let n = a.len();
-    let b: Vec<_> = spread(&a, |(_, l)| s.refine(l, 25)).into_iter().flatten().collect();
-    say(format!("{n} traced with real rays, {} survive", b.len()));
-    let b = distinct(b, s.efl, s.keep * 4 + 8);
-    let c: Vec<_> = spread(&b, |(_, l)| s.refine(l, 150)).into_iter().flatten().collect();
-    let c = distinct(c, s.efl, s.keep * 2 + 2);
-    say(format!("choosing glasses for the best {}", c.len()));
-    let mut d: Vec<Found> = spread(&c, |(c, l)| s.finish(l, *c)).into_iter().flatten().collect();
-    d.sort_by(|a, b| a.merit.total_cmp(&b.merit));
-    let mut out: Vec<Found> = vec![];
-    for x in d {
-        if out.len() < s.keep && !out.iter().any(|o| alike(&o.lens, &x.lens, s.efl)) { out.push(x); }
+/// The search as a series of short steps, so that a page can show progress and stop it.
+pub struct Search { pub spec: Spec, stage: usize, at: usize, pool: Vec<(f64, Lens)>, next: Vec<(f64, Lens)>, done: Vec<Found> }
+
+impl Search {
+    pub fn new(spec: Spec) -> Result<Search, String> {
+        spec.check()?;
+        Ok(Search { spec, stage: 0, at: 0, pool: vec![], next: vec![], done: vec![] })
     }
-    if out.is_empty() { return Err("no design met the specification; try more elements, more starts, a slower f-number or a smaller field".into()); }
-    Ok(out)
+    fn size(&self) -> usize { if self.stage == 0 { self.spec.starts } else { self.pool.len() } }
+
+    /// Work on the next `n` items of the present stage. Returns (stage, share done);
+    /// stage 4 means finished.
+    pub fn step(&mut self, n: usize) -> (usize, f64) {
+        if self.stage >= 4 { return (4, 1.0); }
+        let s = &self.spec;
+        let ids: Vec<usize> = (self.at..(self.at + n).min(self.size())).collect();
+        self.at += ids.len();
+        match self.stage {
+            0 => self.next.extend(spread(&ids, |&i| s.sketch(i)).into_iter().flatten()),
+            1 | 2 => self.next.extend(spread(&ids, |&i| s.refine(&self.pool[i].1, if self.stage == 1 { 25 } else { 150 })).into_iter().flatten()),
+            _ => self.done.extend(spread(&ids, |&i| s.finish(&self.pool[i].1, self.pool[i].0)).into_iter().flatten()),
+        }
+        if self.at < self.size() { return (self.stage, self.at as f64 / self.size() as f64); }
+        let most = [(s.starts / 6).clamp(40, 400), s.keep * 4 + 8, s.keep * 2 + 2, 0][self.stage];
+        self.pool = distinct(std::mem::take(&mut self.next), s.efl, most);
+        self.stage += 1;
+        self.at = 0;
+        if self.pool.is_empty() { self.stage = 4 }
+        (self.stage, 0.0)
+    }
+
+    /// The distinct designs, best first.
+    pub fn found(&self) -> Result<Vec<Found>, String> {
+        let mut d = self.done.clone();
+        d.sort_by(|a, b| a.merit.total_cmp(&b.merit));
+        let mut out: Vec<Found> = vec![];
+        for x in d {
+            if out.len() < self.spec.keep && !out.iter().any(|o| alike(&o.lens, &x.lens, self.spec.efl)) { out.push(x); }
+        }
+        if out.is_empty() { return Err("no design met the specification; try more elements, more starts, a slower f-number or a smaller field".into()); }
+        Ok(out)
+    }
+}
+
+pub fn invent(s: &Spec, say: &mut dyn FnMut(String)) -> Result<Vec<Found>, String> {
+    let mut q = Search::new(s.clone())?;
+    q.step(usize::MAX / 2);
+    say(format!("{} random starts gave {} worth tracing with real rays", s.starts, q.pool.len()));
+    q.step(usize::MAX / 2);
+    say(format!("polishing the best {}", q.pool.len()));
+    q.step(usize::MAX / 2);
+    say(format!("choosing glasses for {}", q.pool.len()));
+    q.step(usize::MAX / 2);
+    q.found()
 }

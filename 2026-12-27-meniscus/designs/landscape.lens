@@ -1,0 +1,8 @@
+# One lens behind a stop, as in early cameras. Bending it is most of the design.
+name Landscape lens
+aperture f/11
+field 0 14 20
+waves 486.1 587.6* 656.3
+stop inf  8
+s    -40  3   N-BK7
+s    -18.2 focus

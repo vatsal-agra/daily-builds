@@ -5,7 +5,7 @@ compared with theory it does not use internally, and fed bad input. Everything l
 
 ## Wrong numbers
 1. **Off-axis spots weighted the wrong rays.** Rays were spread evenly over the stop, but light
-   enters evenly over the beam in front of the lens. Off-axis spot sizes were up to 7% out.
+   enters evenly over the beam in front of the lens. Off-axis spot sizes were about 1% out.
    Each ray now carries the beam area it stands for; the result matches a dense beam traced by
    Optiland to 0.01 µm.
 2. **MTF of blurred images was sampled too coarsely** and its magnitude was interpolated through
@@ -43,3 +43,15 @@ wavelets directly from Optiland's own rays; that sum agrees with Meniscus to 0.0
 13. `BK7` suggested K7 first; now N-BK7.
 14. A stop at a focus gave a baffling message. It now says what is not supported.
 15. The relay example claimed to be life size and was not.
+
+## Second round, after the studio, pictures and tolerances
+16. **Distortion was -0.4% on the axis**, where it must be zero: image heights were compared with
+    the paraxial focus and not with the plane the image is really on.
+17. The tolerance report's "as designed" figure used other field weights than the rest of the
+    program (13.17 against 12.20 µm for the same lens).
+18. Optimising one marked value did nothing and said nothing. With the focal length held it
+    cannot move; it now says so.
+19. Picture rendering gave no sign of being at work, and the test card's border smeared.
+20. On a phone the charts' text was too small to read.
+21. `test/outside.py` itself was wrong for very blurred lenses: its wavelet sum was too coarse
+    (0.01 where a fine sum gives 0.20). It now notices and compares with rays alone.

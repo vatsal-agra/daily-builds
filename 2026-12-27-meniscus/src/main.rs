@@ -1,6 +1,8 @@
 use meniscus::analyse::*;
 use meniscus::glass::{catalogue, Glass};
 use meniscus::invent::{invent, Spec};
+use meniscus::imaging::{card, png, read_ppm, Frame, Scene};
+use meniscus::tolerance::{batch, GRADES};
 use meniscus::lens::{sig, Lens};
 use meniscus::optimise::{mark_all, optimise, Opts};
 use meniscus::trace::Model;
@@ -20,6 +22,11 @@ meniscus - a lens-design laboratory
   meniscus invent [--efl 50] [--f 4] [--field 20] [--elements 3] [--starts 1500] [--seed 1]
                   [--back MM] [--length MM] [--no-cement] [--keep 5] [-o DIR]
                                      design a lens from a specification alone
+  meniscus tolerance FILE [--grade commercial|precision|high] [--count 1000] [--limit UM]
+                                     simulate making the lens with workshop errors
+  meniscus picture FILE -o out.png [--in photo.ppm] [--pixel UM [--at X,Y]]
+                                     a picture, or a test card, as this lens would show it;
+                                     --pixel looks closely at one place, -1..1 across the field
   meniscus glass [NAME]              the catalogue, or one glass and its nearest neighbours
   meniscus rays FILE                 a set of traced rays as JSON, for checking elsewhere
 
@@ -160,6 +167,7 @@ fn run(cmd: &str, o: &mut String) -> Result<(), String> {
             let was = r.before.map_or("could not be traced".into(), |b| format!("{:.2} um", b * 1e3));
             eprintln!("{} variables. RMS spot over all fields: {was} -> {:.2} um. Focal length {:.4} mm.", r.vars, r.after * 1e3, m.first.efl);
             for s in &r.swaps { eprintln!("  glass {s}"); }
+            if r.before.is_some_and(|b| r.after > 0.999 * b) { eprintln!("  Nothing better was found. The focal length is held, so it takes several marked values to gain anything."); }
             for f in m.faults() { eprintln!("  PROBLEM: {f}"); }
             if r.breach > 1e-3 * m.first.efl.abs() { eprintln!("  PROBLEM: a limit on thickness or length is still broken by {:.3} mm", r.breach); }
             match a.text("o") { Some(p) => { save(p, b.write().as_bytes())?; say!(o, "wrote {p}") } None => o.push_str(&b.write()) }
@@ -188,6 +196,39 @@ fn run(cmd: &str, o: &mut String) -> Result<(), String> {
                 }
                 None => say!(o, "\nThe best one:\n\n{}", v[0].lens.write()),
             }
+        }
+        "tolerance" => {
+            let a = Args::parse(&["grade", "count", "seed", "limit"])?;
+            let l = a.lens()?;
+            let m = Model::new(&l)?;
+            let name = a.text("grade").unwrap_or("precision");
+            let g = GRADES.iter().find(|g| g.0 == name).ok_or(format!("--grade should be commercial, precision or high, not \"{name}\""))?.1;
+            let b = batch(&m, &g, a.count("count")?.unwrap_or(1000), a.count("seed")?.unwrap_or(1) as u64)?;
+            let limit = a.num("limit")?.map_or(1.5 * b.nominal, |x| x / 1e3);
+            say!(o, "{} at {name} grade: radius {}%, thickness {} mm, index {}, decentre {} mm, tilt {}'", l.name, g.radius * 100.0, g.thick, g.index, g.decentre, g.tilt);
+            say!(o, "RMS spot over the field, refocused: {:.2} um as designed", b.nominal * 1e3);
+            for q in [50, 80, 90, 98] { say!(o, "  {q}% of {} simulated lenses are better than {:.2} um", b.made.len(), b.quantile(q as f64 / 100.0) * 1e3); }
+            say!(o, "  {:.0}% stay below {:.2} um", b.yield_at(limit) * 100.0, limit * 1e3);
+            say!(o, "Most sensitive (added blur with that one error at its limit)");
+            for (n, v) in b.blame.iter().take(8) { say!(o, "  {:>7.2} um  {n}", v * 1e3); }
+        }
+        "picture" => {
+            let a = Args::parse(&["in", "o", "pixel", "at"])?;
+            let l = a.lens()?;
+            let out = a.text("o").ok_or("where to? add -o out.png")?;
+            let (w, h, src) = match a.text("in") {
+                Some(p) => read_ppm(&std::fs::read(p).map_err(|e| format!("{p}: {e}"))?).map_err(|e| format!("{p}: {e}"))?,
+                None => (720, 480, card(720, 480)),
+            };
+            let at = match a.text("at") {
+                None => [0.0, 0.0],
+                Some(t) => { let v: Vec<f64> = t.split(',').filter_map(|x| x.parse().ok()).collect(); if v.len() != 2 { return Err("--at needs two numbers, like 0.5,0.3".into()); } [v[0], v[1]] }
+            };
+            if a.has("at") && !a.has("pixel") { return Err("--at chooses where to look closely, so it also needs --pixel".into()); }
+            let s = Scene::new(&l)?;
+            let r = s.render(&src, &Frame { w, h, pitch: a.num("pixel")?.map(|x| x / 1e3), at })?;
+            save(out, &png(w, h, &r))?;
+            say!(o, "wrote {out}");
         }
         "glass" => {
             let a = Args::parse(&[])?;

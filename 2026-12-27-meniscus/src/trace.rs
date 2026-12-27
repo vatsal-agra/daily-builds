@@ -218,6 +218,9 @@ fn rot<T: Num>(v: [T; 3], t: [f64; 2], inv: bool) -> [T; 3] {
     if inv { rx(ry(v, -sb), -sa) } else { ry(rx(v, sa), sb) }
 }
 
+/// From a tilted surface's own axes back to the lens axes.
+pub fn unrotate(v: [f64; 3], tilt: [f64; 2]) -> [f64; 3] { rot(v, tilt, true) }
+
 impl<T: Num> Sys<T> {
     /// Trace through surfaces 0..=upto. With `upto` equal to the number of surfaces the ray
     /// ends on the image plane. Otherwise it stops at surface `upto`, not yet refracted.
@@ -436,12 +439,12 @@ impl Model {
     pub fn clear(&self, hits: &[[f64; 3]]) -> bool {
         self.lens.surfaces.iter().zip(hits).all(|(s, p)| s.semi.is_none_or(|m| p[0].hypot(p[1]) <= m * (1.0 + 1e-9)))
     }
-    /// Paraxial ("ideal") image height of a field.
+    /// Undistorted image height of a field, on the image plane where it stands: a refocused
+    /// image is a little larger or smaller, which is not distortion.
     pub fn ideal(&self, field: f64) -> f64 {
-        match self.sys.object {
-            None => self.first.efl * field.to_radians().tan(),
-            Some(_) => self.first.mag * field,
-        }
+        let last = self.count();
+        let y = self.first.chief.h[last - 1] + self.sys.s[last - 1].t * self.first.chief.u[last];
+        y * if self.sys.object.is_some() { field } else { field.to_radians().tan() }
     }
 
     /// Semi-diameter needed at each surface by the rays of all fields (stated ones win).

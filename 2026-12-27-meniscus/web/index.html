@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Meniscus</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M12 3Q25 16 12 29L18 29Q31 16 18 3Z' fill='%236a4ce2'/%3E%3C/svg%3E">
+<style>/*CSS*/</style>
+</head>
+<body>
+<header>
+  <h1><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10 3Q23 16 10 29L17 29Q30 16 17 3Z"/></svg>Meniscus</h1>
+  <label class="pick"><span>Lens</span><select id="design"></select></label>
+  <button id="undo" disabled>Undo</button>
+  <button id="save">Save file</button>
+  <dl id="facts" aria-live="polite"></dl>
+</header>
+<p id="error" role="alert" hidden></p>
+<section id="stage" aria-label="Cross-section of the lens">
+  <div id="drawing"></div>
+  <p class="hint"><span id="legend"></span><span>Drag a glass surface sideways to bend it.</span></p>
+</section>
+<main>
+  <section class="side">
+    <div role="tablist" data-tabs="left">
+      <button role="tab" data-tab="rx" aria-selected="true">Prescription</button>
+      <button role="tab" data-tab="invent" aria-selected="false">Invent</button>
+    </div>
+    <div class="panel" data-panel="rx">
+      <div class="heads" id="heads"></div>
+      <div class="scroll"><table id="rows"><thead><tr><th></th><th>Radius, mm</th><th>Gap, mm</th><th>Glass</th></tr></thead><tbody></tbody></table></div>
+      <p class="note"><i class="free on"></i> marks a value the optimiser may change.</p>
+      <div class="actions">
+        <button class="main" id="opt">Optimise marked</button>
+        <button id="optall">Free everything and optimise</button>
+        <button id="refocus">Refocus</button>
+      </div>
+      <p id="result" class="note" aria-live="polite"></p>
+      <details><summary>Edit as text</summary><textarea id="text" spellcheck="false" aria-label="Lens file"></textarea><button id="apply">Apply</button></details>
+    </div>
+    <div class="panel" data-panel="invent" hidden>
+      <p class="note">Give a specification. The search starts from random glass, with no known designs to copy.</p>
+      <form id="spec">
+        <label>Focal length, mm <input name="efl" value="50" inputmode="decimal"></label>
+        <label>f-number <input name="f" value="5" inputmode="decimal"></label>
+        <label>Half field, degrees <input name="field" value="20" inputmode="decimal"></label>
+        <label>Elements <select name="elements"><option>1<option>2<option selected>3<option>4<option>5</select></label>
+        <label>Longest, mm <input name="length" placeholder="any" inputmode="decimal"></label>
+        <label>Room behind, mm <input name="back" placeholder="any" inputmode="decimal"></label>
+        <label>Starts <input name="starts" value="500" inputmode="numeric"></label>
+        <label>Seed <input name="seed" value="1" inputmode="numeric"></label>
+        <button class="main" id="go">Invent</button>
+        <button type="button" id="stop" disabled>Stop</button>
+      </form>
+      <div id="progress" hidden><div><i></i></div><p class="note"></p></div>
+      <ol id="found"></ol>
+    </div>
+  </section>
+  <section class="wide">
+    <div role="tablist" data-tabs="right">
+      <button role="tab" data-tab="image" aria-selected="true">Image quality</button>
+      <button role="tab" data-tab="blame" aria-selected="false">Aberrations</button>
+      <button role="tab" data-tab="picture" aria-selected="false">Picture</button>
+      <button role="tab" data-tab="shop" aria-selected="false">Workshop</button>
+    </div>
+    <div class="panel" data-panel="image">
+      <h2>Where the light of one point lands</h2>
+      <div id="spots"></div>
+      <h2>Contrast kept, by fineness of detail</h2>
+      <div id="mtf"></div>
+      <div class="scroll"><table id="quality" class="data"></table></div>
+    </div>
+    <div class="panel" data-panel="blame" hidden>
+      <h2>Third-order aberrations by surface, µm of blur</h2>
+      <p class="note">A good design is a balance: large errors of opposite sign that cancel in the last row.</p>
+      <div class="scroll"><table id="seidel" class="data"></table></div>
+      <h2>Ray errors across the aperture</h2>
+      <div id="fans"></div>
+      <h2>Across the field</h2>
+      <div id="curves"></div>
+    </div>
+    <div class="panel" data-panel="picture" hidden>
+      <div class="bar">
+        <label>Look at <select id="where"><option value="whole">the whole picture<option value="0">the centre<option value="0.5">half way out<option value="0.8">near the corner</select></label>
+        <label>Pixel <select id="pixel"><option value="3">3 µm<option value="5" selected>5 µm<option value="10">10 µm<option value="20">20 µm</select></label>
+        <label class="file">Your picture <input type="file" id="file" accept="image/*"></label>
+        <button id="card">Test card</button>
+        <label><input type="checkbox" id="plain"> Show the original</label>
+      </div>
+      <canvas id="canvas" width="720" height="480"></canvas>
+      <p class="note" id="picnote"></p>
+    </div>
+    <div class="panel" data-panel="shop" hidden>
+      <div class="bar"><label>Workshop <select id="grade"><option>commercial<option selected>precision<option>high</select></label><p class="note" id="gradenote"></p></div>
+      <h2>Blur of 400 simulated lenses</h2>
+      <div id="histogram"></div>
+      <h2>What hurts most</h2>
+      <p class="note">Added blur, in µm, with that one error at its limit and the lens refocused.</p>
+      <div id="blame"></div>
+    </div>
+  </section>
+</main>
+<datalist id="glasses"></datalist>
+<div id="tip" hidden></div>
+<script>/*DATA*/</script>
+<script>/*APP*/</script>
+</body>
+</html>
