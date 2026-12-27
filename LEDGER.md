@@ -1236,3 +1236,18 @@
     - animated GIFs, written and read back from the pixels;
     - routines that join patterns into one valid loop.
 - **Verdict:** Shipped. 4/4 required + 3/3 stretch. Pattern counts agree three ways, and longest primes match an unpruned search. In the test suite the transcriber read 95 of 97 random patterns correctly, refused 2 and got none wrong. The review found 22 issues, all fixed; the worst was a collision search that skipped the last 15 ms of an interval and called `b97531` clear when it is not. 38 checks green. Limits: the transcriber has never seen real video, and mixed-height multiplex patterns are often refused.
+
+## 2026-12-27 — Meniscus
+- **What:** A from-scratch **lens-design laboratory**, and the repo's first optical-design build. It traces light through a described lens, shows which surface causes which fault, and moves the glass until the image is good. Given only a specification, it invents a lens.
+- **Stack:** Rust with no dependencies, one engine for a native command line and a WebAssembly module inside a single-file offline studio (plain JavaScript); Playwright, Optiland and RayOptics for checks only.
+- **Features shipped:**
+  - All 4 required:
+    - ray engine: conics, aspheres, 137 real glasses, near and distant objects, true stop;
+    - analysis: seven aberrations per surface, spots, wavefront, diffraction MTF, field curves;
+    - optimiser: exact derivatives through the ray trace, focal length held, glasses swapped;
+    - inventor: specification to several finished designs, with no stored lenses.
+  - All 3 stretch:
+    - studio where dragging a surface updates every plot;
+    - test card or photo as seen through the lens;
+    - workshop simulation that ranks which manufacturing error hurts most.
+- **Verdict:** Shipped. 4/4 required + 3/3 stretch. Nicest result: asked for three elements at 50 mm f/5, it reinvents the 1893 Cooke triplet in two seconds, from all six seeds tried. Rays match two outside programs to 1e-12 mm; spots and MTF match a direct sum of light waves. The review found 21 issues, all fixed; the worst were an optimiser that could hang for ever and an MTF that was wrong for blurred images. 29 tests and 38 studio checks green. Limits: no mirrors or zooms, and designs with five or six elements are well short of expert work.
