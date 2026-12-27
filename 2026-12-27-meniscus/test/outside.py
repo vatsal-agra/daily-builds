@@ -115,6 +115,7 @@ def waves(o, d, ours):
         c = row.replace("°", " ").replace("%", " ").split()
         r, _, h = beam(o, d, f, 401)
         k = h <= rs
+        x0, y0 = r.x[k], r.y[k]
         his = 1e3 * np.sqrt(np.mean(r.x[k] ** 2 + (r.y[k] - r.y[k].mean()) ** 2))
         n = 161
         r, opl, h = beam(o, d, f, n)
@@ -137,14 +138,29 @@ def waves(o, d, ours):
         psf = abs(U) ** 2; psf /= psf.sum()
         a = [float(x) for p in c[7:] for x in p.strip("?").split("/")]
         b = [abs((psf.sum(ax) * np.exp(2j * np.pi * v * s)).sum()) for v in (20, 40, 80) for ax in (1, 0)]
+        how = "wave sum"
+        turn = np.nanmax(np.hypot(P[ok, 0], P[ok, 1]) * np.sqrt(patch[ok])) / R / lam
+        if turn > 0.4:
+            # Too crooked a wave for this grid. Blur is then so far above the diffraction
+            # limit that counting rays alone gives the answer.
+            how = "rays only"
+            b = [abs(np.exp(2j * np.pi * v * q).mean()) for v in (20, 40, 80) for q in (y0, x0)]
         worst = max(abs(x - y) for x, y in zip(a, b))
-        print(f"  field {f:>4}: spot {float(c[2]):.2f} here, {his:.2f} outside; MTF differs by at most {worst:.3f}", " ".join(f"{x:.2f}/{y:.2f}" for x, y in zip(a, b)))
+        print(f"  field {f:>4}: spot {float(c[2]):.2f} here, {his:.2f} outside; MTF ({how}) differs by at most {worst:.3f}", " ".join(f"{x:.2f}/{y:.2f}" for x, y in zip(a, b)))
         good &= abs(float(c[2]) - his) < 0.02 + 0.01 * his and worst < 0.02
     return good
 
 files = [a for a in sys.argv[1:] if not a.startswith("--")]
 if not files:
     files = [os.path.join(HERE, "..", "designs", f) for f in sorted(os.listdir(os.path.join(HERE, "..", "designs"))) if f.endswith(".lens")]
-bad = [f for f in files if not check(f)]
+    # One-colour copies, for the slower spot and MTF comparison.
+    import tempfile
+    tmp = tempfile.mkdtemp()
+    for n in ("cooke", "double-gauss"):
+        t = re.sub(r"(?m)^waves.*$", "waves 550*", open(os.path.join(HERE, "..", "designs", n + ".lens")).read())
+        files.append(os.path.join(tmp, n + "-one-colour.lens")); open(files[-1], "w").write(t)
+from concurrent.futures import ProcessPoolExecutor
+with ProcessPoolExecutor(3) as pool:
+    bad = [f for f, ok in zip(files, pool.map(check, files)) if not ok]
 print("all agree" if not bad else f"DISAGREE: {bad}")
 sys.exit(bool(bad))
