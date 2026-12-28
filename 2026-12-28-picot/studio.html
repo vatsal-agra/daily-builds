@@ -352,7 +352,7 @@ worker.onmessage = ({ data }) => {
   if (data.working) { if (!scene || !status.quiet) status(`Working out ${data.working}…`); return; }
   if (data.error) { status(data.error[0].toUpperCase() + data.error.slice(1), true); return; }
   show(data.scene);
-  if (tab === 'design') { const w = data.scene.pieces.reduce((a, p) => (p.rms / p.size > a.rms / a.size ? p : a)); status(data.done ? `${data.scene.pieces.reduce((a, p) => a + p.stitches * p.make, 0)} stitches. Furthest from its shape: ${w.name}, typically ${w.rms.toFixed(1)} mm off.` : 'First draft. Improving the fit…'); } else status(data.scene.pieces.length ? data.scene.pieces.map(p => `${p.name}: ${p.dims.map(v => (v / 10).toFixed(1)).join(' × ')} cm`).join('   ') + (data.scene.waiting.length ? `   ${data.scene.waiting.join(' and ')} will appear once fixed.` : '') : 'No shape to show yet');
+  if (tab === 'design') { const w = data.scene.pieces.reduce((a, p) => (p.rms / p.size > a.rms / a.size ? p : a)); status(data.done ? `${data.scene.pieces.reduce((a, p) => a + p.stitches * p.make, 0)} stitches. Furthest from its shape: ${w.name}, typically ${w.rms.toFixed(1)} mm off.` : 'First draft. Improving the fit…'); } else status(data.scene.pieces.length ? data.scene.pieces.map(p => `${p.name}: ${p.dims.map(v => (v / 10).toFixed(1)).join(' × ')} cm`).join('. ') + (data.scene.waiting.length ? `. ${data.scene.waiting.join(' and ')} will appear once fixed.` : '') : 'No shape to show yet');
 };
 
 // ------------------------------------------------------------ pattern list

@@ -1251,3 +1251,19 @@
     - test card or photo as seen through the lens;
     - workshop simulation that ranks which manufacturing error hurts most.
 - **Verdict:** Shipped. 4/4 required + 3/3 stretch. Nicest result: asked for three elements at 50 mm f/5, it reinvents the 1893 Cooke triplet in two seconds, from all six seeds tried. Rays match two outside programs to 1e-12 mm; spots and MTF match a direct sum of light waves. The review found 21 issues, all fixed; the worst were an optimiser that could hang for ever and an MTF that was wrong for blurred images. 29 tests and 38 studio checks green. Limits: no mirrors or zooms, and designs with five or six elements are well short of expert work.
+
+## 2026-12-28 — Picot
+- **What:** A from-scratch **crochet compiler**, and the repo's first crochet build. Describe a stuffed toy as solid shapes, or load a 3-D model, and it writes the round-by-round pattern with sewing and eye positions. It also reads written patterns, finds the arithmetic mistakes, and shows the shape the yarn would make.
+- **Stack:** Plain JavaScript modules with no dependencies, one engine shared by a Node command line and a single-file offline browser studio; hand-written WebGL 2; Playwright for the studio test only.
+- **Features shipped:**
+  - All 4 required:
+    - pattern reader and checker: everyday US and UK phrasing, faults by line, one-number fixes;
+    - yarn simulator: pattern text to a net of springs, stuffed and relaxed;
+    - shape compiler: rounds from distances along the surface, shaping placed where it curves, taller stitches on bends, checked by simulation and retried;
+    - whole toys: open edges, sewing positions, eyes, mirrored pairs.
+  - All 4 stretch:
+    - studio: every stitch in 3-D, sliders on numbers, error map, crochet-along mode;
+    - stripes and patches;
+    - OBJ models split into body and limbs;
+    - yarn estimate.
+- **Verdict:** Shipped. 4/4 required + 4/4 stretch. Only the written text reaches the simulator, and for the bear every part comes back typically within 1.2 mm of the shape asked for. Patterns for about 235 random solids all added up. The review and later testing found 15 issues, all fixed; the worst was bent tubes coming out half as bent as asked (a helix went from 9.1 to 1.4 mm off). 23 tests, 18 studio checks and `demo.sh` green. Limits: simulated only, nobody has crocheted one yet; flat stuffed pieces puff up; rounds only, no flat rows.
