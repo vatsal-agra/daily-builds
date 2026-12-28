@@ -95,13 +95,14 @@ export function insideMesh({ V, F }) {
 
 /**
  * Cut the region of vertices with D > t (one side of a fork) off a mesh and close both wounds.
- * Vertices of the limb's lid are marked buried, so its pattern stops there and is left open.
+ * Vertices of the limb's lid are marked buried, so its pattern stops there and is left open; those of
+ * the body's lid are marked as a patch, which never counts as a limb of its own.
  */
 export function cutLimb(mesh, D, t, region) {
-  const V = mesh.V.slice(), bur = mesh.buried ? Array.from(mesh.buried) : V.map(() => 0), body = [], limb = [], mids = new Map();
+  const V = mesh.V.slice(), bur = mesh.buried ? Array.from(mesh.buried) : V.map(() => 0), patch = mesh.patch ? Array.from(mesh.patch) : V.map(() => 0), body = [], limb = [], mids = new Map();
   const mid = (hi, lo) => {
     const k = `${hi},${lo}`;
-    if (!mids.has(k)) { const s = Math.max(0.12, Math.min(0.88, (D[hi] - t) / (D[hi] - D[lo]))); mids.set(k, V.length); V.push(addv(V[hi], sub(V[lo], V[hi]), s)); bur.push(0); }
+    if (!mids.has(k)) { const s = Math.max(0.12, Math.min(0.88, (D[hi] - t) / (D[hi] - D[lo]))); mids.set(k, V.length); V.push(addv(V[hi], sub(V[lo], V[hi]), s)); bur.push(0); patch.push(0); }
     return mids.get(k);
   };
   const rim = new Map(); // limb-side boundary, in face order
@@ -118,11 +119,11 @@ export function cutLimb(mesh, D, t, region) {
     const rad = loop.reduce((s, v) => s + dist(V[v], c), 0) / loop.length, n = Math.max(2, Math.round(rad / 2.5));
     let outer = loop;
     for (let i = 1; i < n; i++) {
-      const inner = loop.map(v => { V.push(addv(V[v], sub(c, V[v]), i / n)); bur.push(flag); return V.length - 1; });
+      const inner = loop.map(v => { V.push(addv(V[v], sub(c, V[v]), i / n)); bur.push(flag); patch.push(1); return V.length - 1; });
       outer.forEach((a, j) => { const j2 = (j + 1) % loop.length; faces.push([a, outer[j2], inner[j]], [outer[j2], inner[j2], inner[j]]); });
       outer = inner;
     }
-    V.push(c); bur.push(flag); const z = V.length - 1;
+    V.push(c); bur.push(flag); patch.push(1); const z = V.length - 1;
     outer.forEach((a, j) => faces.push([a, outer[(j + 1) % outer.length], z]));
   };
   const left = new Map(rim);
@@ -133,5 +134,5 @@ export function cutLimb(mesh, D, t, region) {
     lid(limb, loop.slice().reverse(), 1);
     lid(body, loop, 0);
   }
-  return { body: compact(V, body, { buried: bur }), limb: compact(V, limb, { buried: bur }) };
+  return { body: compact(V, body, { buried: bur, patch }), limb: compact(V, limb, { buried: bur, patch }) };
 }

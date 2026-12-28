@@ -21,10 +21,12 @@ function tokenise(src) {
   const re = /\s+|(\d+)(?:st|nd|rd|th)?(?![a-z0-9])|(\d+)(?=[a-z])|([a-z][a-z0-9]*(?:'s)?)|([()[\]{}*,;:.=+&/-])/gy;
   let m;
   re.lastIndex = 0;
+  src = src.replace(/(^|[^a-z])x(?=\d)/g, (m, a) => `${a}*`)                       // "x6"
+    .replace(/\b(one|two|three|four|five|six|seven|eight|nine)(?= (times|more times)\b)/g, m => String(['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'].indexOf(m) + 1).padEnd(m.length));
   while (re.lastIndex < src.length) {
     const at = re.lastIndex;
     m = re.exec(src);
-    if (!m) throw new PatternError(`did not expect "${src[at]}"`, at);
+    if (!m) throw new PatternError(`did not expect "${String.fromCodePoint(src.codePointAt(at))}"`, at);
     if (m[1] || m[2]) out.push({ k: 'n', v: +(m[1] || m[2]), at });
     else if (m[3]) out.push({ k: 'w', v: m[3], at });
     else if (m[4]) out.push({ k: 'p', v: m[4], at });
@@ -39,7 +41,7 @@ const normalise = s => s.toLowerCase().replace(/×/g, 'x').replace(/[–—−]/
 // ---------------------------------------------------------------- one round
 
 const OPEN = { '(': ')', '[': ']', '{': '}' };
-const COUNT_TAIL = /(?:[([{]\s*(\d+)\s*(?:sc|sts?|stitches|total)?\s*[)\]}]|(?:=|-|:)\s*(\d+)\s*(?:sc|sts?|stitches|total)?|[.,;]\s*(\d+)\s*(?:sts?|stitches))\s*\.?\s*$/;
+const COUNT_TAIL = /(?:[([{<]\s*(\d+)\s*(?:sc|sts?|stitches|total)?\s*[)\]}>]|(?:=|-|:)\s*(\d+)\s*(?:sc|sts?|stitches|total)?|[.,;]\s*(\d+)\s*(?:sts?|stitches))\s*\.?\s*$/;
 
 class RoundParser {
   constructor(body, terms) {
@@ -59,7 +61,10 @@ class RoundParser {
   }
 
   parse() {
-    const items = this.list(null);
+    let items = this.list(null);
+    // "4 sc, inc, repeat around": with no "*", the whole round is what repeats
+    const last = items.at(-1);
+    if (last?.k === 'rep' && items.length > 1 && !items.slice(0, -1).some(x => x.k === 'rep')) items = [{ k: 'grp', items: items.slice(0, -1), n: last.n ?? 1, fill: !!last.fill, at: last.at }];
     if (this.i < this.toks.length) this.fail(`did not expect "${this.peek().v}"`);
     if (!items.length) this.fail('this round has no stitches in it');
     return items;
@@ -122,7 +127,9 @@ class RoundParser {
     }
     if (t.v === '*') {
       this.i++;
+      const outer = this.star; this.star = true;
       const items = this.list('*');
+      this.star = outer;
       if (!items.length) this.fail('nothing after this "*"', t);
       // either "*a, b* x 6" or "*a, b; rep from * around" (the list stops at the * in "from *")
       const last = items[items.length - 1];
@@ -132,6 +139,7 @@ class RoundParser {
       if (!r) this.fail('how many times is this repeated?', t);
       return { k: 'grp', items, n: r.n ?? 1, fill: !!r.fill, at: t.at };
     }
+    if ((this.is('repeat') || this.is('rep')) && /^(r|rd|rnd|round)$/.test(this.peek(1)?.v ?? '')) this.fail('"repeat round" is not followed; write the round out again', t);
     if (t.v === 'rep' || t.v === 'repeat') {
       const r = this.times();
       return { k: 'rep', ...r, at: t.at };
@@ -148,6 +156,7 @@ class RoundParser {
       this.any('to first st', 'to first sc', 'in first st', 'in first sc', 'to the first st', 'in the first st'); return null;
     }
     if (this.is('ch') && this.num(1) === 1) { this.i += 2; return null; }
+    if (this.any('work even', 'work evenly')) { this.any('around'); return { k: 'st', t: 'sc', into: 1, out: 1, h: 1, n: 1, fill: true, at: t.at }; }
     if (this.any('turn')) this.fail('rows worked back and forth ("turn") are not supported, only rounds', t);
     if (this.any('ch', 'chain')) this.fail('chain spaces are not supported inside a round', t);
     if (this.any('sl', 'ss', 'slst')) this.fail('slip stitches inside a round are not supported', t);
@@ -157,6 +166,7 @@ class RoundParser {
       return { k: 'skip', n: n ?? 1, at: t.at };
     }
     const loop = this.loop();
+    if (loop) this.any(',', ':');
     if (loop && !this.peek()) this.fail('no stitch named after this');
     let n = null;
     if (this.num() !== null) { n = this.num(); this.i++; }
@@ -227,8 +237,13 @@ class RoundParser {
     if ((this.num() === 2) && (this.is('ch', 1) || this.is('chain', 1))) {
       this.i += 2; this.any('from hook', 'from the hook'); return { ring: true };
     }
-    if (this.any('same st', 'same stitch', 'same')) this.fail('write stitches worked in one place together, for example "2 sc in next st"', this.peek(-1));
-    if (this.any('blo', 'flo')) { return { line: this.toks[this.i - 1].v }; }
+    if (this.any('same st', 'same stitch', 'same')) { if (this.i <= 8 && this.toks[0].v === 'ch') return { n: 1, next: true }; this.fail('write stitches worked in one place together, for example "2 sc in next st"', this.peek(-1)); }
+    if (this.any('blo', 'flo')) {
+      const line = this.toks[this.i - 1].v;
+      if (this.is('of')) { this.toks[this.i].v = 'in'; }                              // "in blo of each st"
+      return { line };
+    }
+    if (this.any('rest', 'remaining sts', 'remaining st', 'remaining stitches', 'each remaining st', 'each remaining stitch', 'each remaining sc', 'each of the remaining sts', 'the rest', 'rem sts')) { this.any('around', 'of the round', 'of round'); return { fill: true }; }
     if (this.any('back loops only', 'back loop only')) return { line: 'blo' };
     if (this.any('front loops only', 'front loop only')) return { line: 'flo' };
     if (this.any('each st around', 'each stitch around', 'each sc around', 'every st around', 'every stitch around', 'every st', 'each around',
@@ -265,7 +280,7 @@ class RoundParser {
       }
       if (this.is('next') && this.num(1) !== null) { st.n = this.num(1); this.i += 2; this.any('sts', 'st', 'stitches'); continue; }
       if (this.any('around', 'evenly around', 'all around', 'to end', 'all the way around')) { st.fill = true; continue; }
-      if ((this.is('x') || this.is('*')) && this.num(1) !== null) { st.n *= this.num(1); this.i += 2; this.any('times'); continue; }
+      if ((this.is('x') || (this.is('*') && !this.star)) && this.num(1) !== null) { st.n *= this.num(1); this.i += 2; this.any('times'); continue; }
       if (this.num() !== null && (this.is('times', 1) || this.is('x', 1))) { st.n *= this.num(); this.i += 2; continue; }
       const nx = this.peek(1);
       if (this.num() !== null && !st.counted && (!nx || (nx.k === 'p' && nx.v !== '('))) { st.n = this.num(); st.counted = true; this.i++; continue; } // "sc 5"

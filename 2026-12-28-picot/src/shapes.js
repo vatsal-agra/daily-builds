@@ -27,7 +27,12 @@ function loft(top, rings, bottom) {
 }
 const sides = (r, res) => Math.max(16, Math.min(96, 2 * Math.ceil(TAU * r / res / 2)));
 
-export function ball(rx, ry, rz, res = 2.5) {
+/** `axis` (0, 1, 2) says which way the poles, and so the rounds, face. */
+export function ball(rx, ry, rz, res = 2.5, axis = 2) {
+  if (axis !== 2) { // build with that axis upright, then cycle the coordinates back
+    const r = [rx, ry, rz], b = ball(r[(axis + 1) % 3], r[(axis + 2) % 3], r[axis], res), back = v => { const o = [0, 0, 0]; o[(axis + 1) % 3] = v[0]; o[(axis + 2) % 3] = v[1]; o[axis] = v[2]; return o; };
+    return { V: b.V.map(back), F: b.F, ends: b.ends, inside: p => b.inside([p[(axis + 1) % 3], p[(axis + 2) % 3], p[axis]]) };
+  }
   const R = Math.max(rx, ry, rz), M = sides(R, res), n = Math.max(8, Math.ceil(Math.PI * R / res)), rings = [];
   for (let i = 1; i < n; i++) {
     const a = Math.PI * i / n;
@@ -75,7 +80,21 @@ export function tube(points, res = 2.5) {
     }
     return false;
   };
-  return { ...loft(addv(C[0], T[0], -r0), rings, addv(C.at(-1), T.at(-1), r1)), inside, ends: [0, -1] };
+  // Position along the tube, and how much shorter and longer the two sides of a bend are there.
+  const at = [0]; let u0 = 0;
+  const mid = rings.map(r => r.reduce((a, v) => addv(a, v, 1 / M), [0, 0, 0])), side = [];
+  rings.forEach((r, i) => {
+    const cap = i < n0 - 1 || i >= rings.length - n1 + 1, prev = i ? rings[i - 1] : null;
+    if (!prev) u0 += dist(r[0], addv(C[0], T[0], -r0));
+    else {
+      const gaps = r.map((v, k) => dist(v, prev[k])), axial = cap ? gaps[0] : Math.max(1e-6, dist(mid[i], mid[i - 1]));
+      u0 += axial; side.push({ u: u0, lo: cap ? 1 : Math.min(...gaps) / axial, hi: cap ? 1 : Math.max(...gaps) / axial });
+    }
+    at.push(u0);
+  });
+  const U = [0]; rings.forEach((_, i) => { for (let k = 0; k < M; k++) U.push(at[i + 1]); });
+  U.push(u0 + dist(rings.at(-1)[0], addv(C.at(-1), T.at(-1), r1)));
+  return { ...loft(addv(C[0], T[0], -r0), rings, addv(C.at(-1), T.at(-1), r1)), inside, ends: [0, -1], along: { U, side } };
 }
 
 /** A turned solid: profile points [radius, z] from top to bottom. */

@@ -9,10 +9,11 @@ const gcd = (a, b) => (b ? gcd(b, a % b) : a);
 
 /** Vertices with D > t reachable from the loop's far side, and how far beyond t they go. */
 function beyond(mesh, adj, D, t, loop) {
+  const { patch } = mesh;
   const seen = new Set(), stack = [];
   let max = t;
   for (const q of loop.pts) for (const v of [q.a, q.b]) if (D[v] > t && !seen.has(v)) { seen.add(v); stack.push(v); }
-  while (stack.length) { const v = stack.pop(); if (D[v] > max) max = D[v]; for (const u of adj[v]) if (D[u] > t && !seen.has(u)) { seen.add(u); stack.push(u); } }
+  while (stack.length) { const v = stack.pop(); if (D[v] > max && !patch?.[v]) max = D[v]; for (const u of adj[v]) if (D[u] > t && !seen.has(u)) { seen.add(u); stack.push(u); } }
   return { depth: max - t, region: seen };
 }
 
@@ -71,6 +72,33 @@ export function slices(mesh, seed, { h, buried = null }) {
   if (buried?.some(b => b) && !r.open) { step = Dmax / (K + 0.9); r = run(step, K); }
   if (r.out.length < 2) throw new Error('almost all of this part is inside the part it is sewn to');
   return { ...r, step, D, topo, Dmax };
+}
+
+/**
+ * Rounds square to the axis of a tube. On a bend the outside is longer than the inside, which is
+ * made up with taller stitches (half double crochet), so rounds are spaced to need between 1 and
+ * 1.5 single crochets of height wherever that is possible.
+ */
+export function squareSlices(mesh, seed, { h, buried = null }) {
+  const { U, side } = mesh.along, end = U.at(-1), back = U[seed] > end / 2;
+  const D = Float64Array.from(U, u => (back ? end - u : u)), topo = topology(mesh);
+  const at = d => { const u = back ? end - d : d; let b = side[0]; for (const s of side) if (Math.abs(s.u - u) < Math.abs(b.u - u)) b = s; return b; };
+  const step = d => { let lo = 1, hi = 1; for (let q = d - 2 * h; q <= d + 2 * h; q += h) { const s = at(q); lo = Math.min(lo, s.lo); hi = Math.max(hi, s.hi); } return h * Math.max(1, Math.min(1 / lo, Math.max(1, 1.5 / hi))); };
+  const levels = [h];
+  while (levels.at(-1) < end) levels.push(levels.at(-1) + step(levels.at(-1) + h / 2));
+  const open = buried?.some(b => b);
+  if (!open) { // land the last round just short of the end
+    while (levels.at(-1) > end - 0.4 * h) levels.pop();
+    const f = (end - 0.9 * h) / levels.at(-1); levels.forEach((v, i) => { levels[i] = v * f; });
+  }
+  const out = [];
+  for (const t of levels) {
+    const loops = isoline(mesh, topo, D, t);
+    if (!loops.length) break;
+    if (fracBuried(loops[0], buried) >= 0.5) return { out, open: true };
+    out.push({ loop: loops[0], t });
+  }
+  return { out, open: false };
 }
 
 /** Whole numbers of stitches close to the wanted ones, preferring changes that make tidy rounds. */
@@ -151,16 +179,33 @@ export function matchRound(P, Q, w, lean = new Float64Array(P.length), { memory 
   return { ops: ops.reverse(), lean: out };
 }
 
+/** Choose sc or hdc for every stitch so that each column's height keeps up with the surface. */
+function heights(names, P, Q, owed, h) {
+  const out = new Float64Array(Q.length), hs = []; let i = 0, j = 0;
+  for (const t of names) {
+    const [into, made] = OP[t]; let need = 0;
+    for (let a = 0; a < into; a++) for (let b = 0; b < made; b++) {
+      const p = P[i + a], q = Q[j + b], u = Q[(j + b + 1) % Q.length], v = Q[(j + b + Q.length - 1) % Q.length], l = dist(u, v) || 1;
+      const side = [0, 1, 2].reduce((s, k) => s + (q[k] - p[k]) * (u[k] - v[k]) / l, 0);   // sideways part is lean, not height
+      need += (Math.sqrt(Math.max(0, dist(p, q) ** 2 - side * side)) + owed[i + a]) / (into * made);
+    }
+    const tall = need > 1.25 * h ? 1.5 : 1;
+    for (let b = 0; b < made; b++) out[j + b] = Math.max(-h, Math.min(h, need - tall * h));
+    hs.push(tall); i += into; j += made;
+  }
+  return { h: hs, owed: out };
+}
+
 const OP = { sc: [1, 1], inc: [1, 2], dec: [2, 1] };
 
 /**
  * Compile a closed mesh to rounds.
  * `tidy`: spread shaping evenly, for shapes of revolution; otherwise place it where the surface asks.
  */
-export function compileSurface(mesh, seed, { w, h, buried = null, tidy = true, colorAt = null, cut = null, match = {} } = {}) {
-  const s = cut ?? slices(mesh, seed, { h, buried });
+export function compileSurface(mesh, seed, { w, h, buried = null, tidy = true, colorAt = null, square = false, match = {} } = {}) {
+  const s = (square ? squareSlices : slices)(mesh, seed, { h, buried });
   const counts = planCounts(s.out.map(o => o.loop.length / w), tidy ? 1 : 0.15);
-  let start = null, prev = null, half = false, lean;
+  let start = null, prev = null, half = false, lean, owed = null;
   const rounds = s.out.map((o, i) => {
     const n = counts[i], loop = o.loop;
     let s0 = 0;
@@ -178,8 +223,10 @@ export function compileSurface(mesh, seed, { w, h, buried = null, tidy = true, c
     }
     const first = !prev;
     let at = 0;
-    const ops = names.map(t => { const [into, out] = first ? [1, 1] : OP[t]; const color = colorAt ? colorAt(orig[at], i + 1) : null; at += out; return { t, into, out, h: 1, color }; });
-    prev = pts;
+    const tall = square && prev ? heights(names, prev, orig, owed, h) : null;
+    owed = tall ? tall.owed : new Float64Array(n);
+    const ops = names.map((t, q) => { const [into, out] = first ? [1, 1] : OP[t]; const color = colorAt ? colorAt(orig[at], i + 1) : null; at += out; return { t, into, out, h: tall ? tall.h[q] : 1, color }; });
+    prev = square ? orig : pts;
     return { n: i + 1, ops, into: first ? null : ops.reduce((a, q) => a + q.into, 0), out: n, pts: orig, t: o.t };
   });
   return { rounds, closed: !s.open, slices: s, want: s.out.map(o => o.loop.length / w) };

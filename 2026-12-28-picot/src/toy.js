@@ -2,6 +2,7 @@
 // and works out the sewing instructions.
 import { ball, tube, lathe, place, mirror, dist, addv, sub, dot } from './shapes.js';
 import { parseObj, components, checkClosed, refine, insideMesh, meshVolume, cutLimb } from './mesh.js';
+import { topology, distances, isoline } from './geodesic.js';
 import { slices, compileSurface, ForkError, align, meshDistance } from './compile.js';
 import { buildNet, relax, normals } from './fabric.js';
 import { parsePattern, writeRound } from './pattern.js';
@@ -75,9 +76,23 @@ export function parseToy(text) {
 
 // ---------------------------------------------------------------- solids
 
-function solids(part, gauge, load) {
+/**
+ * Which way a ball's rounds should face. Asked-for start or, on another part, facing away from it.
+ * Otherwise along a long shape and across a flat one: tried both ways, these hold their shape best.
+ */
+function ballAxis(part, parent) {
+  const r = part.shape.r, spin = place({ V: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], inside: null }, { turn: part.turn }).V;
+  let d = part.start && DIRS[part.start], weigh = part.start ? [1, 1, 1] : r;
+  if (!d && parent) d = sub(part.at, parent.V.reduce((a, v) => addv(a, v, 1 / parent.V.length), [0, 0, 0]));
+  if (d) return [2, 0, 1].reduce((b, k) => (Math.abs(dot(spin[k], d)) * weigh[k] > Math.abs(dot(spin[b], d)) * weigh[b] + 1e-6 ? k : b), 2);
+  const [a, b, c] = r.slice().sort((x, y) => y - x);
+  if (a === c) return 2;
+  return r.lastIndexOf(a / b * 1.3 > b / c ? a : c);
+}
+
+function solids(part, gauge, load, parent) {
   const res = Math.min(gauge.w, gauge.h) * 0.55, s = part.shape, spot = { at: part.at, turn: part.turn };
-  if (s.k === 'ball') return [place(ball(...s.r, res), spot)];
+  if (s.k === 'ball') return [place(ball(...s.r, res, ballAxis(part, parent)), spot)];
   if (s.k === 'tube') return [place(tube(s.p, res), spot)];
   if (s.k === 'lathe') return [place(lathe(s.p, res), spot)];
   if (!load) throw new Error('mesh files cannot be loaded here');
@@ -126,8 +141,12 @@ export function roundTrip(c, gauge, near, iterations = 600) {
  */
 export function fitPart(mesh, seed, { gauge, buried, colorAt, rounds = 6, onTry }) {
   const near = meshDistance(mesh), N = normals(flat(mesh.V), mesh.F), { w } = gauge, tries = [];
-  const attempt = (m, tidy, match) => { const c = compileSurface(m, seed, { ...gauge, buried, tidy, colorAt, match }); const t = { c, tidy, ...roundTrip(c, gauge, near) }; tries.push(t); onTry?.(tries.length); return t; };
-  const even = attempt(mesh, true), placed = attempt(mesh, false);
+  const attempt = (m, tidy, square = false) => { const c = compileSurface(m, seed, { ...gauge, buried, tidy, colorAt, square }); const t = { c, tidy, square, ...roundTrip(c, gauge, near) }; tries.push(t); onTry?.(tries.length); return t; };
+  // A bent tube can also be worked straight across, with taller stitches on the outside of the bend.
+  const bent = mesh.along?.side.some(s => s.hi > 1.04), across = bent ? attempt(mesh, true, true) : null;
+  let even, placed;
+  try { even = attempt(mesh, true); placed = attempt(mesh, false); } catch (e) { if (across) return { ...across, tries: tries.length, first: across.rms }; throw e; }
+  if (across && across.rms < Math.min(even.rms, placed.rms) * 1.15 + 0.15) return { ...across, tries: tries.length, first: across.rms };
   let best = placed.rms < even.rms ? placed : even;
   // Evenly spaced shaping is easier to work, so it wins unless it is clearly worse.
   if (even.rms <= placed.rms * 1.15 + 0.15) best = even;
@@ -151,19 +170,12 @@ export function fitPart(mesh, seed, { gauge, buried, colorAt, rounds = 6, onTry 
 function unfork(mesh, seedOf, gauge, depth = 0) {
   const seed = seedOf(mesh);
   if (seed < 0) return [];
+  if (mesh.along) return [{ mesh, seed, kids: [] }];          // a tube never forks
   try { slices(mesh, seed, { ...gauge, buried: mesh.buried }); return [{ mesh, seed, kids: [] }]; } catch (e) {
     if (!(e instanceof ForkError)) throw e;
-    if (depth > 12) throw new Error('this shape forks too many times to split up sensibly');
-    // the widest branch stays with the start; cut the next one at its narrowest place near the fork
-    const b = e.branches[1];
-    let t = e.t, bestL = b.l.length;
-    let region = b.region;
-    for (let k = 1; k <= 8; k++) {
-      const tt = e.t + b.depth * 0.4 * k / 8, sub1 = new Set([...b.region].filter(v => e.D[v] > tt));
-      const L = rimLength(mesh, e.D, tt, sub1);
-      if (L.loops === 1 && L.length < bestL * 0.97) { bestL = L.length; t = tt; region = sub1; }
-    }
-    const { body, limb } = cutLimb(mesh, e.D, t, region);
+    if (depth > 8) throw new Error('this shape forks too many times to split up sensibly');
+    // the widest branch stays with the start; the next one becomes a limb
+    const { body, limb } = severed(mesh, e, seed, gauge);
     for (const m of [body, limb]) checkClosed(m);
     const far = m => { let bi = -1, bd = -1; const rim = m.V.filter((_, i) => m.buried[i]); m.V.forEach((v, i) => { if (m.buried[i]) return; const d = rim.reduce((a, r) => Math.min(a, dist(v, r)), Infinity); if (d > bd) { bd = d; bi = i; } }); return bi; };
     const main = unfork(body, seedOf, gauge, depth + 1), arm = unfork(limb, far, gauge, depth + 1);
@@ -171,17 +183,36 @@ function unfork(mesh, seedOf, gauge, depth = 0) {
     return main;
   }
 }
-function rimLength(mesh, D, t, region) {
-  const seg = new Map(); let length = 0;
-  const P = (a, b) => addv(mesh.V[a], sub(mesh.V[b], mesh.V[a]), (t - D[a]) / (D[b] - D[a])), key = (a, b) => Math.min(a, b) * mesh.V.length + Math.max(a, b);
-  for (const f of mesh.F) {
-    const hi = f.map(v => region.has(v)), n = hi[0] + hi[1] + hi[2]; if (n === 0 || n === 3) continue;
-    const k = n === 1 ? hi.indexOf(true) : hi.indexOf(false), o = f[k], p = f[(k + 1) % 3], q = f[(k + 2) % 3];
-    length += dist(P(o, p), P(o, q)); if (n === 1) seg.set(key(o, p), key(o, q)); else seg.set(key(o, q), key(o, p));
+/**
+ * Cut a branch off square to its own length. Working back from its tip, its girth stays steady and
+ * then jumps where it runs into the body; the cut goes just before the jump. (Cutting along the
+ * curve where the fork was noticed would leave a slanted stump that forks all over again.)
+ */
+function severed(mesh, fork, seed, { h }) {
+  const b = fork.branches[1], topo = topology(mesh);
+  let tip = -1;
+  for (const v of b.region) if (!mesh.buried?.[v] && !mesh.patch?.[v] && (tip < 0 || fork.D[v] > fork.D[tip])) tip = v;
+  if (tip >= 0) {
+    const D = distances(mesh, tip, topo), step = 0.25 * h, girths = [];
+    for (let t = step; t < D[seed] - 2 * h; t += step) {
+      const L = isoline(mesh, topo, D, t).filter(l => l.length > h);
+      girths.push({ t, g: L.length === 1 ? L[0].length : null });
+    }
+    // Round a rounded tip the curve reaches full girth when t is a quarter of it. After that, a
+    // girth growing by more than 3.5 mm per mm (a cone of about 34 degrees) is the body, not the limb.
+    let best = null;
+    for (let i = 0; i + 5 < girths.length; i++) {
+      const a = girths[i], z = girths[i + 5];
+      if (a.g === null || a.t < 0.28 * a.g) continue;
+      best = a.t;
+      if (z.g === null || (z.g - a.g) / (z.t - a.t) > 3.5) break;
+    }
+    if (best !== null) {
+      const region = new Set(); D.forEach((d, v) => { if (d < best) region.add(v); });
+      if (region.size < 0.6 * mesh.V.length) return cutLimb(mesh, D.map(d => -d), -best, region);
+    }
   }
-  let loops = 0; const left = new Set(seg.keys());
-  while (left.size) { loops++; let e = left.values().next().value; while (left.has(e)) { left.delete(e); e = seg.get(e); } }
-  return { length, loops };
+  return cutLimb(mesh, fork.D, fork.t, b.region);
 }
 
 // ---------------------------------------------------------------- the whole toy
@@ -189,10 +220,10 @@ function rimLength(mesh, D, t, region) {
 export function compileToy(source, { load = null, onProgress = null, effort = 6 } = {}) {
   const toy = typeof source === 'string' ? parseToy(source) : source, pieces = [], byName = new Map();
   for (const part of toy.parts) {
-    const fail = e => { if (e instanceof ToyError) throw e; throw new ToyError(`${part.name}: ${e.message}`, part.line); };
+    const fail = e => { if (e instanceof ToyError) throw e; throw new ToyError(e.message.startsWith(part.name) ? e.message : `${part.name}: ${e.message}`, part.line); };
     try {
       const parent = part.on ? byName.get(part.on) : null;
-      const colorAt = colorRule(part), bodies = solids(part, toy.gauge, load), made = [];
+      const colorAt = colorRule(part), bodies = solids(part, toy.gauge, load, parent?.solid), made = [];
       bodies.forEach((mesh, bi) => {
         const on = bi === 0 ? parent : made[0], inside = on?.solid.inside;
         const label = bi === 0 ? part.name : `${part.name}-${bi + 1}`;
@@ -287,7 +318,7 @@ function sewing(p) {
 function yarn(toy) {
   const per = 5.5 * toy.gauge.w + 4 * toy.gauge.h, out = {};
   for (const p of toy.pieces) {
-    for (const r of p.rounds) for (const o of r.ops) out[o.color] = (out[o.color] ?? 0) + p.make * per * Math.max(o.into > 1 ? 1.3 : 0, o.out);
+    for (const r of p.rounds) for (const o of r.ops) out[o.color] = (out[o.color] ?? 0) + p.make * per * (0.3 + 0.7 * (o.h || 1)) * Math.max(o.into > 1 ? 1.3 : 0, o.out);
     if (!p.closed) out[p.color] = (out[p.color] ?? 0) + p.make * 300;
   }
   return Object.entries(out).map(([color, mm]) => ({ color, metres: mm / 1000 * 1.1 }));
@@ -315,13 +346,14 @@ export function roundsText({ rounds }, color) {
   return out;
 }
 const title = s => s[0].toUpperCase() + s.slice(1);
-const range = (a, b) => (a === b ? `R${a}` : `R${a}-${b}`);
+const range = (a, b) => (a === b ? `R${a}` : `R${a}-${b}`), over = (a, b) => (a === b ? `on R${a}` : `between R${a} and R${b}`);
 
 function writeToy(toy) {
   const L = [`# ${toy.name}`, '', `gauge: ${toy.gauge.w} x ${toy.gauge.h} mm`];
   const used = new Set(toy.yarn.map(y => y.color));
   for (const [c, hex] of Object.entries(toy.colors)) if (used.has(c)) L.push(`color ${c} ${hex}`);
-  L.push('', 'Worked in continuous spiral rounds, US terms. sc = single crochet, inc = 2 sc in one stitch, dec = 2 stitches together.',
+  const tall = toy.pieces.some(p => p.rounds.some(r => r.ops.some(o => o.h > 1)));
+  L.push('', `Worked in continuous spiral rounds, US terms. sc = single crochet, inc = 2 sc in one stitch, dec = 2 stitches together${tall ? ', hdc = half double crochet (the taller stitches make the bend)' : ''}.`,
     `Yarn, roughly: ${toy.yarn.map(y => `${Math.ceil(y.metres)} m ${y.color}`).join(', ')}.`);
   for (const p of toy.pieces) {
     L.push('', `== ${title(p.name)} (make ${p.make}) in ${p.color} ==`, '');
@@ -338,7 +370,7 @@ function writeToy(toy) {
   if (sewn.length) {
     L.push('', '== Assembly ==', '');
     for (const p of sewn) {
-      const on = title(p.on.name), say = s => (s.pole ? `with its edge along ${range(s.lo, s.hi)}, centred on the ${s.pole === 'start' ? 'magic ring' : 'closed end'}` : `between ${range(s.lo, s.hi)}, centred on stitch ${s.stitch} of R${s.round}`);
+      const on = title(p.on.name), say = s => (s.pole ? `with its edge along ${range(s.lo, s.hi)}, centred on the ${s.pole === 'start' ? 'magic ring' : 'closed end'}` : `${over(s.lo, s.hi)}, centred on stitch ${s.stitch} of R${s.round}`);
       const S = p.sew;
       L.push(S.length > 1 ? `Sew the first ${title(p.name)} to ${on} ${say(S[0])}; the second ${say(S[1])}.` : `Sew ${title(p.name)} to ${on} ${say(S[0])}.`);
     }
