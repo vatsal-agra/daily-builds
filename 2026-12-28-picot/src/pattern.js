@@ -248,11 +248,11 @@ class RoundParser {
     if (this.any('front loops only', 'front loop only')) return { line: 'flo' };
     if (this.any('each st around', 'each stitch around', 'each sc around', 'every st around', 'every stitch around', 'every st', 'each around',
       'all sts', 'all sts around', 'all stitches', 'each st', 'each stitch', 'each sc')) { this.any('around'); return { fill: true }; }
-    this.any('each of the', 'each of', 'each');
+    const each = this.any('each of the', 'each of', 'each');
     if (this.any('next', 'following', 'first', 'last')) {
       let n = this.num(); if (n !== null) this.i++;
       this.any('sts', 'st', 'stitches', 'stitch', 'sc', 'scs');
-      return { n: n ?? 1, next: true };
+      return { n: n ?? 1, next: true, each };
     }
     const n = this.num();
     if (n !== null) { this.i++; this.any('sts', 'st', 'stitches', 'stitch', 'sc'); return { n, next: true }; }
@@ -269,7 +269,7 @@ class RoundParser {
         // "2 sc in next 3 sts" puts 2 in each; "5 sc in next 5 sts" puts one in each
         if (st.t in STITCH && st.counted) {
           if (p.fill || p.n === 1) { if (st.n > 1) { st.out = st.n; st.t = 'inc'; } st.n = p.n ?? 1; }
-          else if (st.n !== p.n) { st.out = st.n; if (st.n > 1) st.t = 'inc'; st.n = p.n; }
+          else if (st.n !== p.n || p.each) { st.out = st.n; if (st.n > 1) st.t = 'inc'; st.n = p.n; }
         } else if (p.n > 1 || !st.counted) {
           const n = st.t === 'dec' ? p.n / st.into : p.n;
           if (!p.fill && (n !== Math.floor(n))) this.fail(`${p.n} stitches cannot be used up by decreases of ${st.into}`);
@@ -498,7 +498,7 @@ function word(o, n) {
   if (o.t === 'skip') return `skip ${n}`;
   if (o.into === 1 && o.out === 1) s = base;
   else if (o.into === 1 && o.out === 2) s = base === 'sc' ? 'inc' : `${base} inc`;
-  else if (o.into === 1) return `${o.out} ${base} in next ${n === 1 ? 'st' : `${n} sts`}`;
+  else if (o.into === 1) return `${o.out} ${base} in next ${n === 1 ? 'st' : ''}`.replace(/in next $/, `in each of next ${n} sts`);
   else if (o.out === 1 && o.into === 2 && base === 'sc') s = 'dec';
   else s = `${base}${o.into}tog`;
   return (n > 1 ? `${n} ${s}` : s) + (o.line ? ` in ${o.line}` : '');

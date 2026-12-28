@@ -116,7 +116,10 @@ function chooseSeed(mesh, start, parent, buried) {
   const pick = f => { let b = -1, bv = -Infinity; V.forEach((v, i) => { if (buried?.[i]) return; const x = f(v, i); if (x > bv) { bv = x; b = i; } }); return [b, bv]; };
   let best, val, f;
   if (start) { const d = DIRS[start]; f = v => dot(v, d); [best, val] = pick(f); const lo = V.reduce((a, v) => Math.min(a, f(v)), Infinity); val -= 0.04 * (val - lo); }
-  else if (parent) { const c = parent.V.reduce((a, v) => addv(a, v, 1 / parent.V.length), [0, 0, 0]), pd = meshDistance(parent); f = v => pd(v) + 1e-3 * dist(v, c); [best, val] = pick(f); val *= 0.9; } else return ends[0] ?? pick(v => v[2])[0];
+  else if (parent) {
+    const c = parent.V.reduce((a, v) => addv(a, v, 1 / parent.V.length), [0, 0, 0]), some = parent.V.filter((_, i) => i % Math.ceil(parent.V.length / 500) === 0);
+    f = v => { let m = Infinity; for (const q of some) { const x = (q[0] - v[0]) ** 2 + (q[1] - v[1]) ** 2 + (q[2] - v[2]) ** 2; if (x < m) m = x; } return Math.sqrt(m) + 1e-3 * dist(v, c); }; [best, val] = pick(f); val *= 0.9;
+  } else return ends[0] ?? pick(v => v[2])[0];
   if (best < 0) return -1;
   const e = ends.filter(i => !buried?.[i] && f(V[i]) >= val).sort((a, b) => f(V[b]) - f(V[a]))[0]; // a true pole gives tidier rounds
   return e ?? best;
@@ -217,12 +220,23 @@ function severed(mesh, fork, seed, { h }) {
 
 // ---------------------------------------------------------------- the whole toy
 
-export function compileToy(source, { load = null, onProgress = null, effort = 6 } = {}) {
-  const toy = typeof source === 'string' ? parseToy(source) : source, pieces = [], byName = new Map();
+export function compileToy(source, { load = null, onProgress = null, effort = 6, cache = null } = {}) {
+  const toy = typeof source === 'string' ? parseToy(source) : source, pieces = [], byName = new Map(), keys = new Map();
+  // `effort` may differ by part; `cache` (a Map) keeps fits between calls, so editing one part is quick
+  const effortOf = typeof effort === 'function' ? effort : () => effort;
+  const cached = (key, want, make) => {
+    const hit = cache?.get(key);
+    if (hit && hit.effort >= want) { cache.delete(key); cache.set(key, hit); return hit.fit; }
+    const fit = make();
+    if (cache) { cache.set(key, { effort: want, fit }); if (cache.size > 150) cache.delete(cache.keys().next().value); }
+    return fit;
+  };
   for (const part of toy.parts) {
     const fail = e => { if (e instanceof ToyError) throw e; throw new ToyError(e.message.startsWith(part.name) ? e.message : `${part.name}: ${e.message}`, part.line); };
     try {
       const parent = part.on ? byName.get(part.on) : null;
+      const { line, name: _, pair, ...def } = part, key = JSON.stringify([def, toy.gauge, part.on && keys.get(part.on), part.shape.k === 'mesh' && load ? load(part.shape.file).length : 0]);
+      keys.set(part.name, key);
       const colorAt = colorRule(part), bodies = solids(part, toy.gauge, load, parent?.solid), made = [];
       bodies.forEach((mesh, bi) => {
         const on = bi === 0 ? parent : made[0], inside = on?.solid.inside;
@@ -237,7 +251,7 @@ export function compileToy(source, { load = null, onProgress = null, effort = 6 
         const add = (node, name, up) => {
           onProgress?.(name);
           const flags = node.mesh.buried?.some(b => b) ? node.mesh.buried : null;
-          const fit = fitPart(node.mesh, node.seed, { gauge: toy.gauge, buried: flags, colorAt, rounds: effort });
+          const want = effortOf(part.name), fit = cached(`${key}|${name.slice(part.name.length)}`, want, () => fitPart(node.mesh, node.seed, { gauge: toy.gauge, buried: flags, colorAt, rounds: want }));
           const piece = { name, part, on: up, solid: node.mesh === mesh ? mesh : { ...node.mesh, inside: insideMesh(node.mesh) }, fit, rounds: fit.c.rounds, closed: fit.c.closed, color: part.color, make: 1, copies: [{ mirror: false, pose: fit.pose }] };
           made.push(piece); pieces.push(piece);
           node.kids.forEach((k, i) => add(k, `${name}-${letters(i)}`, piece));
@@ -246,7 +260,7 @@ export function compileToy(source, { load = null, onProgress = null, effort = 6 
         const p = add(tree[0], label, on);
         if (!byName.has(part.name)) byName.set(part.name, p);
       });
-      if (part.pair) for (const p of made.slice()) pairUp(p, toy, pieces);
+      if (part.pair) for (const p of made.slice()) pairUp(p, toy, pieces, make => cached(`${key}|${p.name.slice(part.name.length)}|mirror|${p.fit.rms}`, 0, make));
     } catch (e) { fail(e); }
   }
   for (const p of pieces) if (p.on) p.sew = sewing(p);
@@ -276,7 +290,7 @@ function colorRule(part) {
 
 const flip = p => [-p[0], p[1], p[2]];
 /** The other half of a pair: the same pattern if turning it round is good enough, else its mirror image. */
-function pairUp(p, toy, pieces) {
+function pairUp(p, toy, pieces, cached) {
   const pts = p.rounds.map(r => r.pts.map(flip).reverse()), solid = mirror(p.solid);
   const other = { ...p, name: `${p.name} (other side)`, solid, twin: p, rounds: p.rounds.map((r, i) => ({ ...r, ops: r.ops.slice().reverse(), pts: pts[i] })) };
   const plain = p.rounds.every(r => r.ops.every(o => o.color === r.ops[0].color));
@@ -286,7 +300,7 @@ function pairUp(p, toy, pieces) {
     const pose = align(A, Q), near = meshDistance(solid), rms = Math.sqrt(A.reduce((s, a) => s + near(pose(a)) ** 2, 0) / A.length);
     if (rms < p.fit.rms * 1.25 + 0.3) { p.make = 2; p.copies.push({ mirror: true, pose }); p.mirrorPts = pts; return; }
   }
-  other.fit = { ...p.fit, ...roundTrip({ rounds: other.rounds, closed: p.closed }, toy.gauge, meshDistance(solid)) };
+  other.fit = { ...p.fit, ...cached(() => roundTrip({ rounds: other.rounds, closed: p.closed }, toy.gauge, meshDistance(solid))) };
   other.copies = [{ mirror: true, pose: other.fit.pose }];
   if (other.on?.part === p.part) other.on = pieces.find(q => q.twin === p.on) ?? other.on;
   pieces.push(other);

@@ -1,0 +1,27 @@
+Little Bird
+gauge: 5.1 x 4.6 mm
+
+BODY (make 1)
+Rnd 1: 6 sc in magic ring (6)
+Rnd 2: 2 sc in each st around (12)
+Rnd 3: (sc in next st, inc) x 6 (18)
+Rnd 4: (sc in next 2 sts, inc) x 6 (24)
+Rnd 5: (sc in next 3 sts, inc) x 6 (30)
+Rnds 6-10: sc in each st around (30)
+Rnd 11: (sc in next 3 sts, dec) x 5 (24)
+Rnds 12-13: sc in each st around (24)
+Rnd 14: *sc in next st, inc; rep from * around (36)
+Rnds 15-18: sc in each st around (36)
+Rnd 19: (4 sc, dec) x 6 (30)
+Rnd 20: (3 sc, dec) x 6 (24)
+Rnd 21: (2 sc, dec) x 6 (18)
+Rnd 22: (sc, dec) x 6 (12)
+Rnd 23: dec x 6 (6)
+Fasten off and close the hole.
+
+WING (make 2)
+Rnd 1: 6 sc in magic ring (6)
+Rnd 2: inc x 6 (12)
+Rnd 3: (3 sc, inc) x 3 (15)
+Rnds 4-6: sc in each st around (15)
+Leave open, with a long tail for sewing.

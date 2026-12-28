@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Picot, a crochet compiler</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23c8432f'/%3E%3Cpath d='M9 9l7 13 7-13' stroke='white' stroke-width='5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E">
+<style>
+:root { color-scheme: light; --bg: #dfe8e6; --card: #f8faf9; --ink: #1d2b2c; --soft: #566866; --line: #c6d3d0; --accent: #b93a27; --on: #fff; --hot: #ffe08a; --bad: #a32a1c; --field: #ffffff; --glow: #f3f8f6; --head: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", Quicksand, Nunito, "Varela Round", "Segoe UI", system-ui, sans-serif; --body: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+:root[data-dark="1"] { color-scheme: dark; --bg: #162122; --card: #1f2d2e; --ink: #e6eeec; --soft: #9db1ae; --line: #35484a; --accent: #ef8570; --on: #1b1210; --hot: #6d5414; --bad: #ff9d8c; --field: #182425; --glow: #2a3c3d; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.45 var(--body); display: grid; grid-template: auto minmax(0, 1fr) / 340px minmax(0, 1fr) 390px; gap: 0 14px; padding: 0 14px 14px; }
+header { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; padding: 12px 2px; }
+h1 { font: 700 24px/1 var(--head); margin: 0; letter-spacing: -.02em; display: flex; align-items: center; gap: 9px; }
+h1 svg { width: 27px; height: 27px; }
+header p { margin: 0; color: var(--soft); flex: 1; }
+h2 { font: 700 17px/1.2 var(--head); margin: 0; }
+button, select { font: 600 14px/1 var(--body); color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 9px; padding: 9px 12px; cursor: pointer; min-height: 36px; }
+button:hover { border-color: var(--soft); }
+button[aria-pressed="true"], button[aria-selected="true"], .go { background: var(--accent); border-color: var(--accent); color: var(--on); }
+button:disabled { opacity: .45; cursor: default; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.card { background: var(--card); border-radius: 16px; min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+.tabs { display: flex; gap: 6px; padding: 12px 12px 0; }
+.tabs button { flex: 1; }
+.pane { padding: 12px; display: flex; flex-direction: column; gap: 10px; min-height: 0; flex: 1; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button { padding: 7px 11px; min-height: 32px; }
+textarea { flex: 1; min-height: 160px; width: 100%; resize: none; border: 1px solid var(--line); border-radius: 10px; background: var(--field); color: var(--ink); padding: 10px 12px; font: 13px/1.55 ui-monospace, "SF Mono", Menlo, Consolas, monospace; tab-size: 2; white-space: pre; overflow: auto; }
+.hint { color: var(--soft); font-size: 13px; margin: 0; }
+#nudge { display: flex; align-items: center; gap: 10px; min-height: 36px; font-size: 13px; color: var(--soft); }
+#nudge input { flex: 1; accent-color: var(--accent); min-width: 0; }
+#nudge output { font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 600; min-width: 3ch; text-align: right; }
+.problem { border-radius: 10px; background: var(--field); border: 1px solid var(--line); padding: 9px 11px; font-size: 14px; }
+.problem b { color: var(--bad); } .problem code { font-size: 13px; }
+.problem button { margin-top: 7px; text-align: left; line-height: 1.35; white-space: normal; }
+#problems { display: flex; flex-direction: column; gap: 8px; max-height: 45%; overflow: auto; flex: none; }
+#problems:empty { display: none; }
+#stage { position: relative; background: radial-gradient(circle at 50% 42%, var(--glow), transparent 68%); border-radius: 16px; min-height: 0; overflow: hidden; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; display: block; border-radius: 16px; }
+canvas:active { cursor: grabbing; }
+.bar { position: absolute; left: 12px; right: 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; pointer-events: none; }
+.bar > * { pointer-events: auto; } .bar.top { top: 12px; } .bar.bottom { bottom: 12px; justify-content: space-between; }
+.seg { display: flex; } .seg button { border-radius: 0; margin-left: -1px; } .seg button:first-child { border-radius: 9px 0 0 9px; } .seg button:last-child { border-radius: 0 9px 9px 0; }
+#status { background: var(--card); border-radius: 9px; padding: 8px 12px; font-size: 13px; max-width: 100%; }
+#legend { display: flex; align-items: center; gap: 8px; background: var(--card); border-radius: 9px; padding: 8px 12px; font-size: 13px; } #legend i { width: 90px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, #ccdbd4 8%, #edb347 45%, #c72e24); }
+#status.err { color: var(--bad); font-weight: 600; }
+#tip { position: fixed; z-index: 5; pointer-events: none; background: var(--ink); color: var(--bg); padding: 5px 9px; border-radius: 7px; font-size: 13px; transform: translate(12px, 14px); max-width: 260px; }
+#patternhead { padding: 14px 16px 10px; display: flex; flex-direction: column; gap: 9px; border-bottom: 1px solid var(--line); }
+#patternhead .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+#yarn { display: flex; gap: 12px; flex-wrap: wrap; color: var(--soft); font-size: 13px; }
+.dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; box-shadow: inset 0 0 0 1px #0003; }
+#pattern { overflow: auto; padding: 4px 10px 16px; flex: 1; }
+.piece { padding-top: 12px; }
+.piece > button { width: 100%; display: flex; gap: 7px; align-items: center; background: none; border: 0; padding: 6px; font: 700 16px/1.2 var(--head); text-align: left; }
+.piece > button small { font: 400 13px var(--body); color: var(--soft); margin-left: auto; white-space: nowrap; }
+ol { list-style: none; margin: 0; padding: 0; }
+.round { display: grid; grid-template-columns: 58px 1fr auto; gap: 8px; width: 100%; padding: 5px 6px; min-height: 0; border: 0; background: none; border-radius: 7px; font: 400 14px/1.4 var(--body); text-align: left; font-variant-numeric: tabular-nums; }
+.round b { white-space: nowrap; font-weight: 600; color: var(--soft); } .round i { font-style: normal; color: var(--soft); }
+.round:hover, .round.hot { background: var(--hot); }
+.note { margin: 5px 6px; color: var(--soft); font-size: 14px; }
+#make { padding: 14px 16px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+#make .now { font: 600 18px/1.35 var(--head); min-height: 2.7em; }
+#make .row { display: flex; gap: 8px; } #make .row button { flex: 1; min-height: 44px; }
+progress { width: 100%; height: 8px; accent-color: var(--accent); }
+[hidden] { display: none !important; }
+@media (max-width: 1080px) {
+  html, body { height: auto; } body { grid-template: auto 56vh auto auto / minmax(0, 1fr); gap: 12px; padding: 0 10px 14px; }
+  header { flex-wrap: wrap; padding-bottom: 0; } header p { order: 3; flex-basis: 100%; } h1 { flex: 1; }
+  #stage { grid-row: 2; } #left { grid-row: 3; } textarea { min-height: 260px; } #pattern { max-height: 70vh; }
+  body.making #make { position: sticky; bottom: 0; background: var(--card); } canvas { touch-action: pan-y; }
+}
+@media print { body { display: block; background: #fff; color: #000; } header, #left, #stage, #make, #patternhead .row { display: none !important; } .card, #pattern { overflow: visible; background: none; max-height: none; } .round { padding: 2px 0; color: #000; } html, body { height: auto; } }
+@media (prefers-reduced-motion: no-preference) { .round, button { transition: background .12s, border-color .12s; } }
+</style>
+</head>
+<body>
+<header>
+  <h1><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#c8432f"/><path d="M9 9l7 13 7-13" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>Picot</h1>
+  <p>Shapes to crochet patterns, and patterns to shapes.</p>
+  <button id="theme" aria-label="Switch between light and dark">Dark</button>
+</header>
+<section class="card" id="left" aria-label="Input">
+  <div class="tabs" role="tablist"><button role="tab" id="tab-design" aria-controls="pane-design">Design a toy</button><button role="tab" id="tab-check" aria-controls="pane-check">Check a pattern</button></div>
+  <div class="pane" id="pane-design" role="tabpanel" aria-labelledby="tab-design">
+    <div class="chips" id="gallery" aria-label="Examples"></div>
+    <textarea id="toy" spellcheck="false" autocapitalize="off" aria-label="Toy description, sizes in millimetres"></textarea>
+    <div id="nudge"><span>Click a number to get a slider for it. Sizes are in mm.</span></div>
+    <div class="chips"><button id="open">Open a 3-D model (.obj)</button><input type="file" id="file" accept=".obj" hidden></div>
+  </div>
+  <div class="pane" id="pane-check" role="tabpanel" aria-labelledby="tab-check" hidden>
+    <p class="hint">Paste a pattern worked in rounds. Picot checks that every round adds up and shows the shape.</p>
+    <textarea id="written" spellcheck="false" aria-label="Written pattern"></textarea>
+    <div id="problems" aria-live="polite"></div>
+  </div>
+</section>
+<main id="stage">
+  <canvas id="view" tabindex="0" aria-label="3-D view. Drag or use arrow keys to turn, plus and minus to zoom."></canvas>
+  <div class="bar top"><div class="seg" id="modes" role="group" aria-label="What to show"><button data-m="yarn">Crocheted</button><button data-m="shape">Shape asked for</button><button data-m="off">How far off</button></div><button id="whole" hidden>Show whole toy</button></div>
+  <div class="bar bottom"><div id="status" role="status"></div><div id="legend" hidden><span>0 mm</span><i></i><span>6 mm or more</span></div></div>
+</main>
+<section class="card" aria-label="Pattern">
+  <div id="patternhead"><h2 id="title"></h2><div id="yarn"></div><div class="row"><button id="start" class="go">Crochet along</button><button id="copy">Copy</button><button id="save">Download</button><button id="print">Print</button></div></div>
+  <div id="pattern"></div>
+  <div id="make" hidden><div class="hint" id="where"></div><div class="now" id="now"></div><progress id="prog" max="1" value="0" aria-label="Progress through this piece"></progress><div class="row"><button id="prev">Back</button><button id="next" class="go">Done, next round</button></div><button id="stop">Leave crochet along</button></div>
+</section>
+<div id="tip" hidden></div>
+<script>/*BUNDLE*/</script>
+</body>
+</html>

@@ -56,3 +56,13 @@ and a mirror test. Each finding below was fixed and re-checked with the probe th
 - Flat, stuffed pieces puff up. That is partly real (a pillow is not a brick) and partly that a few
   dozen increases cannot carry the whole shape. The report says how far off each part is.
 - The yarn model is plausible, not measured against real swatches.
+
+## Found later, while polishing and testing
+
+13. "3 sc in next 3 sts" was written for three stitches in each of three, but reads as one in each.
+    Now written "3 sc in each of next 3 sts". Found by the write-then-read test on random rounds.
+14. Choosing where to start a sewn part took most of the compile time. The bear went from 8 s to
+    about 2 s, and an edit now recompiles only the parts it affects.
+15. Studio: sliders had fractional limits (6.4, 7.4...), a new toy opened scrolled halfway down, round
+    labels wrapped, the "how far off" colours had no key, and a piece with a mistake vanished without
+    a word.
