@@ -1,0 +1,10 @@
+{
+  "name": "picot",
+  "version": "1.0.0",
+  "description": "A crochet compiler: 3-D shapes to written patterns, and written patterns to 3-D shapes",
+  "type": "module",
+  "bin": { "picot": "bin/picot.js" },
+  "engines": { "node": ">=18" },
+  "scripts": { "test": "node --test test/", "build": "node web/build.mjs" },
+  "license": "MIT"
+}
