@@ -1,0 +1,21 @@
+toy Whale
+gauge 5.1 x 4.6
+color blue #4f7f9f
+color white #eef0ec
+
+# faces the front (negative y); the tail curls up behind
+part body blue
+  tube 0 -34 0 27 / 0 0 0 30 / 0 34 3 21 / 0 60 14 11 / 0 74 28 7
+  patch white ball 40 58 20 at 0 -22 -28
+
+part fluke blue pair on body
+  ball 15 9 6
+  at 15 77 36
+  turn 0 -15 25
+
+part fin blue pair on body
+  ball 16 9 6
+  at 35 -10 -12
+  turn 0 25 20
+
+eyes 8 on body at 24 -46 4

@@ -1,0 +1,20 @@
+toy Snail
+gauge 5.1 x 4.6
+color sand #d9b98a
+color plum #8d4f6d
+color rose #d99aa5
+
+# faces the front (negative y)
+part body sand
+  tube 0 54 6 7 / 0 30 2 11 / 0 0 2 13 / 0 -30 4 13 / 0 -48 20 12 / 0 -54 40 13
+  start back
+
+part shell plum on body
+  ball 19 31 31
+  at 0 8 38
+  stripes plum 2 rose 1
+
+part horn sand pair on body
+  tube 9 -56 72 4.5 / 5 -54 46 4.5
+
+eyes 6 on body at 7 -66 42

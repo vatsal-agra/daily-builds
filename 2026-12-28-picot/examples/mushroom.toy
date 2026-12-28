@@ -1,0 +1,20 @@
+toy Mushroom
+gauge 5.1 x 4.6
+color ivory #efe3cd
+color red #b8392f
+color white #fbf7ee
+
+part stem ivory
+  lathe 0 0 / 17 1 / 20 10 / 14 30 / 13 50 / 0 56
+  start bottom
+
+# turned profile: the underside curls in
+part cap red on stem
+  lathe 0 84 / 18 80 / 34 66 / 40 50 / 30 42 / 0 45
+  patch white ball 9 9 9 at 0 -20 78
+  patch white ball 8 8 8 at 26 -20 62
+  patch white ball 8 8 8 at -27 -18 63
+  patch white ball 9 9 9 at 14 16 78
+  patch white ball 8 8 8 at -16 28 66
+  patch white ball 7 7 7 at 30 22 58
+  patch white ball 7 7 7 at 0 -37 57

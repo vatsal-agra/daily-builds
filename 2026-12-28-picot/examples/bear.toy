@@ -1,0 +1,30 @@
+toy Bear
+gauge 5.1 x 4.6
+color brown #a8744a
+color cream #f0e0c4
+
+part body brown
+  ball 32 28 38
+  start bottom
+  patch cream ball 21 16 25 at 0 -24 -4
+
+part head brown on body
+  ball 37 33 32
+  at 0 -2 62
+
+part muzzle cream on head
+  ball 15 13 12
+  at 0 -30 55
+
+part ear brown pair on head
+  ball 11 7 12
+  at 25 0 90
+  turn 0 28 0
+
+part arm brown pair on body
+  tube 24 -4 24 10 / 40 -10 10 10 / 44 -20 -10 11
+
+part leg brown pair on body
+  tube 16 -8 -24 14 / 26 -38 -32 13 / 28 -56 -30 15
+
+eyes 9 on head at 14 -30 69
