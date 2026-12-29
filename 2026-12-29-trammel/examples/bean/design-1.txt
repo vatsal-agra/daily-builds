@@ -1,0 +1,10 @@
+title Six-bar 1
+ground O 26.689893 121.384633
+ground C 81.206302 77.167457
+crank A on O 17.653062 at -39.044822
+joint B on A 57.913693 and C 37.339933 left
+point P on A B -19.216636 -33.080307
+ground E -2.025389 144.029454
+joint D on P 50.195701 and E 41.878393 left
+point Q on P D -58.221987 73.414111
+trace Q

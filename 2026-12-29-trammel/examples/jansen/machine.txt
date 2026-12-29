@@ -1,0 +1,10 @@
+title Jansen walking leg
+ground O 0 0
+ground F -38 -7.8
+crank A on O 15
+joint B on F 41.5 and A 50 left
+joint E on F 40.1 and B 55.8 left
+joint D on F 39.3 and A 61.9 right
+joint G on E 39.4 and D 36.7 right
+joint P on G 65.7 and D 49 right
+trace P

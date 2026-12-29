@@ -208,7 +208,7 @@ export function cutSvg(pl) {
     if (!q.spacer && q.holes.length > 1) { const [u, v] = q.holes, x = (u.at[0] + v.at[0]) / 2 + q.dx, y = (u.at[1] + v.at[1]) / 2 + q.dy; body.push(`<text x="${F(x)}" y="${F(Y(y) + 1.2)}">${esc(q.name.replace('Bar ', ''))}${q.layer ? ' · ' + q.layer : ''}</text>`); }
     body.push('</g>');
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${F(width)}mm" height="${F(height)}mm" viewBox="0 0 ${F(width)} ${F(height)}">\n<title>${esc(pl.mech.title)}: cut sheet</title>\n<style>path,circle{fill:none;stroke:#f00;stroke-width:.1}text{fill:#00f;font:3.4px sans-serif;text-anchor:middle}</style>\n${body.join('\n')}\n</svg>\n`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="cut" width="${F(width)}mm" height="${F(height)}mm" viewBox="0 0 ${F(width)} ${F(height)}">\n<title>${esc(pl.mech.title)}: cut sheet</title>\n<style>.cut path,.cut circle{fill:none;stroke:#f00;stroke-width:.1}.cut text{fill:#00f;font:3.4px sans-serif;text-anchor:middle}</style>\n${body.join('\n')}\n</svg>\n`;
 }
 /** The same sheet as DXF (R12: lines, arcs, circles). */
 export function cutDxf(pl) {

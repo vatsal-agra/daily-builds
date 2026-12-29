@@ -45,3 +45,5 @@ every layer assignment by brute force.
 14. **Hand-drawn loops counted as open** if the hand stopped short or ran past the
     start. The nearest points near both ends are now joined.
 15. **The caption kept describing the previous machine** after choosing a classic.
+16. **The cut sheet's colours leaked** into any page it was pasted into. Its
+    style rules now apply to itself only.

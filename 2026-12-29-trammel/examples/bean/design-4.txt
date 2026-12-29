@@ -1,0 +1,7 @@
+title Four-bar 4
+ground O -6.391204 183.77368
+ground C -193.154718 111.042125
+crank A on O 24.111639 at -158.722505
+joint B on A 60.407954 and C 186.159604 left
+point P on A B 183.906809 11.781184
+trace P

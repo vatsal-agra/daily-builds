@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="cut" width="160.848mm" height="109.76mm" viewBox="0 0 160.848 109.76">
+<title>Jansen walking leg: cut sheet</title>
+<style>.cut path,.cut circle{fill:none;stroke:#f00;stroke-width:.1}.cut text{fill:#00f;font:3.4px sans-serif;text-anchor:middle}</style>
+<g data-part="Bar FB" data-layer="2">
+<path d="M10 105.76L65.8 105.76A6 6 0 0 0 70.253 95.739L43.377 65.979A6 6 0 0 0 34.621 65.818L5.697 95.579A6 6 0 0 0 10 105.76Z"/>
+<circle data-pin="F" cx="38.924" cy="70" r="1.5"/>
+<circle data-pin="B" cx="10" cy="99.76" r="1.5"/>
+<circle data-pin="E" cx="65.8" cy="99.76" r="1.5"/>
+<text x="24.462" y="86.08">FB · 2</text>
+</g>
+<g data-part="Bar DG" data-layer="2">
+<path d="M81.8 105.76L147.5 105.76A6 6 0 0 0 150.809 94.755L109.937 67.728A6 6 0 0 0 102.209 68.674L77.381 95.701A6 6 0 0 0 81.8 105.76Z"/>
+<circle data-pin="D" cx="106.628" cy="72.733" r="1.5"/>
+<circle data-pin="G" cx="81.8" cy="99.76" r="1.5"/>
+<circle data-pin="P" cx="147.5" cy="99.76" r="4"/>
+<text x="94.214" y="87.447">DG · 2</text>
+</g>
+<g data-part="Base" data-layer="0">
+<path d="M16 60L54.792 60A12 12 0 0 0 54.792 36L16 36A12 12 0 0 0 16 60Z"/>
+<circle data-pin="O" cx="16" cy="48" r="1.5"/>
+<circle data-pin="F" cx="54.792" cy="48" r="1.5"/>
+<text x="35.396" y="49.2">Base</text>
+</g>
+<g data-part="Bar AD" data-layer="5">
+<path d="M76.792 60L138.692 60A6 6 0 0 0 138.692 48L76.792 48A6 6 0 0 0 76.792 60Z"/>
+<circle data-pin="A" cx="76.792" cy="54" r="1.5"/>
+<circle data-pin="D" cx="138.692" cy="54" r="1.5"/>
+<text x="107.742" y="55.2">AD · 5</text>
+</g>
+<g data-part="Bar AB" data-layer="4">
+<path d="M10 32L60 32A6 6 0 0 0 60 20L10 20A6 6 0 0 0 10 32Z"/>
+<circle data-pin="A" cx="10" cy="26" r="1.5"/>
+<circle data-pin="B" cx="60" cy="26" r="1.5"/>
+<text x="35" y="27.2">AB · 4</text>
+</g>
+<g data-part="Bar FD" data-layer="3">
+<path d="M76 32L115.3 32A6 6 0 0 0 115.3 20L76 20A6 6 0 0 0 76 32Z"/>
+<circle data-pin="F" cx="76" cy="26" r="1.5"/>
+<circle data-pin="D" cx="115.3" cy="26" r="1.5"/>
+<text x="95.65" y="27.2">FD · 3</text>
+</g>
+<g data-part="Bar EG" data-layer="3">
+<path d="M10 16L49.4 16A6 6 0 0 0 49.4 4L10 4A6 6 0 0 0 10 16Z"/>
+<circle data-pin="E" cx="10" cy="10" r="1.5"/>
+<circle data-pin="G" cx="49.4" cy="10" r="1.5"/>
+<text x="29.7" y="11.2">EG · 3</text>
+</g>
+<g data-part="Bar OA" data-layer="2">
+<path d="M65.4 16L80.4 16A6 6 0 0 0 80.4 4L65.4 4A6 6 0 0 0 65.4 16Z"/>
+<circle data-pin="O" cx="65.4" cy="10" r="1.5"/>
+<circle data-pin="A" cx="80.4" cy="10" r="1.5"/>
+<text x="72.9" y="11.2">OA · 2</text>
+</g>
+<g data-part="Spacer" data-layer="">
+<path d="M97.2 12.6A3.4 3.4 0 1 0 90.4 12.6A3.4 3.4 0 1 0 97.2 12.6Z"/>
+<circle data-pin="" cx="93.8" cy="12.6" r="1.5"/>
+</g>
+<g data-part="Spacer" data-layer="">
+<path d="M108 12.6A3.4 3.4 0 1 0 101.2 12.6A3.4 3.4 0 1 0 108 12.6Z"/>
+<circle data-pin="" cx="104.6" cy="12.6" r="1.5"/>
+</g>
+<g data-part="Spacer" data-layer="">
+<path d="M118.8 12.6A3.4 3.4 0 1 0 112 12.6A3.4 3.4 0 1 0 118.8 12.6Z"/>
+<circle data-pin="" cx="115.4" cy="12.6" r="1.5"/>
+</g>
+<g data-part="Spacer" data-layer="">
+<path d="M129.6 12.6A3.4 3.4 0 1 0 122.8 12.6A3.4 3.4 0 1 0 129.6 12.6Z"/>
+<circle data-pin="" cx="126.2" cy="12.6" r="1.5"/>
+</g>
+<g data-part="Spacer" data-layer="">
+<path d="M140.4 12.6A3.4 3.4 0 1 0 133.6 12.6A3.4 3.4 0 1 0 140.4 12.6Z"/>
+<circle data-pin="" cx="137" cy="12.6" r="1.5"/>
+</g>
+</svg>
