@@ -1267,3 +1267,17 @@
     - OBJ models split into body and limbs;
     - yarn estimate.
 - **Verdict:** Shipped. 4/4 required + 4/4 stretch. Only the written text reaches the simulator, and for the bear every part comes back typically within 1.2 mm of the shape asked for. Patterns for about 235 random solids all added up. The review and later testing found 15 issues, all fixed; the worst was bent tubes coming out half as bent as asked (a helix went from 9.1 to 1.4 mm off). 23 tests, 18 studio checks and `demo.sh` green. Limits: simulated only, nobody has crocheted one yet; flat stuffed pieces puff up; rounds only, no flat rows.
+
+## 2026-12-29 — Trammel
+- **What:** A from-scratch **linkage designer**, and the repo's first mechanism-synthesis build. Draw a curve and it finds a machine of bars and pins that traces it, stacks the bars so nothing collides, and writes the files to cut it out.
+- **Stack:** Plain JavaScript modules with no dependencies, one engine shared by a Node command line and a single-file offline browser studio; Playwright for the studio test only.
+- **Features shipped:**
+  - All 4 required:
+    - motion engine: text descriptions, exact positions and velocities, jam angles, worst force angles;
+    - curve to linkage: closed loops and open strokes, four and six bars, several designs with measured error;
+    - workshop: layers for bars, bolts, nuts, spacers and pen, SVG and DXF cut sheets, parts list, assembly steps, smallest workable size;
+    - cognates: the other four-bars that draw the same curve.
+  - Both stretch:
+    - studio: draw on a cutting mat, drag pivots, peel layers, export;
+    - walker: any curve as a footstep, with distance, bob, foot drag and tipping.
+- **Verdict:** Shipped. 4/4 required + 2/2 stretch. Smooth 100 mm shapes come out typically within 0.15 mm with six bars; sharp corners are hard (square 2.6 mm, heart 2.9 mm). A test that reads only the exported files and paints the parts pixel by pixel found no overlaps on 33 machines. The review found 16 issues, all fixed; the worst were a walker that lost distance at every step and a search that favoured circles nobody could ever assemble. 26 tests, 19 studio checks and `demo.sh` green. Limits: geometry only, nobody has cut one yet; pin joints only, no sliders or gears.
