@@ -98,7 +98,7 @@ export function parseMech(text) {
       } else if (cmd === 'point') {
         need(7, 'point NAME on A B along across'); word(2, 'on');
         addPoint(m, w[1], w[3], w[4], num(w[5], 'along'), num(w[6], 'across')); ends(7);
-      } else if (cmd === 'trace') { need(2, 'trace NAME...'); for (const n of w.slice(1)) { const i = indexOf(m, n); if (!m.trace.includes(i)) m.trace.push(i); } }
+      } else if (cmd === 'trace') { need(2, 'trace NAME...'); for (const n of w.slice(1)) { const i = indexOf(m, n); if (m.nodes[i].kind === GROUND) throw new MechError(`${n} is fixed to the base, so it draws nothing`); if (!m.trace.includes(i)) m.trace.push(i); } }
       else if (cmd === 'sweep') {
         need(3, 'sweep fromDegrees toDegrees'); const a = num(w[1], 'from'), b = num(w[2], 'to'); ends(3);
         if (b <= a || b - a > 360) throw new MechError('sweep must go from a smaller to a larger angle, at most 360 apart');
@@ -110,7 +110,7 @@ export function parseMech(text) {
     }
   });
   if (!m.nodes.some((n) => n.kind === CRANK)) throw new MechError('there is no crank, so nothing can move');
-  if (!m.trace.length) m.trace.push(m.nodes.length - 1);
+  if (!m.trace.length) { const i = m.nodes.findLastIndex((n) => n.kind !== GROUND); m.trace.push(i); }
   return m;
 }
 

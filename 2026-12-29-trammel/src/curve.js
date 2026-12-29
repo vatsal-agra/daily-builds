@@ -49,8 +49,11 @@ export function nearest(px, py, poly, closed) {
 export function compareCurves(a, b, closed, n = 300) {
   const A = resample(a, n, closed), B = resample(b, n, closed);
   let sum = 0, max = 0;
-  for (const p of A) { const d = nearest(p[0], p[1], B, closed)[0]; sum += d * d; if (d > max) max = d; }
-  for (const p of B) { const d = nearest(p[0], p[1], A, closed)[0]; sum += d * d; if (d > max) max = d; }
+  for (const p of A) { const d = nearest(p[0], p[1], b, closed)[0]; sum += d * d; if (d > max) max = d; }
+  for (const p of B) { const d = nearest(p[0], p[1], a, closed)[0]; sum += d * d; if (d > max) max = d; }
+  // Even samples can step over a sharp corner, so the worst case also looks at every original point.
+  for (const p of a) max = Math.max(max, nearest(p[0], p[1], b, closed)[0]);
+  for (const p of b) max = Math.max(max, nearest(p[0], p[1], a, closed)[0]);
   return { rms: Math.sqrt(sum / (2 * n)), max };
 }
 

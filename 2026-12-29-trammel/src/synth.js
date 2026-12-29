@@ -8,7 +8,7 @@
 //    curve itself instead of matched sample points.
 import { newMech, addGround, addCrank, addDyad, addPoint, solve, analyse, transformMech } from './mech.js';
 import { plan } from './build.js';
-import { cleanCurve, resample, sizeOf, bbox, nearest, compareCurves, lengthOf } from './curve.js';
+import { CurveError, cleanCurve, resample, sizeOf, bbox, nearest, compareCurves, lengthOf } from './curve.js';
 
 const TAU = Math.PI * 2, DEG = Math.PI / 180;
 export function rng(seed) { let s = seed >>> 0 || 1; return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -161,7 +161,9 @@ export function synthesise(points, options = {}) {
   const E = EFFORT[options.effort || 'normal']; if (!E) throw new Error(`effort is quick, normal or thorough, not "${options.effort}"`);
   if (![0, 4, 6].includes(bars)) throw new Error('bars is 4 or 6');
   if (!(minTrans >= 0 && minTrans < 80)) throw new Error('the smallest transmission angle must be from 0 to 79 degrees');
-  const { pts, closed } = cleanCurve(points, options.closed ?? null), size = sizeOf(pts), random = rng(seed), sMin = Math.sin(minTrans * DEG);
+  const input = cleanCurve(points, options.closed ?? null), closed = input.closed, unit = sizeOf(input.pts) / 100, size = 100; // work at one size: steps and tolerances then suit any drawing
+  if (!(unit * 100 >= 0.01 && unit * 100 <= 1e6)) throw new CurveError('the curve must be between 0.01 mm and 1 km across');
+  const pts = input.pts.map(([x, y]) => [x / unit, y / unit]), random = rng(seed), sMin = Math.sin(minTrans * DEG);
   const K = 48, half = size / 2;
   // target, both directions of travel, normalised
   const fw = resample(pts, K, closed), bw = closed ? [fw[0], ...fw.slice(1).reverse()] : [...fw].reverse();
@@ -259,7 +261,7 @@ export function synthesise(points, options = {}) {
       const sr = re * t.s / s, si = im * t.s / s, sc = Math.hypot(sr, si); // real similarity
       lagrange.sim = [sr, si, t.cx - (sr * cx - si * cy), t.cy - (sr * cy + si * cx)];
       const [big, small] = bulk(q, sc, half);
-      out[2 * K] = 0.3 * big; out[2 * K + 1] = 0.3 * small; out[2 * K + 2] = 1.5 * Math.max(0, sMin * 1.02 - info.sin); out[2 * K + 3] = 0;
+      out[2 * K] = 0.3 * big; out[2 * K + 1] = 0.3 * small; out[2 * K + 2] = 1.5 * Math.max(0, sMin * 1.05 - info.sin); out[2 * K + 3] = 0;
       return out;
     };
   }
@@ -281,7 +283,7 @@ export function synthesise(points, options = {}) {
         r = nearest(mine[k][0], mine[k][1], dense, closed); out[M + k] = ((mine[k][0] - r[1]) * r[3] + (mine[k][1] - r[2]) * r[4]) / half;
       }
       const [big, small] = bulk(q, Math.hypot(a, b), half), e = 2 * M;
-      out[e] = big; out[e + 1] = small; out[e + 2] = 6 * Math.max(0, sMin * 1.005 - info.sin);
+      out[e] = big; out[e + 1] = small; out[e + 2] = 6 * Math.max(0, sMin * 1.03 - info.sin);
       if (!closed) { // the ends must meet, not only the lines
         const T = c.dir ? [tgt[M - 1], tgt[0]] : [tgt[0], tgt[M - 1]];
         out[e + 3] = 2 * Math.hypot(poly[0][0] - T[0][0], poly[0][1] - T[0][1]) / half; out[e + 4] = 2 * Math.hypot(poly[N - 1][0] - T[1][0], poly[N - 1][1] - T[1][1]) / half;
@@ -306,7 +308,7 @@ export function synthesise(points, options = {}) {
   /** Measure the finished machine with the exact engine, from its own text-format numbers. */
   function finish(c) {
     const mech = toMech(c.q, c.s1, c.s2, c.sim), a = analyse(mech, 720); if (!a.ok) return null;
-    if (a.minTrans < minTrans - 1) return null;
+    if (a.minTrans < minTrans - 0.05) return null;
     let mine = a.curves[0], arc = null;
     if (!closed) {
       const f0 = c.win[0] - Math.floor(c.win[0] / N) * N, k0 = TAU * f0 / N, k1 = k0 + TAU * c.win[1] / N, p = new Float64Array(2 * mech.nodes.length), last = mech.trace[0]; mine = [];
@@ -341,12 +343,12 @@ export function synthesise(points, options = {}) {
     for (const c of list.sort((p, q) => p.rms - q.rms)) {
       if (good.length >= k || good.length + spare.length >= 3 * k) break;
       if (good.some((o) => same(o, c)) || spare.some((o) => same(o, c))) continue;
-      const pl = build ? plan(c.mech, build) : null; c.build = pl && { scale: pl.scale, layers: pl.layers };
+      const pl = build ? plan(transformMech(c.mech, unit), build) : null; c.build = pl && { scale: pl.scale, layers: pl.layers };
       (!build || (pl && pl.scale <= 1.5) ? good : spare).push(c);
     }
     return [...good, ...spare].slice(0, k);
   };
   const A = s4 ? pick(fours, s6 ? Math.ceil(count / 2) : count) : [], B = pick(sixes, count - A.length);
-  const designs = [...A, ...B].sort((p, q) => p.rms - q.rms).map(({ mech, bars: b, rms, max, minTrans: mt, reach, arc, build: bd }, i) => { mech.title = `${b === 4 ? 'Four' : 'Six'}-bar ${i + 1}`; return { mech, bars: b, rms, max, minTrans: mt, reach, arc, build: bd }; });
-  return { designs, closed, size, target: pts, length: lengthOf(pts, closed) };
+  const designs = [...A, ...B].sort((p, q) => p.rms - q.rms).map(({ mech, bars: b, rms, max, minTrans: mt, reach, arc, build: bd }, i) => { mech.title = `${b === 4 ? 'Four' : 'Six'}-bar ${i + 1}`; return { mech: transformMech(mech, unit), bars: b, rms, max, minTrans: mt, reach, arc, build: bd }; });
+  return { designs, closed, size: size * unit, target: input.pts, length: lengthOf(input.pts, closed) };
 }

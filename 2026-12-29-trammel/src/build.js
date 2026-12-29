@@ -11,8 +11,12 @@ export const DEFAULTS = { thickness: 3, bolt: 3, half: 6, head: 3.4, clearance: 
 export function options(o = {}) {
   const r = { ...DEFAULTS, ...Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) };
   for (const k of Object.keys(DEFAULTS)) if (!(Number.isFinite(r[k]) && r[k] > 0)) throw new MechError(`${k} must be a positive number`);
+  if (o.head === undefined) r.head = Math.max(DEFAULTS.head, 1.13 * r.bolt); // nut corners stick out to 1.07 bolt diameters
+  if (o.half === undefined) r.half = Math.max(DEFAULTS.half, r.bolt + 3, r.pen / 2 + 2);
+  if (r.half <= r.pen / 2 + 1) throw new MechError('bars this narrow leave less than 1 mm of material beside the pen');
+  if (r.thickness < 0.8 * r.bolt) throw new MechError(`an M${r.bolt} nut is about ${(0.8 * r.bolt).toFixed(1)} mm high and must fit inside one ${r.thickness} mm layer; use thicker sheet or a smaller bolt`);
   if (r.half <= r.bolt / 2 + 1) throw new MechError('bars this narrow leave less than 1 mm of material beside the bolt');
-  if (r.head < r.bolt / 2) throw new MechError('the bolt head must be wider than the bolt');
+  if (r.head < 1.07 * r.bolt) throw new MechError(`head is a radius; an M${r.bolt} nut needs at least ${(1.07 * r.bolt).toFixed(1)} mm`);
   return r;
 }
 
@@ -72,18 +76,19 @@ function everCloser(ctx, H, G, need) {
 }
 
 /** All the facts the stacking puzzle needs. */
-function conflicts(m, o) {
+export function conflicts(m, o) {
   const a = analyse(m, 360); if (!a.ok) throw new MechError('this linkage jams, so it cannot be built');
   const n = m.nodes.length, ctx = { m, poses: a.poses, phi: a.phi, count: a.poses.length, step: a.phi[1] - a.phi[0], closed: a.closed, tmp: new Float64Array(2 * n) };
   ctx.speed = a.poses.map((p, k) => { const q = k + 1 < ctx.count ? a.poses[k + 1] : a.closed ? a.poses[0] : a.poses[k - 1]; return Float64Array.from({ length: n }, (_, i) => Math.hypot(q[2 * i] - p[2 * i], q[2 * i + 1] - p[2 * i + 1]) / ctx.step); });
   const ref = m.nodes.map((_, i) => [a.poses[0][2 * i], a.poses[0][2 * i + 1]]);
   const bodies = m.bodies.map((b, i) => ({ id: i, name: b.name, ground: !!b.ground, crank: !!b.crank, pts: b.pts, hull: hullOrder(b.pts.map((q) => ref[q])).map((k) => b.pts[k]) }));
   const moving = bodies.filter((b) => !b.ground);
-  // A bolt wherever two bodies meet (ground counts); traced points carry a pen tube.
+  // A bolt wherever two bodies meet (ground counts); traced points carry a pen tube,
+  // which doubles as the bolt when the traced point is also a joint.
   const bolts = [];
   m.nodes.forEach((nd, i) => {
-    const on = moving.filter((b) => b.pts.includes(i)).map((b) => b.id), fixed = bodies[0].pts.includes(i), pen = m.trace.includes(i) && !fixed && on.length < 2;
-    if ((fixed && on.length) || on.length > 1 || pen) bolts.push({ node: i, name: nd.name, on, fixed, pen, r: pen ? Math.max(o.head, o.pen / 2) : o.head });
+    const on = moving.filter((b) => b.pts.includes(i)).map((b) => b.id), fixed = bodies[0].pts.includes(i), pen = m.trace.includes(i) && !fixed;
+    if ((fixed && on.length) || on.length > 1 || pen) bolts.push({ node: i, name: nd.name, on, fixed, pen, r: pen ? Math.max(o.head, o.pen / 2 + 1.5) : o.head });
   });
   const need = 2 * o.half + o.clearance, bb = new Map(), key = (i, j) => i < j ? i * 64 + j : j * 64 + i;
   for (let i = 0; i < moving.length; i++) for (let j = i + 1; j < moving.length; j++) {
@@ -92,12 +97,12 @@ function conflicts(m, o) {
   const pb = bolts.map((p) => moving.map((b) => (b.pts.includes(p.node) ? false : everCloser(ctx, [p.node], b.hull, p.r + o.half + o.clearance))));
   const pp = bolts.map((p, i) => bolts.map((q, j) => (i === j ? false : everCloser(ctx, [p.node], [q.node], p.r + q.r + o.clearance))));
   // Holes on one plate that nobody can drill, whatever the layers.
-  const tight = []; for (const b of bodies) for (let i = 0; i < b.pts.length; i++) for (let j = i + 1; j < b.pts.length; j++) { const p = b.pts[i], q = b.pts[j], d = Math.hypot(ref[p][0] - ref[q][0], ref[p][1] - ref[q][1]); const bp = bolts.some((t) => t.node === p), bq = bolts.some((t) => t.node === q); if (bp && bq && d < o.bolt + 2) tight.push([p, q, d]); }
+  const tight = []; for (const b of bodies) for (let i = 0; i < b.pts.length; i++) for (let j = i + 1; j < b.pts.length; j++) { const p = b.pts[i], q = b.pts[j], d = Math.hypot(ref[p][0] - ref[q][0], ref[p][1] - ref[q][1]); const bp = bolts.find((t) => t.node === p), bq = bolts.find((t) => t.node === q); if (bp && bq && d < (bp.pen ? o.pen : o.bolt) / 2 + (bq.pen ? o.pen : o.bolt) / 2 + 2) tight.push([p, q, d]); }
   return { a, ref, bodies, moving, bolts, bb: (i, j) => bb.get(key(i, j)), pb, pp, tight };
 }
 
 /** Assign layers by depth-first search, fewest layers first. */
-function stack(c, o) {
+export function stack(c, o) {
   const { moving, bolts } = c, n = moving.length, slot = new Map(moving.map((b, i) => [b.id, i])), layer = new Int32Array(n);
   // Branch on well-connected bodies first.
   const deg = moving.map((b) => moving.reduce((s, q) => s + (q !== b && c.bb(b.id, q.id) ? 1 : 0), 0) + (b.crank ? 100 : 0)), order = moving.map((_, i) => i).sort((p, q) => deg[q] - deg[p]);
@@ -174,9 +179,9 @@ export function parts(pl) {
       holes: used.map((i, k) => { const t = pl.bolts.find((q) => q.node === i); return { node: pl.mech.nodes[i].name, at: p[k], d: t ? (t.pen ? o.pen : o.bolt) : 0 }; }).filter((h) => h.d) });
   }
   // Discs that fill a bolt's empty layers between its plates.
-  let discs = 0; const where = [];
-  for (const t of pl.bolts) { if (t.pen) continue; const on = pl.bodies.filter((b) => b.pts.includes(t.node) && (b.ground || t.on.includes(b.id))).map((b) => b.layer), lo = Math.min(...on), hi = Math.max(...on); let k = 0; for (let l = lo + 1; l < hi; l++) if (!on.includes(l)) k++; if (k) { discs += k; where.push({ bolt: t.name, count: k }); } }
-  for (let i = 0; i < discs; i++) list.push({ name: 'Spacer', spacer: true, layer: null, out: outline([[0, 0]], o.head), r: o.head, holes: [{ node: '', at: [0, 0], d: o.bolt }] });
+  let discs = 0; const where = [], sizes = [];
+  for (const t of pl.bolts) { const on = pl.bodies.filter((b) => b.pts.includes(t.node) && (b.ground || t.on.includes(b.id))).map((b) => b.layer), lo = Math.min(...on), hi = Math.max(...on); let k = 0; for (let l = lo + 1; l < hi; l++) if (!on.includes(l)) k++; if (k) { discs += k; where.push({ bolt: t.name, count: k }); for (let i = 0; i < k; i++) sizes.push(t.pen ? [t.r, o.pen] : [o.head, o.bolt]); } }
+  for (const [r, d] of sizes) list.push({ name: 'Spacer', spacer: true, layer: null, out: outline([[0, 0]], r), r, holes: [{ node: '', at: [0, 0], d }] });
   return { list, spacers: where, discs };
 }
 
@@ -227,17 +232,17 @@ export function instructions(pl) {
   const name = (id) => pl.bodies[id].name, [r0, r1] = angleRange(mech);
   out.push(`# ${mech.title}`, '', `${plates.length} plates from ${o.thickness} mm sheet, ${pl.layers} moving layers above the base.`, '', '## Parts', '', '| part | layer | longest hole spacing | holes |', '|---|---|---|---|');
   for (const p of [...plates].sort((a, b) => a.layer - b.layer)) out.push(`| ${p.name} | ${p.layer} | ${long(p).toFixed(2)} mm | ${p.holes.map((h) => `${h.node} ${h.d} mm`).join(', ')} |`);
-  if (discs) out.push(`| Spacer x ${discs} | | | ${o.bolt} mm |`);
+  for (const d of new Set([o.bolt, o.pen])) { const c = list.filter((p) => p.spacer && p.holes[0].d === d).length; if (c) out.push(`| Spacer x ${c} | | | ${d} mm |`); }
   out.push('', '## Bolts', '', `| at | joins | M${o.bolt} length under head |`, '|---|---|---|');
   const what = (t) => [t.fixed ? 'base' : null, ...t.on.map(name)].filter(Boolean).join(', ');
   for (const t of bolts) if (!t.pen) { const top = Math.max(...t.on.map((i) => pl.bodies[i].layer)), low = t.fixed ? 0 : t.from + 1; out.push(`| ${t.name}${t.node === shaft ? ' (drive shaft, fixed to the crank)' : ''} | ${what(t)} | at least ${((top - low + 2) * o.thickness).toFixed(0)} mm |`); }
-  for (const t of bolts) if (t.pen) out.push(`| ${t.name} | pen, ${o.pen} mm, pointing up through ${what(t)} | |`);
+  for (const t of bolts) if (t.pen) out.push(`| ${t.name}: pen, ${o.pen} mm, pointing up${t.on.length > 1 ? ' and acting as the bolt' : ''} | ${what(t)} | |`);
   out.push('', '## Assembly, bottom to top', '', `1. Base plate. Push the fixed bolts up from below: ${bolts.filter((t) => t.fixed).map((t) => t.name).join(', ')}.`); let k = 2;
   for (let l = 1; l <= pl.layers; l++) {
     const on = pl.bodies.filter((b) => b.layer === l).map((b) => b.name), pads = [];
-    for (const t of bolts) { if (t.pen) continue; const ls = t.on.map((i) => pl.bodies[i].layer), lo = t.fixed ? 0 : Math.min(...ls), hi = Math.max(...ls); if (l > lo && l < hi && !ls.includes(l)) pads.push(t.name); }
-    const heads = bolts.filter((t) => !t.fixed && t.from === l).map((t) => t.name), nuts = bolts.filter((t) => !t.pen && t.to === l).map((t) => t.name);
-    out.push(`${k++}. Layer ${l}: ${[on.length && `bar ${on.join(', ')}`, pads.length && `spacer on ${pads.join(', ')}`, heads.length && `bolt head for ${heads.join(', ')}`, nuts.length && `nut on ${nuts.join(', ')}`].filter(Boolean).join('; ') || 'empty'}.`);
+    for (const t of bolts) { const ls = t.on.map((i) => pl.bodies[i].layer), lo = t.fixed ? 0 : Math.min(...ls), hi = Math.max(...ls); if (l > lo && l < hi && !ls.includes(l)) pads.push(t.name); }
+    const collars = bolts.filter((t) => t.pen && t.from === l).map((t) => t.name), heads = bolts.filter((t) => !t.fixed && !t.pen && t.from === l).map((t) => t.name), nuts = bolts.filter((t) => !t.pen && t.to === l).map((t) => t.name);
+    out.push(`${k++}. Layer ${l}: ${[on.length && `bar ${on.join(', ')}`, pads.length && `spacer on ${pads.join(', ')}`, heads.length && `bolt head for ${heads.join(', ')}`, collars.length && `collar for pen ${collars.join(', ')}`, nuts.length && `nut on ${nuts.join(', ')}`].filter(Boolean).join('; ') || 'empty'}.`);
   }
   const last = bolts.filter((t) => !t.pen && t.to === pl.layers + 1).map((t) => t.name); if (last.length) out.push(`${k}. On top: nut on ${last.join(', ')}.`);
   out.push('', mech.sweep ? `Rock the crank between ${(r0 * 180 / Math.PI).toFixed(1)} and ${(r1 * 180 / Math.PI).toFixed(1)} degrees. Going further may jam it.` : 'The crank turns all the way round.', 'Leave each nut loose enough to turn, and lock it with a second nut or thread glue.', '');

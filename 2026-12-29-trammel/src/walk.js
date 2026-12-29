@@ -45,7 +45,10 @@ export function walk(m, { pairs = 3, mirror = true, com = [0, 0], steps = 360 } 
     if (s && prev?.s) {
       // Feet that stood on the ground last instant stay put; the body moves instead.
       const along = (p, q) => (p[0] - com[0]) * q.dx + (p[1] - com[1]) * q.dy, d = (i) => along(feet[i], s) - along(prev.feet[i], prev.s);
-      const p = prev.s, di = d(p.i), dj = d(p.j), move = -((1 - p.t) * di + p.t * dj); x += move; travel += Math.abs(move); slip += Math.abs(di - dj) / 2;
+      const p = prev.s, kept = [p.i, p.j].filter((i) => i === s.i || i === s.j); let move;
+      if (kept.length === 1) move = -d(kept[0]); // weight passes from one pair to the next: the shared foot is the pivot
+      else { const di = d(p.i), dj = d(p.j); move = -((1 - p.t) * di + p.t * dj); slip += Math.abs(di - dj) / 2; }
+      x += move; travel += Math.abs(move);
     }
     if (!s && k < steps) fallen++;
     frames.push({ phi, x, feet, stance: s }); prev = { feet, s };

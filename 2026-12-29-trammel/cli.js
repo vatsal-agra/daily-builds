@@ -12,7 +12,7 @@ import { LIBRARY } from './src/library.js';
 
 const HELP = `trammel: draw a curve, get a linkage that draws it
 
-  trammel draw CURVE [--size mm] [--bars 4|6] [--effort quick|normal|thorough]
+  trammel draw CURVE [--size mm, normally 100] [--bars 4|6] [--effort quick|normal|thorough]
                      [--open|--closed] [--seed n] [--min-angle deg] [--count n] [--out dir]
   trammel check MACHINE                       motion, jams, force angles
   trammel cognates MACHINE [--out dir]        other four-bars for the same curve
@@ -55,7 +55,7 @@ const commands = {
     if (o.effort !== undefined && !has(EFFORT, o.effort)) throw new Usage('--effort is quick, normal or thorough');
     const bars = number(o, 'bars', 0); if (![0, 4, 6].includes(bars)) throw new Usage('--bars is 4 or 6');
     const c = has(SHAPES, src) ? { pts: SHAPES[src].pts(), closed: SHAPES[src].closed } : parseCurve(read(src, 'curve', SHAPES));
-    const closed = o.open ? false : o.closed ? true : c.closed, k = o.size === undefined ? 1 : number(o, 'size', 100, 1, 10000) / sizeOf(c.pts), b = bbox(c.pts);
+    const closed = o.open ? false : o.closed ? true : c.closed, k = number(o, 'size', 100, 1, 10000) / sizeOf(c.pts), b = bbox(c.pts);
     const pts = c.pts.map(([x, y]) => [(x - (b.x0 + b.x1) / 2) * k, (y - (b.y0 + b.y1) / 2) * k]), tty = process.stderr.isTTY;
     const r = synthesise(pts, { closed, bars, effort: o.effort, seed: number(o, 'seed', 1), minTrans: number(o, 'min-angle', 25, 0, 75), count: Math.round(number(o, 'count', 5, 1, 20)), onProgress: tty ? (t, f) => process.stderr.write(`\r\x1b[K${t} ${Math.round(100 * f)}%`) : undefined });
     if (tty) process.stderr.write('\r\x1b[K');
@@ -63,7 +63,7 @@ const commands = {
     if (!r.designs.length) { console.log('No linkage found. Try --effort thorough, or a smaller --min-angle.'); process.exitCode = 1; return; }
     console.log('  #  bars  typical error  worst error  force angle  layers');
     r.designs.forEach((d, i) => {
-      console.log(`  ${i + 1}  ${d.bars}     ${pct(d.rms).padStart(8)}      ${pct(d.max).padStart(8)}     ${d.minTrans.toFixed(0).padStart(4)}°       ${d.build ? d.build.layers + (d.build.scale > 1 ? ` at ${d.build.scale.toFixed(2)}x size` : '') : 'cannot be stacked'}`);
+      console.log(`  ${i + 1}  ${d.bars}     ${pct(d.rms).padStart(8)}      ${pct(d.max).padStart(8)}     ${d.minTrans.toFixed(0).padStart(4)}°       ${d.build ? d.build.layers + (d.build.scale > 1 ? ` at ${d.build.scale.toFixed(2)}x size` : '') : 'cannot be stacked'}${d.arc ? `   on crank ${(((d.arc[0] % 360) + 360) % 360).toFixed(0)}° to ${((((d.arc[0] % 360) + 360) % 360) + d.arc[1] - d.arc[0]).toFixed(0)}°` : ''}`);
       if (o.out) { save(o.out, `design-${i + 1}.txt`, formatMech(d.mech)); save(o.out, `design-${i + 1}.svg`, animatedSvg(d.mech, { target: r.target, closed: r.closed })); }
     });
     if (r.designs[0].rms > 0.02) console.log('The best is more than 2% off: this curve is hard for so few bars.');
