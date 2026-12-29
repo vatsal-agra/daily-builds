@@ -1,0 +1,1676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trammel</title>
+<style>
+:root { --mat: #17594e; --mat2: #124a41; --deep: #0c332d; --line: #2f7568; --ink: #eef4ea; --dim: #a9c9bd; --hot: #ffcf3f; --bad: #ffa08a; --r: 4px; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { display: grid; grid-template-columns: 1fr 372px; background: var(--deep); color: var(--ink); font: 15px/1.45 Bahnschrift, "DIN Alternate", "Avenir Next", "Segoe UI", Roboto, sans-serif; }
+[hidden] { display: none !important; }
+#mat { position: relative; min-width: 0; height: 100vh; overflow: hidden; background: var(--mat); }
+#stage { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+#brand { position: absolute; left: 40px; top: 34px; pointer-events: none; }
+h1 { margin: 0; font-size: 34px; line-height: 1; letter-spacing: -.01em; font-weight: 700; }
+#hint { margin: 6px 0 0; color: var(--dim); max-width: 34ch; }
+#hint.bad, .bad { color: var(--bad); }
+#transport { position: absolute; left: 40px; right: 20px; bottom: 18px; display: flex; gap: 12px; align-items: center; }
+#crank { flex: 1; min-width: 60px; }
+#play { min-width: 74px; }
+.mini { display: flex; flex-direction: row !important; gap: 8px; align-items: center; } .mini input { width: 90px; }
+aside { height: 100vh; overflow-y: auto; border-left: 1px solid var(--line); }
+nav { display: flex; position: sticky; top: 0; background: var(--deep); z-index: 2; padding: 0 12px; border-bottom: 1px solid var(--line); }
+nav button { flex: 1; background: none; border: 0; border-radius: 0; padding: 15px 4px 12px; color: var(--dim); border-bottom: 3px solid transparent; }
+nav button[aria-selected=true] { color: var(--ink); border-color: var(--hot); }
+section { padding: 18px 20px 40px; display: flex; flex-direction: column; gap: 14px; }
+h2 { margin: 0; font-size: 21px; } p { margin: 0; } .lead { color: var(--dim); }
+button, select, input[type=number], textarea { font: inherit; color: var(--ink); background: var(--mat2); border: 1px solid var(--line); border-radius: var(--r); padding: 7px 11px; }
+button { cursor: pointer; } button:hover:not(:disabled) { border-color: var(--dim); } button:disabled { opacity: .45; cursor: default; }
+:focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
+.go { background: var(--hot); color: #2b2205; border-color: var(--hot); font-weight: 700; padding: 11px; font-size: 17px; }
+input[type=number] { width: 74px; } input[type=range] { accent-color: var(--hot); }
+label { display: flex; flex-direction: column; gap: 5px; color: var(--dim); } label span { color: var(--ink); display: flex; align-items: center; gap: 5px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .row { display: flex; flex-wrap: wrap; gap: 8px; }
+#shapes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+#shapes button { padding: 7px; aspect-ratio: 1; } #shapes svg { width: 100%; height: 100%; display: block; }
+#shapes path, #results path { fill: none; stroke: var(--ink); stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; vector-effect: none; }
+#progress { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: center; color: var(--dim); }
+#progress div { grid-column: 1 / -1; height: 5px; background: var(--mat2); border-radius: 3px; overflow: hidden; } #progress i { display: block; height: 100%; width: 0; background: var(--hot); }
+#results { display: flex; flex-direction: column; }
+#results button { display: grid; grid-template-columns: 46px 1fr auto; gap: 2px 12px; text-align: left; align-items: center; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 10px 6px; }
+#results button[aria-pressed=true] { background: var(--mat); box-shadow: inset 3px 0 var(--hot); }
+#results svg { grid-row: span 2; width: 46px; height: 46px; } #results b { font-weight: 600; } #results small { color: var(--dim); font-size: 13px; grid-column: 2 / -1; } #results em { font-style: normal; font-variant-numeric: tabular-nums; }
+figure { margin: 0; } #force { width: 100%; height: 90px; background: var(--mat2); border-radius: var(--r); display: block; } figcaption { color: var(--dim); font-size: 13px; margin-top: 5px; }
+textarea { font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; resize: vertical; width: 100%; white-space: pre; overflow-x: auto; }
+#sheet svg { width: 100%; height: auto; max-height: 340px; background: #f4efe2; border-radius: var(--r); display: block; } #sheet svg path, #sheet svg circle { stroke-width: .5 !important; stroke: #a5331d !important; } #sheet svg text { fill: #1f4fa3 !important; font-size: 4px !important; }
+pre { margin: 0; white-space: pre-wrap; font: 13px/1.55 inherit; font-family: inherit; color: var(--dim); }
+dl { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; margin: 0; } dt { color: var(--dim); } dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 860px) {
+  body { grid-template-columns: 1fr; grid-template-rows: 56vh auto; height: auto; } #mat { height: 56vh; } aside { height: auto; overflow: visible; border-left: 0; }
+  #brand { left: 30px; top: 26px; } h1 { font-size: 25px; } #transport { left: 30px; right: 10px; bottom: 10px; gap: 8px; } .mini { display: none; }
+}
+
+</style>
+</head>
+<body>
+<main id="mat">
+  <canvas id="stage" aria-label="Cutting mat. Draw a curve here, or drag the round pivots of the machine."></canvas>
+  <div id="brand"><h1>Trammel</h1><p id="hint" role="status">Draw a curve on the mat</p></div>
+  <div id="transport">
+    <button id="play" aria-label="Pause">Pause</button>
+    <input id="crank" type="range" min="0" max="1000" value="0" aria-label="Crank position">
+    <label class="mini">Speed <input id="speed" type="range" min="1" max="30" value="9"></label>
+    <button id="fit">Fit view</button>
+  </div>
+</main>
+<aside>
+  <nav role="tablist" aria-label="Steps">
+    <button role="tab" id="tab-curve" aria-controls="pane-curve" aria-selected="true">Curve</button>
+    <button role="tab" id="tab-machine" aria-controls="pane-machine" aria-selected="false">Machine</button>
+    <button role="tab" id="tab-shop" aria-controls="pane-shop" aria-selected="false">Workshop</button>
+    <button role="tab" id="tab-walk" aria-controls="pane-walk" aria-selected="false">Walk</button>
+  </nav>
+  <section id="pane-curve" role="tabpanel" aria-labelledby="tab-curve">
+    <p class="lead">Draw on the mat, or start from a shape.</p>
+    <div id="shapes"></div>
+    <div class="row"><button id="load">Open SVG or points</button><input id="file" type="file" accept=".svg,.csv,.txt,.json" hidden><button id="clear">Clear</button></div>
+    <div class="grid">
+      <label>Size <span><input id="size" type="number" min="10" max="2000" step="1" value="100"> mm</span></label>
+      <label>Stroke <select id="closed"><option value="1">closed loop</option><option value="0">open, any return</option></select></label>
+      <label>Bars <select id="bars"><option value="0">four and six</option><option value="4">four only</option><option value="6">six only</option></select></label>
+      <label>Search <select id="effort"><option value="quick">quick</option><option value="normal" selected>normal</option><option value="thorough">thorough</option></select></label>
+      <label title="How squarely each bar pushes the next, at the worst moment. Under about 25 degrees a machine starts to bind.">Least force angle <span><input id="minang" type="number" min="0" max="75" value="25">°</span></label>
+    </div>
+    <button id="find" class="go" disabled>Find machines</button>
+    <div id="progress" hidden><div><i></i></div><span></span><button id="stop">Stop</button></div>
+    <div id="results"></div>
+  </section>
+  <section id="pane-machine" role="tabpanel" aria-labelledby="tab-machine" hidden>
+    <h2 id="mname"></h2>
+    <p id="mstate"></p>
+    <figure><svg id="force" viewBox="0 0 300 90" preserveAspectRatio="none" aria-hidden="true"></svg><figcaption id="forcecap"></figcaption></figure>
+    <p class="lead">Drag a dark pivot or the pen on the mat to reshape it.</p>
+    <div class="row"><button id="undo" disabled>Undo</button><button id="cognate">Other four-bar, same curve</button></div>
+    <label>Classic machines <select id="classic"><option value="">choose…</option></select></label>
+    <label for="text">Description</label>
+    <textarea id="text" spellcheck="false" rows="11"></textarea>
+    <p id="texterr" class="bad" role="alert"></p>
+    <div class="row"><button id="apply">Apply text</button><button id="savetext">Save machine</button><button id="savepic">Save moving picture</button></div>
+  </section>
+  <section id="pane-shop" role="tabpanel" aria-labelledby="tab-shop" hidden>
+    <div class="grid">
+      <label>Sheet <span><input id="thickness" type="number" min="0.5" max="20" step="0.5" value="3"> mm</span></label>
+      <label>Bolt M <span><input id="bolt" type="number" min="1" max="12" step="0.5" value="3"> mm</span></label>
+      <label>Pen <span><input id="pen" type="number" min="1" max="20" step="0.5" value="8"> mm</span></label>
+      <label>Gap <span><input id="clearance" type="number" min="0.1" max="5" step="0.1" value="0.6"> mm</span></label>
+    </div>
+    <p id="shopstate" role="status"></p>
+    <button id="rescale" hidden>Enlarge the machine</button>
+    <label id="peelrow">Show layers up to <input id="peel" type="range" min="1" max="6" value="6"></label>
+    <div id="sheet"></div>
+    <div class="row"><button id="svg">Save cut sheet SVG</button><button id="dxf">Save DXF</button><button id="md">Save assembly</button></div>
+    <pre id="steps"></pre>
+  </section>
+  <section id="pane-walk" role="tabpanel" aria-labelledby="tab-walk" hidden>
+    <p class="lead">The traced point becomes a foot. Every pair of legs is mirrored about the shaft.</p>
+    <label>Leg pairs <span><input id="pairs" type="range" min="1" max="6" value="3"> <b id="pairsn">3</b></span></label>
+    <button id="usejansen">Use Jansen's leg</button>
+    <dl id="gait"></dl>
+    <p id="gaitmsg" role="status"></p>
+  </section>
+</aside>
+<script id="engine">
+'use strict';
+globalThis.Trammel = {};
+// ---- mech
+(() => {
+// Mechanisms: text description, exact position and velocity analysis.
+// Everything here is plane geometry: y points up, angles are in radians
+// internally and degrees in the text format, lengths are millimetres.
+
+const TAU = Math.PI * 2, DEG = Math.PI / 180;
+const CRANK = 1, DYAD = 2, POINT = 3, GROUND = 0;
+
+class MechError extends Error {}
+
+// ---------------------------------------------------------------- building
+
+/** A mechanism is a list of nodes, each placed from earlier ones. */
+function newMech(title = 'Untitled') {
+  return { title, nodes: [], bodies: [{ name: 'ground', pts: [], ground: true }], trace: [], sweep: null };
+}
+
+const near0 = (x) => Math.abs(x) < 1e-9;
+
+function indexOf(m, name) {
+  const i = m.nodes.findIndex((n) => n.name === name);
+  if (i < 0) throw new MechError(`unknown point "${name}"`);
+  return i;
+}
+
+function addNode(m, node) {
+  if (m.nodes.some((n) => n.name === node.name)) throw new MechError(`point "${node.name}" is defined twice`);
+  m.nodes.push(node);
+  return m.nodes.length - 1;
+}
+const bodyWith = (m, a, b) => m.bodies.find((q) => q.pts.includes(a) && q.pts.includes(b));
+const finite = (v, what) => { if (!Number.isFinite(v)) throw new MechError(`${what} must be a number`); return v; };
+const positive = (v, what) => { finite(v, what); if (v <= 0) throw new MechError(`${what} must be more than zero`); return v; };
+
+function addGround(m, name, x, y) {
+  finite(x, 'x'); finite(y, 'y');
+  const i = addNode(m, { kind: GROUND, name, x, y });
+  m.bodies[0].pts.push(i);
+  return i;
+}
+function addCrank(m, name, on, len, phaseDeg = 0) {
+  const c = indexOf(m, on);
+  positive(len, 'crank length'); finite(phaseDeg, 'crank angle');
+  if (m.nodes[c].kind !== GROUND) throw new MechError(`crank ${name} must turn on a ground point, and ${on} is not one`);
+  const other = m.nodes.find((n) => n.kind === CRANK);
+  if (other && other.c !== c) throw new MechError('all cranks must share one shaft: there is one motor');
+  const i = addNode(m, { kind: CRANK, name, c, len, phase: phaseDeg * DEG });
+  if (other) bodyWith(m, c, m.nodes.indexOf(other)).pts.push(i);
+  else m.bodies.push({ name: `${on}${name}`, pts: [c, i], crank: true });
+  return i;
+}
+/** Joint held by two bars, one from a and one from b. side is +1 when it lies left of a->b. */
+function addDyad(m, name, a, la, b, lb, side) {
+  const ia = indexOf(m, a), ib = indexOf(m, b);
+  if (ia === ib) throw new MechError(`joint ${name} needs two different points to hang from`);
+  positive(la, 'bar length'); positive(lb, 'bar length');
+  const i = addNode(m, { kind: DYAD, name, a: ia, b: ib, la, lb, side });
+  const same = bodyWith(m, ia, ib);
+  if (same) same.pts.push(i); // third corner of a rigid triangle
+  else m.bodies.push({ name: `${a}${name}`, pts: [ia, i] }, { name: `${b}${name}`, pts: [ib, i] });
+  return i;
+}
+/** Extra point on the rigid part holding a and b: u along a->b, v to its left. */
+function addPoint(m, name, a, b, u, v) {
+  const ia = indexOf(m, a), ib = indexOf(m, b);
+  finite(u, 'distance along'); finite(v, 'distance across');
+  if (ia === ib) throw new MechError(`point ${name} needs two different points for its direction`);
+  const body = bodyWith(m, ia, ib);
+  if (!body) throw new MechError(`${a} and ${b} are not on the same rigid part, so ${name} cannot be fixed to both`);
+  const i = addNode(m, { kind: POINT, name, a: ia, b: ib, u, v });
+  body.pts.push(i);
+  return i;
+}
+
+// ------------------------------------------------------------------- text
+
+function parseMech(text) {
+  const m = newMech();
+  String(text).split(/\r?\n/).forEach((raw, k) => {
+    const line = raw.replace(/#.*/, '').trim();
+    if (!line) return;
+    const w = line.split(/[\s,=]+/).filter(Boolean), cmd = w[0].toLowerCase();
+    const need = (n, usage) => { if (w.length < n) throw new MechError(`expected: ${usage}`); };
+    const num = (s, what) => { if (s === undefined || s === '' || !Number.isFinite(Number(s))) throw new MechError(`${what}: "${s ?? ''}" is not a number`); return Number(s); };
+    const word = (i, v) => { if (w[i]?.toLowerCase() !== v) throw new MechError(`expected "${v}" but found "${w[i] ?? 'end of line'}"`); };
+    const ends = (n) => { if (w.length > n) throw new MechError(`unexpected "${w[n]}"`); };
+    try {
+      if (cmd === 'title') m.title = line.slice(5).trim() || 'Untitled';
+      else if (cmd === 'ground') { need(4, 'ground NAME x y'); addGround(m, w[1], num(w[2], 'x'), num(w[3], 'y')); ends(4); }
+      else if (cmd === 'crank') {
+        need(5, 'crank NAME on GROUND length [at degrees]'); word(2, 'on');
+        if (w.length > 5) word(5, 'at');
+        addCrank(m, w[1], w[3], num(w[4], 'length'), w.length > 5 ? num(w[6], 'angle') : 0); ends(7);
+      } else if (cmd === 'joint') {
+        need(8, 'joint NAME on A length and B length left|right'); word(2, 'on'); word(5, 'and');
+        const s = w[8]?.toLowerCase();
+        if (s !== 'left' && s !== 'right') throw new MechError(`end the line with "left" or "right": the side of ${w[3]}->${w[6]} the joint is on`);
+        addDyad(m, w[1], w[3], num(w[4], 'length'), w[6], num(w[7], 'length'), s === 'left' ? 1 : -1); ends(9);
+      } else if (cmd === 'point') {
+        need(7, 'point NAME on A B along across'); word(2, 'on');
+        addPoint(m, w[1], w[3], w[4], num(w[5], 'along'), num(w[6], 'across')); ends(7);
+      } else if (cmd === 'trace') { need(2, 'trace NAME...'); for (const n of w.slice(1)) { const i = indexOf(m, n); if (m.nodes[i].kind === GROUND) throw new MechError(`${n} is fixed to the base, so it draws nothing`); if (!m.trace.includes(i)) m.trace.push(i); } }
+      else if (cmd === 'sweep') {
+        need(3, 'sweep fromDegrees toDegrees'); const a = num(w[1], 'from'), b = num(w[2], 'to'); ends(3);
+        if (b <= a || b - a > 360) throw new MechError('sweep must go from a smaller to a larger angle, at most 360 apart');
+        m.sweep = [a * DEG, b * DEG];
+      } else throw new MechError(`unknown word "${w[0]}"; lines start with title, ground, crank, joint, point, trace or sweep`);
+    } catch (e) {
+      if (e instanceof MechError) throw new MechError(`line ${k + 1}: ${e.message}`);
+      throw e;
+    }
+  });
+  if (!m.nodes.some((n) => n.kind === CRANK)) throw new MechError('there is no crank, so nothing can move');
+  if (!m.trace.length) { const i = m.nodes.findLastIndex((n) => n.kind !== GROUND); m.trace.push(i); }
+  return m;
+}
+
+function formatMech(m) {
+  const f = (x) => String(+x.toFixed(6) + 0), N = (i) => m.nodes[i].name, out = [`title ${m.title}`];
+  for (const n of m.nodes) {
+    if (n.kind === GROUND) out.push(`ground ${n.name} ${f(n.x)} ${f(n.y)}`);
+    else if (n.kind === CRANK) out.push(`crank ${n.name} on ${N(n.c)} ${f(n.len)}` + (near0(n.phase) ? '' : ` at ${f(n.phase / DEG)}`));
+    else if (n.kind === DYAD) out.push(`joint ${n.name} on ${N(n.a)} ${f(n.la)} and ${N(n.b)} ${f(n.lb)} ${n.side > 0 ? 'left' : 'right'}`);
+    else out.push(`point ${n.name} on ${N(n.a)} ${N(n.b)} ${f(n.u)} ${f(n.v)}`);
+  }
+  out.push(`trace ${m.trace.map(N).join(' ')}`);
+  if (m.sweep) out.push(`sweep ${f(m.sweep[0] / DEG)} ${f(m.sweep[1] / DEG)}`);
+  return out.join('\n') + '\n';
+}
+
+// ----------------------------------------------------------------- motion
+
+/**
+ * Place every node for one crank angle. pos is filled as x0,y0,x1,y1,...
+ * Returns the smallest slack of any joint: how far its two bars are from
+ * being unable to meet, in mm. Negative means the machine cannot be there.
+ */
+function solve(m, phi, pos) {
+  let slack = Infinity;
+  const nodes = m.nodes;
+  for (let i = 0; i < nodes.length; i++) {
+    const n = nodes[i];
+    if (n.kind === GROUND) { pos[2 * i] = n.x; pos[2 * i + 1] = n.y; }
+    else if (n.kind === CRANK) {
+      pos[2 * i] = pos[2 * n.c] + n.len * Math.cos(phi + n.phase);
+      pos[2 * i + 1] = pos[2 * n.c + 1] + n.len * Math.sin(phi + n.phase);
+    } else {
+      const ax = pos[2 * n.a], ay = pos[2 * n.a + 1];
+      let ux = pos[2 * n.b] - ax, uy = pos[2 * n.b + 1] - ay;
+      const d = Math.hypot(ux, uy);
+      if (d === 0) { if (n.kind === DYAD) return -Math.abs(n.la - n.lb) - 1e-9; return -1e-9; }
+      ux /= d; uy /= d;
+      let u, v;
+      if (n.kind === DYAD) {
+        const s = Math.min(n.la + n.lb - d, d - Math.abs(n.la - n.lb));
+        if (s < slack) slack = s;
+        u = (d * d + n.la * n.la - n.lb * n.lb) / (2 * d);
+        const h2 = n.la * n.la - u * u;
+        v = h2 > 0 ? n.side * Math.sqrt(h2) : 0;
+        if (s < -1e-9) return slack;
+      } else { u = n.u; v = n.v; }
+      pos[2 * i] = ax + u * ux - v * uy;
+      pos[2 * i + 1] = ay + u * uy + v * ux;
+    }
+  }
+  return slack;
+}
+
+/** Velocities per radian of crank, from the positions of solve(). Exact, not differenced. */
+function velocities(m, pos, vel) {
+  m.nodes.forEach((n, i) => {
+    const X = (k) => pos[2 * k], Y = (k) => pos[2 * k + 1];
+    if (n.kind === GROUND) { vel[2 * i] = 0; vel[2 * i + 1] = 0; }
+    else if (n.kind === CRANK) { vel[2 * i] = -(Y(i) - Y(n.c)); vel[2 * i + 1] = X(i) - X(n.c); }
+    else if (n.kind === DYAD) {
+      const px = X(i) - X(n.a), py = Y(i) - Y(n.a), qx = X(i) - X(n.b), qy = Y(i) - Y(n.b);
+      const r = px * vel[2 * n.a] + py * vel[2 * n.a + 1], s = qx * vel[2 * n.b] + qy * vel[2 * n.b + 1];
+      const det = px * qy - py * qx;
+      vel[2 * i] = (r * qy - s * py) / det; vel[2 * i + 1] = (px * s - qx * r) / det;
+    } else { // rigid with a and b
+      const dx = X(n.b) - X(n.a), dy = Y(n.b) - Y(n.a), d2 = dx * dx + dy * dy;
+      const w = (dx * (vel[2 * n.b + 1] - vel[2 * n.a + 1]) - dy * (vel[2 * n.b] - vel[2 * n.a])) / d2;
+      vel[2 * i] = vel[2 * n.a] - w * (Y(i) - Y(n.a)); vel[2 * i + 1] = vel[2 * n.a + 1] + w * (X(i) - X(n.a));
+    }
+  });
+  return vel;
+}
+
+/** Transmission angle at a joint: between its two bars, 0..90 degrees. 90 pushes best, 0 jams. */
+function transmission(m, i, pos) {
+  const n = m.nodes[i];
+  const ax = pos[2 * i] - pos[2 * n.a], ay = pos[2 * i + 1] - pos[2 * n.a + 1];
+  const bx = pos[2 * i] - pos[2 * n.b], by = pos[2 * i + 1] - pos[2 * n.b + 1];
+  return Math.atan2(Math.abs(ax * by - ay * bx), Math.abs(ax * bx + ay * by)) / DEG;
+}
+/** Joints that really bend (a joint on a rigid triangle never does). */
+function movingJoints(m) {
+  const out = [];
+  m.nodes.forEach((n, i) => { if (n.kind === DYAD && !m.bodies.some((b) => b.pts.includes(i) && b.pts.includes(n.a) && b.pts.includes(n.b))) out.push(i); });
+  return out;
+}
+
+const angleRange = (m) => m.sweep || [0, TAU];
+
+function minimise(f, a, b) { // golden section on a bracketed dip
+  const g = (Math.sqrt(5) - 1) / 2;
+  let c = b - g * (b - a), d = a + g * (b - a), fc = f(c), fd = f(d);
+  for (let k = 0; k < 60 && b - a > 1e-12; k++) {
+    if (fc < fd) { b = d; d = c; fd = fc; c = b - g * (b - a); fc = f(c); } else { a = c; c = d; fc = fd; d = a + g * (b - a); fd = f(d); }
+  }
+  return fc < fd ? [c, fc] : [d, fd];
+}
+
+/** Full motion report: samples, whether it jams, worst angles, curve per traced point. */
+function analyse(m, steps = 360) {
+  const [a0, a1] = angleRange(m), closed = !m.sweep || a1 - a0 > TAU - 1e-9;
+  const n = m.nodes.length, count = closed ? steps : steps + 1;
+  const phi = [], poses = [], slack = [];
+  for (let k = 0; k < count; k++) {
+    const p = new Float64Array(2 * n), t = a0 + (a1 - a0) * k / steps;
+    phi.push(t); slack.push(solve(m, t, p)); poses.push(p);
+  }
+  const scratch = new Float64Array(2 * n), at = (t) => solve(m, t, scratch), h = (a1 - a0) / steps;
+  // Samples can straddle a jam, so chase every dip in the slack to its bottom.
+  let worst = { slack: Infinity, phi: a0 };
+  for (let k = 0; k < count; k++) {
+    const l = closed ? slack[(k + count - 1) % count] : slack[k - 1] ?? Infinity, r = closed ? slack[(k + 1) % count] : slack[k + 1] ?? Infinity;
+    if (slack[k] < worst.slack) worst = { slack: slack[k], phi: phi[k] };
+    if (slack[k] <= l && slack[k] <= r && slack[k] > -1e-9) {
+      const lo = closed ? phi[k] - h : Math.max(a0, phi[k] - h), hi = closed ? phi[k] + h : Math.min(a1, phi[k] + h);
+      const [t, s] = minimise(at, lo, hi);
+      if (s < worst.slack) worst = { slack: s, phi: t };
+    }
+  }
+  const joints = movingJoints(m);
+  const runs = joints.length === 0 || worst.slack > 1e-7;
+  if (!runs) return { ok: false, closed, phi, poses, slack, worst, jams: jamRanges(at, phi, slack, closed, h), range: [a0, a1] };
+  // Worst transmission angle of each joint, refined the same way.
+  const trans = joints.map((j) => {
+    const f = (t) => { solve(m, t, scratch); return transmission(m, j, scratch); };
+    let best = [a0, Infinity];
+    const v = poses.map((p) => transmission(m, j, p));
+    v.forEach((x, k) => {
+      const l = closed ? v[(k + count - 1) % count] : v[k - 1] ?? Infinity, r = closed ? v[(k + 1) % count] : v[k + 1] ?? Infinity;
+      if (x <= l && x <= r && x < best[1] + 2) {
+        const c = minimise(f, closed ? phi[k] - h : Math.max(a0, phi[k] - h), closed ? phi[k] + h : Math.min(a1, phi[k] + h));
+        if (c[1] < best[1]) best = c; if (x < best[1]) best = [phi[k], x];
+      }
+    });
+    return { joint: m.nodes[j].name, angle: best[1], phi: best[0] };
+  });
+  const curves = m.trace.map((i) => poses.map((p) => [p[2 * i], p[2 * i + 1]]));
+  return { ok: true, closed, phi, poses, slack, worst, trans, minTrans: Math.min(90, ...trans.map((t) => t.angle)), curves, range: [a0, a1] };
+}
+
+/** Crank intervals (degrees) where the bars cannot meet, ends found by bisection. */
+function jamRanges(at, phi, slack, closed, h) {
+  const bad = slack.map((s) => s < -1e-9), n = bad.length, out = [];
+  if (bad.every(Boolean)) return [[phi[0] / DEG, (closed ? phi[0] + TAU : phi[n - 1]) / DEG]];
+  const edge = (good, evil) => { for (let k = 0; k < 50; k++) { const mid = (good + evil) / 2; if (at(mid) < 0) evil = mid; else good = mid; } return good / DEG; };
+  for (let k = 0; k < n; k++) {
+    const prev = closed ? bad[(k + n - 1) % n] : k > 0 && bad[k - 1];
+    if (!bad[k] || prev) continue;
+    const from = !closed && k === 0 ? phi[0] / DEG : edge(phi[k] - h, phi[k]);
+    let e = k; while (bad[closed ? (e + 1) % n : e + 1]) e++;
+    const last = phi[0] + e * h;
+    out.push([from, !closed && e >= n - 1 ? phi[n - 1] / DEG : edge(last + h, last)]);
+  }
+  return out;
+}
+
+/** Same machine, resized / moved. */
+function transformMech(m, scale, rot = 0, dx = 0, dy = 0) {
+  const c = Math.cos(rot) * scale, s = Math.sin(rot) * scale;
+  return {
+    ...m, trace: [...m.trace], sweep: m.sweep && [m.sweep[0], m.sweep[1]], bodies: m.bodies.map((b) => ({ ...b, pts: [...b.pts] })),
+    nodes: m.nodes.map((n) => {
+      if (n.kind === GROUND) return { ...n, x: c * n.x - s * n.y + dx, y: s * n.x + c * n.y + dy };
+      if (n.kind === CRANK) return { ...n, len: n.len * scale, phase: n.phase + rot };
+      if (n.kind === DYAD) return { ...n, la: n.la * scale, lb: n.lb * scale };
+      return { ...n, u: n.u * scale, v: n.v * scale };
+    }),
+  };
+}
+
+const KIND = { GROUND, CRANK, DYAD, POINT };
+
+Object.assign(Trammel, {MechError, newMech, indexOf, addGround, addCrank, addDyad, addPoint, parseMech, formatMech, solve, velocities, transmission, movingJoints, angleRange, analyse, transformMech, KIND});
+})();
+// ---- curve
+(() => {
+// Curves as arrays of [x, y]. Reading, resampling, measuring.
+
+const PI2 = Math.PI * 2;
+class CurveError extends Error {}
+
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+function bbox(pts) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of pts) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  return { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0 };
+}
+/** Size of a curve: the longer side of its bounding box. */
+const sizeOf = (pts) => { const b = bbox(pts); return Math.max(b.w, b.h); };
+
+function lengthOf(pts, closed) {
+  let s = 0; for (let i = 1; i < pts.length; i++) s += dist(pts[i - 1], pts[i]);
+  return closed ? s + dist(pts[pts.length - 1], pts[0]) : s;
+}
+
+/** n points equally spaced along the curve. An open curve keeps both ends. */
+function resample(pts, n, closed) {
+  const p = closed ? [...pts, pts[0]] : pts, cum = [0];
+  for (let i = 1; i < p.length; i++) cum.push(cum[i - 1] + dist(p[i - 1], p[i]));
+  const total = cum[cum.length - 1], out = [];
+  for (let k = 0, i = 1; k < n; k++) {
+    const s = total * k / (closed ? n : n - 1);
+    while (i < p.length - 1 && cum[i] < s) i++;
+    const seg = cum[i] - cum[i - 1], t = seg > 0 ? Math.min(1, (s - cum[i - 1]) / seg) : 0;
+    out.push([p[i - 1][0] + t * (p[i][0] - p[i - 1][0]), p[i - 1][1] + t * (p[i][1] - p[i - 1][1])]);
+  }
+  return out;
+}
+
+/** Nearest point of a polyline: [distance, x, y, unit normal x, y]. */
+function nearest(px, py, poly, closed) {
+  let best = Infinity, bx = 0, by = 0, nx = 0, ny = 0;
+  const n = poly.length, last = closed ? n : n - 1;
+  for (let i = 0; i < last; i++) {
+    const a = poly[i], b = poly[i + 1 === n ? 0 : i + 1], dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
+    let t = l2 > 0 ? ((px - a[0]) * dx + (py - a[1]) * dy) / l2 : 0;
+    if (t < 0) t = 0; else if (t > 1) t = 1;
+    const qx = a[0] + t * dx, qy = a[1] + t * dy, d = (px - qx) * (px - qx) + (py - qy) * (py - qy);
+    if (d < best) { best = d; bx = qx; by = qy; const l = Math.sqrt(l2) || 1; nx = -dy / l; ny = dx / l; }
+  }
+  return [Math.sqrt(best), bx, by, nx, ny];
+}
+
+/** How far apart two curves are, both ways: root mean square and worst case. */
+function compareCurves(a, b, closed, n = 300) {
+  const A = resample(a, n, closed), B = resample(b, n, closed);
+  let sum = 0, max = 0;
+  for (const p of A) { const d = nearest(p[0], p[1], b, closed)[0]; sum += d * d; if (d > max) max = d; }
+  for (const p of B) { const d = nearest(p[0], p[1], a, closed)[0]; sum += d * d; if (d > max) max = d; }
+  // Even samples can step over a sharp corner, so the worst case also looks at every original point.
+  for (const p of a) max = Math.max(max, nearest(p[0], p[1], b, closed)[0]);
+  for (const p of b) max = Math.max(max, nearest(p[0], p[1], a, closed)[0]);
+  return { rms: Math.sqrt(sum / (2 * n)), max };
+}
+
+/** Longest stretch of a sampled curve that stays within tol (a fraction of its length) of a straight line. */
+function straightRun(pts, closed, tol = 0.005) {
+  const p = resample(pts, 240, closed), n = p.length; let best = { length: 0, from: 0, to: 0, off: 0 };
+  for (let i = 0; i < n; i++) {
+    let j = i + 2;
+    for (; j < i + n - 1; j++) {
+      if (!closed && j >= n) break;
+      const a = p[i], b = p[j % n], L = dist(a, b); let off = 0;
+      for (let k = i + 1; k < j && off <= tol * L; k++) { const q = p[k % n]; off = Math.max(off, Math.abs((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0])) / (L || 1e-9)); }
+      if (off > tol * L) break;
+      if (L > best.length) best = { length: L, from: a, to: b, off };
+    }
+  }
+  return best;
+}
+
+// ------------------------------------------------------------- SVG path
+
+/** Flatten an SVG path (one stroke) to points, y turned upwards. */
+function parseSvgPath(d) {
+  const tok = String(d).match(/[a-zA-Z]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g) || [];
+  let i = 0, x = 0, y = 0, sx = 0, sy = 0, cx = null, cy = null, cmd = '', closed = false, prev = ''; const pts = [];
+  const num = () => { const v = Number(tok[i++]); if (!Number.isFinite(v)) throw new CurveError('the path ends in the middle of a command'); return v; };
+  const put = (px, py) => { if (!pts.length || pts[pts.length - 1][0] !== px || pts[pts.length - 1][1] !== -py) pts.push([px, -py]); };
+  // Arc flags may be glued together ("a5 5 0 011 1"), so split them off.
+  const flag = () => { const t = tok[i]; if (t !== undefined && /^[01]./.test(t)) { tok[i] = t.slice(1); return +t[0]; } return num(); };
+  while (i < tok.length) {
+    if (/[a-zA-Z]/.test(tok[i])) cmd = tok[i++]; else if (!cmd) throw new CurveError('a path must start with M');
+    const C = cmd.toUpperCase(), rel = cmd !== C, ox = rel ? x : 0, oy = rel ? y : 0;
+    if (closed) throw new CurveError('the path has more than one stroke; give one curve');
+    if (C === 'M') { if (pts.length) throw new CurveError('the path has more than one stroke; give one curve'); x = ox + num(); y = oy + num(); sx = x; sy = y; put(x, y); cmd = rel ? 'l' : 'L'; }
+    else if (!pts.length) throw new CurveError('a path must start with M');
+    else if (C === 'L') { x = ox + num(); y = oy + num(); put(x, y); }
+    else if (C === 'H') { x = ox + num(); put(x, y); }
+    else if (C === 'V') { y = oy + num(); put(x, y); }
+    else if (C === 'Z') { closed = true; x = sx; y = sy; cmd = ''; }
+    else if (C === 'C' || C === 'S' || C === 'Q' || C === 'T') {
+      let p1, p2, cubic = C === 'C' || C === 'S';
+      if (C === 'C' || C === 'Q') p1 = [ox + num(), oy + num()];
+      else p1 = cx !== null && (cubic ? 'CS' : 'QT').includes(prev) ? [2 * x - cx, 2 * y - cy] : [x, y];
+      p2 = cubic ? [ox + num(), oy + num()] : p1;
+      const ex = C === 'T' ? ox + num() : ox + num(), ey = oy + num();
+      for (let k = 1; k <= 24; k++) {
+        const t = k / 24, s = 1 - t;
+        if (cubic) put(s * s * s * x + 3 * s * s * t * p1[0] + 3 * s * t * t * p2[0] + t * t * t * ex, s * s * s * y + 3 * s * s * t * p1[1] + 3 * s * t * t * p2[1] + t * t * t * ey);
+        else put(s * s * x + 2 * s * t * p1[0] + t * t * ex, s * s * y + 2 * s * t * p1[1] + t * t * ey);
+      }
+      [cx, cy] = p2; x = ex; y = ey;
+    } else if (C === 'A') {
+      let rx = Math.abs(num()), ry = Math.abs(num()); const rot = num() * Math.PI / 180, large = flag(), sweep = flag(), ex = ox + num(), ey = oy + num();
+      if (rx && ry && (ex !== x || ey !== y)) {
+        const c = Math.cos(rot), s = Math.sin(rot), dx = (x - ex) / 2, dy = (y - ey) / 2, u = c * dx + s * dy, v = -s * dx + c * dy;
+        const lam = (u / rx) ** 2 + (v / ry) ** 2; if (lam > 1) { rx *= Math.sqrt(lam); ry *= Math.sqrt(lam); }
+        const q = Math.sqrt(Math.max(0, (rx * rx * ry * ry - rx * rx * v * v - ry * ry * u * u) / (rx * rx * v * v + ry * ry * u * u))) * (!!large === !!sweep ? -1 : 1);
+        const cu = q * rx * v / ry, cv = -q * ry * u / rx, mx = c * cu - s * cv + (x + ex) / 2, my = s * cu + c * cv + (y + ey) / 2;
+        const a = Math.atan2((v - cv) / ry, (u - cu) / rx); let da = Math.atan2((-v - cv) / ry, (-u - cu) / rx) - a;
+        if (sweep && da < 0) da += PI2; if (!sweep && da > 0) da -= PI2;
+        for (let k = 1; k <= 48; k++) { const t = a + da * k / 48; put(mx + rx * Math.cos(t) * c - ry * Math.sin(t) * s, my + rx * Math.cos(t) * s + ry * Math.sin(t) * c); }
+      } else put(ex, ey);
+      x = ex; y = ey;
+    } else throw new CurveError(`unknown path command "${cmd}"`);
+    prev = C;
+  }
+  return { pts, closed };
+}
+
+/** Read "x,y" lines, a JSON array, an SVG file or bare path data. */
+function parseCurve(text) {
+  const t = String(text).trim(); let r;
+  if (!t) throw new CurveError('the curve is empty');
+  if (t.startsWith('[')) {
+    let a; try { a = JSON.parse(t); } catch { throw new CurveError('the JSON does not parse'); }
+    r = { pts: a.map((p) => [Number(p?.[0]), Number(p?.[1])]), closed: null };
+  } else if (/<path/i.test(t)) {
+    const d = [...t.matchAll(/<path\b[^>]*?\sd\s*=\s*("([^"]*)"|'([^']*)')/gi)];
+    if (!d.length) throw new CurveError('no path data found in the SVG');
+    if (d.length > 1) throw new CurveError(`the SVG has ${d.length} paths; keep one`);
+    r = parseSvgPath(d[0][2] ?? d[0][3]);
+  } else if (/^[mM]/.test(t)) r = parseSvgPath(t);
+  else r = { pts: t.split(/\r?\n/).filter((l) => l.trim() && !l.startsWith('#')).map((l) => l.trim().split(/[\s,;]+/).map(Number)), closed: null };
+  return cleanCurve(r.pts, r.closed);
+}
+
+/** Check, and decide whether the stroke closes on itself. */
+function cleanCurve(pts, closed = null) {
+  if (pts.some((p) => p.length < 2 || !Number.isFinite(p[0]) || !Number.isFinite(p[1]))) throw new CurveError('every point needs two numbers');
+  let p = pts.filter((q, i) => i === 0 || dist(q, pts[i - 1]) > 0).map((q) => [q[0], q[1]]);
+  if (p.length < 2) throw new CurveError('a curve needs at least two different points');
+  const size = sizeOf(p), gap = dist(p[0], p[p.length - 1]);
+  if (!(size > 0)) throw new CurveError('the curve has no size');
+  if (closed === null) closed = p.length > 3 && gap < 0.08 * size && lengthOf(p, false) > 1.5 * size;
+  if (closed && gap < 1e-9 * size) p.pop();
+  if (closed && p.length < 3) throw new CurveError('a closed curve needs at least three points');
+  return { pts: p, closed };
+}
+
+// ---------------------------------------------------------- named targets
+
+const polar = (f, n = 200) => Array.from({ length: n }, (_, i) => f(PI2 * i / n));
+/** Shapes to ask for. These are requests; no linkage is stored for any of them. */
+const SHAPES = {
+  circle: { closed: true, pts: () => polar((t) => [50 * Math.cos(t), 50 * Math.sin(t)]) },
+  ellipse: { closed: true, pts: () => polar((t) => [50 * Math.cos(t), 22 * Math.sin(t)]) },
+  egg: { closed: true, pts: () => polar((t) => [50 * Math.cos(t), (32 - 9 * Math.cos(t)) * Math.sin(t)]) },
+  teardrop: { closed: true, pts: () => polar((t) => [50 * Math.cos(t), 32 * Math.sin(t) * Math.sin(t / 2) ** 1.5]) },
+  bean: { closed: true, pts: () => polar((t) => [50 * Math.cos(t), 24 * Math.sin(t) + 16 * Math.cos(t) ** 2]) },
+  eight: { closed: true, pts: () => polar((t) => [50 * Math.cos(t), 20 * Math.sin(2 * t)]) },
+  heart: { closed: true, pts: () => polar((t) => [48 * Math.sin(t) ** 3, 39 * Math.cos(t) - 15 * Math.cos(2 * t) - 6 * Math.cos(3 * t) - 3 * Math.cos(4 * t)]) },
+  triangle: { closed: true, pts: () => resample([[-50, -29], [50, -29], [0, 57.6]], 198, true) },
+  square: { closed: true, pts: () => resample([[-50, -50], [50, -50], [50, 50], [-50, 50]], 200, true) },
+  step: { closed: true, pts: () => polar((t) => [50 * Math.cos(t), Math.sin(t) > 0 ? 34 * Math.sin(t) ** 1.3 : 0]) },
+  line: { closed: false, pts: () => [[-50, 0], [50, 0]] },
+  arch: { closed: false, pts: () => Array.from({ length: 60 }, (_, i) => { const t = Math.PI * i / 59; return [-50 * Math.cos(t), 50 * Math.sin(t)]; }) },
+  wave: { closed: false, pts: () => Array.from({ length: 80 }, (_, i) => { const t = i / 79; return [100 * t - 50, 14 * Math.sin(PI2 * t)]; }) },
+};
+
+Object.assign(Trammel, {CurveError, dist, bbox, sizeOf, lengthOf, resample, nearest, compareCurves, straightRun, parseSvgPath, parseCurve, cleanCurve, SHAPES});
+})();
+// ---- build
+(() => {
+// Workshop: turn a linkage into flat parts that can be cut, bolted and turned
+// without hitting each other.
+//
+// Construction: every rigid body is one flat plate in one layer. Joints are
+// bolts. A bolt occupies its own layers plus one more on each side for its
+// head and nut. Layer 0 is the base plate, with fixed bolts countersunk below.
+const { solve, analyse, transformMech, angleRange, KIND, MechError } = Trammel;
+
+const DEFAULTS = { thickness: 3, bolt: 3, half: 6, head: 3.4, clearance: 0.6, pen: 8, maxLayers: 12 };
+
+function options(o = {}) {
+  const r = { ...DEFAULTS, ...Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) };
+  for (const k of Object.keys(DEFAULTS)) if (!(Number.isFinite(r[k]) && r[k] > 0)) throw new MechError(`${k} must be a positive number`);
+  if (o.head === undefined) r.head = Math.max(DEFAULTS.head, 1.13 * r.bolt); // nut corners stick out to 1.07 bolt diameters
+  if (o.half === undefined) r.half = Math.max(DEFAULTS.half, r.bolt + 3, r.pen / 2 + 2);
+  if (r.half <= r.pen / 2 + 1) throw new MechError('bars this narrow leave less than 1 mm of material beside the pen');
+  if (r.thickness < 0.8 * r.bolt) throw new MechError(`an M${r.bolt} nut is about ${(0.8 * r.bolt).toFixed(1)} mm high and must fit inside one ${r.thickness} mm layer; use thicker sheet or a smaller bolt`);
+  if (r.half <= r.bolt / 2 + 1) throw new MechError('bars this narrow leave less than 1 mm of material beside the bolt');
+  if (r.head < 1.07 * r.bolt) throw new MechError(`head is a radius; an M${r.bolt} nut needs at least ${(1.07 * r.bolt).toFixed(1)} mm`);
+  return r;
+}
+
+// ------------------------------------------------------------ geometry
+/** Indices of the convex hull corners, anticlockwise. Collinear points dropped. */
+function hullOrder(p) {
+  const id = p.map((_, i) => i).sort((a, b) => p[a][0] - p[b][0] || p[a][1] - p[b][1]);
+  const size = Math.hypot(p[id[id.length - 1]][0] - p[id[0]][0], p[id[id.length - 1]][1] - p[id[0]][1]) || 1, eps = 1e-9 * size * size;
+  const turn = (a, b, c) => (p[b][0] - p[a][0]) * (p[c][1] - p[a][1]) - (p[b][1] - p[a][1]) * (p[c][0] - p[a][0]);
+  const half = (l) => { const s = []; for (const i of l) { while (s.length > 1 && turn(s[s.length - 2], s[s.length - 1], i) <= eps) s.pop(); s.push(i); } s.pop(); return s; };
+  if (id.length < 3) return id;
+  return [...half(id), ...half([...id].reverse())];
+}
+function segSeg(ax, ay, bx, by, cx, cy, dx, dy) {
+  const cr = (ux, uy, vx, vy) => ux * vy - uy * vx;
+  const d1 = cr(bx - ax, by - ay, cx - ax, cy - ay), d2 = cr(bx - ax, by - ay, dx - ax, dy - ay), d3 = cr(dx - cx, dy - cy, ax - cx, ay - cy), d4 = cr(dx - cx, dy - cy, bx - cx, by - cy);
+  if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) return 0;
+  return Math.min(ptSeg(ax, ay, cx, cy, dx, dy), ptSeg(bx, by, cx, cy, dx, dy), ptSeg(cx, cy, ax, ay, bx, by), ptSeg(dx, dy, ax, ay, bx, by));
+}
+function ptSeg(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy; let t = l > 0 ? ((px - ax) * dx + (py - ay) * dy) / l : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+  return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+}
+const inside = (x, y, pos, h) => { // convex, either winding
+  if (h.length < 3) return false; let s = 0;
+  for (let i = 0; i < h.length; i++) { const a = h[i], b = h[(i + 1) % h.length], c = (pos[2 * b] - pos[2 * a]) * (y - pos[2 * a + 1]) - (pos[2 * b + 1] - pos[2 * a + 1]) * (x - pos[2 * a]); if (c !== 0) { if (s && (c > 0) !== (s > 0)) return false; s = c; } }
+  return true;
+};
+/** Distance between the skeletons (convex hulls of pin centres) of two shapes in one pose. */
+function skeletonGap(pos, H, G) {
+  if (inside(pos[2 * H[0]], pos[2 * H[0] + 1], pos, G) || inside(pos[2 * G[0]], pos[2 * G[0] + 1], pos, H)) return 0;
+  let best = Infinity; const eh = H.length > 2 ? H.length : 1, eg = G.length > 2 ? G.length : 1;
+  for (let i = 0; i < eh; i++) for (let j = 0; j < eg; j++) {
+    const a = H[i], b = H[(i + 1) % H.length], c = G[j], d = G[(j + 1) % G.length];
+    const q = segSeg(pos[2 * a], pos[2 * a + 1], pos[2 * b], pos[2 * b + 1], pos[2 * c], pos[2 * c + 1], pos[2 * d], pos[2 * d + 1]); if (q < best) best = q;
+  }
+  return best;
+}
+
+// ----------------------------------------------------------- collisions
+
+/** Does a pair ever come closer than `need`? Samples, and subdivides wherever motion between samples could hide a touch. */
+function everCloser(ctx, H, G, need) {
+  const { poses, speed, count, step, closed, m, tmp, phi } = ctx;
+  const vmax = (S, k) => { let v = 0; for (const i of S) for (const q of [k - 1, k, k + 1]) { const r = closed ? (q + count) % count : Math.max(0, Math.min(count - 1, q)); v = Math.max(v, speed[r][i]); } return 1.25 * v; };
+  for (let k = 0; k < count; k++) {
+    const d = skeletonGap(poses[k], H, G); if (d < need) return true;
+    const v = vmax(H, k) + vmax(G, k); if (d - v * step / 2 >= need) continue;
+    const deeper = (a, w, depth) => { // centre a, half width w
+      solve(m, a, tmp); const g = skeletonGap(tmp, H, G); if (g < need) return true; if (g - v * w >= need) return false;
+      if (depth === 0) return true; // too close to call: count it as a hit
+      return deeper(a - w / 2, w / 2, depth - 1) || deeper(a + w / 2, w / 2, depth - 1);
+    };
+    if (deeper(phi[k], step / 2, 9)) return true;
+  }
+  return false;
+}
+
+/** All the facts the stacking puzzle needs. */
+function conflicts(m, o) {
+  const a = analyse(m, 360); if (!a.ok) throw new MechError('this linkage jams, so it cannot be built');
+  const n = m.nodes.length, ctx = { m, poses: a.poses, phi: a.phi, count: a.poses.length, step: a.phi[1] - a.phi[0], closed: a.closed, tmp: new Float64Array(2 * n) };
+  ctx.speed = a.poses.map((p, k) => { const q = k + 1 < ctx.count ? a.poses[k + 1] : a.closed ? a.poses[0] : a.poses[k - 1]; return Float64Array.from({ length: n }, (_, i) => Math.hypot(q[2 * i] - p[2 * i], q[2 * i + 1] - p[2 * i + 1]) / ctx.step); });
+  const ref = m.nodes.map((_, i) => [a.poses[0][2 * i], a.poses[0][2 * i + 1]]);
+  const bodies = m.bodies.map((b, i) => ({ id: i, name: b.name, ground: !!b.ground, crank: !!b.crank, pts: b.pts, hull: hullOrder(b.pts.map((q) => ref[q])).map((k) => b.pts[k]) }));
+  const moving = bodies.filter((b) => !b.ground);
+  // A bolt wherever two bodies meet (ground counts); traced points carry a pen tube,
+  // which doubles as the bolt when the traced point is also a joint.
+  const bolts = [];
+  m.nodes.forEach((nd, i) => {
+    const on = moving.filter((b) => b.pts.includes(i)).map((b) => b.id), fixed = bodies[0].pts.includes(i), pen = m.trace.includes(i) && !fixed;
+    if ((fixed && on.length) || on.length > 1 || pen) bolts.push({ node: i, name: nd.name, on, fixed, pen, r: pen ? Math.max(o.head, o.pen / 2 + 1.5) : o.head });
+  });
+  const need = 2 * o.half + o.clearance, bb = new Map(), key = (i, j) => i < j ? i * 64 + j : j * 64 + i;
+  for (let i = 0; i < moving.length; i++) for (let j = i + 1; j < moving.length; j++) {
+    const A = moving[i], B = moving[j]; bb.set(key(A.id, B.id), A.pts.some((p) => B.pts.includes(p)) || everCloser(ctx, A.hull, B.hull, need));
+  }
+  const pb = bolts.map((p) => moving.map((b) => (b.pts.includes(p.node) ? false : everCloser(ctx, [p.node], b.hull, p.r + o.half + o.clearance))));
+  const pp = bolts.map((p, i) => bolts.map((q, j) => (i === j ? false : everCloser(ctx, [p.node], [q.node], p.r + q.r + o.clearance))));
+  // Holes on one plate that nobody can drill, whatever the layers.
+  const tight = []; for (const b of bodies) for (let i = 0; i < b.pts.length; i++) for (let j = i + 1; j < b.pts.length; j++) { const p = b.pts[i], q = b.pts[j], d = Math.hypot(ref[p][0] - ref[q][0], ref[p][1] - ref[q][1]); const bp = bolts.find((t) => t.node === p), bq = bolts.find((t) => t.node === q); if (bp && bq && d < (bp.pen ? o.pen : o.bolt) / 2 + (bq.pen ? o.pen : o.bolt) / 2 + 2) tight.push([p, q, d]); }
+  return { a, ref, bodies, moving, bolts, bb: (i, j) => bb.get(key(i, j)), pb, pp, tight };
+}
+
+/** Assign layers by depth-first search, fewest layers first. */
+function stack(c, o) {
+  const { moving, bolts } = c, n = moving.length, slot = new Map(moving.map((b, i) => [b.id, i])), layer = new Int32Array(n);
+  // Branch on well-connected bodies first.
+  const deg = moving.map((b) => moving.reduce((s, q) => s + (q !== b && c.bb(b.id, q.id) ? 1 : 0), 0) + (b.crank ? 100 : 0)), order = moving.map((_, i) => i).sort((p, q) => deg[q] - deg[p]);
+  // Span of a bolt given the layers known so far; final spans only grow, so pruning is safe.
+  const span = (p, L) => { let lo = Infinity, hi = -Infinity; for (const id of p.on) { const l = layer[slot.get(id)]; if (l) { lo = Math.min(lo, l); hi = Math.max(hi, l); } } if (hi < 0) return null; return [p.fixed ? 0 : lo - 1, p.pen ? L + 1 : hi + 1]; };
+  let work = 0; const LIMIT = 400000;
+  const ok = (L) => {
+    const s = bolts.map((p) => span(p, L));
+    for (let i = 0; i < bolts.length; i++) {
+      if (!s[i]) continue; if (!bolts[i].fixed && s[i][0] < 1) return false;
+      for (let b = 0; b < n; b++) if (layer[b] && c.pb[i][b] && layer[b] >= s[i][0] && layer[b] <= s[i][1]) return false;
+      for (let j = i + 1; j < bolts.length; j++) if (s[j] && c.pp[i][j] && s[i][0] <= s[j][1] && s[j][0] <= s[i][1]) return false;
+    }
+    return true;
+  };
+  const go = (k, L) => {
+    if (k === n) return true; const b = order[k];
+    for (let l = 1; l <= L; l++) {
+      if (++work > LIMIT) return false;
+      let clash = false; for (let q = 0; q < n && !clash; q++) if (layer[q] === l && c.bb(moving[b].id, moving[q].id)) clash = true; if (clash) continue;
+      layer[b] = l; if (ok(L) && go(k + 1, L)) return true; layer[b] = 0;
+    }
+    return false;
+  };
+  for (let L = 1; L <= o.maxLayers; L++) { layer.fill(0); work = 0; if (go(0, L)) return { layers: L, layer: new Map(moving.map((b, i) => [b.id, layer[i]])), spans: bolts.map((p) => span(p, L)) }; }
+  return null;
+}
+
+/** Plan one size. Returns null when no stacking works. */
+function planAt(m, opts = {}) {
+  const o = options(opts), c = conflicts(m, o); if (c.tight.length) return null;
+  const s = stack(c, o); if (!s) return null;
+  return { mech: m, opts: o, ref: c.ref, analysis: c.a, layers: s.layers,
+    bodies: c.bodies.map((b) => ({ ...b, layer: b.ground ? 0 : s.layer.get(b.id) })),
+    bolts: c.bolts.map((b, i) => ({ ...b, from: s.spans[i][0], to: s.spans[i][1] })) };
+}
+
+/** Plan at the size asked for, or else find the smallest enlargement that works. */
+function plan(m, opts = {}, maxScale = 6) {
+  const direct = planAt(m, opts); if (direct) return { ...direct, scale: 1 };
+  let lo = 1, hi = null, best = null;
+  for (let s = 1.2; s <= maxScale * 1.0001; s *= 1.2) { best = planAt(transformMech(m, s), opts); if (best) { hi = s; break; } lo = s; }
+  if (!best) return null;
+  for (let k = 0; k < 5; k++) { const mid = (lo + hi) / 2, p = planAt(transformMech(m, mid), opts); if (p) { hi = mid; best = p; } else lo = mid; }
+  return { ...best, scale: hi };
+}
+
+// --------------------------------------------------------------- parts
+
+/** Outline of a plate: the hull of its pins grown by r. Lines and arcs, anticlockwise. */
+function outline(p, r) {
+  const h = hullOrder(p).map((i) => p[i]);
+  if (h.length === 1) return [{ circle: true, c: h[0], r }];
+  const seg = [];
+  for (let i = 0; i < h.length; i++) {
+    const a = h[i], b = h[(i + 1) % h.length], c = h[(i + 2) % h.length], n = (u, v) => { const l = Math.hypot(v[0] - u[0], v[1] - u[1]); return [(v[1] - u[1]) / l, -(v[0] - u[0]) / l]; };
+    const n1 = n(a, b), n2 = n(b, c), at = (q, m) => [q[0] + r * m[0], q[1] + r * m[1]];
+    seg.push({ from: at(a, n1), to: at(b, n1) }, { arc: true, c: b, r, from: at(b, n1), to: at(b, n2) });
+  }
+  return seg;
+}
+
+/** Flat parts in their own frames, longest side along x, plus spacers. */
+function parts(pl) {
+  const { ref, opts: o } = pl, list = [];
+  for (const b of pl.bodies) {
+    const used = b.pts.filter((i) => !b.ground || pl.bolts.some((t) => t.node === i)); if (!used.length) continue;
+    let p = used.map((i) => ref[i]), A = p[0], B = p[1] ?? [A[0] + 1, A[1]], far = 0;
+    for (const u of p) for (const v of p) { const d = Math.hypot(u[0] - v[0], u[1] - v[1]); if (d > far + 1e-9) { far = d; A = u; B = v; } }
+    const L = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, c = (B[0] - A[0]) / L, s = (B[1] - A[1]) / L;
+    p = p.map(([x, y]) => [(x - A[0]) * c + (y - A[1]) * s, -(x - A[0]) * s + (y - A[1]) * c]);
+    const r = b.ground ? o.half * 2 : o.half;
+    list.push({ name: b.ground ? 'Base' : `Bar ${b.name}`, layer: b.layer, body: b.id, out: outline(p, r), r,
+      holes: used.map((i, k) => { const t = pl.bolts.find((q) => q.node === i); return { node: pl.mech.nodes[i].name, at: p[k], d: t ? (t.pen ? o.pen : o.bolt) : 0 }; }).filter((h) => h.d) });
+  }
+  // Discs that fill a bolt's empty layers between its plates.
+  let discs = 0; const where = [], sizes = [];
+  for (const t of pl.bolts) { const on = pl.bodies.filter((b) => b.pts.includes(t.node) && (b.ground || t.on.includes(b.id))).map((b) => b.layer), lo = Math.min(...on), hi = Math.max(...on); let k = 0; for (let l = lo + 1; l < hi; l++) if (!on.includes(l)) k++; if (k) { discs += k; where.push({ bolt: t.name, count: k }); for (let i = 0; i < k; i++) sizes.push(t.pen ? [t.r, o.pen] : [o.head, o.bolt]); } }
+  for (const [r, d] of sizes) list.push({ name: 'Spacer', spacer: true, layer: null, out: outline([[0, 0]], r), r, holes: [{ node: '', at: [0, 0], d }] });
+  return { list, spacers: where, discs };
+}
+
+const extent = (q) => { const xs = [], ys = []; for (const s of q.out) if (s.c) { xs.push(s.c[0] - q.r, s.c[0] + q.r); ys.push(s.c[1] - q.r, s.c[1] + q.r); } return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
+/** Lay parts out in rows. Returns placed parts and sheet size. */
+function nest(list, gap = 4) {
+  const items = list.map((p) => { const e = extent(p); return { p, e, w: e[2] - e[0], h: e[3] - e[1] }; }).sort((a, b) => b.h - a.h || b.w - a.w);
+  const area = items.reduce((s, i) => s + (i.w + gap) * (i.h + gap), 0), width = Math.max(...items.map((i) => i.w), Math.sqrt(area) * 1.3) + 2 * gap;
+  let x = gap, y = gap, row = 0; const placed = [];
+  for (const i of items) { if (x + i.w + gap > width + 1e-9) { x = gap; y += row + gap; row = 0; } placed.push({ ...i.p, dx: x - i.e[0], dy: y - i.e[1] }); x += i.w + gap; row = Math.max(row, i.h); }
+  return { placed, width, height: y + row + gap };
+}
+
+const F = (v) => String(+v.toFixed(3) + 0), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+/** Cut sheet, real millimetres. Red lines cut, blue lettering engraves. */
+function cutSvg(pl) {
+  const { placed, width, height } = nest(parts(pl).list), Y = (y) => height - y, body = [];
+  for (const q of placed) {
+    const P = ([x, y]) => `${F(x + q.dx)} ${F(Y(y + q.dy))}`; let d = '';
+    if (q.out[0].circle) d = `M${P([q.r, 0])}A${F(q.r)} ${F(q.r)} 0 1 0 ${P([-q.r, 0])}A${F(q.r)} ${F(q.r)} 0 1 0 ${P([q.r, 0])}Z`;
+    else { d = `M${P(q.out[0].from)}`; for (const s of q.out) d += s.arc ? `A${F(s.r)} ${F(s.r)} 0 0 0 ${P(s.to)}` : `L${P(s.to)}`; d += 'Z'; }
+    body.push(`<g data-part="${esc(q.name)}" data-layer="${q.layer ?? ''}">`, `<path d="${d}"/>`);
+    for (const h of q.holes) body.push(`<circle data-pin="${esc(h.node)}" cx="${F(h.at[0] + q.dx)}" cy="${F(Y(h.at[1] + q.dy))}" r="${F(h.d / 2)}"/>`);
+    if (!q.spacer && q.holes.length > 1) { const [u, v] = q.holes, x = (u.at[0] + v.at[0]) / 2 + q.dx, y = (u.at[1] + v.at[1]) / 2 + q.dy; body.push(`<text x="${F(x)}" y="${F(Y(y) + 1.2)}">${esc(q.name.replace('Bar ', ''))}${q.layer ? ' · ' + q.layer : ''}</text>`); }
+    body.push('</g>');
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${F(width)}mm" height="${F(height)}mm" viewBox="0 0 ${F(width)} ${F(height)}">\n<title>${esc(pl.mech.title)}: cut sheet</title>\n<style>path,circle{fill:none;stroke:#f00;stroke-width:.1}text{fill:#00f;font:3.4px sans-serif;text-anchor:middle}</style>\n${body.join('\n')}\n</svg>\n`;
+}
+/** The same sheet as DXF (R12: lines, arcs, circles). */
+function cutDxf(pl) {
+  const { placed } = nest(parts(pl).list), e = [], D = 180 / Math.PI, g = (...a) => { for (let i = 0; i < a.length; i += 2) e.push(a[i], a[i + 1]); };
+  for (const q of placed) {
+    const X = (p) => F(p[0] + q.dx), Y = (p) => F(p[1] + q.dy);
+    for (const s of q.out) {
+      if (s.circle) g(0, 'CIRCLE', 8, 'CUT', 10, X(s.c), 20, Y(s.c), 40, F(s.r));
+      else if (s.arc) g(0, 'ARC', 8, 'CUT', 10, X(s.c), 20, Y(s.c), 40, F(s.r), 50, F(Math.atan2(s.from[1] - s.c[1], s.from[0] - s.c[0]) * D), 51, F(Math.atan2(s.to[1] - s.c[1], s.to[0] - s.c[0]) * D));
+      else g(0, 'LINE', 8, 'CUT', 10, X(s.from), 20, Y(s.from), 11, X(s.to), 21, Y(s.to));
+    }
+    for (const h of q.holes) g(0, 'CIRCLE', 8, 'CUT', 10, X(h.at), 20, Y(h.at), 40, F(h.d / 2));
+  }
+  return ['0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', 'AC1009', '9', '$INSUNITS', '70', '4', '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES', ...e, '0', 'ENDSEC', '0', 'EOF', ''].join('\n');
+}
+
+/** Parts list and assembly order as Markdown. */
+function instructions(pl) {
+  const { opts: o, bolts, mech } = pl, { list, spacers, discs } = parts(pl), shaft = mech.nodes.find((n) => n.kind === KIND.CRANK).c, out = [];
+  const plates = list.filter((p) => !p.spacer), long = (p) => Math.max(0, ...p.holes.flatMap((a) => p.holes.map((b) => Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]))));
+  const name = (id) => pl.bodies[id].name, [r0, r1] = angleRange(mech);
+  out.push(`# ${mech.title}`, '', `${plates.length} plates from ${o.thickness} mm sheet, ${pl.layers} moving layers above the base.`, '', '## Parts', '', '| part | layer | longest hole spacing | holes |', '|---|---|---|---|');
+  for (const p of [...plates].sort((a, b) => a.layer - b.layer)) out.push(`| ${p.name} | ${p.layer} | ${long(p).toFixed(2)} mm | ${p.holes.map((h) => `${h.node} ${h.d} mm`).join(', ')} |`);
+  for (const d of new Set([o.bolt, o.pen])) { const c = list.filter((p) => p.spacer && p.holes[0].d === d).length; if (c) out.push(`| Spacer x ${c} | | | ${d} mm |`); }
+  out.push('', '## Bolts', '', `| at | joins | M${o.bolt} length under head |`, '|---|---|---|');
+  const what = (t) => [t.fixed ? 'base' : null, ...t.on.map(name)].filter(Boolean).join(', ');
+  for (const t of bolts) if (!t.pen) { const top = Math.max(...t.on.map((i) => pl.bodies[i].layer)), low = t.fixed ? 0 : t.from + 1; out.push(`| ${t.name}${t.node === shaft ? ' (drive shaft, fixed to the crank)' : ''} | ${what(t)} | at least ${((top - low + 2) * o.thickness).toFixed(0)} mm |`); }
+  for (const t of bolts) if (t.pen) out.push(`| ${t.name}: pen, ${o.pen} mm, pointing up${t.on.length > 1 ? ' and acting as the bolt' : ''} | ${what(t)} | |`);
+  out.push('', '## Assembly, bottom to top', '', `1. Base plate. Push the fixed bolts up from below: ${bolts.filter((t) => t.fixed).map((t) => t.name).join(', ')}.`); let k = 2;
+  for (let l = 1; l <= pl.layers; l++) {
+    const on = pl.bodies.filter((b) => b.layer === l).map((b) => b.name), pads = [];
+    for (const t of bolts) { const ls = t.on.map((i) => pl.bodies[i].layer), lo = t.fixed ? 0 : Math.min(...ls), hi = Math.max(...ls); if (l > lo && l < hi && !ls.includes(l)) pads.push(t.name); }
+    const collars = bolts.filter((t) => t.pen && t.from === l).map((t) => t.name), heads = bolts.filter((t) => !t.fixed && !t.pen && t.from === l).map((t) => t.name), nuts = bolts.filter((t) => !t.pen && t.to === l).map((t) => t.name);
+    out.push(`${k++}. Layer ${l}: ${[on.length && `bar ${on.join(', ')}`, pads.length && `spacer on ${pads.join(', ')}`, heads.length && `bolt head for ${heads.join(', ')}`, collars.length && `collar for pen ${collars.join(', ')}`, nuts.length && `nut on ${nuts.join(', ')}`].filter(Boolean).join('; ') || 'empty'}.`);
+  }
+  const last = bolts.filter((t) => !t.pen && t.to === pl.layers + 1).map((t) => t.name); if (last.length) out.push(`${k}. On top: nut on ${last.join(', ')}.`);
+  out.push('', mech.sweep ? `Rock the crank between ${(r0 * 180 / Math.PI).toFixed(1)} and ${(r1 * 180 / Math.PI).toFixed(1)} degrees. Going further may jam it.` : 'The crank turns all the way round.', 'Leave each nut loose enough to turn, and lock it with a second nut or thread glue.', '');
+  return out.join('\n');
+}
+
+Object.assign(Trammel, {DEFAULTS, options, hullOrder, skeletonGap, conflicts, stack, planAt, plan, outline, parts, nest, cutSvg, cutDxf, instructions});
+})();
+// ---- synth
+(() => {
+// From a drawn curve to linkages that trace it.
+//
+// 1. Atlas: throw random crank-driven linkages, trace each, and compare its
+//    curve with the target after the best shift, turn and resize (which has a
+//    closed form when both curves are sampled evenly along their length).
+// 2. Fit: least squares on the bar proportions, position still closed-form.
+// 3. Polish: least squares on every real dimension, using distances to the
+//    curve itself instead of matched sample points.
+const { newMech, addGround, addCrank, addDyad, addPoint, solve, analyse, transformMech } = Trammel;
+const { plan } = Trammel;
+const { CurveError, cleanCurve, resample, sizeOf, bbox, nearest, compareCurves, lengthOf } = Trammel;
+
+const TAU = Math.PI * 2, DEG = Math.PI / 180;
+function rng(seed) { let s = seed >>> 0 || 1; return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+/*
+ * Shape vector q (ground bar = 1, shaft at the origin, other pivot at (1,0)):
+ *   four-bar: ln crank, ln coupler, ln rocker, u, v        P in the coupler frame
+ *   six-bar adds: ex, ey, ln PD, ln ED, qu, qv             second pivot, dyad, new traced point
+ * Sides are kept separately: s1 and s2 = +1 or -1.
+ */
+const N = 72; // crank steps while searching
+const COS = Float64Array.from({ length: N }, (_, i) => Math.cos(TAU * i / N)), SIN = Float64Array.from({ length: N }, (_, i) => Math.sin(TAU * i / N));
+
+/** Trace one shape around its full turn. Returns false if it jams; info collects slack and force angles. */
+function traceShape(q, s1, s2, out, info) {
+  const a = Math.exp(q[0]), b = Math.exp(q[1]), c = Math.exp(q[2]), six = q.length > 5;
+  let l1, l2; if (six) { l1 = Math.exp(q[7]); l2 = Math.exp(q[8]); }
+  let sin2 = 1; // smallest sine of a transmission angle
+  for (let i = 0; i < N; i++) {
+    const ax = a * COS[i], ay = a * SIN[i]; let dx = 1 - ax, dy = -ay; const d2 = dx * dx + dy * dy, d = Math.sqrt(d2);
+    let u = (d2 + b * b - c * c) / (2 * d), h2 = b * b - u * u; if (h2 <= 0) return false;
+    let h = s1 * Math.sqrt(h2); dx /= d; dy /= d;
+    const s = Math.abs(h) * d / (b * c); if (s < sin2) sin2 = s;
+    // coupler direction = (u,h)/b in the A->C frame
+    let ex = (u * dx - h * dy) / b, ey = (u * dy + h * dx) / b;
+    let px = ax + q[3] * ex - q[4] * ey, py = ay + q[3] * ey + q[4] * ex;
+    if (six) {
+      let fx = q[5] - px, fy = q[6] - py; const e2 = fx * fx + fy * fy, e = Math.sqrt(e2); if (e < 1e-9) return false;
+      u = (e2 + l1 * l1 - l2 * l2) / (2 * e); h2 = l1 * l1 - u * u; if (h2 <= 0) return false;
+      h = s2 * Math.sqrt(h2); fx /= e; fy /= e;
+      const t = Math.abs(h) * e / (l1 * l2); if (t < sin2) sin2 = t;
+      ex = (u * fx - h * fy) / l1; ey = (u * fy + h * fx) / l1;
+      const nx = px + q[9] * ex - q[10] * ey; py = py + q[9] * ey + q[10] * ex; px = nx;
+    }
+    out[2 * i] = px; out[2 * i + 1] = py;
+  }
+  info.sin = sin2;
+  return true;
+}
+
+const cum = new Float64Array(2 * N + 1);
+function arcTable(z) { // cumulative length over two turns
+  cum[0] = 0;
+  for (let i = 0; i < 2 * N; i++) { const p = i % N, r = (i + 1) % N; cum[i + 1] = cum[i] + Math.hypot(z[2 * r] - z[2 * p], z[2 * r + 1] - z[2 * p + 1]); }
+}
+/** Sample n points evenly along the traced curve between two crank steps (real numbers, 0 <= f0 < N, f1 <= f0+N). */
+function sampleArc(z, f0, f1, n, closed, out) {
+  const at = (f) => { const i = Math.min(2 * N - 1, Math.floor(f)); return cum[i] + (f - i) * (cum[i + 1] - cum[i]); };
+  const s0 = at(f0), s1 = at(f1), div = closed ? n : n - 1; let i = Math.min(2 * N - 1, Math.floor(f0));
+  for (let k = 0; k < n; k++) {
+    const s = s0 + (s1 - s0) * k / div; while (i < 2 * N - 1 && cum[i + 1] < s) i++;
+    const seg = cum[i + 1] - cum[i], t = seg > 0 ? (s - cum[i]) / seg : 0, p = i % N, r = (i + 1) % N;
+    out[2 * k] = z[2 * p] + t * (z[2 * r] - z[2 * p]); out[2 * k + 1] = z[2 * p + 1] + t * (z[2 * r + 1] - z[2 * p + 1]);
+  }
+  return s1 - s0;
+}
+/** Centre a sampled curve and scale to unit power. Returns [cx, cy, scale]. */
+function normalise(w, n) {
+  let cx = 0, cy = 0, p = 0; for (let k = 0; k < n; k++) { cx += w[2 * k]; cy += w[2 * k + 1]; } cx /= n; cy /= n;
+  for (let k = 0; k < n; k++) { w[2 * k] -= cx; w[2 * k + 1] -= cy; p += w[2 * k] ** 2 + w[2 * k + 1] ** 2; }
+  p = Math.sqrt(p) || 1e-12; for (let k = 0; k < 2 * n; k++) w[k] /= p;
+  return [cx, cy, p];
+}
+
+// ------------------------------------------------------- least squares
+
+/** Damped Gauss-Newton with a numeric Jacobian. f(x) returns residuals or null when x is impossible. */
+function leastSquares(f, x0, { iters = 40, step = 1e-5, tol = 1e-7 } = {}) {
+  let x = Float64Array.from(x0), r = f(x); if (!r) return null;
+  r = Float64Array.from(r);
+  const n = x.length, m = r.length, cost = (v) => { let s = 0; for (let i = 0; i < m; i++) s += v[i] * v[i]; return s; };
+  let c = cost(r), lam = 1e-3; const J = new Float64Array(n * m), M = new Float64Array(n * n), g = new Float64Array(n);
+  for (let it = 0; it < iters; it++) {
+    for (let j = 0; j < n; j++) {
+      const t = x[j]; let h = step * Math.max(0.1, Math.abs(t)); x[j] = t + h; let q = f(x);
+      if (!q) { h = -h; x[j] = t + h; q = f(x); }
+      x[j] = t; if (q) for (let i = 0; i < m; i++) J[j * m + i] = (q[i] - r[i]) / h; else J.fill(0, j * m, j * m + m);
+    }
+    for (let a = 0; a < n; a++) {
+      let s = 0; for (let i = 0; i < m; i++) s += J[a * m + i] * r[i]; g[a] = s;
+      for (let b = a; b < n; b++) { let t = 0; for (let i = 0; i < m; i++) t += J[a * m + i] * J[b * m + i]; M[a * n + b] = M[b * n + a] = t; }
+    }
+    let better = false;
+    for (let tries = 0; tries < 10; tries++) {
+      const d = solveSym(M, g, n, lam); let q = null, y = null;
+      if (d) { y = x.map((v, i) => v - d[i]); q = f(y); }
+      if (q) { const e = cost(q); if (e < c) { const gain = (c - e) / c; x = y; r = Float64Array.from(q); c = e; lam = Math.max(1e-12, lam / 5); better = gain > tol; break; } }
+      lam *= 6;
+    }
+    if (!better) break;
+  }
+  return { x, cost: c };
+}
+function solveSym(M, g, n, lam) {
+  const A = new Float64Array(n * (n + 1));
+  for (let i = 0; i < n; i++) { for (let j = 0; j < n; j++) A[i * (n + 1) + j] = M[i * n + j]; A[i * (n + 1) + i] += lam * (M[i * n + i] + 1e-12); A[i * (n + 1) + n] = g[i]; }
+  for (let i = 0; i < n; i++) {
+    let p = i; for (let k = i + 1; k < n; k++) if (Math.abs(A[k * (n + 1) + i]) > Math.abs(A[p * (n + 1) + i])) p = k;
+    const pv = A[p * (n + 1) + i]; if (!(Math.abs(pv) > 1e-300)) return null;
+    if (p !== i) for (let j = i; j <= n; j++) { const t = A[i * (n + 1) + j]; A[i * (n + 1) + j] = A[p * (n + 1) + j]; A[p * (n + 1) + j] = t; }
+    for (let k = i + 1; k < n; k++) { const q = A[k * (n + 1) + i] / pv; if (q) for (let j = i; j <= n; j++) A[k * (n + 1) + j] -= q * A[i * (n + 1) + j]; }
+  }
+  const x = new Float64Array(n);
+  for (let i = n - 1; i >= 0; i--) { let s = A[i * (n + 1) + n]; for (let j = i + 1; j < n; j++) s -= A[i * (n + 1) + j] * x[j]; x[i] = s / A[i * (n + 1) + i]; }
+  return x.every(Number.isFinite) ? x : null;
+}
+
+// --------------------------------------------------------------- shapes
+
+/** Real mechanism from a shape, turned, resized and moved: z -> sim * z + shift. */
+function toMech(q, s1, s2, sim) {
+  const m = newMech(q.length > 5 ? 'Six-bar' : 'Four-bar');
+  addGround(m, 'O', 0, 0); addGround(m, 'C', 1, 0);
+  addCrank(m, 'A', 'O', Math.exp(q[0]), 0);
+  addDyad(m, 'B', 'A', Math.exp(q[1]), 'C', Math.exp(q[2]), s1);
+  addPoint(m, 'P', 'A', 'B', q[3], q[4]);
+  if (q.length > 5) {
+    addGround(m, 'E', q[5], q[6]);
+    addDyad(m, 'D', 'P', Math.exp(q[7]), 'E', Math.exp(q[8]), s2);
+    addPoint(m, 'Q', 'P', 'D', q[9], q[10]);
+  }
+  m.trace = [m.nodes.length - 1];
+  return transformMech(m, Math.hypot(sim[0], sim[1]), Math.atan2(sim[1], sim[0]), sim[2], sim[3]);
+}
+
+/** Furthest reach of the parts from the traced curve's middle, relative to curve size, given as a soft penalty. */
+function bulk(q, scale, half) {
+  let far = 0; const a = Math.exp(q[0]), b = Math.exp(q[1]), c = Math.exp(q[2]);
+  far = Math.max(1, a, b, c, Math.hypot(q[3], q[4]));
+  if (q.length > 5) far = Math.max(far, Math.hypot(q[5], q[6]), Math.exp(q[7]), Math.exp(q[8]), Math.hypot(q[9], q[10]));
+  // Also the closest two bolts on one plate: a pen sitting on a joint draws well and cannot be built.
+  let short = Math.min(a, b, c, 1, Math.hypot(q[3], q[4]), Math.hypot(q[3] - b, q[4]));
+  if (q.length > 5) short = Math.min(short, Math.exp(q[7]), Math.exp(q[8]), Math.hypot(q[9], q[10]), Math.hypot(q[9] - Math.exp(q[7]), q[10]), Math.hypot(q[5], q[6]), Math.hypot(q[5] - 1, q[6]));
+  return [Math.max(0, Math.log(far * scale / (4 * half))), Math.max(0, Math.log(0.25 * half / (Math.max(short, 1e-6) * scale)))];
+}
+
+const EFFORT = {
+  quick: { four: 40000, six: 40000, keep: 14, polish: 6 },
+  normal: { four: 120000, six: 160000, keep: 30, polish: 10 },
+  thorough: { four: 400000, six: 600000, keep: 70, polish: 20 },
+};
+
+/**
+ * Find linkages for a curve.
+ * Designs that can be stacked near the size asked for come first; build holds workshop options, or false to skip that.
+ * options: closed, seed, effort, bars (4, 6 or 0 = both), minTrans (degrees), count, onProgress
+ */
+function synthesise(points, options = {}) {
+  const { seed = 1, bars = 0, minTrans = 25, count = 5, onProgress = () => {}, build = {} } = options;
+  const E = EFFORT[options.effort || 'normal']; if (!E) throw new Error(`effort is quick, normal or thorough, not "${options.effort}"`);
+  if (![0, 4, 6].includes(bars)) throw new Error('bars is 4 or 6');
+  if (!(minTrans >= 0 && minTrans < 80)) throw new Error('the smallest transmission angle must be from 0 to 79 degrees');
+  const input = cleanCurve(points, options.closed ?? null), closed = input.closed, unit = sizeOf(input.pts) / 100, size = 100; // work at one size: steps and tolerances then suit any drawing
+  if (!(unit * 100 >= 0.01 && unit * 100 <= 1e6)) throw new CurveError('the curve must be between 0.01 mm and 1 km across');
+  const pts = input.pts.map(([x, y]) => [x / unit, y / unit]), random = rng(seed), sMin = Math.sin(minTrans * DEG);
+  const K = 48, half = size / 2;
+  // target, both directions of travel, normalised
+  const fw = resample(pts, K, closed), bw = closed ? [fw[0], ...fw.slice(1).reverse()] : [...fw].reverse();
+  const targets = [fw, bw].map((l) => { const w = Float64Array.from(l.flat()), [cx, cy, s] = normalise(w, K); return { w, cx, cy, s }; });
+
+  const z = new Float64Array(2 * N), w = new Float64Array(2 * K), info = { sin: 0 };
+  const S = closed ? 24 : 12, coarse = targets.map((t) => { const v = new Float64Array(2 * S), l = resample(t === targets[0] ? fw : bw, S, closed); l.forEach((p, i) => { v[2 * i] = p[0]; v[2 * i + 1] = p[1]; }); normalise(v, S); return v; });
+  const cw = new Float64Array(2 * S);
+  const WIN = closed ? null : [0.18, 0.28, 0.4, 0.52, 0.64, 0.78];
+
+  /** Quick score of the curve in z: 1 - best correlation squared, plus where it matched. */
+  function quick() {
+    arcTable(z); let best = { e: 9, f0: 0, f1: N, dir: 0 };
+    const total = cum[N]; if (!(total > 1e-6)) return best;
+    if (closed) {
+      sampleArc(z, 0, N, S, true, cw); normalise(cw, S);
+      for (let dir = 0; dir < 2; dir++) {
+        const t = coarse[dir];
+        for (let sh = 0; sh < S; sh++) {
+          let re = 0, im = 0;
+          for (let k = 0; k < S; k++) { const j = 2 * ((k + sh) % S), x = cw[j], y = cw[j + 1]; re += t[2 * k] * x + t[2 * k + 1] * y; im += t[2 * k + 1] * x - t[2 * k] * y; }
+          const e = 1 - re * re - im * im; if (e < best.e) best = { e, sh, dir };
+        }
+      }
+      // turn the matched length into a crank step
+      const s = total * best.sh / S; let i = 0; while (i < N - 1 && cum[i + 1] < s) i++;
+      best.f0 = i + (s - cum[i]) / (cum[i + 1] - cum[i] || 1); best.f1 = best.f0 + N;
+    } else {
+      for (const L of WIN) for (let st = 0; st < 12; st++) {
+        const f0 = st * N / 12, f1 = f0 + L * N; sampleArc(z, f0, f1, S, false, cw); normalise(cw, S);
+        for (let dir = 0; dir < 2; dir++) {
+          const t = coarse[dir]; let re = 0, im = 0;
+          for (let k = 0; k < S; k++) { const x = cw[2 * k], y = cw[2 * k + 1]; re += t[2 * k] * x + t[2 * k + 1] * y; im += t[2 * k + 1] * x - t[2 * k] * y; }
+          const e = 1 - re * re - im * im; if (e < best.e) best = { e, f0, f1, dir };
+        }
+      }
+    }
+    return best;
+  }
+  const pool = () => { const list = []; return { list, limit: 9,
+    add(c, cap) { if (c.e >= this.limit) return; list.push(c); if (list.length > 4 * cap) { list.sort((p, q) => p.e - q.e); list.length = 2 * cap; this.limit = list[list.length - 1].e; } },
+    // spread the picks: at most two from the same set of bars
+    best(cap) { list.sort((p, q) => p.e - q.e); const seen = new Map(), out = []; for (const c of list) { const n = seen.get(c.id) || 0; if (n >= 2) continue; seen.set(c.id, n + 1); out.push(c); if (out.length >= cap) break; } return out; } }; };
+
+  const ln = Math.log, spread = (lo, hi) => ln(lo) + (ln(hi) - ln(lo)) * random();
+  /** Random bars whose crank turns fully with decent force angles. */
+  function randomBars() {
+    for (;;) {
+      const a = spread(0.08, 4), b = spread(0.2, 5), c = spread(0.2, 5), A = Math.exp(a), B = Math.exp(b), C = Math.exp(c);
+      // Crank longer than the fixed distance is a drag link: crank and follower both circle the
+      // other's shaft, each would have to lie above the other's bolt, so it can never be stacked.
+      if (A > 1 && (build || random() < 0.75)) continue;
+      const hi = 1 + A, lo = Math.abs(1 - A); if (B + C < hi * 1.01 || Math.abs(B - C) > lo * 0.99) continue;
+      const sn = (d) => { const x = (B * B + C * C - d * d) / (2 * B * C); return Math.sqrt(Math.max(0, 1 - x * x)); };
+      if (Math.min(sn(hi), sn(lo)) < sMin * 0.8) continue;
+      return [a, b, c];
+    }
+  }
+  const four = pool(), six = pool(), s6 = bars !== 4, s4 = bars !== 6;
+  for (let i = 0, per = 6; i < E.four; i += per) {
+    if (i % 6000 === 0) onProgress('Looking through four-bars', 0.3 * i / E.four);
+    const g = randomBars(), s1 = random() < 0.5 ? 1 : -1, B = Math.exp(g[1]), reach = Math.max(B, 1);
+    for (let j = 0; j < per; j++) {
+      const q = [...g, B / 2 + (random() * 2 - 1) * 1.6 * reach, (random() * 2 - 1) * 1.6 * reach];
+      if (!traceShape(q, s1, 1, z, info)) break; const r = quick(); four.add({ ...r, q, s1, s2: 1, id: 'f' + i }, E.keep);
+    }
+  }
+  if (s6) for (let i = 0, tries = 0; i < E.six && tries < E.six * 20; tries++) {
+    if (tries % 6000 === 0) onProgress('Looking through six-bars', 0.3 + 0.3 * i / E.six);
+    const g = randomBars(), s1 = random() < 0.5 ? 1 : -1, B = Math.exp(g[1]), reach = Math.max(B, 1);
+    const q = [...g, B / 2 + (random() * 2 - 1) * reach, (random() * 2 - 1) * reach]; if (!traceShape(q, s1, 1, z, info)) continue;
+    const ex = 0.5 + (random() * 2 - 1) * 2.5, ey = (random() * 2 - 1) * 2.5; let lo = Infinity, hi = 0;
+    for (let k = 0; k < N; k++) { const d = Math.hypot(z[2 * k] - ex, z[2 * k + 1] - ey); if (d < lo) lo = d; if (d > hi) hi = d; }
+    for (let t = 0; t < 3; t++) {
+      const l1 = hi * (0.25 + 1.2 * random()), l2 = hi * (0.25 + 1.2 * random()); if (l1 + l2 < 1.02 * hi || Math.abs(l1 - l2) > 0.95 * lo) continue;
+      const s2 = random() < 0.5 ? 1 : -1;
+      for (let j = 0; j < 4; j++, i++) {
+        const p = [...q, ex, ey, ln(l1), ln(l2), l1 / 2 + (random() * 2 - 1) * 1.5 * l1, (random() * 2 - 1) * 1.5 * l1];
+        if (!traceShape(p, s1, s2, z, info)) break; if (info.sin < sMin * 0.6) break; const r = quick(); six.add({ ...r, q: p, s1, s2, id: 's' + tries }, E.keep);
+      }
+    }
+  }
+
+  // Fit proportions; f0 (and f1) say which part of the turn draws the stroke.
+  const lagrange = { sim: null };
+  function fitResidual(c) {
+    const n = c.q.length, t = targets[c.dir], out = new Float64Array(2 * K + 4);
+    return (x) => {
+      const q = x.subarray ? x.subarray(0, n) : x.slice(0, n); if (!traceShape(q, c.s1, c.s2, z, info)) return null;
+      arcTable(z); let f0 = x[n] - Math.floor(x[n] / N) * N; const span = closed ? N : x[n + 1]; if (!(span > 0.05 * N && span <= 0.97 * N) && !closed) return null;
+      sampleArc(z, f0, f0 + span, K, closed, w); const [cx, cy, s] = normalise(w, K);
+      if (!(s > 1e-9)) return null;
+      let re = 0, im = 0; for (let k = 0; k < K; k++) { const X = w[2 * k], Y = w[2 * k + 1], u = t.w[2 * k], v = t.w[2 * k + 1]; re += u * X + v * Y; im += v * X - u * Y; }
+      for (let k = 0; k < K; k++) { const X = w[2 * k], Y = w[2 * k + 1]; out[2 * k] = re * X - im * Y - t.w[2 * k]; out[2 * k + 1] = re * Y + im * X - t.w[2 * k + 1]; }
+      const sr = re * t.s / s, si = im * t.s / s, sc = Math.hypot(sr, si); // real similarity
+      lagrange.sim = [sr, si, t.cx - (sr * cx - si * cy), t.cy - (sr * cy + si * cx)];
+      const [big, small] = bulk(q, sc, half);
+      out[2 * K] = 0.3 * big; out[2 * K + 1] = 0.3 * small; out[2 * K + 2] = 1.5 * Math.max(0, sMin * 1.05 - info.sin); out[2 * K + 3] = 0;
+      return out;
+    };
+  }
+  // Polish: every dimension free, errors measured as distances to the curve.
+  const dense = resample(pts, 160, closed);
+  function polishResidual(c) {
+    const n = c.q.length, M = 64, tgt = resample(pts, M, closed), out = new Float64Array(2 * M + 3 + (closed ? 0 : 2));
+    return (x) => {
+      const q = x.subarray(0, n); if (!traceShape(q, c.s1, c.s2, z, info)) return null;
+      const [a, b, dx, dy] = x.subarray(n, n + 4); let poly = [];
+      if (closed) for (let i = 0; i < N; i++) poly.push([a * z[2 * i] - b * z[2 * i + 1] + dx, a * z[2 * i + 1] + b * z[2 * i] + dy]);
+      else {
+        const f0 = x[n + 4] - Math.floor(x[n + 4] / N) * N, span = x[n + 5]; if (!(span > 0.05 * N && span <= 0.97 * N)) return null;
+        for (let k = 0; k < N; k++) { const f = f0 + span * k / (N - 1), i = Math.floor(f), t = f - i, p = i % N, r = (i + 1) % N, X = z[2 * p] + t * (z[2 * r] - z[2 * p]), Y = z[2 * p + 1] + t * (z[2 * r + 1] - z[2 * p + 1]); poly.push([a * X - b * Y + dx, a * Y + b * X + dy]); }
+      }
+      const mine = resample(poly, M, closed);
+      for (let k = 0; k < M; k++) {
+        let r = nearest(tgt[k][0], tgt[k][1], poly, closed); out[k] = ((tgt[k][0] - r[1]) * r[3] + (tgt[k][1] - r[2]) * r[4]) / half;
+        r = nearest(mine[k][0], mine[k][1], dense, closed); out[M + k] = ((mine[k][0] - r[1]) * r[3] + (mine[k][1] - r[2]) * r[4]) / half;
+      }
+      const [big, small] = bulk(q, Math.hypot(a, b), half), e = 2 * M;
+      out[e] = big; out[e + 1] = small; out[e + 2] = 6 * Math.max(0, sMin * 1.03 - info.sin);
+      if (!closed) { // the ends must meet, not only the lines
+        const T = c.dir ? [tgt[M - 1], tgt[0]] : [tgt[0], tgt[M - 1]];
+        out[e + 3] = 2 * Math.hypot(poly[0][0] - T[0][0], poly[0][1] - T[0][1]) / half; out[e + 4] = 2 * Math.hypot(poly[N - 1][0] - T[1][0], poly[N - 1][1] - T[1][1]) / half;
+      }
+      return out;
+    };
+  }
+  function fit(list, from, to, label) {
+    const res = [];
+    list.forEach((c, i) => {
+      onProgress(label, from + (to - from) * i / list.length);
+      const f = fitResidual(c), r = leastSquares(f, closed ? [...c.q, c.f0] : [...c.q, c.f0, c.f1 - c.f0], { iters: 45 }); if (!r) return;
+      f(r.x); res.push({ ...c, x: r.x, q: [...r.x.slice(0, c.q.length)], cost: r.cost, sim: [...lagrange.sim] });
+    });
+    res.sort((p, q) => p.cost - q.cost);
+    return res.slice(0, E.polish).map((c) => polish(c)).filter(Boolean);
+  }
+  function polish(c) {
+    const n = c.q.length, x0 = [...c.q, ...c.sim, ...(closed ? [] : [c.x[n], c.x[n + 1]])], r = leastSquares(polishResidual(c), x0, { iters: 60 });
+    return r && finish({ ...c, q: [...r.x.slice(0, n)], sim: [...r.x.slice(n, n + 4)], win: closed ? null : [r.x[n + 4], r.x[n + 5]] });
+  }
+  /** Measure the finished machine with the exact engine, from its own text-format numbers. */
+  function finish(c) {
+    const mech = toMech(c.q, c.s1, c.s2, c.sim), a = analyse(mech, 720); if (!a.ok) return null;
+    if (a.minTrans < minTrans - 0.05) return null;
+    let mine = a.curves[0], arc = null;
+    if (!closed) {
+      const f0 = c.win[0] - Math.floor(c.win[0] / N) * N, k0 = TAU * f0 / N, k1 = k0 + TAU * c.win[1] / N, p = new Float64Array(2 * mech.nodes.length), last = mech.trace[0]; mine = [];
+      for (let k = 0; k <= 400; k++) { solve(mech, k0 + (k1 - k0) * k / 400, p); mine.push([p[2 * last], p[2 * last + 1]]); }
+      arc = [k0 / DEG, k1 / DEG];
+    }
+    const e = compareCurves(mine, pts, closed);
+    if (!closed) { const d = c.dir ? [pts[pts.length - 1], pts[0]] : [pts[0], pts[pts.length - 1]]; e.max = Math.max(e.max, Math.hypot(mine[0][0] - d[0][0], mine[0][1] - d[0][1]), Math.hypot(mine[400][0] - d[1][0], mine[400][1] - d[1][1])); }
+    const all = a.poses.flatMap((p) => mech.nodes.map((_, i) => [p[2 * i], p[2 * i + 1]])), reach = sizeOf(all) / size;
+    if (reach > 14) return null;
+    return { ...c, mech, bars: n6(c) ? 6 : 4, rms: e.rms / size, max: e.max / size, minTrans: a.minTrans, reach, arc, closed };
+  }
+  const n6 = (c) => c.q.length > 5;
+  const fours = fit(four.best(E.keep), 0.6, s6 ? 0.7 : 1, 'Fitting four-bars');
+  let sixes = [];
+  if (s6) {
+    // A good four-bar with an idle extra pair is itself a six-bar: start some from there.
+    const seeds = []; for (const c of [...fours].sort((p, q) => p.rms - q.rms).slice(0, 3)) for (let t = 0; t < 40 && seeds.length < 3 * E.keep; t++) {
+      traceShape(c.q, c.s1, 1, z, info); const ex = 0.5 + (random() * 2 - 1) * 2, ey = (random() * 2 - 1) * 2; let lo = Infinity, hi = 0;
+      for (let k = 0; k < N; k++) { const d = Math.hypot(z[2 * k] - ex, z[2 * k + 1] - ey); lo = Math.min(lo, d); hi = Math.max(hi, d); }
+      const l1 = hi * (0.4 + 0.6 * random()), l2 = hi * (0.4 + 0.6 * random()); if (l1 + l2 < 1.08 * hi || Math.abs(l1 - l2) > 0.9 * lo) continue;
+      const q = [...c.q, ex, ey, ln(l1), ln(l2), 0.05 * l1, 0], s2 = random() < 0.5 ? 1 : -1; if (!traceShape(q, c.s1, s2, z, info) || info.sin < sMin) continue;
+      seeds.push({ ...quick(), q, s1: c.s1, s2, id: 'x' + t });
+    }
+    sixes = fit([...six.best(E.keep), ...seeds.sort((p, q) => p.e - q.e).slice(0, Math.ceil(E.keep / 3))], 0.7, 0.98, 'Fitting six-bars');
+  }
+  onProgress('Done', 1);
+  // Distinct answers only, best first. Fours are kept even when a six is closer: fewer parts.
+  const same = (p, q) => p.bars === q.bars && p.mech.nodes.every((n, i) => { const o = q.mech.nodes[i]; return ['x', 'y', 'len', 'la', 'lb'].every((k) => n[k] === undefined || Math.abs(n[k] - o[k]) < 0.04 * size); });
+  const pick = (list, k) => {
+    const good = [], spare = [];
+    for (const c of list.sort((p, q) => p.rms - q.rms)) {
+      if (good.length >= k || good.length + spare.length >= 3 * k) break;
+      if (good.some((o) => same(o, c)) || spare.some((o) => same(o, c))) continue;
+      const pl = build ? plan(transformMech(c.mech, unit), build) : null; c.build = pl && { scale: pl.scale, layers: pl.layers };
+      (!build || (pl && pl.scale <= 1.5) ? good : spare).push(c);
+    }
+    return [...good, ...spare].slice(0, k);
+  };
+  const A = s4 ? pick(fours, s6 ? Math.ceil(count / 2) : count) : [], B = pick(sixes, count - A.length);
+  const designs = [...A, ...B].sort((p, q) => p.rms - q.rms).map(({ mech, bars: b, rms, max, minTrans: mt, reach, arc, build: bd }, i) => { mech.title = `${b === 4 ? 'Four' : 'Six'}-bar ${i + 1}`; return { mech: transformMech(mech, unit), bars: b, rms, max, minTrans: mt, reach, arc, build: bd }; });
+  return { designs, closed, size: size * unit, target: input.pts, length: lengthOf(input.pts, closed) };
+}
+
+Object.assign(Trammel, {rng, leastSquares, EFFORT, synthesise});
+})();
+// ---- cognate
+(() => {
+// Roberts' theorem: every four-bar coupler curve is drawn by three four-bars.
+const { KIND, newMech, addGround, addCrank, addDyad, addPoint, solve, analyse, MechError } = Trammel;
+
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1]], add = (a, b) => [a[0] + b[0], a[1] + b[1]];
+const mul = (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]];
+const abs = (a) => Math.hypot(a[0], a[1]), arg = (a) => Math.atan2(a[1], a[0]), cross = (a, b) => a[0] * b[1] - a[1] * b[0];
+const DEG = Math.PI / 180;
+
+/** Recognise a plain four-bar with a traced coupler point. */
+function asFourBar(m) {
+  const crank = m.nodes.findIndex((n) => n.kind === KIND.CRANK), g = m.nodes.filter((n) => n.kind === KIND.GROUND);
+  const j = m.nodes.findIndex((n) => n.kind === KIND.DYAD);
+  if (m.nodes.length !== 5 || g.length !== 2 || crank < 0 || j < 0 || m.bodies.length !== 4) return null;
+  const J = m.nodes[j], O = m.nodes[crank].c, C = m.nodes.findIndex((n, i) => n.kind === KIND.GROUND && i !== O), p = m.trace[0];
+  if (!((J.a === crank && J.b === C) || (J.a === C && J.b === crank))) return null;
+  const coupler = m.bodies.find((b) => b.pts.includes(crank) && b.pts.includes(j));
+  if (!coupler || !coupler.pts.includes(p) || p === crank || p === j) return null;
+  return { O, C, A: crank, B: j, P: p };
+}
+
+/** Build a four-bar from its pose: shaft O, other pivot C, crank pin A, joint B, traced point P. */
+function fourBarFromPose(title, O, C, A, B, P, sweep = null) {
+  const m = newMech(title), ab = sub(B, A), L = abs(ab), ap = sub(P, A);
+  addGround(m, 'O', ...O); addGround(m, 'C', ...C);
+  addCrank(m, 'A', 'O', abs(sub(A, O)), arg(sub(A, O)) / DEG);
+  addDyad(m, 'B', 'A', L, 'C', abs(sub(B, C)), cross(sub(C, A), sub(B, A)) >= 0 ? 1 : -1);
+  addPoint(m, 'P', 'A', 'B', (ap[0] * ab[0] + ap[1] * ab[1]) / L, cross(ab, ap) / L);
+  m.trace = [4]; m.sweep = sweep;
+  return m;
+}
+
+/**
+ * The two cognates. 'driven' says whether a motor on a shaft of the
+ * cognate can run it through the same motion, and at which pivot.
+ */
+function cognates(m) {
+  const f = asFourBar(m);
+  if (!f) throw new MechError('cognates exist for a plain four-bar with one traced coupler point');
+  const a0 = m.sweep ? (m.sweep[0] + m.sweep[1]) / 2 : 0.7, pos = new Float64Array(10);
+  if (solve(m, a0, pos) < 0) throw new MechError('this linkage does not assemble');
+  const at = (i) => [pos[2 * i], pos[2 * i + 1]];
+  const O = at(f.O), C = at(f.C), A = at(f.A), B = at(f.B), P = at(f.P);
+  const ab = sub(B, A), ap = sub(P, A), L2 = ab[0] ** 2 + ab[1] ** 2;
+  const k = [(ap[0] * ab[0] + ap[1] * ab[1]) / L2, cross(ab, ap) / L2]; // P-A = k (B-A)
+  const E = add(O, mul(k, sub(C, O))); // the third pivot
+  const range = m.sweep, size = abs(sub(A, O)) + abs(ab) + abs(sub(B, C)) + abs(sub(C, O)), tiny = 1e-6 * size;
+  const out = [];
+  // First: pivots O and E. O-A1 is parallel to A-P, E-C1 to k (B-C).
+  const A1 = add(O, ap), C1 = add(E, mul(k, sub(B, C)));
+  // Second: pivots C and E. C-B2 is parallel to B-P; E-D2 turns with the original crank.
+  const B2 = add(C, sub(P, B)), D2 = add(E, mul([1 - k[0], -k[1]], sub(A, O)));
+  const degenerate = (...p) => p.some(([u, v]) => abs(sub(u, v)) < tiny);
+  const full = !range;
+  const consider = (name, s, c, a, b, sameAngle) => {
+    if (degenerate([s, a], [a, b], [b, c], [s, c])) { out.push({ name, degenerate: true }); return; }
+    // The shaft s turns with the original crank (sameAngle), or with some other bar.
+    const mech = fourBarFromPose(`${m.title}, ${name}`, s, c, a, b, P, null);
+    if (sameAngle && range) { const h = (range[1] - range[0]) / 2; mech.sweep = [-h, h]; }
+    const r = analyse(mech, 180);
+    const driven = sameAngle ? r.ok : full && r.ok;
+    out.push({ name, mech, driven, minTrans: r.ok ? r.minTrans : 0 });
+  };
+  consider('second cognate', E, C, D2, B2, true);
+  consider('first cognate', O, E, A1, C1, false);
+  return { third: E, list: out };
+}
+
+Object.assign(Trammel, {asFourBar, fourBarFromPose, cognates});
+})();
+// ---- walk
+(() => {
+// Put a leg linkage on a body and see how it walks.
+// Slow walking on flat ground: at each instant the machine rests on the two
+// feet either side of its centre of mass, and turns with the ground.
+const { solve, analyse, MechError, KIND } = Trammel;
+
+const TAU = Math.PI * 2;
+
+/** One leg per phase, plus a mirror-image leg on the other side of the shaft unless mirror is false. */
+function legSet(pairs = 3, mirror = true) {
+  if (!(Number.isInteger(pairs) && pairs >= 1 && pairs <= 12)) throw new MechError('the number of leg pairs must be a whole number from 1 to 12');
+  const legs = []; for (let i = 0; i < pairs; i++) { legs.push({ phase: TAU * i / pairs, mirror: false }); if (mirror) legs.push({ phase: TAU * i / pairs, mirror: true }); }
+  return legs;
+}
+
+/** Pose of every node of one leg, relative to the shaft, for body crank angle phi. */
+function legPose(m, leg, phi, out) {
+  const k = m.nodes.find((n) => n.kind === KIND.CRANK), O = m.nodes[k.c];
+  solve(m, leg.mirror ? Math.PI - phi - leg.phase - 2 * k.phase : phi + leg.phase, out);
+  for (let i = 0; i < m.nodes.length; i++) { const x = out[2 * i] - O.x; out[2 * i] = leg.mirror ? -x : x; out[2 * i + 1] -= O.y; }
+  return out;
+}
+
+/** The pair of feet that hold the body up, or null if it would tip over. */
+function stance(feet, com) {
+  let best = null;
+  for (let i = 0; i < feet.length; i++) for (let j = 0; j < feet.length; j++) {
+    const a = feet[i], b = feet[j]; if (b[0] - a[0] <= 1e-9) continue;
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / L, dy = (b[1] - a[1]) / L;
+    const t = ((com[0] - a[0]) * dx + (com[1] - a[1]) * dy) / L; if (t < 0 || t > 1) continue;
+    if (feet.some((p) => dx * (p[1] - a[1]) - dy * (p[0] - a[0]) < -1e-7 * L)) continue; // somebody pokes below this line
+    const height = dx * (com[1] - a[1]) - dy * (com[0] - a[0]); if (height <= 0) continue;
+    if (!best || Math.abs(dy) < Math.abs(best.dy)) best = { i, j, t, L, dx, dy, height };
+  }
+  return best;
+}
+
+function walk(m, { pairs = 3, mirror = true, com = [0, 0], steps = 360 } = {}) {
+  if (m.sweep) throw new MechError('a walking leg needs a crank that turns all the way round');
+  const a = analyse(m, 180); if (!a.ok) throw new MechError('this leg jams before the crank gets round');
+  const legs = legSet(pairs, mirror), foot = m.trace[0], tmp = new Float64Array(2 * m.nodes.length);
+  const frames = [], feetAt = (phi) => legs.map((l) => { legPose(m, l, phi, tmp); return [tmp[2 * foot], tmp[2 * foot + 1]]; });
+  let x = 0, slip = 0, travel = 0, fallen = 0; let prev = null;
+  for (let k = 0; k <= steps; k++) {
+    const phi = TAU * k / steps, feet = feetAt(phi), s = stance(feet, com);
+    if (s && prev?.s) {
+      // Feet that stood on the ground last instant stay put; the body moves instead.
+      const along = (p, q) => (p[0] - com[0]) * q.dx + (p[1] - com[1]) * q.dy, d = (i) => along(feet[i], s) - along(prev.feet[i], prev.s);
+      const p = prev.s, kept = [p.i, p.j].filter((i) => i === s.i || i === s.j); let move;
+      if (kept.length === 1) move = -d(kept[0]); // weight passes from one pair to the next: the shared foot is the pivot
+      else { const di = d(p.i), dj = d(p.j); move = -((1 - p.t) * di + p.t * dj); slip += Math.abs(di - dj) / 2; }
+      x += move; travel += Math.abs(move);
+    }
+    if (!s && k < steps) fallen++;
+    frames.push({ phi, x, feet, stance: s }); prev = { feet, s };
+  }
+  const ok = frames.filter((f) => f.stance); if (!ok.length) return { stands: 0, frames, legs };
+  const H = ok.map((f) => f.stance.height), P = ok.map((f) => Math.atan2(f.stance.dy, f.stance.dx) * 180 / Math.PI), range = (v) => Math.max(...v) - Math.min(...v);
+  const lift = Math.max(...ok.flatMap((f) => f.feet.map((q) => f.stance.dx * (q[1] - f.feet[f.stance.i][1]) - f.stance.dy * (q[0] - f.feet[f.stance.i][0]))));
+  return { stands: 1 - fallen / steps, stride: x, bob: range(H), rock: range(P), slip: travel ? slip / travel : 0, lift, height: H.reduce((s, v) => s + v, 0) / H.length,
+    margin: Math.min(...ok.map((f) => Math.min(f.stance.t, 1 - f.stance.t) * f.stance.L)), frames, legs };
+}
+
+Object.assign(Trammel, {legSet, legPose, walk});
+})();
+// ---- picture
+(() => {
+// A moving picture of a mechanism as one self-contained SVG.
+const { angleRange, KIND, solve } = Trammel;
+const { hullOrder } = Trammel;
+const { bbox } = Trammel;
+
+const COLOURS = ['#e4572e', '#17877b', '#f0a202', '#5b5ea6', '#c2437f', '#4f9d3a', '#2f7fc1', '#a0622d'];
+const f = (v) => String(+v.toFixed(2) + 0);
+
+function animatedSvg(m, { target = null, closed = true, seconds = 6, frames = 72 } = {}) {
+  const [a0, a1] = angleRange(m), n = m.nodes.length, poses = [];
+  for (let k = 0; k <= frames; k++) { const t = m.sweep ? (1 - Math.cos(Math.PI * 2 * k / frames)) / 2 : k / frames, p = new Float64Array(2 * n); solve(m, a0 + (a1 - a0) * t, p); poses.push(p); }
+  const all = poses.flatMap((p) => m.nodes.map((_, i) => [p[2 * i], p[2 * i + 1]])).concat(target || []), b = bbox(all), S = Math.max(b.w, b.h) || 1, w = S * 0.045, pad = w * 1.6;
+  const X = (x) => f(x - b.x0 + pad), Y = (y) => f(b.y1 - y + pad), W = b.w + 2 * pad, H = b.h + 2 * pad, out = [];
+  const path = (pts, z) => 'M' + pts.map(([x, y]) => `${X(x)} ${Y(y)}`).join('L') + (z ? 'Z' : ''), anim = (attr, v) => `<animate attributeName="${attr}" dur="${seconds}s" repeatCount="indefinite" values="${v.join(';')}"/>`;
+  if (target) out.push(`<path d="${path(target, closed)}" fill="none" stroke="#cfc6b4" stroke-width="${f(w * 1.1)}" stroke-linejoin="round" stroke-linecap="round"/>`);
+  for (const i of m.trace) out.push(`<path d="${path(poses.map((p) => [p[2 * i], p[2 * i + 1]]), false)}" fill="none" stroke="#24211c" stroke-width="${f(w * 0.2)}"/>`);
+  m.bodies.filter((q) => !q.ground).forEach((q, k) => {
+    const h = hullOrder(q.pts.map((i) => [poses[0][2 * i], poses[0][2 * i + 1]])).map((j) => q.pts[j]), d = poses.map((p) => path(h.map((i) => [p[2 * i], p[2 * i + 1]]), true)), c = COLOURS[k % COLOURS.length];
+    out.push(`<path d="${d[0]}" fill="${c}" stroke="${c}" stroke-width="${f(w)}" stroke-linejoin="round" opacity=".72">${anim('d', d)}</path>`);
+  });
+  m.nodes.forEach((nd, i) => {
+    const g = nd.kind === KIND.GROUND, xs = poses.map((p) => X(p[2 * i])), ys = poses.map((p) => Y(p[2 * i + 1])), pen = m.trace.includes(i);
+    out.push(`<circle cx="${xs[0]}" cy="${ys[0]}" r="${f(w * (g ? 0.42 : 0.26))}" fill="${pen || g ? '#24211c' : '#fff'}"${g ? '' : `>${anim('cx', xs)}${anim('cy', ys)}</circle`}${g ? '/' : ''}>`);
+  });
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f(W)} ${f(H)}" width="${f(560 * Math.min(1, W / H))}">\n<rect width="100%" height="100%" fill="#f6f1e7"/>\n${out.join('\n')}\n</svg>\n`;
+}
+
+Object.assign(Trammel, {COLOURS, animatedSvg});
+})();
+// ---- library
+(() => {
+// Classic linkages by their published proportions, as plain descriptions.
+const LIBRARY = {
+  hoeken: `title Hoeken straight line
+ground O 0 0
+ground C 40 0
+crank A on O 20
+joint B on A 50 and C 50 left
+point P on A B 100 0
+trace P`,
+  chebyshev: `title Chebyshev straight line
+# crossed four-bar 4 : 5 : 2 : 5, rocked rather than turned
+ground O 0 0
+ground C 80 0
+crank A on O 100
+joint B on A 40 and C 100 right
+point P on A B 20 0
+trace P
+sweep 37.5 77`,
+  watt: `title Watt parallel motion
+ground O 0 0
+ground C 160 40
+crank A on O 80
+joint B on A 40 and C 80 left
+point P on A B 20 0
+trace P
+sweep -25 25`,
+  peaucellier: `title Peaucellier-Lipkin exact straight line
+ground O 0 0
+ground C 40 0
+crank A on C 40
+joint B on O 120 and A 50 left
+joint D on O 120 and A 50 right
+joint P on B 50 and D 50 left
+trace P
+sweep -55 55`,
+  jansen: `title Jansen walking leg
+ground O 0 0
+ground F -38 -7.8
+crank A on O 15
+joint B on F 41.5 and A 50 left
+joint E on F 40.1 and B 55.8 left
+joint D on F 39.3 and A 61.9 right
+joint G on E 39.4 and D 36.7 right
+joint P on G 65.7 and D 49 right
+trace P`,
+};
+
+Object.assign(Trammel, {LIBRARY});
+})();
+</script>
+<script>
+'use strict';
+(() => {
+const T = globalThis.Trammel, $ = (id) => document.getElementById(id), TAU = Math.PI * 2, DEG = Math.PI / 180;
+const stage = $('stage'), g = stage.getContext('2d');
+const S = { target: null, closed: true, designs: [], pick: -1, mech: null, an: null, arc: null, pos: null, turn: 0.1, playing: !matchMedia('(prefers-reduced-motion: reduce)').matches,
+  view: { x: 0, y: 0, k: 3 }, mode: 'curve', stroke: null, drag: null, plan: undefined, peel: 99, gait: null, undo: [], worker: null, w: 1, h: 1 };
+const RULER = 22, INK = '#eef4ea', HOT = '#ffcf3f';
+const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); Object.assign(e, props); e.append(...kids); return e; };
+const save = (name, text, type) => { const a = el('a', { download: name, href: URL.createObjectURL(new Blob([text], { type })) }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
+const hint = (t, bad = false) => { $('hint').textContent = t; $('hint').className = bad ? 'bad' : ''; };
+const known = (e) => e instanceof T.MechError || e instanceof T.CurveError;
+
+// ------------------------------------------------------------ view
+const X = (x) => S.w / 2 + (x - S.view.x) * S.view.k, Y = (y) => S.h / 2 - (y - S.view.y) * S.view.k;
+const inv = (px, py) => [(px - S.w / 2) / S.view.k + S.view.x, (S.h / 2 - py) / S.view.k + S.view.y];
+function fit() {
+  const p = [];
+  if (S.mode === 'walk' && S.gait) { for (const f of S.gait.frames) p.push(...f.feet); S.gait.legs.forEach((l) => { for (let k = 0; k < 12; k++) { const o = T.legPose(S.mech, l, TAU * k / 12, new Float64Array(2 * S.mech.nodes.length)); for (let i = 0; i < o.length; i += 2) p.push([o[i], o[i + 1]]); } }); }
+  else { if (S.target) p.push(...S.target); if (S.an) for (const q of S.an.poses) for (let i = 0; i < q.length; i += 2) p.push([q[i], q[i + 1]]); }
+  if (!p.length) { S.view = { x: 0, y: 0, k: 3 }; return; }
+  const b = T.bbox(p), small = S.w < 600, side = small ? 40 : 70, top = small ? 70 : 105, foot = small ? 60 : 85, k = Math.min((S.w - 2 * side) / Math.max(b.w, 20), (S.h - top - foot) / Math.max(b.h, 20), 8);
+  S.view = { k, x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 + (top - foot) / 2 / k };
+}
+function resize() { const r = stage.getBoundingClientRect(), d = devicePixelRatio || 1; S.w = r.width; S.h = r.height; stage.width = r.width * d; stage.height = r.height * d; g.setTransform(d, 0, 0, d, 0, 0); fit(); }
+
+function mat() {
+  g.fillStyle = '#17594e'; g.fillRect(0, 0, S.w, S.h);
+  let step = 1; while (step * S.view.k < 9) step *= step.toString()[0] === '2' ? 2.5 : 2;
+  const [x0, y1] = inv(0, 0), [x1, y0] = inv(S.w, S.h), walk = S.mode === 'walk';
+  if (!walk) for (const [from, to, vert] of [[x0, x1, true], [y0, y1, false]]) for (let i = Math.ceil(from / step); i * step <= to; i++) {
+    const big = i % 5 === 0, p = Math.round(vert ? X(i * step) : Y(i * step)) + 0.5; g.strokeStyle = big ? 'rgba(210,240,225,.2)' : 'rgba(210,240,225,.075)'; g.lineWidth = 1; g.beginPath(); if (vert) { g.moveTo(p, 0); g.lineTo(p, S.h); } else { g.moveTo(0, p); g.lineTo(S.w, p); } g.stroke();
+  }
+  if (walk) return;
+  g.fillStyle = '#124a41'; g.fillRect(0, 0, S.w, RULER); g.fillRect(0, 0, RULER, S.h); g.fillStyle = '#a9c9bd'; g.strokeStyle = '#a9c9bd'; g.font = '10px Bahnschrift, "Avenir Next", sans-serif'; g.beginPath();
+  for (let i = Math.ceil(x0 / step); i * step <= x1; i++) { const p = Math.round(X(i * step)) + 0.5; if (p < RULER) continue; const b = i % 5 === 0; g.moveTo(p, RULER); g.lineTo(p, RULER - (b ? 9 : 4)); if (b) g.fillText(String(+(i * step).toFixed(3)), p + 3, 10); }
+  for (let i = Math.ceil(y0 / step); i * step <= y1; i++) { const p = Math.round(Y(i * step)) + 0.5; if (p < RULER) continue; const b = i % 5 === 0; g.moveTo(RULER, p); g.lineTo(RULER - (b ? 9 : 4), p); if (b) { g.save(); g.translate(10, p - 3); g.rotate(-Math.PI / 2); g.fillText(String(+(i * step).toFixed(3)), 0, 0); g.restore(); } }
+  g.stroke();
+}
+const line = (pts, closed, style, width, dash = []) => { if (pts.length < 2) return; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1])))); if (closed) g.closePath(); g.strokeStyle = style; g.lineWidth = width; g.lineJoin = g.lineCap = 'round'; g.setLineDash(dash); g.stroke(); g.setLineDash([]); };
+
+/** Draw one set of plates. at(i) gives a node's screen position. */
+function plates(m, at, { half, alpha = 1, layerOf = null, peel = 99 }) {
+  let list = m.bodies.map((b, i) => ({ b, i, l: layerOf ? layerOf(i) : i })).filter((q) => !q.b.ground && q.l <= peel).sort((p, q) => p.l - q.l);
+  for (const { b, i, l } of list) {
+    const pts = b.pts.map(at), h = T.hullOrder(pts).map((k) => pts[k]), lift = layerOf ? 1 + l * 0.9 : 2, c = T.COLOURS[(i - 1) % T.COLOURS.length];
+    const shape = () => { g.beginPath(); h.forEach((p, k) => (k ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); };
+    g.lineJoin = g.lineCap = 'round'; g.lineWidth = 2 * half;
+    // Paint each plate opaque off to the side of the alpha: fill and stroke would otherwise double up.
+    g.save(); g.globalAlpha = 0.22 * alpha; g.translate(lift, lift * 1.3); shape(); g.strokeStyle = '#04201b'; g.stroke(); g.restore();
+    g.save(); g.globalAlpha = alpha; shape(); g.strokeStyle = c; g.fillStyle = c; g.stroke(); g.fill();
+    g.lineWidth = Math.max(1, 2 * half - Math.max(2, half * 0.35)); g.strokeStyle = tint(c); g.fillStyle = tint(c); shape(); g.stroke(); g.fill(); g.restore();
+  }
+}
+const tints = new Map(), tint = (c) => { if (!tints.has(c)) { const v = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); tints.set(c, `rgb(${v.map((q) => Math.round(q + (255 - q) * 0.2)).join()})`); } return tints.get(c); };
+const disc = (x, y, r, fill, ring) => { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fillStyle = fill; g.fill(); if (ring) { g.strokeStyle = ring; g.lineWidth = 1.5; g.stroke(); } };
+
+const phiNow = () => { const [a, b] = T.angleRange(S.mech), f = S.mech.sweep ? (1 - Math.cos(TAU * S.turn)) / 2 : S.turn; return a + (b - a) * f; };
+function draw() {
+  mat();
+  if (S.mode === 'walk') return drawWalk();
+  if (S.target) line(S.target, S.closed, 'rgba(238,244,234,.3)', Math.max(5, 3.2 * S.view.k), []);
+  if (S.stroke) line(S.stroke, false, INK, 3);
+  const m = S.mech; if (!m || S.stroke) return;
+  if (S.an?.ok) S.an.curves.forEach((c) => {
+    line(c, S.an.closed, S.arc ? 'rgba(255,207,63,.45)' : HOT, 2, S.arc ? [2, 6] : []);
+    if (S.arc && c === S.an.curves[0]) { const n = c.length, a = Math.round(S.arc[0] / 360 * n), len = Math.round((S.arc[1] - S.arc[0]) / 360 * n), p = []; for (let i = 0; i <= len; i++) p.push(c[(((a + i) % n) + n) % n]); line(p, false, HOT, 3); }
+  });
+  const slack = T.solve(m, phiNow(), S.pos); if (slack < -1e-9) return;
+  const at = (i) => [X(S.pos[2 * i]), Y(S.pos[2 * i + 1])], P = S.plan, half = Math.max(4, (P ? P.opts.half : 6) * S.view.k), shop = S.mode === 'shop' && P;
+  plates(m, at, { half, layerOf: P ? (i) => P.bodies[i].layer : null, peel: shop ? S.peel : 99 });
+  const r = Math.max(2.5, half * 0.32);
+  m.nodes.forEach((n, i) => { const [x, y] = at(i); if (m.trace.includes(i)) { disc(x, y, r * 1.7, HOT, '#2b2205'); disc(x, y, r * 0.6, '#2b2205'); } else if (n.kind === T.KIND.GROUND) disc(x, y, r * 2.1, '#0c332d', INK); else if (m.bodies.filter((b) => b.pts.includes(i)).length > 1) disc(x, y, r, INK, 'rgba(0,0,0,.35)'); });
+}
+function drawWalk() {
+  const w = S.gait, m = S.mech; if (!w || !m) return;
+  const n = w.frames.length - 1, f = w.frames[Math.floor(S.turn * n) % n], tmp = new Float64Array(2 * m.nodes.length), st = f.stance, half = Math.max(2.5, Math.min(5, 5 * S.view.k * 0.6));
+  const tilt = st ? Math.atan2(st.dy, st.dx) : 0, c = Math.cos(tilt), s = Math.sin(tilt), h0 = w.height || 0, hNow = st ? st.height : h0;
+  // Body frame to a frame where the ground is level and at fixed height.
+  const base = S.view.y - (S.h * 0.5 - 95) / S.view.k, go = (x, y) => [X(S.view.x + c * x + s * y), Y(base + hNow - s * x + c * y)], gy = Y(base);
+  g.fillStyle = '#0c332d'; g.fillRect(0, gy, S.w, S.h - gy); g.strokeStyle = INK; g.lineWidth = 2; g.beginPath(); g.moveTo(0, gy); g.lineTo(S.w, gy); g.stroke();
+  const total = f.x + (w.stride || 0) * S.turns, step = 20 * S.view.k; g.fillStyle = '#a9c9bd'; for (let i = Math.floor((-S.w / 2 + total * S.view.k) / step) - 1; i * step - total * S.view.k < S.w / 2; i++) { const x = S.w / 2 + i * step - total * S.view.k; g.fillRect(x, gy + 6, 2, i % 5 === 0 ? 14 : 6); }
+  w.legs.map((l, i) => [l, i]).reverse().forEach(([l, i]) => { T.legPose(m, l, f.phi, tmp); const at = (k) => go(tmp[2 * k], tmp[2 * k + 1]), back = Math.floor(i / 2); plates(m, at, { half, alpha: back === 0 ? 1 : Math.max(0.16, 0.42 - 0.08 * back) }); });
+  if (st) for (const k of [st.i, st.j]) { const p = go(...f.feet[k]); disc(p[0], p[1], 6, HOT, '#2b2205'); }
+  const o = go(0, 0); disc(o[0], o[1], 8, '#0c332d', INK);
+}
+S.turns = 0;
+let last = 0;
+function tick(t) {
+  const dt = Math.min(0.1, (t - last) / 1000); last = t;
+  if (S.playing && S.mech && !S.drag && !S.stroke) { S.turn += dt * $('speed').value / 40; if (S.turn >= 1) { S.turns += Math.floor(S.turn); S.turn %= 1; } $('crank').value = S.turn * 1000; }
+  draw(); marker(); requestAnimationFrame(tick);
+}
+
+// --------------------------------------------------------- machine
+function setMech(m, { arc = null, refit = true, keepUndo = false, text = true } = {}) {
+  if (!keepUndo && S.mech) { S.undo.push([T.formatMech(S.mech), S.arc]); if (S.undo.length > 50) S.undo.shift(); } $('undo').disabled = !S.undo.length;
+  S.mech = m; S.arc = arc; S.pos = new Float64Array(2 * m.nodes.length); S.an = T.analyse(m, 360); S.plan = undefined; S.gait = null; S.turns = 0;
+  if (text) { $('text').value = T.formatMech(m); $('texterr').textContent = ''; }
+  $('mname').textContent = m.title; const a = S.an;
+  if (a.ok) { $('mstate').className = ''; $('mstate').textContent = `${a.closed ? 'The crank turns all the way round.' : `Rocks from ${(a.range[0] / DEG).toFixed(0)}° to ${(a.range[1] / DEG).toFixed(0)}°.`} Worst force angle ${a.minTrans.toFixed(0)}°${a.minTrans < 15 ? ', so it will feel stiff there.' : '.'}`; }
+  else { $('mstate').className = 'bad'; $('mstate').textContent = a.jams.length ? `Jams for crank angles ${a.jams.map((j) => `${j[0].toFixed(0)}° to ${j[1].toFixed(0)}°`).join(', ')}.` : 'Locks where two bars fall in line.'; }
+  force(); $('cognate').disabled = !T.asFourBar(m);
+  clearTimeout(S.later); if (S.drag) return; refresh(); if (refit) fit();
+}
+/** Work needed only by the pane on show. */
+function refresh() { if (!S.mech) return; if (S.mode === 'shop' || S.mode === 'curve' || S.mode === 'machine') shop(); if (S.mode === 'walk') gait(); }
+function force() {
+  const a = S.an, svg = $('force'); if (!a.ok) { svg.innerHTML = ''; $('forcecap').textContent = ''; return; }
+  const joints = T.movingJoints(S.mech), n = a.poses.length; let out = `<line x1="0" x2="300" y1="${90 - 25}" y2="${90 - 25}" stroke="#ffa08a" stroke-width="1" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>`;
+  joints.forEach((j, q) => { const v = a.poses.map((p, k) => `${(300 * k / (n - 1)).toFixed(1)},${(90 - T.transmission(S.mech, j, p)).toFixed(1)}`); out += `<polyline points="${v.join(' ')}" fill="none" stroke="${['#eef4ea', '#ffcf3f', '#8fd6ff'][q % 3]}" stroke-width="2" vector-effect="non-scaling-stroke"/>`; });
+  svg.innerHTML = out + '<line id="mark" y1="0" y2="90" stroke="#ffcf3f" stroke-width="1" vector-effect="non-scaling-stroke"/>';
+  $('forcecap').textContent = joints.length ? `Force angle at ${joints.map((j) => S.mech.nodes[j].name).join(', ')} over the turn. 90° pushes best; the dashed line is 25°.` : 'No joints bend here.';
+}
+function marker() { const k = document.getElementById('mark'); if (k && S.mech && S.mode === 'machine') { const [a, b] = T.angleRange(S.mech), x = 300 * (phiNow() - a) / (b - a); k.setAttribute('x1', x); k.setAttribute('x2', x); } }
+
+// ------------------------------------------------------------ curve
+function setTarget(pts, closed, refit = true) {
+  const c = T.cleanCurve(pts, closed); S.target = c.pts; S.closed = c.closed; $('closed').value = c.closed ? '1' : '0'; $('size').value = Math.round(T.sizeOf(c.pts)); $('find').disabled = false;
+  stopWork(); S.designs = []; S.pick = -1; list(); if (refit) fit();
+}
+const curveSvg = (pts, closed) => { const b = T.bbox(pts), k = 84 / Math.max(b.w, b.h), p = T.resample(pts, 60, closed).map(([x, y]) => `${(50 + (x - (b.x0 + b.x1) / 2) * k).toFixed(1)} ${(50 - (y - (b.y0 + b.y1) / 2) * k).toFixed(1)}`); return `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M${p.join('L')}${closed ? 'Z' : ''}"/></svg>`; };
+for (const [name, s] of Object.entries(T.SHAPES)) { const b = el('button', { title: name, innerHTML: curveSvg(s.pts(), s.closed) }); b.setAttribute('aria-label', name); b.onclick = () => { S.mech = null; S.an = null; S.arc = null; setTarget(s.pts(), s.closed); hint(`Ready: ${name}. Find machines that draw it.`); }; $('shapes').append(b); }
+function list() {
+  const box = $('results'); box.replaceChildren();
+  S.designs.forEach((d, i) => {
+    const b = el('button'), a = T.analyse(d.mech, 120), size = T.sizeOf(S.target); b.setAttribute('aria-pressed', i === S.pick);
+    b.innerHTML = curveSvg(a.curves[0], true); b.append(el('b', { textContent: `${d.bars === 4 ? 'Four' : 'Six'}-bar` }), el('em', { textContent: `${(d.rms * size).toFixed(2)} mm off` }));
+    b.append(el('small', { textContent: `at worst ${(d.max * size).toFixed(1)} mm · force angle ${d.minTrans.toFixed(0)}° · ${d.build ? `${d.build.layers} layers${d.build.scale > 1.005 ? ` at ${d.build.scale.toFixed(1)}× size` : ''}` : 'cannot be stacked'}` }));
+    b.onclick = () => { S.pick = i; setMech(d.mech, { arc: d.arc }); list(); hint(`${d.mech.title}: typically ${(d.rms * size).toFixed(2)} mm from your curve`); }; box.append(b);
+  });
+}
+function stopWork() { if (S.worker) { S.worker.terminate(); S.worker = null; } $('progress').hidden = true; $('find').hidden = false; }
+const intIn = (id, lo, hi) => { const v = Number($(id).value); if (!($(id).value !== '' && v >= lo && v <= hi)) throw new T.MechError(`${$(id).closest('label').firstChild.textContent.trim()} must be from ${lo} to ${hi}`); return v; };
+$('find').onclick = () => {
+  let min; try { min = intIn('minang', 0, 75); applySize(); } catch (e) { hint(e.message, true); return; }
+  stopWork(); const opt = { closed: S.closed, bars: +$('bars').value, effort: $('effort').value, minTrans: min };
+  const src = `${$('engine').textContent}\nonmessage=(e)=>{try{const r=Trammel.synthesise(e.data.pts,{...e.data.opt,onProgress:(t,f)=>postMessage({t,f})});postMessage({designs:r.designs})}catch(x){postMessage({error:x.message})}}`;
+  const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })), w = S.worker = new Worker(url); $('find').hidden = true; $('progress').hidden = false; $('progress').querySelector('i').style.width = '0';
+  const done = () => { URL.revokeObjectURL(url); stopWork(); };
+  w.onerror = (e) => { done(); hint(`The search stopped: ${e.message}`, true); };
+  w.onmessage = ({ data: d }) => {
+    if (S.worker !== w) return;
+    if (d.t) { $('progress').querySelector('i').style.width = `${100 * d.f}%`; $('progress').querySelector('span').textContent = d.t; return; }
+    done(); if (d.error) { hint(d.error, true); return; }
+    S.designs = d.designs; if (!d.designs.length) { list(); hint('No machine found. Try a thorough search or a smaller force angle.', true); return; }
+    $('results').scrollIntoView({ block: 'nearest' }); $('results').replaceChildren(); list(); $('results').firstChild.click();
+    if (d.designs[0].rms > 0.02) hint('This curve is hard for six bars. These are the closest.');
+  };
+  w.postMessage({ pts: S.target, opt });
+};
+$('stop').onclick = () => { stopWork(); hint('Search stopped'); };
+function applySize() { const v = intIn('size', 10, 2000), k = v / T.sizeOf(S.target); if (Math.abs(k - 1) < 0.006) return; const b = T.bbox(S.target), cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2; S.mech = null; S.an = null; setTarget(S.target.map(([x, y]) => [cx + (x - cx) * k, cy + (y - cy) * k]), S.closed); }
+$('size').onchange = () => { if (S.target) try { applySize(); } catch (e) { hint(e.message, true); } };
+$('closed').onchange = () => { if (!S.target) return; try { const c = $('closed').value === '1'; setTarget(S.target, c, false); } catch (e) { hint(e.message, true); $('closed').value = S.closed ? '1' : '0'; } };
+$('clear').onclick = () => { stopWork(); Object.assign(S, { target: null, designs: [], pick: -1, mech: null, an: null, arc: null, plan: undefined }); $('find').disabled = true; list(); fit(); hint('Draw a curve on the mat'); };
+$('load').onclick = () => $('file').click();
+$('file').onchange = async () => { const f = $('file').files[0]; $('file').value = ''; if (!f) return; try { const c = T.parseCurve(await f.text()), b = T.bbox(c.pts), k = 100 / T.sizeOf(c.pts); S.mech = null; S.an = null; setTarget(c.pts.map(([x, y]) => [(x - (b.x0 + b.x1) / 2) * k, (y - (b.y0 + b.y1) / 2) * k]), c.closed); hint(`${f.name}, set to 100 mm across`); } catch (e) { if (!known(e)) throw e; hint(`${f.name}: ${e.message}`, true); } };
+
+// ---------------------------------------------------------- pointer
+const local = (e) => { const r = stage.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+function grab(px, py) { // pivots and pens can be dragged
+  if (!S.mech || S.mode === 'walk' || !S.an?.poses) return null; T.solve(S.mech, phiNow(), S.pos); // a jammed machine still has its pivots to drag
+  let best = null, bd = 18; S.mech.nodes.forEach((n, i) => { if (n.kind !== T.KIND.GROUND && !(n.kind === T.KIND.POINT && S.an.ok)) return; const d = Math.hypot(X(S.pos[2 * i]) - px, Y(S.pos[2 * i + 1]) - py); if (d < bd) { bd = d; best = i; } }); return best;
+}
+stage.onpointerdown = (e) => {
+  if (e.button) return; const [px, py] = local(e), i = grab(px, py); if (S.mode === 'walk') return; stage.setPointerCapture(e.pointerId);
+  if (i !== null) { S.drag = { i, before: [T.formatMech(S.mech), S.arc] }; return; }
+  if (S.mode !== 'curve') tab('curve'); S.stroke = [inv(px, py)];
+};
+stage.onpointermove = (e) => {
+  const [px, py] = local(e), p = inv(px, py);
+  if (S.stroke) { const q = S.stroke[S.stroke.length - 1]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) * S.view.k > 2.5) S.stroke.push(p); return; }
+  if (S.drag) {
+    const m = T.transformMech(S.mech, 1), n = m.nodes[S.drag.i];
+    if (n.kind === T.KIND.GROUND) { n.x = p[0]; n.y = p[1]; } else { const a = [S.pos[2 * n.a], S.pos[2 * n.a + 1]], dx = S.pos[2 * n.b] - a[0], dy = S.pos[2 * n.b + 1] - a[1], L = Math.hypot(dx, dy); n.u = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L; n.v = ((p[1] - a[1]) * dx - (p[0] - a[0]) * dy) / L; }
+    S.drag.moved = true; setMech(m, { keepUndo: true, refit: false }); hint(S.an.ok ? 'Reshaping: let go to check that it can be built' : 'It jams there', !S.an.ok); return;
+  }
+  const h = grab(px, py); stage.style.cursor = S.mode === 'walk' ? 'default' : h !== null ? 'grab' : 'crosshair';
+};
+const up = () => {
+  if (S.drag) { const d = S.drag; S.drag = null; if (d.moved) { S.undo.push(d.before); $('undo').disabled = false; S.pick = -1; list(); refresh(); if (S.an.ok) hint(S.plan === null ? 'It turns, but cannot be stacked' : S.plan.scale > 1.005 ? `It turns, but needs ${S.plan.scale.toFixed(2)}× the size to build` : `It turns, and stacks in ${S.plan.layers} layers`); } }
+  if (S.stroke) {
+    const p = S.stroke; S.stroke = null; if (p.length < 2 || T.sizeOf(p) * S.view.k < 25) { if (p.length > 1) hint('That stroke is too short. Draw a larger curve.', true); return; }
+    try { S.mech = null; S.an = null; S.arc = null; const q = smooth(p); setTarget(q.pts, q.closed, false); hint(S.closed ? 'Closed loop. Find machines that draw it.' : 'Open stroke. The machine may return any way it likes.'); } catch (e) { if (!known(e)) throw e; hint(e.message, true); }
+  }
+};
+stage.onpointerup = up; stage.onpointercancel = () => { S.stroke = null; up(); };
+stage.addEventListener('wheel', (e) => { if (S.mode === 'walk') return; e.preventDefault(); const [px, py] = local(e), [x, y] = inv(px, py); S.view.k = Math.min(60, Math.max(0.05, S.view.k * Math.exp(-e.deltaY * 0.0015))); const [u, v] = inv(px, py); S.view.x += x - u; S.view.y += y - v; }, { passive: false });
+/** Take the hand tremor out of a drawn stroke. */
+function smooth(p) {
+  // People miss their starting point or run past it: join the closest pair of points near the two ends.
+  const size = T.sizeOf(p), e = Math.max(1, Math.floor(p.length * 0.12)); let gap = Infinity, from = 0, to = p.length;
+  if (p.length > 8) for (let i = 0; i < e; i++) for (let j = p.length - e; j < p.length; j++) { const d = T.dist(p[i], p[j]); if (d < gap - 1e-9) { gap = d; from = i; to = j + 1; } }
+  const closed = gap < 0.12 * size && T.lengthOf(p, false) > 1.7 * size; if (closed) p = p.slice(from, to);
+  let q = T.resample(p, 160, closed); const n = q.length;
+  for (let r = 0; r < 6; r++) q = q.map((v, i) => { if (!closed && (i === 0 || i === n - 1)) return v; const a = q[(i + n - 1) % n], b = q[(i + 1) % n]; return [(a[0] + 2 * v[0] + b[0]) / 4, (a[1] + 2 * v[1] + b[1]) / 4]; });
+  return { pts: q, closed };
+}
+
+// ------------------------------------------------------------ panes
+const MODES = ['curve', 'machine', 'shop', 'walk'];
+function tab(mode) {
+  const was = S.mode; S.mode = mode; for (const k of MODES) { $(`tab-${k}`).setAttribute('aria-selected', k === mode); $(`tab-${k}`).tabIndex = k === mode ? 0 : -1; $(`pane-${k}`).hidden = k !== mode; }
+  if (!S.mech && mode !== 'curve') { $('mname').textContent = 'No machine yet'; $('mstate').textContent = 'Find one for your curve, or choose a classic below.'; $('mstate').className = ''; $('force').innerHTML = ''; $('forcecap').textContent = ''; $('shopstate').textContent = 'Find or choose a machine first.'; emptyShop(); $('gait').replaceChildren(); $('gaitmsg').textContent = 'Find or choose a machine first.'; }
+  refresh(); if ((was === 'walk') !== (mode === 'walk')) fit();
+}
+MODES.forEach((k, i) => { $(`tab-${k}`).onclick = () => tab(k); $(`tab-${k}`).onkeydown = (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { const n = MODES[(i + d + 4) % 4]; tab(n); $(`tab-${n}`).focus(); } }; });
+const emptyShop = () => { $('sheet').replaceChildren(); $('steps').textContent = ''; $('rescale').hidden = true; $('peelrow').hidden = true; for (const b of ['svg', 'dxf', 'md']) $(b).disabled = true; };
+function shop() {
+  const say = (t, bad) => { $('shopstate').textContent = t; $('shopstate').className = bad ? 'bad' : ''; }; emptyShop(); S.plan = null;
+  if (!S.an.ok) { say('This machine jams, so there is nothing to build yet.', true); return; }
+  let o; try { o = { thickness: intIn('thickness', 0.5, 20), bolt: intIn('bolt', 1, 12), pen: intIn('pen', 1, 20), clearance: intIn('clearance', 0.1, 5) }; S.plan = T.plan(S.mech, o); } catch (e) { if (!known(e)) throw e; say(e.message, true); return; }
+  const p = S.plan; if (!p) { say('No layer order works, even at six times the size: some bar would have to pass through a bolt.', true); return; }
+  if (p.scale > 1.005) { say(`Too cramped at this size. It works at ${p.scale.toFixed(2)} times the size.`, true); $('rescale').hidden = false; return; }
+  say(`Stacks in ${p.layers} layers above the base with nothing touching.`); $('peelrow').hidden = false; $('peel').max = p.layers; $('peel').value = S.peel = p.layers;
+  if (S.mode === 'shop') { $('sheet').innerHTML = T.cutSvg(p); $('steps').textContent = T.instructions(p).split('## Assembly, bottom to top')[1].trim(); }
+  for (const b of ['svg', 'dxf', 'md']) $(b).disabled = false;
+}
+$('rescale').onclick = () => { const k = S.plan.scale * 1.001; if (S.target) S.target = S.target.map(([x, y]) => [x * k, y * k]); setMech(T.transformMech(S.mech, k), { arc: S.arc }); S.designs = []; S.pick = -1; if (S.target) $('size').value = Math.round(T.sizeOf(S.target)); list(); };
+$('peel').oninput = () => { S.peel = +$('peel').value; }; for (const k of ['thickness', 'bolt', 'pen', 'clearance']) $(k).onchange = () => S.mech && shop();
+$('svg').onclick = () => save('cut.svg', T.cutSvg(S.plan), 'image/svg+xml'); $('dxf').onclick = () => save('cut.dxf', T.cutDxf(S.plan), 'application/dxf'); $('md').onclick = () => save('assembly.md', T.instructions(S.plan), 'text/markdown');
+function gait() {
+  const box = $('gait'), msg = $('gaitmsg'); box.replaceChildren(); S.gait = null; msg.className = 'bad';
+  let w; try { w = T.walk(S.mech, { pairs: +$('pairs').value }); } catch (e) { if (!known(e)) throw e; msg.textContent = e.message[0].toUpperCase() + e.message.slice(1) + '.'; return; }
+  S.gait = w; if (!w.stands) { msg.textContent = 'It cannot stand: the shaft is never above its feet.'; return; }
+  if (w.stands < 1) { msg.textContent = `It falls over: balanced for only ${Math.floor(100 * w.stands)}% of a turn. Add leg pairs.`; return; }
+  msg.className = ''; msg.textContent = w.slip > 0.15 ? 'Its feet fight each other. A flatter foot path helps.' : '';
+  for (const [k, v] of [['Distance per turn', `${Math.abs(w.stride).toFixed(1)} mm`], ['Body bobs', `${w.bob.toFixed(1)} mm`], ['Body rocks', `${w.rock.toFixed(1)}°`], ['Feet drag', `${(100 * w.slip).toFixed(1)}%`], ['Feet lift', `${w.lift.toFixed(1)} mm`], ['Balance margin', `${w.margin.toFixed(1)} mm`]]) box.append(el('dt', { textContent: k }), el('dd', { textContent: v }));
+}
+$('pairs').oninput = () => { $('pairsn').textContent = $('pairs').value; if (S.mech) gait(); };
+const classic = (k) => { S.target = null; S.designs = []; S.pick = -1; $('find').disabled = true; stopWork(); list(); setMech(T.parseMech(T.LIBRARY[k])); hint(S.mech.title); };
+$('usejansen').onclick = () => { classic('jansen'); fit(); };
+for (const k of Object.keys(T.LIBRARY)) $('classic').append(el('option', { value: k, textContent: T.parseMech(T.LIBRARY[k]).title })); $('classic').onchange = () => { if ($('classic').value) classic($('classic').value); $('classic').value = ''; };
+$('apply').onclick = () => { try { setMech(T.parseMech($('text').value), { text: false }); $('texterr').textContent = ''; S.pick = -1; list(); } catch (e) { if (!known(e)) throw e; $('texterr').textContent = e.message; } };
+$('undo').onclick = () => { const [t, arc] = S.undo.pop(); setMech(T.parseMech(t), { arc, keepUndo: true }); S.pick = -1; list(); };
+$('cognate').onclick = () => { try { const c = T.cognates(S.mech).list.find((q) => q.driven); if (!c) { hint('The other four-bars for this curve cannot be driven by a motor.', true); return; } setMech(c.mech); S.pick = -1; list(); hint('A different machine, the very same curve'); } catch (e) { if (!known(e)) throw e; hint(e.message, true); } };
+$('savetext').onclick = () => S.mech && save('machine.txt', T.formatMech(S.mech), 'text/plain'); $('savepic').onclick = () => S.mech && S.an.ok && save('machine.svg', T.animatedSvg(S.mech, { target: S.target, closed: S.closed }), 'image/svg+xml');
+const playLabel = () => { $('play').textContent = S.playing ? 'Pause' : 'Play'; $('play').setAttribute('aria-label', S.playing ? 'Pause' : 'Play'); };
+$('play').onclick = () => { S.playing = !S.playing; playLabel(); }; $('crank').oninput = () => { S.turn = Math.min(0.9999, $('crank').value / 1000); S.playing = false; playLabel(); }; $('fit').onclick = fit;
+new ResizeObserver(resize).observe(stage); resize(); playLabel(); setMech(T.parseMech(T.LIBRARY.hoeken)); tab('curve'); requestAnimationFrame(tick);
+globalThis.studio = S; // handy in the console, and for the tests
+})();
+
+</script>
+</body>
+</html>

@@ -37,6 +37,11 @@ every layer assignment by brute force.
 
 ## Checked and found sound
 - 33 machines (5 classic, 28 random) painted pixel by pixel: no overlaps. The
-  painter does catch most deliberate layer swaps, so silence means something.
+  painter does object when layers are swapped on purpose, so silence means something.
 - Layer counts equal brute force on 40 small machines, buildable or not.
 - Velocities, cognates, text round trips, 40,000 garbage inputs.
+
+## Second pass, on the studio
+14. **Hand-drawn loops counted as open** if the hand stopped short or ran past the
+    start. The nearest points near both ends are now joined.
+15. **The caption kept describing the previous machine** after choosing a classic.
