@@ -1,2 +1,5 @@
 # Trammel
-Draw a curve, get a linkage that draws it. Status: planned, see PLAN.md.
+Draw a curve, get a linkage that draws it, and files to cut it out.
+
+Status: the four core features work from the command line (`node cli.js help`):
+motion checks, curve to linkage, workshop files, cognates. Review comes next.

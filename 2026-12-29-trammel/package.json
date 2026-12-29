@@ -1,0 +1,1 @@
+{"name":"trammel","version":"1.0.0","type":"module","private":true,"scripts":{"test":"node --test test/","build":"node bundle.js"},"bin":{"trammel":"./cli.js"}}
