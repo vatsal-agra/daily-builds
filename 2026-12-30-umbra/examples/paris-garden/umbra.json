@@ -1,0 +1,17 @@
+{
+ "kind": "garden",
+ "spec": {
+  "name": "Paris",
+  "size": 2.5,
+  "year": 2027,
+  "time": "zone",
+  "lat": 48.86,
+  "lon": 2.35,
+  "zone": "Europe/Paris"
+ },
+ "files": [
+  "garden.svg",
+  "print.pdf"
+ ],
+ "scale": 50
+}

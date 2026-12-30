@@ -1281,3 +1281,18 @@
     - studio: draw on a cutting mat, drag pivots, peel layers, export;
     - walker: any curve as a footstep, with distance, bob, foot drag and tipping.
 - **Verdict:** Shipped. 4/4 required + 2/2 stretch. Smooth 100 mm shapes come out typically within 0.15 mm with six bars; sharp corners are hard (square 2.6 mm, heart 2.9 mm). A test that reads only the exported files and paints the parts pixel by pixel found no overlaps on 33 machines. The review found 16 issues, all fixed; the worst were a walker that lost distance at every step and a search that favoured circles nobody could ever assemble. 26 tests, 19 studio checks and `demo.sh` green. Limits: geometry only, nobody has cut one yet; pin joints only, no sliders or gears.
+
+## 2026-12-30 — Umbra
+- **What:** A from-scratch **sundial workshop**, and the repo's first sundial build. Give it a place and the direction of a wall, table or window, and it designs a sundial for that exact surface and writes full-size files to print or cut. One kind has no pointer: two printed films that make sunlight spell the time in digits.
+- **Stack:** Plain JavaScript modules with no dependencies, one engine shared by a Node command line and a single-file offline browser studio; Playwright for the studio test only.
+- **Features shipped:**
+  - All 4 required:
+    - Sun and time engine: position, sunrise, equation of time, time zones and summer time;
+    - dials for any flat surface: solar, zone or clock time, date lines, a gnomon with real thickness, tabs and slots, SVG and tiled PDF;
+    - light clock: slit film plus a set of window films for the year, custom words, a bar that goes dark when the digits cannot be trusted;
+    - proof by shadow: rebuilds the object from the exported files and reads the time back through a year.
+  - All 3 stretch:
+    - wall finder: direction and lean of a wall from a pin's shadow;
+    - studio: 3-D view with a live shadow, downloads;
+    - garden dial: stand on the date, your shadow points to the hour.
+- **Verdict:** Shipped. 4/4 required + 3/3 stretch. In simulation, dials read within a minute on their marks, checked on about 900 random dials. The light clock is right about 80% of the time it is in use, mid-change 16%, and otherwise a minute or so early or late. The review and later testing found 18 issues, all fixed; the worst were dials up to 5 minutes off while the Sun crossed the gnomon, and a light clock that briefly showed "19:30" at 10:00. 51 tests, 24 studio checks and `demo.sh` green. Limits: nobody has built one yet; the light clock needs 1200 dpi film and an exact air gap; flat surfaces only.

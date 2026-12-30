@@ -29,6 +29,7 @@ Found later, while building the studio and writing the tests:
 | 15 | Asking for a tall gnomon pushed its foot off the plate, and the dial quietly became a pin | The whole foot is kept on the plate |
 | 16 | `prove` accepted a pin in a plate made for a tabbed gnomon | Refused |
 | 17 | Seasonal films lettered A to I were easily confused with film A | Numbered B1, B2 and so on |
+| 18 | The studio drew the light bar touching the digits, so the colon looked like a comma | Drawn where the film has it, and tested |
 
 The tests also break things on purpose: a wrong latitude, a dial turned 3°, a wrong
 air gap and a wrong longitude must all be caught by `prove`, and are.

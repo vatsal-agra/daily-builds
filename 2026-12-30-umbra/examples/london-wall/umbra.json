@@ -1,0 +1,27 @@
+{
+ "kind": "dial",
+ "spec": {
+  "name": "London",
+  "facing": 200,
+  "tilt": 90,
+  "width": 180,
+  "height": 180,
+  "time": "solar",
+  "step": 15,
+  "half": "both",
+  "gnomon": "auto",
+  "thickness": 3,
+  "tall": null,
+  "numerals": "auto",
+  "year": 2027,
+  "title": "",
+  "lat": 51.51,
+  "lon": -0.13,
+  "zone": "Europe/London"
+ },
+ "files": [
+  "dial.svg",
+  "gnomon.svg",
+  "print.pdf"
+ ]
+}

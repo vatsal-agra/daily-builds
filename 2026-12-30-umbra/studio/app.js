@@ -188,7 +188,7 @@
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     const glow = (x, y, ww, hh, v) => { const g = ctx.createLinearGradient(x, 0, x + ww, 0); g.addColorStop(0, `rgba(255,214,130,${0.12 * v})`); g.addColorStop(0.5, `rgba(255,240,200,${v})`); g.addColorStop(1, `rgba(255,214,130,${0.12 * v})`); ctx.fillStyle = g; ctx.fillRect(x, y, ww, hh); };
     for (let row = 0; row < 7; row++) for (let col = 0; col < U.COLS; col++) { const v = r.dots[row][col]; if (v > 0.01) glow(cx + col * cw, cy + row * rh, cw, rh + 0.5, Math.min(1, v * 1.15)); }
-    const lampY = Math.min(...slitTop.flat().map((p) => p[1])); if (r.lamp > 0.01) glow(x0 + w / 2 - cw * 0.5, y0 + (c.H / 2 - lampY) * px - rh, cw, rh, r.lamp);
+    const lampY = Math.min(...film.sheet.items.filter((i) => i.cls === 'window').at(-1).lines[0].map((p) => p[1])); if (r.lamp > 0.01) glow(x0 + w / 2 - cw * 0.5, y0 + (c.H / 2 - lampY) * px - rh, cw, rh, r.lamp);
     ctx.restore();
 
     // section through one slit

@@ -18,6 +18,8 @@ const { chromium } = require('playwright'), path = require('path'), assert = req
   await page.fill('#lat', ''); await wait(); ok('empty latitude is explained and downloads are off', /needed/.test(await page.textContent('#error')) && await page.isDisabled('#pdf'));
   await page.fill('#lat', '-33.87'); await wait(); ok('and recovers', await page.textContent('#error') === '' && !(await page.isDisabled('#pdf')));
   await page.click('[data-mode="light"]'); await page.selectOption('#place', 'London'); await set({ day: 50, minutes: 630 }); ok('light clock spells the time', await dial() === '10:20');
+  // the bar must be drawn below the digits, with dark paper between: look down the middle of the canvas for bright runs
+  const runs = await page.evaluate(() => { const c = document.getElementById('view'), d = c.getContext('2d').getImageData(Math.round(c.width / 2), 0, 1, Math.round(c.height * 0.62)).data, out = []; let on = false; for (let y = 0; y < d.length / 4; y++) { const b = d[4 * y] > 170; if (b && !on) out.push([y, y]); if (b) out.at(-1)[1] = y; on = b; } return out.filter(([a, b]) => b - a > 6); }); ok('the light bar sits apart, under the digits', runs.length === 3 && runs[2][0] - runs[1][1] > 20);
   await page.fill('#say', '10:20=TEA'); await wait(); ok('light clock spells a word', await dial() === 'TEA');
   await set({ minutes: 15.5 * 60 }); ok('dark bar outside its hours', /ignore the digits/.test(await note()));
   await page.selectOption('#lstep', '5'); await wait(); ok('impossible films are explained', /too fine/.test(await page.textContent('#error')));
