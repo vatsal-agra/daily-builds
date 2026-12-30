@@ -1,6 +1,6 @@
 # Hostile review
 
-Method: about 650 random dials, 27 random light clocks, 36 garden dials and 120
+Method: about 900 random dials, 27 random light clocks, 36 garden dials and 100
 simulated wall surveys, all over the world and at every angle, each read back from
 its exported files by `prove.js`; bad input typed at every command; every PDF page
 looked at.
@@ -22,3 +22,13 @@ looked at.
 | 13 | Instructions promised summer time where there is none | Fixed |
 | 14 | Default year was the one about to end | From December on, the next year |
 
+Found later, while building the studio and writing the tests:
+
+| # | Found | Fixed |
+|---|---|---|
+| 15 | Asking for a tall gnomon pushed its foot off the plate, and the dial quietly became a pin | The whole foot is kept on the plate |
+| 16 | `prove` accepted a pin in a plate made for a tabbed gnomon | Refused |
+| 17 | Seasonal films lettered A to I were easily confused with film A | Numbered B1, B2 and so on |
+
+The tests also break things on purpose: a wrong latitude, a dial turned 3°, a wrong
+air gap and a wrong longitude must all be caught by `prove`, and are.
