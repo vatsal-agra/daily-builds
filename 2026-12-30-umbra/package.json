@@ -1,0 +1,1 @@
+{"name":"umbra-sundials","version":"1.0.0","type":"module","private":true,"scripts":{"test":"node --test test/*.test.js","build":"node bundle.js"},"bin":{"umbra":"./cli.js"}}
