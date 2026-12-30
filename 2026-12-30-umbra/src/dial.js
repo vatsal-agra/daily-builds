@@ -1,11 +1,11 @@
 // A sundial for any flat surface: hour lines, date lines, and the gnomon that goes with them.
-import { RAD, DAY, TILT, dot, cross, sunDir, sunAt, solar, surface, yearOffsets, dayName, checkPlace, checkRange, hm } from './sun.js';
+import { RAD, thisYear, DAY, TILT, dot, cross, sunDir, sunAt, solar, surface, yearOffsets, dayName, checkPlace, checkRange, hm } from './sun.js';
 import { text, textBox, textWidth, overlap, roman } from './font.js';
 import { sheet, add, rect, circle } from './sheet.js';
 
 export const DIAL_DEFAULTS = {
-  name: '', facing: null, tilt: 0, width: 200, height: 200, time: 'solar', step: 15, half: 'both', gnomon: 'auto', thickness: 3,
-  tall: null, numerals: 'auto', year: new Date().getUTCFullYear(), title: '',
+  name: '', facing: null, tilt: 0, width: 180, height: 180, time: 'solar', step: 15, half: 'both', gnomon: 'auto', thickness: 3,
+  tall: null, numerals: 'auto', year: thisYear(), title: '',
 };
 const GRAZE = Math.sin(2 * RAD);          // light flatter than this along the surface makes no usable shadow
 
@@ -46,7 +46,17 @@ export function checkDial(input) {
   return s;
 }
 
+class NoRoom extends Error {}
 export function makeDial(input) {
+  try { return draw(input); } catch (e) {
+    if (!(e instanceof NoRoom) || (input.gnomon ?? 'auto') !== 'auto') throw e;
+    const d = draw({ ...input, gnomon: 'pin' });
+    d.notes.unshift('A gnomon plate does not fit here, so the gnomon is a pin.');
+    return d;
+  }
+}
+
+function draw(input) {
   const s = checkDial(input), f = surface(s.facing, s.tilt), notes = [];
   const pole = [0, Math.cos(s.lat * RAD), Math.sin(s.lat * RAD)], lean = dot(pole, f.n);
   const d = lean < 0 ? pole.map((v) => -v) : pole;                 // along the style, away from the surface
@@ -71,10 +81,13 @@ export function makeDial(input) {
   // ---- size: the tallest gnomon whose shadow tip stays on the plate for most of the usable year
   const cloud = [];
   for (let day = 0; day < 365; day += 7) {
+    if (s.half !== 'both' && (day > 172 && day < 355) === (s.half === 'dec-jun')) continue;
     const dec = solar(Date.UTC(s.year, 0, 1 + day, 12)).dec;
     for (let H = -180; H < 180; H += 2.5) { const v = sunDir(s.lat, H, dec), p = v[2] > Math.sin(4 * RAD) && dot(v, f.n) > Math.sin(6 * RAD) && cast(v); if (p) cloud.push(p); }
   }
-  if (cloud.length < 30) throw new Error('the Sun hardly ever reaches this surface, so no dial will work there');
+  if (cloud.length < (s.half === 'both' ? 30 : 15)) throw new Error('the Sun hardly ever reaches this surface, so no dial will work there');
+  const sunny = Math.round(cloud.length * 7 / 6);                       // hours a year: samples are 7 days and 10 minutes apart
+  if (sunny < 400) notes.push(`The Sun usefully reaches this surface for only about ${sunny} hours ${s.half === 'both' ? 'a year' : 'in this half of the year'}.`);
   const band = 0.085 * Math.min(s.width, s.height), IW = s.width - 2 * band, IH = s.height - 2 * band;
   const cut = kind === 'plate' ? 0.16 : 0.07, q = (i, p) => { const v = cloud.map((c) => c[i]).sort((a, b) => a - b); return v[Math.min(v.length - 1, Math.floor(p * v.length))]; };
   const must = [[0, 0]];
@@ -229,7 +242,7 @@ export function makeDial(input) {
     const reach = lim ? Math.hypot(lim[1][0] - lim[0][0], lim[1][1] - lim[0][1]) - s.thickness : 0;
     a0 = Math.max(a0, -reach, -2.2 * h - 20);
     const a1 = 0.24 * a0, L = a1 - a0, deep = s.thickness;
-    if (L < Math.max(8, 2 * s.thickness)) throw new Error('there is no room for the gnomon plate here; use a pin, a thinner sheet or a larger plate');
+    if (L < Math.max(10, 6 * s.thickness)) throw new NoRoom('there is no room for the gnomon plate here; use a pin, a thinner sheet or a larger plate');
     const curve = Array.from({ length: 17 }, (_, i) => { const t = i / 16; return [(1 - t) ** 2 * a1 + 2 * t * (1 - t) * a1, 2 * t * (1 - t) * 0.42 * h + t * t * h]; });
     const tabs = [[a0 + 0.14 * L, a0 + 0.5 * L], [a0 + 0.68 * L, a0 + 0.88 * L]];
     const outline = [[a0, 0], ...tabs.flatMap(([p, r]) => [[p, 0], [p, -deep], [r, -deep], [r, 0]]), ...curve];

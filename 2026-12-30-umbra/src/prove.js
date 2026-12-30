@@ -68,15 +68,24 @@ export function proveDial(plateSVG, gnomonSVG, spec, { everyDays = 9, everyMinut
   const W = X1 - X0, H = Y1 - Y0, along = (p) => { const e = [[Math.abs(p[1] - Y0), p[0] - X0], [Math.abs(p[0] - X1), W + p[1] - Y0], [Math.abs(p[1] - Y1), W + H + X1 - p[0]], [Math.abs(p[0] - X0), 2 * W + H + Y1 - p[1]]].sort((a, b) => a[0] - b[0])[0]; return e[1]; };
   const ticks = g.kind === 'plate' ? strands.map((h) => ({ t: h.t, at: along(h.lines[0].at(-1)), line: h.lines[0].slice(-2) })).sort((a, b) => a.at - b.at) : [];
   const gap = (a, b) => { let d = b - a; d -= 24 * Math.round(d / 24); return d; };
-  const steps = [...new Set(strands.map((h) => h.t))].sort((a, b) => a - b), step = steps.slice(1).map((t, i) => t - steps[i]).sort((a, b) => a - b)[(steps.length - 1) >> 1] || 1;
+  const steps = [...new Set(strands.map((h) => h.t))].sort((a, b) => a - b), step = Math.min(1, steps.slice(1).map((t, i) => t - steps[i]).sort((a, b) => a - b)[(steps.length - 1) >> 1] || 1);
 
-  for (let day = 0; day < 365; day += everyDays) for (let m = 0; m < 1440; m += everyMinutes) {
-    const ms = Date.UTC(spec.year, 0, 1 + day) + m * 60000, a = sunAt(ms, spec.lat, spec.lon), s = [dot(a.dir, f.x), dot(a.dir, f.y), dot(a.dir, f.n)];
+  // Moments come in two kinds: every so many minutes, and exactly on a mark. The second kind tests the
+  // drawing alone; the first also includes judging by eye between two marks, which are never evenly spaced.
+  const trueTime = (ms, a) => { const c = ((ms / 3600000 + std / 60) % 24 + 24) % 24; return spec.time === 'solar' ? 12 + a.H / 15 : spec.time === 'zone' ? c + a.eot / 60 : c; };
+  const moments = [];
+  for (let day = 0; day < 365; day += everyDays) {
+    const d0 = Date.UTC(spec.year, 0, 1 + day);
+    for (let m = 0; m < 1440; m += everyMinutes) moments.push({ ms: d0 + m * 60000, mark: false });
+    for (const t of steps) { let ms = d0; for (let i = 0; i < 3; i++) ms += (i ? gap(trueTime(ms, sunAt(ms, spec.lat, spec.lon)), t) : ((t - trueTime(ms, sunAt(ms, spec.lat, spec.lon))) % 24 + 24) % 24) * 3600000; moments.push({ ms, mark: true }); }
+  }
+  for (const { ms, mark } of moments) {
+    const a = sunAt(ms, spec.lat, spec.lon), s = [dot(a.dir, f.x), dot(a.dir, f.y), dot(a.dir, f.n)];
     if (a.alt < 5 || s[2] < Math.sin(6 * RAD)) continue;
-    const standard = ((ms / 3600000 + std / 60) % 24 + 24) % 24, truth = spec.time === 'solar' ? 12 + a.H / 15 : spec.time === 'zone' ? standard + a.eot / 60 : standard;
+    const truth = trueTime(ms, a);
     const rising = solar(ms + DAY).dec > solar(ms - DAY).dec, half = rising ? 'dec-jun' : 'jun-dec';
     if (spec.time === 'clock' && spec.half !== 'both' && spec.half !== half) continue;
-    tried++;
+    if (!mark) tried++;
     let got = null;
     if (g.kind === 'plate') {
       const side = -Math.sign(s[0] * g.w[0] + s[1] * g.w[1]) || 1, cast = seenOn(s), pts = [];
@@ -117,9 +126,9 @@ export function proveDial(plateSVG, gnomonSVG, spec, { everyDays = 9, everyMinut
         }
       }
     }
-    if (got !== null) readings.push({ ms, err: gap(truth, got) * 60, got, truth });
+    if (got !== null) readings.push({ ms, err: gap(truth, got) * 60, got, truth, mark });
   }
-  return { kind: g.kind, ...summary(readings, tried) };
+  return { kind: g.kind, ...summary(readings.filter((r) => !r.mark), tried), marks: summary(readings.filter((r) => r.mark), 0) };
 }
 
 /** Shines the Sun through both films. Returns brightness (0 to 1) of every dot and of the lamp, as the viewer sees them. */
@@ -194,19 +203,25 @@ export function proveClock(aSVG, films, spec, label, { everyDays = 12, everyMinu
 /** Stands a person on the drawn date marks of a garden plan and follows the shadow to the hours. */
 export function proveGarden(svg, spec, scale, { everyDays = 10, everyMinutes = 13 } = {}) {
   const plan = readSVG(svg), k = scale / 1000, hours = plan.all('hour').map((p) => ({ t: +p.data['data-t'], p: centre(p.lines[0]).map((v) => v * k) }));
-  const marks = plan.all('date').map((p, i) => ({ ms: Date.UTC(spec.year, i, 1, 12), n: p.lines[0][0][1] * k })); marks.push({ ms: Date.UTC(spec.year + 1, 0, 1, 12), n: marks[0].n });
+  const marks = plan.all('date').map((p) => ({ ms: Date.parse(`${p.data['data-label']} ${spec.year} 12:00 UTC`), n: p.lines[0][0][1] * k })); marks.push({ ms: Date.UTC(spec.year + 1, 0, 1, 12), n: marks[0].n });
   const std = yearOffsets(spec.year, spec.zone).standard, list = []; let tried = 0;
-  for (let day = 0; day < 365; day += everyDays) for (let m = 0; m < 1440; m += everyMinutes) {
-    const ms = Date.UTC(spec.year, 0, 1 + day) + m * 60000, a = sunAt(ms, spec.lat, spec.lon); if (a.alt < 5 || a.alt > 80) continue;
-    tried++;
+  const trueTime = (ms) => (spec.time === 'solar' ? 12 + sunAt(ms, spec.lat, spec.lon).H / 15 : ms / 3600000 % 24 + std / 60 + solar(ms).eot / 60), gap = (d) => d - 24 * Math.round(d / 24), moments = [];
+  for (let day = 0; day < 365; day += everyDays) {
+    const d0 = Date.UTC(spec.year, 0, 1 + day);
+    for (let m = 0; m < 1440; m += everyMinutes) moments.push({ ms: d0 + m * 60000, mark: false });
+    for (const h of hours) { let ms = d0 + DAY / 2; for (let i = 0; i < 3; i++) ms += gap(h.t - trueTime(ms)) * 3600000; moments.push({ ms, mark: true }); }
+  }
+  for (const { ms, mark } of moments) {
+    const a = sunAt(ms, spec.lat, spec.lon); if (a.alt < 5 || a.alt > 75) continue;          // above 75 degrees a person's shadow is under half a metre
+    if (!mark) tried++;
     const i = Math.max(0, marks.findIndex((x) => x.ms > ms) - 1), n = marks[i].n + (marks[i + 1].n - marks[i].n) * Math.max(0, (ms - marks[i].ms) / (marks[i + 1].ms - marks[i].ms));
     const shadow = Math.atan2(-a.dir[0], -a.dir[1]), turn = (x) => { const v = x - shadow; return v - 2 * Math.PI * Math.round(v / 2 / Math.PI); };
     const seen = hours.map((h) => ({ t: h.t, v: turn(Math.atan2(h.p[0], h.p[1] - n)) })), b = seen.filter((x) => x.v >= 0).sort((x, y) => x.v - y.v)[0], c = seen.filter((x) => x.v < 0).sort((x, y) => y.v - x.v)[0];
     if (!b || !c) continue;
     let d = b.t - c.t; d -= 24 * Math.round(d / 24); if (Math.abs(d) > 1.001) continue;
-    const got = c.t + d * -c.v / (b.v - c.v), truth = spec.time === 'solar' ? 12 + a.H / 15 : ms / 3600000 % 24 + std / 60 + a.eot / 60;
-    let e = got - truth; e -= 24 * Math.round(e / 24); list.push({ ms, err: e * 60 });
+    const got = c.t + d * -c.v / (b.v - c.v), truth = trueTime(ms);
+    list.push({ ms, err: gap(got - truth) * 60, mark });
   }
-  return summary(list, tried);
+  return { ...summary(list.filter((x) => !x.mark), tried), marks: summary(list.filter((x) => x.mark), 0) };
 }
 export const when = (ms, zone) => { const o = offsetAt(ms, zone), d = new Date(ms + o * 60000); return `${dayName(d.getTime())} ${d.getUTCHours()}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };

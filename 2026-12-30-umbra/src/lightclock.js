@@ -4,11 +4,11 @@
 //
 // The frame lies parallel to the Earth's axis, so a stripe's sideways place depends on the time alone:
 // offset = gap x tan(hour angle). The season only slides light along the slits, which does not matter.
-import { RAD, TILT, checkPlace, checkRange, yearOffsets, solar, dayName, MONTHS } from './sun.js';
+import { RAD, thisYear, TILT, checkPlace, checkRange, yearOffsets, solar, dayName, MONTHS } from './sun.js';
 import { sheet, add, rect } from './sheet.js';
 import { text, dotLit, dotChars } from './font.js';
 
-export const CLOCK_DEFAULTS = { name: '', time: 'clock', step: 20, gap: 2, span: 3, slit: 0.08, view: 'back', drift: 3, hours12: false, say: {}, year: new Date().getUTCFullYear() };
+export const CLOCK_DEFAULTS = { name: '', time: 'clock', step: 20, gap: 3, span: 3, slit: 0.08, view: 'back', drift: 3, hours12: false, say: {}, year: thisYear() };
 const CELLS = 5, CELL = 6, COLS = CELLS * CELL - 1, ROWS = 7;
 
 export function checkClock(input) {
@@ -63,6 +63,9 @@ export function makeClock(input) {
   const south = s.lat < 0 ? -1 : 1, reach = Math.tan(15 * s.span * RAD) * s.gap;
   const pitch = 2 * reach + s.slit, row = 1.2 * pitch, tall = ROWS * row, slide = s.gap * Math.tan(TILT * RAD);
   const at = (H) => south * s.gap * Math.tan(H * RAD);                    // where the stripe lands on film B, x east (north of the equator)
+  // Each window stops short of a boundary by half a slit plus the Sun's half width, so that a stripe on the
+  // boundary lights neither neighbour and two different digits are never lit together.
+  const shave = (x) => s.slit / 2 + s.gap * 0.2666 * RAD * (1 + (x / s.gap) ** 2);
   const colX = (c) => (c - (COLS - 1) / 2) * pitch;
   const lampGap = 2 * slide + 2, lampH = Math.max(3, row), yTop = tall / 2 + (lampGap + lampH) / 2, rowY = (r) => yTop - r * row; // top edge of row r
   const lampTop = yTop - tall - lampGap, lampBottom = lampTop - lampH;
@@ -78,14 +81,14 @@ export function makeClock(input) {
   add(A, 'slit', Array.from({ length: COLS }, (_, c) => rect(colX(c) - s.slit / 2, rowY(ROWS) - slide - 0.5, colX(c) + s.slit / 2, rowY(0) + slide + 0.5)), { fill: 'white' });
   add(A, 'slit', [rect(-s.slit / 2, lampBottom - slide - 0.5, s.slit / 2, lampTop + slide + 0.5)], { fill: 'white' });
 
-  const groups = seasons(s), tightest = { width: Infinity };
+  const groups = seasons(s);
   groups.forEach((g, gi) => {
     const id = String.fromCharCode(65 + (gi % 26)) + (gi >= 26 ? Math.floor(gi / 26) : ''), f = film(groups.length > 1 ? `film-b-${id.toLowerCase()}` : 'film-b', `Film B${groups.length > 1 ? ' ' + id : ''}: ${g.ranges.join(', ')}`);
     // steps of the clock seen during the window of solar time
     const steps = [], solarOf = (label) => label - g.add;
     for (let m = Math.floor((720 - 60 * s.span + g.add) / s.step) * s.step; solarOf(m) < 720 + 60 * s.span; m += s.step) {
       const a = Math.max(solarOf(m), 720 - 60 * s.span), b = Math.min(solarOf(m + s.step), 720 + 60 * s.span);
-      if (b - a > 0.5) steps.push({ m, text: caption(s, m), x0: at((a - 720) / 4), x1: at((b - 720) / 4), whole: b - a > s.step - 0.01 });
+      if (b - a > 0.5) steps.push({ m, text: caption(s, m), x0: at((a - 720) / 4), x1: at((b - 720) / 4), first: a, last: b, whole: b - a > s.step - 0.01 });
     }
     const windows = [];
     for (let c = 0; c < COLS; c++) {
@@ -101,9 +104,8 @@ export function makeClock(input) {
         }
         const keys = new Set(runs.map(String));
         for (const [key, from] of [...open]) if (!keys.has(key)) {
-          const [k, e] = key.split(',').map(Number), lo = Math.min(steps[k].x0, steps[e].x1), hi = Math.max(steps[k].x0, steps[e].x1);
-          // Half a slit is shaved off each side, so a stripe on the boundary lights neither neighbour.
-          if (hi - lo - s.slit > 0.01) { windows.push(rect(colX(c) + lo + s.slit / 2, rowY(r), colX(c) + hi - s.slit / 2, rowY(from))); if (hi - lo - s.slit < tightest.width && steps[k].whole && steps[e].whole) tightest.width = hi - lo - s.slit; }
+          const [k, e] = key.split(',').map(Number), [lo, hi] = [steps[k].x0, steps[e].x1].sort((p, q) => p - q), a = lo + shave(lo), b = hi - shave(hi);
+          if (b - a > 0.005) windows.push(rect(colX(c) + a, rowY(r), colX(c) + b, rowY(from)));
           open.delete(key);
         }
         for (const key of keys) if (!open.has(key)) open.set(key, r);
@@ -116,13 +118,19 @@ export function makeClock(input) {
     films.push({ sheet: f, id, group: g, steps });
   });
 
-  const lowest = Math.min(...films.flatMap((f) => f.steps.filter((x) => x.whole).map((x) => Math.abs(x.x1 - x.x0))));
-  const change = s.slit / (s.gap * RAD / 4);                               // minutes for a slit to cross a boundary near noon
-  if (lowest - s.slit < s.slit) notes.push(`The narrowest windows are only ${(lowest - s.slit).toFixed(3)} mm wide, narrower than the slits, so some steps will be dim. Use a longer step, a wider gap or a thinner slit.`);
-  if (Math.min(lowest - s.slit, s.slit) < 0.06) notes.push('Some details are finer than 0.06 mm. Ask a print shop for imagesetter film; an office printer will not do.');
+  // the narrowest window a whole step gets is the one nearest noon
+  const width = (step, gap) => { const x = gap * Math.tan(step / 8 * RAD); return 2 * (x - s.slit / 2 - gap * 0.2666 * RAD); }, narrow = width(s.step, s.gap);
+  const change = (s.slit + 2 * s.gap * 0.2666 * RAD) / (s.gap * RAD / 4);   // minutes near noon with a digit partly dark
+  if (narrow < 0.3 * s.slit) {
+    const gap = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 15, 20].find((g) => width(s.step, g) >= s.slit), step = [5, 10, 15, 20, 30, 60].find((t) => width(t, s.gap) >= s.slit);
+    throw new Error(`${s.step}-minute steps are too fine for a ${s.gap} mm gap and ${s.slit} mm slits: the digits would never light. Try ${[step && `--step ${step}`, gap && `--gap ${gap}`].filter(Boolean).join(' or ') || 'a thinner slit'}`);
+  }
+  if (narrow < s.slit) notes.push(`The narrowest windows are ${narrow.toFixed(3)} mm wide, narrower than the slits, so digits reach only ${Math.round(100 * narrow / s.slit)}% of full brightness near noon. A longer step or a wider gap helps.`);
+  if (Math.min(narrow, s.slit) < 0.06) notes.push('Some details are finer than 0.06 mm. Ask a print shop for imagesetter film; an office printer will not do.');
   if (W > 277) notes.push(`The films are ${Math.ceil(W)} mm wide, too wide for one A4 page. Print on larger film in one piece: a joint would spoil them.`);
   const stand = makeStand(s, Hh);
-  return { spec: s, pitch, row, reach, slide, W, H: Hh, A, films, stand, notes, change, sheets: [A, ...films.map((f) => f.sheet), ...(stand ? [stand] : [])] };
+  const z = yearOffsets(s.year, s.zone);
+  return { spec: s, dst: z.summer > z.standard, pitch, row, reach, slide, W, H: Hh, A, films, stand, notes, change, sheets: [A, ...films.map((f) => f.sheet), ...(stand ? [stand] : [])] };
 }
 
 /** Two side cheeks that hold the frame at the angle of the latitude. */
@@ -138,7 +146,7 @@ function makeStand(s, len) {
 
 export function clockNotes(c) {
   const s = c.spec, lat = Math.abs(s.lat), pole = s.lat < 0 ? 'south' : 'north', eq = s.lat < 0 ? 'north' : 'south';
-  const L = [`For ${s.name || 'latitude ' + s.lat}, latitude ${s.lat}, longitude ${s.lon}. Shows ${s.time === 'solar' ? 'true solar time all year' : 'clock time, summer time included'} in steps of ${s.step} minutes.`, '', '# You need'];
+  const L = [`For ${s.name || 'latitude ' + s.lat}, latitude ${s.lat}, longitude ${s.lon}. Shows ${s.time === 'solar' ? 'true solar time all year' : 'clock time' + (c.dst ? ', summer time included' : '')} in steps of ${s.step} minutes.`, '', '# You need'];
   L.push(`- the films, printed at 100% on clear film at 1200 dpi or better (slits are ${s.slit} mm wide), as black as possible`, `- two panes of thin glass or acrylic at least ${Math.ceil(c.W)} x ${Math.ceil(c.H)} mm`, `- spacer strips exactly ${s.gap} mm thick, and clips`, `- tracing paper${s.view === 'floor' ? ' or white card' : ''}`);
   L.push('', '# Put it together', '1. Tape film A to one pane and film B to the other, printed sides facing each other. Film A is symmetrical, so either way round will do. Film B must read as drawn when you look at its printed side.');
   L.push(`2. Clip the panes together with the spacers along the edges, so ${s.gap} mm of air, not glass, lies between the two printed sides. Glass there would bend the light and spoil the time.`, '3. Line up the four corner crosses, looking straight through.');

@@ -22,10 +22,10 @@ const HELP = `Umbra: a sundial workshop
 
 Place    --place NAME, or --lat 51.5 --lon -0.13 --zone Europe/London [--name "My garden"]
 dial     --facing 180 (compass bearing the surface faces) --tilt 0 (0 flat, 90 wall)
-         --width 200 --height 200 (mm) --time solar|zone|clock --step 60|30|15|10|5
+         --width 180 --height 180 (mm) --time solar|zone|clock --step 60|30|15|10|5
          --half both|dec-jun|jun-dec (clock) --gnomon auto|plate|pin --thickness 3
          --tall MM --numerals roman|arabic --title "TEXT"
-light    --time clock|solar --step 20 --gap 2 --slit 0.08 --span 3 (hours each side of noon)
+light    --time clock|solar --step 20 --gap 3 --slit 0.08 --span 3 (hours each side of noon)
          --view back|floor --drift 3 (minutes) --12h --say "12:40=LUNCH,16:00=TEA"
 garden   --size 2.5 (half width, metres) --time zone|solar
 wall     --pin 100 (mm) [--plumb] ; each line of the file: 2027-05-04 10:15 X Y
@@ -92,16 +92,17 @@ function prove(dir) {
   let meta; try { meta = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { throw new Error(`${file} is damaged`); }
   const read = (f) => { const p = path.join(dir, f); if (!fs.existsSync(p)) throw new Error(`${p} is missing`); return fs.readFileSync(p, 'utf8'); }, s = meta.spec;
   let r, limit, ok;
-  if (meta.kind === 'dial') { r = proveDial(read('dial.svg'), read('gnomon.svg'), s); limit = s.time === 'clock' ? 15 : s.gnomon === 'pin' || r.kind === 'pin' ? 5 : 1.5; ok = r.read > 0 && r.p95 <= limit; } else if (meta.kind === 'garden') { r = proveGarden(read('garden.svg'), s, meta.scale); ok = r.read > 0 && r.p95 <= 12; } else if (meta.kind === 'light') {
+  if (meta.kind === 'dial') { r = proveDial(read('dial.svg'), read('gnomon.svg'), s); limit = 2; ok = r.read > 0 && r.marks.read > 0 && Math.abs(r.marks.worst.err) <= limit; } else if (meta.kind === 'garden') { r = proveGarden(read('garden.svg'), s, meta.scale); limit = 5; ok = r.read > 0 && r.marks.read > 0 && Math.abs(r.marks.worst.err) <= limit; } else if (meta.kind === 'light') {
     r = proveClock(read('film-a.svg'), meta.films.map((f) => ({ svg: read(f.file), days: f.days })), s, (m) => caption(s, m));
     const c = r.count, n = r.tried || 1, pc = (v) => `${(100 * v / n).toFixed(1)}%`, late = r.list.filter((x) => x.err > 0 && x.err < 999), early = r.list.filter((x) => x.err < 0), lies = r.list.filter((x) => x.err === 999);
     console.log(`Shone the Sun through ${meta.films.length} pair${meta.films.length > 1 ? 's' : ''} of films at ${r.tried} moments when the light bar was lit.`);
-    console.log(`  ${pc(c.right)} showed the right time\n  ${pc(c.fading)} were changing, with a digit faded out\n  ${pc(late.length + early.length)} showed the step before or after, by at most ${late.length + early.length ? mins(Math.max(...[...late, ...early].map((x) => Math.abs(x.err)))) : '0 s'}\n  ${lies.length} showed anything else`);
+    console.log(`  ${pc(c.right)} showed the right time\n  ${pc(c.fading)} were changing, with a digit faded out\n  ${pc(c.wrong - lies.length)} showed the step before or after, by at most ${late.length + early.length ? mins(Math.max(...[...late, ...early].map((x) => Math.abs(x.err)))) : '0 s'}\n  ${lies.length} showed anything else`);
     ok = c.right > 0 && !lies.length && [...late, ...early].every((x) => Math.abs(x.err) <= s.drift + 1.5);
     console.log(ok ? 'PASS' : 'FAIL'); if (!ok) process.exitCode = 1; return;
   } else throw new Error(`unknown kind "${meta.kind}" in ${file}`);
   console.log(`Rebuilt the ${meta.kind === 'dial' ? `dial and its ${r.kind === 'pin' ? 'pin' : 'gnomon'}` : 'garden dial'} from the files and read it at ${r.read} moments of ${s.year}.`);
-  if (r.read) console.log(`  typical error ${mins(r.typical)}, 95% within ${mins(r.p95)}\n  worst ${mins(r.worst.err)} ${r.worst.err > 0 ? 'fast' : 'slow'}, on ${when(r.worst.ms, s.zone)}\n  ${r.tried - r.read} of ${r.tried} sunny moments fell off the scale`);
+  if (r.marks?.read) console.log(`  on the marks: worst ${mins(r.marks.worst.err)} in ${r.marks.read} readings`);
+  if (r.read) console.log(`  ${r.marks ? 'judging by eye between marks: ' : ''}typical error ${mins(r.typical)}, 95% within ${mins(r.p95)}\n  worst ${mins(r.worst.err)} ${r.worst.err > 0 ? 'fast' : 'slow'}, on ${when(r.worst.ms, s.zone)}\n  ${r.tried - r.read} of ${r.tried} sunny moments fell off the scale`);
   console.log(ok ? 'PASS' : 'FAIL'); if (!ok) process.exitCode = 1;
 }
 
@@ -157,6 +158,7 @@ try {
   } else {
     const g = makeGarden({ ...place(o), ...options(o, ['size', 'time', 'year']) });
     console.log(`Garden dial ${(2 * g.spec.size).toFixed(1)} m wide with ${g.hours.length} hour marks.`);
+    for (const n of g.notes) console.log(`Note: ${n}`);
     save(o, 'garden', g.spec, g.sheets, gardenNotes(g), { scale: g.scale });
   }
 } catch (e) {

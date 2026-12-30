@@ -4,6 +4,8 @@
 export const RAD = Math.PI / 180;
 export const TILT = 23.4365;           // the Sun's greatest declination, degrees
 export const DAY = 86400000;
+/** The year to design for: from December on, the next one. */
+export const thisYear = () => new Date(Date.now() + 31 * DAY).getUTCFullYear();
 const sind = (a) => Math.sin(a * RAD), cosd = (a) => Math.cos(a * RAD);
 const wrap180 = (a) => a - 360 * Math.round(a / 360);
 export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
