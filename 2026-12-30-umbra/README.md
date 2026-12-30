@@ -88,7 +88,7 @@ their files. The tests also spoil things on purpose to make sure `prove` notices
 - Nobody has built one yet. Everything here is simulated.
 - The light clock needs care: slits are 0.08 mm wide, so it needs film printed at
   1200 dpi or better, very black ink, and an air gap that is right to about 0.1 mm.
-- Its digits are thin bright stripes, only a few percent as bright as the Sun's own light.
+- Its digits are thin bright stripes: the films let through only about 1% of the light.
 - Flat surfaces only. Trees and houses are your problem.
 - The garden dial does not work between the tropics.
 
