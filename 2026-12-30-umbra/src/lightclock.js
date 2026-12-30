@@ -4,12 +4,12 @@
 //
 // The frame lies parallel to the Earth's axis, so a stripe's sideways place depends on the time alone:
 // offset = gap x tan(hour angle). The season only slides light along the slits, which does not matter.
-import { RAD, thisYear, TILT, checkPlace, checkRange, yearOffsets, solar, dayName, MONTHS } from './sun.js';
+import { RAD, thisYear, TILT, checkPlace, checkRange, yearOffsets, solar, dayName } from './sun.js';
 import { sheet, add, rect } from './sheet.js';
 import { text, dotLit, dotChars } from './font.js';
 
 export const CLOCK_DEFAULTS = { name: '', time: 'clock', step: 20, gap: 3, span: 3, slit: 0.08, view: 'back', drift: 3, hours12: false, say: {}, year: thisYear() };
-const CELLS = 5, CELL = 6, COLS = CELLS * CELL - 1, ROWS = 7;
+export const CELLS = 5, CELL = 6, COLS = CELLS * CELL - 1, ROWS = 7;
 
 export function checkClock(input) {
   const s = { ...CLOCK_DEFAULTS, ...input };
@@ -83,7 +83,7 @@ export function makeClock(input) {
 
   const groups = seasons(s);
   groups.forEach((g, gi) => {
-    const id = String.fromCharCode(65 + (gi % 26)) + (gi >= 26 ? Math.floor(gi / 26) : ''), f = film(groups.length > 1 ? `film-b-${id.toLowerCase()}` : 'film-b', `Film B${groups.length > 1 ? ' ' + id : ''}: ${g.ranges.join(', ')}`);
+    const id = groups.length > 1 ? `B${gi + 1}` : 'B', f = film(`film-${id.toLowerCase()}`, `Film ${id}: ${g.ranges.join(', ')}`);
     // steps of the clock seen during the window of solar time
     const steps = [], solarOf = (label) => label - g.add;
     for (let m = Math.floor((720 - 60 * s.span + g.add) / s.step) * s.step; solarOf(m) < 720 + 60 * s.span; m += s.step) {
@@ -157,4 +157,3 @@ export function clockNotes(c) {
   else if (s.time === 'solar') L.push('Solar time differs from clock time by your place in the time zone, the season and summer time.');
   return { title: s.name ? `Light clock for ${s.name}` : 'Light clock', lines: [...L, '', ...c.notes] };
 }
-export { COLS, ROWS, CELLS, CELL, MONTHS };

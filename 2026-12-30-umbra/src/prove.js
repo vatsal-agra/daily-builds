@@ -32,6 +32,7 @@ export function assemble(plateSVG, gnomonSVG) {
   const long = (s) => { const e = [[s[0], s[1]], [s[1], s[2]]].map(([a, b]) => [Math.hypot(b[0] - a[0], b[1] - a[1]), a, b]); return e[0][0] > e[1][0] ? { len: e[0][0], wide: e[1][0] } : { len: e[1][0], wide: e[0][0] }; };
   const [A, B] = slots.map((s) => ({ c: centre(s), ...long(s) })).sort((a, b) => b.len - a.len);
   const low = Math.min(...outline.map((p) => p[1])), feet = outline.filter((p) => p[1] < low + 1e-6).map((p) => p[0]).sort((a, b) => a - b);
+  if (feet.length !== 4) throw new Error('this gnomon has no tabs, but the plate has slots');
   const [a, b] = [[feet[0], feet[1]], [feet[2], feet[3]]].sort((p, q) => (q[1] - q[0]) - (p[1] - p[0]));
   const mid = (t) => (t[0] + t[1]) / 2, D = Math.hypot(B.c[0] - A.c[0], B.c[1] - A.c[1]), dir = Math.sign(mid(b) - mid(a));
   const slack = Math.max(Math.abs(D - Math.abs(mid(b) - mid(a))), Math.abs(A.len - (a[1] - a[0])), Math.abs(B.len - (b[1] - b[0])));

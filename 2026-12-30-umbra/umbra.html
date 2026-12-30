@@ -1,0 +1,1637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Umbra: sundial workshop</title>
+<style>:root { --ink: #1d2440; --soft: #5a6382; --shade: #dde2ec; --lit: #f6f7fa; --line: #b9c1d3; --red: #c63d24; --side: 372px; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font: 15px/1.45 "Avenir Next", Avenir, "Segoe UI", "Noto Sans", sans-serif; color: var(--ink); background: var(--shade); }
+main { display: grid; grid-template-columns: 1fr var(--side); height: 100vh; }
+.scene { position: relative; overflow: hidden; min-width: 0; background: #8fb0d8; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+canvas:active { cursor: grabbing; }
+canvas:focus-visible { outline: 3px solid var(--red); outline-offset: -3px; }
+.hud { position: absolute; left: 28px; top: 24px; display: grid; grid-template-columns: auto auto 1fr; gap: 6px 36px; max-width: calc(100% - 56px); pointer-events: none; color: #fff; }
+.hud .k { display: block; font-size: 13px; text-shadow: 0 1px 3px #0b133388; }
+.hud svg { display: block; height: 42px; overflow: visible; filter: drop-shadow(0 1px 3px #0b133366); }
+.hud p { grid-column: 1 / -1; margin: 0; max-width: 46ch; text-shadow: 0 1px 3px #0b133399; }
+.scrub { position: absolute; left: 20px; right: 20px; bottom: 18px; display: grid; grid-template-columns: auto 1fr 1fr; gap: 6px 20px; align-items: center; padding: 10px 16px; background: #f6f7fae8; border-radius: 10px; }
+.scrub label { display: grid; grid-template-columns: auto 1fr 5.2em; gap: 10px; align-items: center; }
+.scrub output { font-variant-numeric: tabular-nums; }
+.round { width: 38px; height: 38px; border-radius: 50%; padding: 0; background: var(--ink); color: #fff; border: 0; }
+aside { overflow-y: auto; padding: 22px 24px 32px; background: var(--shade); }
+header p { margin: 8px 0 18px; color: var(--soft); }
+h1 { margin: 0; height: 34px; } h1 svg { height: 34px; display: block; }
+nav { display: flex; border-bottom: 2px solid var(--ink); }
+nav button { flex: 1; background: none; border: 0; border-radius: 6px 6px 0 0; padding: 8px 4px; color: var(--soft); }
+nav button[aria-selected=true] { background: var(--ink); color: #fff; }
+#intro { margin: 12px 0 4px; }
+fieldset { border: 0; padding: 0; margin: 16px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+fieldset[hidden], [hidden] { display: none !important; }
+legend { font-weight: 600; padding: 0; margin-bottom: 8px; }
+label { font-size: 13px; color: var(--soft); min-width: 0; }
+label output { color: var(--ink); }
+.wide { grid-column: 1 / -1; }
+.row { display: flex; gap: 6px; } .row button { flex: auto; }
+input, select, textarea { width: 100%; font: inherit; font-size: 15px; color: var(--ink); background: var(--lit); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; margin-top: 3px; }
+input[type=range] { appearance: none; -webkit-appearance: none; padding: 0; margin: 0; height: 24px; background: none; border: 0; --track: var(--line); }
+input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--track); }
+input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: var(--track); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -6px; border-radius: 50%; background: var(--red); border: 2px solid #fff; box-shadow: 0 1px 3px #1d244066; }
+input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--red); border: 2px solid #fff; }
+input[type=checkbox] { width: auto; margin: 0 6px 0 0; }
+button { font: inherit; color: var(--ink); background: var(--lit); border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; cursor: pointer; }
+button:hover { border-color: var(--ink); }
+button.main { background: var(--red); border-color: var(--red); color: #fff; }
+button.main:hover { background: #a93019; }
+button.link { background: none; border: 0; padding: 0; text-align: left; text-decoration: underline; font-size: 14px; }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+#error { color: #a02812; font-weight: 600; margin: 14px 0 0; } #error:empty { display: none; }
+#notes { margin: 14px 0 0; padding-left: 18px; font-size: 14px; } #notes:empty { display: none; }
+#proof { white-space: pre-line; font-size: 14px; }
+dialog { border: 0; border-radius: 12px; padding: 24px; max-width: 480px; color: var(--ink); background: var(--shade); }
+dialog::backdrop { background: #1d244099; }
+dialog h2 { margin: 0 0 8px; font-size: 20px; } dialog label { display: block; margin-top: 10px; }
+textarea { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; }
+@media (max-width: 860px) {
+  main { display: block; height: auto; }
+  .scene { height: 68vh; position: sticky; top: 0; z-index: 1; } aside { position: relative; z-index: 2; }
+  .scrub { grid-template-columns: auto 1fr; left: 10px; right: 10px; bottom: 10px; } .scrub label { grid-column: 2; } .round { grid-row: 1 / 3; }
+  .hud { left: 16px; top: 14px; } .hud svg { height: 32px; }
+}
+</style>
+</head>
+<body>
+<main>
+  <section class="scene" aria-label="Preview">
+    <canvas id="view" tabindex="0" aria-label="Three-dimensional preview. Drag to look around."></canvas>
+    <div class="hud">
+      <div><span class="k">Clock</span><span class="v" id="hud-clock"></span></div>
+      <div><span class="k" id="hud-name">Dial reads</span><span class="v red" id="hud-dial"></span></div>
+      <p id="hud-note"></p>
+    </div>
+    <div class="scrub">
+      <button id="play" class="round" aria-label="Run the day">&#9654;</button>
+      <label><span>Time</span><input id="time" type="range" min="0" max="1435" step="5"><output id="time-out"></output></label>
+      <label><span>Date</span><input id="date" type="range" min="0" max="364" step="1"><output id="date-out"></output></label>
+    </div>
+  </section>
+  <aside>
+    <header><h1 id="logo" aria-label="Umbra"></h1><p>Sundials for your exact spot, ready to print and cut.</p></header>
+    <nav role="tablist">
+      <button role="tab" data-mode="dial">Wall or table</button><button role="tab" data-mode="light">Light clock</button><button role="tab" data-mode="garden">Garden</button>
+    </nav>
+    <p id="intro"></p>
+    <form id="form" autocomplete="off">
+      <fieldset><legend>Where</legend>
+        <label class="wide">Place<select id="place"></select></label>
+        <label>Latitude<input id="lat" type="number" step="0.01" min="-90" max="90"></label>
+        <label>Longitude<input id="lon" type="number" step="0.01" min="-180" max="180"></label>
+        <label class="wide">Time zone<input id="zone" list="zones" spellcheck="false"></label><datalist id="zones"></datalist>
+        <label class="wide">Name on the dial<input id="name" maxlength="40"></label>
+      </fieldset>
+      <fieldset data-for="dial"><legend>Surface</legend>
+        <div class="wide row" id="presets"><button type="button" data-tilt="0">Table</button><button type="button" data-tilt="90">Wall</button><button type="button" data-tilt="lat">Leaning at your latitude</button></div>
+        <label class="wide">Faces <output id="facing-out"></output><input id="facing" type="range" min="0" max="360" step="0.1"></label>
+        <label class="wide">Tilt <output id="tilt-out"></output><input id="tilt" type="range" min="0" max="180" step="0.1"></label>
+        <button type="button" class="link wide" id="ask-wall">Not sure which way your wall faces? Measure it.</button>
+      </fieldset>
+      <fieldset data-for="dial"><legend>Dial</legend>
+        <label class="wide">Shows<select id="dtime"><option value="solar">Solar time</option><option value="zone">Zone time, corrected for your longitude</option><option value="clock">Clock time, by date</option></select></label>
+        <label class="wide" id="half-row">Part of the year<select id="half"><option value="both">All year, hour loops</option><option value="dec-jun">21 December to 21 June</option><option value="jun-dec">21 June to 21 December</option></select></label>
+        <label>Width, mm<input id="width" type="number" min="60" max="5000"></label><label>Height, mm<input id="height" type="number" min="60" max="5000"></label>
+        <label>Marks every<select id="step"><option value="60">hour</option><option value="30">30 min</option><option value="15">15 min</option><option value="10">10 min</option><option value="5">5 min</option></select></label>
+        <label id="thick-row">Gnomon sheet, mm<input id="thickness" type="number" min="0.1" max="50" step="0.1"></label>
+      </fieldset>
+      <fieldset data-for="light"><legend>Films</legend>
+        <label class="wide">Shows<select id="ltime"><option value="clock">Clock time, one film for each season</option><option value="solar">Solar time, one film all year</option></select></label>
+        <label>Changes every<select id="lstep"><option value="60">hour</option><option value="30">30 min</option><option value="20">20 min</option><option value="15">15 min</option><option value="10">10 min</option><option value="5">5 min</option></select></label>
+        <label>Air gap, mm<input id="gap" type="number" min="0.5" max="20" step="0.5"></label>
+        <label>Slit, mm<input id="slit" type="number" min="0.03" max="1" step="0.01"></label>
+        <label>Hours<select id="h12"><option value="">24-hour</option><option value="1">12-hour</option></select></label>
+        <label class="wide">Words at set times<input id="say" placeholder="12:40=LUNCH, 16:00=TEA"></label>
+      </fieldset>
+      <fieldset data-for="garden"><legend>Ring</legend>
+        <label>Half width, m<input id="size" type="number" min="0.2" max="50" step="0.1"></label>
+        <label>Shows<select id="gtime"><option value="zone">Zone time</option><option value="solar">Solar time</option></select></label>
+      </fieldset>
+    </form>
+    <p id="error" role="alert"></p>
+    <ul id="notes"></ul>
+    <div class="actions"><button id="pdf" class="main">Download PDF</button><button id="svg">SVG files</button><button id="check">Check it</button></div>
+    <p id="proof" aria-live="polite"></p>
+  </aside>
+</main>
+<dialog id="wall">
+  <form method="dialog">
+    <h2>Which way does it face?</h2>
+    <p>Fix a pin square to the surface. A few times in one day, mark the tip of its shadow and note the clock. Measure each mark from the pin's foot, looking straight at the surface.</p>
+    <label>Pin height, mm<input id="pin" type="number" value="100" min="1" max="5000"></label>
+    <label class="tick"><input id="plumb" type="checkbox"> It is a true vertical wall</label>
+    <label>One mark per line: date, time, mm right (left is minus), mm up (down is minus)<textarea id="readings" rows="5" spellcheck="false"></textarea></label>
+    <p id="wall-out" role="status"></p>
+    <div class="actions"><button type="button" id="solve" class="main">Work it out</button><button type="button" id="use" hidden>Use this</button><button value="close">Close</button></div>
+  </form>
+</dialog>
+<script>'use strict';
+globalThis.Umbra = {};
+// ---- sun
+(() => {
+// The Sun's position as seen from the ground, and civil time.
+// Directions are unit vectors [east, north, up]. Angles are degrees, times are UTC milliseconds.
+
+const RAD = Math.PI / 180;
+const TILT = 23.4365;           // the Sun's greatest declination, degrees
+const DAY = 86400000;
+/** The year to design for: from December on, the next one. */
+const thisYear = () => new Date(Date.now() + 31 * DAY).getUTCFullYear();
+const sind = (a) => Math.sin(a * RAD), cosd = (a) => Math.cos(a * RAD);
+const wrap180 = (a) => a - 360 * Math.round(a / 360);
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+/** Apparent right ascension, declination and equation of time (minutes). Meeus, Astronomical Algorithms, ch. 25. */
+function solar(ms) {
+  const jd = ms / DAY + 2440587.5, t = (jd + 69 / 86400 - 2451545) / 36525; // 69 s: terrestrial minus universal time
+  const L = 280.46646 + 36000.76983 * t + 0.0003032 * t * t, M = 357.52911 + 35999.05029 * t - 0.0001537 * t * t;
+  const C = (1.914602 - 0.004817 * t - 0.000014 * t * t) * sind(M) + (0.019993 - 0.000101 * t) * sind(2 * M) + 0.000289 * sind(3 * M);
+  const node = 125.04 - 1934.136 * t, nut = -0.00478 * sind(node);
+  const lam = L + C - 0.00569 + nut, eps = 23.439291 - 0.0130042 * t + 0.00256 * cosd(node);
+  const ra = Math.atan2(cosd(eps) * sind(lam), cosd(lam)) / RAD, dec = Math.asin(sind(eps) * sind(lam)) / RAD;
+  const d = jd - 2451545, gast = 280.46061837 + 360.98564736629 * d + nut * cosd(eps);
+  const gha = wrap180(gast - ra);      // hour angle at Greenwich
+  const mean = wrap180((((jd + 0.5) % 1) * 360) - 180);
+  return { ra: (ra + 360) % 360, dec, gha, eot: wrap180(gha - mean) * 4 };
+}
+
+/** Direction to a Sun at hour angle H (degrees, afternoon positive) and declination dec. */
+function sunDir(lat, H, dec) {
+  const cd = cosd(dec), sd = sind(dec), ch = cosd(H), sl = sind(lat), cl = cosd(lat);
+  return [-cd * sind(H), sd * cl - cd * ch * sl, sd * sl + cd * ch * cl];
+}
+
+/** How much the air lifts the Sun, in degrees, for a true altitude in degrees (Saemundsson). */
+function refraction(alt) {
+  if (alt < -1) return 0;
+  return 1.02 / Math.tan((alt + 10.3 / (alt + 5.11)) * RAD) / 60;
+}
+
+/** Where the Sun appears to be: unit vector, altitude, azimuth (clockwise from north), hour angle, declination. */
+function sunAt(ms, lat, lon, { air = true } = {}) {
+  const s = solar(ms), H = wrap180(s.gha + lon);
+  const v = sunDir(lat, H, s.dec), trueAlt = Math.asin(Math.max(-1, Math.min(1, v[2]))) / RAD;
+  const alt = air ? trueAlt + refraction(trueAlt) : trueAlt, az = (Math.atan2(v[0], v[1]) / RAD + 360) % 360;
+  return { dir: [sind(az) * cosd(alt), cosd(az) * cosd(alt), sind(alt)], alt, trueAlt, az, H, dec: s.dec, eot: s.eot };
+}
+
+// ---- civil time
+
+const formats = new Map();
+function format(zone) {
+  if (!formats.has(zone)) {
+    try {
+      formats.set(zone, new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }));
+    } catch { throw new Error(`unknown time zone "${zone}" (use a name like Europe/London)`); }
+  }
+  return formats.get(zone);
+}
+
+/** Minutes that clocks in the zone are ahead of UTC at an instant. */
+function offsetAt(ms, zone) {
+  const p = {};
+  for (const { type, value } of format(zone).formatToParts(ms)) p[type] = +value;
+  return Math.round((Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(ms / 1000) * 1000) / 60000);
+}
+
+/** The instant a wall clock shows a time. A time skipped in spring reads as if the clocks had not moved yet. */
+function fromClock(y, mo, d, hours, zone) {
+  const wall = Date.UTC(y, mo - 1, d) + hours * 3600000;
+  const before = offsetAt(wall - DAY, zone), after = offsetAt(wall + DAY, zone);
+  for (const o of [before, after]) if (offsetAt(wall - o * 60000, zone) === o) return wall - o * 60000;
+  return wall - before * 60000;
+}
+
+/** Offsets for each day of a year at local noon, with the lowest (standard) and highest (summer). */
+function yearOffsets(year, zone) {
+  const days = [];
+  for (let ms = Date.UTC(year, 0, 1, 12); new Date(ms).getUTCFullYear() === year; ms += DAY) {
+    const at = fromClock(year, new Date(ms).getUTCMonth() + 1, new Date(ms).getUTCDate(), 12, zone);
+    days.push({ day: ms - DAY / 2, ms: at, offset: offsetAt(at, zone) });
+  }
+  const o = days.map((d) => d.offset);
+  return { days, standard: Math.min(...o), summer: Math.max(...o) };
+}
+
+/** Sunrise, sunset and solar noon for a local date; rise and set are null when the Sun does not cross the horizon. */
+function dayEvents(y, mo, d, lat, lon, zone) {
+  const start = fromClock(y, mo, d, 0, zone), end = fromClock(y, mo, d + 1, 0, zone), step = 600000;
+  const alt = (t) => sunAt(t, lat, lon, { air: false }).trueAlt + 0.833;
+  const root = (f, a, b) => { const sa = f(a) > 0; while (b - a > 200) { const m = (a + b) / 2; if (f(m) > 0 === sa) a = m; else b = m; } return (a + b) / 2; };
+  const out = { rise: null, set: null, noon: null, up: false };
+  for (let t = start; t < end; t += step) {
+    const u = Math.min(t + step, end), a = alt(t), b = alt(u);
+    if (a > 0 || b > 0) out.up = true;
+    if (a <= 0 && b > 0) out.rise = root(alt, t, u);
+    if (a > 0 && b <= 0) out.set = root(alt, t, u);
+    const H = (x) => sunAt(x, lat, lon).H;
+    if (H(t) <= 0 && H(u) > 0 && H(u) - H(t) < 90) out.noon = root(H, t, u);
+  }
+  return out;
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dayName = (ms) => `${new Date(ms).getUTCDate()} ${MONTHS[new Date(ms).getUTCMonth()]}`;
+/** Hours as h:mm. */
+function hm(h) { const m = Math.round(h * 60), x = ((m % 1440) + 1440) % 1440; return `${Math.floor(x / 60)}:${String(x % 60).padStart(2, '0')}`; }
+function clock(ms, zone) { const w = new Date(ms + offsetAt(ms, zone) * 60000); return hm(w.getUTCHours() + w.getUTCMinutes() / 60 + w.getUTCSeconds() / 3600); }
+
+/** A flat surface: x to the viewer's right, y up the slope, n out of the face. facing is a compass bearing; tilt is 0 flat, 90 a wall. */
+function surface(facing, tilt) {
+  const sa = sind(facing), ca = cosd(facing), st = sind(tilt), ct = cosd(tilt);
+  const n = [st * sa, st * ca, ct], y = [-ct * sa, -ct * ca, st];
+  return { n, y, x: cross(y, n) };
+}
+
+/** Checks a place and fills in nothing: wrong input is an error with a reason. */
+function checkPlace(p) {
+  if (!Number.isFinite(p.lat) || Math.abs(p.lat) > 90) throw new Error('latitude must be a number from -90 to 90');
+  if (!Number.isFinite(p.lon) || Math.abs(p.lon) > 180) throw new Error('longitude must be a number from -180 to 180 (east positive)');
+  format(p.zone);
+  return p;
+}
+function checkRange(name, v, lo, hi) {
+  if (!Number.isFinite(v) || v < lo || v > hi) throw new Error(`${name} must be a number from ${lo} to ${hi}`);
+  return v;
+}
+
+Object.assign(Umbra, {RAD, TILT, DAY, thisYear, dot, cross, solar, sunDir, refraction, sunAt, offsetAt, fromClock, yearOffsets, dayEvents, MONTHS, dayName, hm, clock, surface, checkPlace, checkRange});
+})();
+// ---- font
+(() => {
+// A single-line engraving alphabet, drawn for this project so that SVG, PDF and screen agree
+// and a laser or router can follow it. Capitals are 10 units high.
+// Each stroke is either points "x y x y ..." or an arc "@ cx cy rx ry from to" in degrees, anticlockwise.
+
+const GLYPHS = {
+  A: [7.4, '0 0 3.7 10 7.4 0', '1.3 3.5 6.1 3.5'], B: [6, '0 0 0 10 3 10', '@ 3 7.7 2.3 2.3 90 -90', '0 5.4 3.2 5.4', '@ 3.2 2.7 2.7 2.7 90 -90', '3.2 0 0 0'],
+  C: [7.6, '@ 5 5 5 5 55 305'], D: [7.4, '3 0 0 0 0 10 3 10', '@ 3 5 4.4 5 90 -90'], E: [5.2, '5.2 0 0 0 0 10 5.2 10', '0 5.3 4.4 5.3'],
+  F: [5, '0 0 0 10 5 10', '0 5.3 4.2 5.3'], G: [8.4, '@ 5 5 5 5 50 335', '9.53 2.9 8.4 4.6 5.6 4.6'], H: [7, '0 0 0 10', '7 0 7 10', '0 5.3 7 5.3'],
+  I: [0.4, '0.2 0 0.2 10'], J: [3.6, '3.6 10 3.6 2.4', '@ 1.4 2.4 2.2 2.4 0 -120'], K: [6.4, '0 0 0 10', '6.2 10 0 4.2', '2.2 6.2 6.4 0'],
+  L: [4.8, '0 10 0 0 4.8 0'], M: [8.6, '0 0 0.9 10 4.3 2 7.7 10 8.6 0'], N: [7.4, '0 0 0 10 7.4 0 7.4 10'], O: [9.4, '@ 4.7 5 4.7 5 0 360'],
+  P: [5.6, '0 0 0 10 3 10', '@ 3 7.4 2.6 2.6 90 -90', '3 4.8 0 4.8'], Q: [9.4, '@ 4.7 5 4.7 5 0 360', '5.6 2.6 9.2 -1'], R: [6.2, '0 0 0 10 3 10', '@ 3 7.4 2.6 2.6 90 -90', '3 4.8 0 4.8', '2.8 4.8 6.2 0'],
+  S: [5.4, '@ 2.8 7.6 2.4 2.4 40 270', '@ 2.8 2.6 2.6 2.6 90 -145'], T: [6.6, '0 10 6.6 10', '3.3 10 3.3 0'], U: [7, '0 10 0 3.5', '@ 3.5 3.5 3.5 3.5 180 360', '7 3.5 7 10'],
+  V: [7.4, '0 10 3.7 0 7.4 10'], W: [11, '0 10 2.8 0 5.5 9 8.2 0 11 10'], X: [6.6, '0 0 6.6 10', '0 10 6.6 0'], Y: [6.8, '0 10 3.4 5 6.8 10', '3.4 5 3.4 0'], Z: [6.4, '0 10 6.4 10 0 0 6.4 0'],
+  0: [6.4, '@ 3.2 5 3.2 5 0 360'], 1: [3.2, '0 7.8 2.4 10 2.4 0'], 2: [5.8, '@ 2.8 7.2 2.8 2.8 165 -35', '5.1 5.6 0 0 5.8 0'], 3: [5.6, '@ 2.6 7.6 2.4 2.4 150 -90', '@ 2.6 2.6 2.8 2.6 90 -150'],
+  4: [6.4, '4.8 0 4.8 10 0 3 6.4 3'], 5: [5.8, '5.2 10 0.9 10 0.4 5.3', '@ 2.7 3.2 3 3.2 130 -145'], 6: [6, '@ 3 3.1 3 3.1 0 360', '4.7 10 0.55 4.9'], 7: [5.8, '0 10 5.8 10 1.8 0'],
+  8: [5.6, '@ 2.8 7.7 2.3 2.3 0 360', '@ 2.8 2.7 2.8 2.7 0 360'], 9: [6, '@ 3 6.9 3 3.1 0 360', '1.3 0 5.45 5.1'],
+  '.': [0.6, '0 0 0.6 0 0.6 0.6 0 0.6 0 0'], ',': [0.8, '0.6 0.6 0 -1.6'], ':': [0.6, '0 2 0.6 2 0.6 2.6 0 2.6 0 2', '0 6.4 0.6 6.4 0.6 7 0 7 0 6.4'], '-': [3.4, '0 4.6 3.4 4.6'], '+': [5, '0 4.6 5 4.6', '2.5 7.1 2.5 2.1'],
+  '/': [4.4, '0 -1 4.4 11'], "'": [0.4, '0.4 10 0 7.6'], '"': [2, '0.4 10 0.2 7.6', '1.8 10 1.6 7.6'], '°': [2.8, '@ 1.4 8.6 1.4 1.4 0 360'], '(': [2, '@ 5 5 5 7.4 125 235'], ')': [2, '@ -3 5 5 7.4 -55 55'],
+  '&': [7.4, '7.4 0 1.5 7', '@ 2.9 8 1.75 2 215 -40', '4.2 6.7 1.2 4.5', '@ 2.6 2.4 2.6 2.4 125 330', '4.85 1.2 6.9 4.4'], '=': [5, '0 3.4 5 3.4', '0 6 5 6'], '?': [5, '@ 2.4 7.6 2.4 2.4 160 -60', '3.6 5.5 2.4 4.2 2.4 2.8', '2.4 0.5 2.4 0'], '!': [0.4, '0.2 10 0.2 3', '0.2 0.5 0.2 0'], ' ': [3],
+};
+const GAP = 2;
+
+function strokes(g) {
+  return g.slice(1).map((s) => {
+    if (s[0] !== '@') { const v = s.split(' ').map(Number), p = []; for (let i = 0; i < v.length; i += 2) p.push([v[i], v[i + 1]]); return p; }
+    const [cx, cy, rx, ry, a, b] = s.slice(2).split(' ').map(Number), n = Math.max(4, Math.ceil(Math.abs(b - a) / 15)), p = [];
+    for (let i = 0; i <= n; i++) { const t = (a + (b - a) * i / n) * Math.PI / 180; p.push([cx + rx * Math.cos(t), cy + ry * Math.sin(t)]); }
+    return p;
+  });
+}
+const SHAPES = Object.fromEntries(Object.entries(GLYPHS).map(([k, g]) => [k, { w: g[0], strokes: strokes(g) }]));
+
+/** Text as the font can draw it: capitals, accents dropped, anything else a question mark. */
+const plain = (s) => [...String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[–—−]/g, '-').replace(/[’‘]/g, "'").toUpperCase()].map((c) => (SHAPES[c] ? c : '?')).join('');
+
+function textWidth(s, size) { const t = plain(s); let w = 0; for (const c of t) w += SHAPES[c].w + GAP; return Math.max(0, w - GAP) * size / 10; }
+
+/** Strokes for text centred on (x, y), capitals `size` high, turned by `turn` radians. */
+function text(s, x, y, size, turn = 0) {
+  const k = size / 10, c = Math.cos(turn), n = Math.sin(turn), out = [];
+  let at = -textWidth(s, size) / 2;
+  for (const ch of plain(s)) {
+    const g = SHAPES[ch];
+    for (const line of g.strokes) out.push(line.map(([u, v]) => { const a = at + u * k, b = (v - 5) * k; return [x + a * c - b * n, y + a * n + b * c]; }));
+    at += (g.w + GAP) * k;
+  }
+  return out;
+}
+
+/** The rectangle text occupies, as corners, with some clear space around it. */
+function textBox(s, x, y, size, turn = 0, pad = 0) {
+  const w = textWidth(s, size) / 2 + pad, h = size / 2 + pad, c = Math.cos(turn), n = Math.sin(turn);
+  return [[-w, -h], [w, -h], [w, h], [-w, h]].map(([a, b]) => [x + a * c - b * n, y + a * n + b * c]);
+}
+/** Do two convex polygons overlap? */
+function overlap(p, q) {
+  for (const poly of [p, q]) for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length], nx = b[1] - a[1], ny = a[0] - b[0];
+    const f = (v) => nx * v[0] + ny * v[1], P = p.map(f), Q = q.map(f);
+    if (Math.max(...P) <= Math.min(...Q) || Math.max(...Q) <= Math.min(...P)) return false;
+  }
+  return true;
+}
+
+function roman(n) { let s = ''; for (const [v, r] of [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]) while (n >= v) { s += r; n -= v; } return s; }
+
+// 5 x 7 dot letters for the light clock, one number per row, most significant bit on the left.
+const DOTS = {
+  0: [14, 17, 17, 17, 17, 17, 14], 1: [4, 12, 4, 4, 4, 4, 14], 2: [14, 17, 1, 2, 4, 8, 31], 3: [31, 2, 4, 2, 1, 17, 14], 4: [2, 6, 10, 18, 31, 2, 2], 5: [31, 16, 30, 1, 1, 17, 14], 6: [6, 8, 16, 30, 17, 17, 14], 7: [31, 1, 2, 4, 8, 8, 8], 8: [14, 17, 17, 14, 17, 17, 14], 9: [14, 17, 17, 15, 1, 2, 12],
+  A: [14, 17, 17, 31, 17, 17, 17], B: [30, 17, 17, 30, 17, 17, 30], C: [14, 17, 16, 16, 16, 17, 14], D: [28, 18, 17, 17, 17, 18, 28], E: [31, 16, 16, 30, 16, 16, 31], F: [31, 16, 16, 30, 16, 16, 16], G: [14, 17, 16, 23, 17, 17, 15], H: [17, 17, 17, 31, 17, 17, 17], I: [14, 4, 4, 4, 4, 4, 14], J: [7, 2, 2, 2, 2, 18, 12], K: [17, 18, 20, 24, 20, 18, 17], L: [16, 16, 16, 16, 16, 16, 31], M: [17, 27, 21, 21, 17, 17, 17],
+  N: [17, 17, 25, 21, 19, 17, 17], O: [14, 17, 17, 17, 17, 17, 14], P: [30, 17, 17, 30, 16, 16, 16], Q: [14, 17, 17, 17, 21, 18, 13], R: [30, 17, 17, 30, 20, 18, 17], S: [15, 16, 16, 14, 1, 1, 30], T: [31, 4, 4, 4, 4, 4, 4], U: [17, 17, 17, 17, 17, 17, 14], V: [17, 17, 17, 17, 17, 10, 4], W: [17, 17, 17, 21, 21, 21, 10], X: [17, 17, 10, 4, 10, 17, 17], Y: [17, 17, 17, 10, 4, 4, 4], Z: [31, 1, 2, 4, 8, 16, 31],
+  ':': [0, 12, 12, 0, 12, 12, 0], '!': [4, 4, 4, 4, 4, 0, 4], '?': [14, 17, 1, 2, 4, 0, 4], '-': [0, 0, 0, 31, 0, 0, 0], '.': [0, 0, 0, 0, 0, 12, 12], ' ': [0, 0, 0, 0, 0, 0, 0],
+};
+/** Is a dot lit? Row 0 is the top. */
+const dotLit = (ch, row, col) => ((DOTS[ch][row] >> (4 - col)) & 1) === 1;
+const dotChars = Object.keys(DOTS);
+
+Object.assign(Umbra, {plain, textWidth, text, textBox, overlap, roman, dotLit, dotChars});
+})();
+// ---- sheet
+(() => {
+// Drawings in millimetres, y up, and their exports.
+// A sheet is { name, title, w, h, items }, centred on the origin. Every item is a set of polylines.
+
+const sheet = (name, title, w, h) => ({ name, title, w, h, items: [] });
+
+/** Adds polylines. style: stroke width in mm, or fill 'black' | 'white'. data is written into the SVG for readers of the file. */
+function add(s, cls, lines, { width = 0.25, fill = null, grey = 0, close = false, data = {} } = {}) {
+  const good = lines.filter((l) => l.length > 1);
+  if (good.length) s.items.push({ cls, lines: good, width, fill, grey, close: close || !!fill, data });
+}
+const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+const circle = (x, y, r, n = 48) => Array.from({ length: n }, (_, i) => [x + r * Math.cos(2 * Math.PI * i / n), y + r * Math.sin(2 * Math.PI * i / n)]);
+
+const num = (v) => String(+v.toFixed(4));
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function toSVG(s) {
+  const X = (x) => num(x + s.w / 2), Y = (y) => num(s.h / 2 - y);
+  const body = s.items.map((it) => {
+    const d = it.lines.map((l) => 'M' + l.map((p) => `${X(p[0])} ${Y(p[1])}`).join('L') + (it.close ? 'Z' : '')).join('');
+    const g = Math.round(it.grey * 255), paint = it.fill ? `fill="${it.fill}"` : `fill="none" stroke="rgb(${g},${g},${g})" stroke-width="${num(it.width)}"`;
+    const data = Object.entries(it.data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
+    return `<path class="${it.cls}" ${paint}${data} d="${d}"/>`;
+  });
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${num(s.w)}mm" height="${num(s.h)}mm" viewBox="0 0 ${num(s.w)} ${num(s.h)}" stroke-linecap="round" stroke-linejoin="round">\n<title>${esc(s.title)}</title>\n<rect width="100%" height="100%" fill="white"/>\n${body.join('\n')}\n</svg>\n`;
+}
+
+const PAPERS = { a4: [210, 297], letter: [215.9, 279.4], a3: [297, 420] };
+const paperNames = Object.keys(PAPERS);
+const MARGIN = 10, OVERLAP = 10, FOOT = 8;
+
+/** How a sheet falls on paper: orientation and number of pages across and down. */
+function tiling(s, paper) {
+  const p = PAPERS[paper];
+  if (!p) throw new Error(`unknown paper "${paper}" (use ${paperNames.join(', ')})`);
+  let best = null;
+  for (const [pw, ph] of [p, [p[1], p[0]]]) {
+    const uw = pw - 2 * MARGIN, uh = ph - 2 * MARGIN - FOOT;
+    const count = (len, room) => (len <= room + 1e-6 ? 1 : Math.ceil((len - OVERLAP - 1e-6) / (room - OVERLAP)));
+    const nx = count(s.w, uw), ny = count(s.h, uh);
+    if (!best || nx * ny < best.nx * best.ny) best = { pw, ph, uw, uh, nx, ny };
+  }
+  return best;
+}
+
+const latin = (t) => String(t).replace(/[−–—]/g, '-').replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/…/g, '...').replace(/[^\x20-\x7e\xa0-\xff]/g, '?');
+const pdfText = (t) => '(' + latin(t).replace(/[\\()]/g, '\\$&') + ')';
+
+/** A full-size PDF. Sheets wider than the paper are spread over pages that overlap by 10 mm. notes: { title, lines }. */
+function toPDF(sheets, { paper = 'a4', notes = null } = {}) {
+  const K = 72 / 25.4, n = (v) => String(+v.toFixed(3)), pages = [];
+  if (notes) {
+    const [pw, ph] = PAPERS[paper] || tiling({ w: 1, h: 1 }, paper), out = [];
+    let y = 0, ops = '';
+    const flush = () => { if (ops) out.push({ pw, ph, ops }); ops = ''; y = ph - 22; };
+    flush();
+    const put = (t, size, bold, x = 20) => { if (y < 18) flush(); ops += `BT /F${bold ? 2 : 1} ${size} Tf ${n(x * K)} ${n(y * K)} Td ${pdfText(t)} Tj ET\n`; y -= size * 0.52; };
+    put(notes.title, 18, true); y -= 3;
+    for (const line of notes.lines) {
+      const head = line.startsWith('# '), mono = line.startsWith('| ');
+      if (head) { y -= 3; put(line.slice(2), 12, true); y -= 1; continue; }
+      if (mono) { ops += ''; if (y < 18) flush(); ops += `BT /F3 9 Tf ${n(20 * K)} ${n(y * K)} Td ${pdfText(line.slice(2))} Tj ET\n`; y -= 4.4; continue; }
+      if (!line) { y -= 2.5; continue; }
+      let row = '';                                             // 92 letters of 10.5 pt Helvetica fit in 170 mm of ordinary prose
+      for (const word of line.split(' ')) { if ((row + ' ' + word).length > (pw - 40) / 1.9) { put(row, 10.5); row = word; } else row = row ? row + ' ' + word : word; }
+      put(row, 10.5); y -= 1.2;
+    }
+    flush(); pages.push(...out);
+  }
+  for (const s of sheets) {
+    const t = tiling(s, paper);
+    let art = '1 J 1 j\n';
+    for (const it of s.items) {
+      art += it.fill ? `${it.fill === 'white' ? 1 : 0} g\n` : `${n(it.grey)} G ${n(it.width * K)} w\n`;
+      for (const l of it.lines) art += l.map((p, i) => `${n((p[0] + s.w / 2) * K)} ${n((p[1] + s.h / 2) * K)} ${i ? 'l' : 'm'}`).join(' ') + (it.close ? ' h' : '') + (it.fill ? ' f\n' : ' S\n');
+    }
+    for (let j = 0; j < t.ny; j++) for (let i = 0; i < t.nx; i++) {
+      const one = t.nx * t.ny === 1;
+      const ox = one ? (t.pw - s.w) / 2 : MARGIN - i * (t.uw - OVERLAP), oy = one ? (t.ph + FOOT - s.h) / 2 : t.ph - MARGIN - s.h + j * (t.uh - OVERLAP);
+      let ops = `q ${n(MARGIN * K)} ${n((MARGIN + FOOT) * K)} ${n(t.uw * K)} ${n(t.uh * K)} re W n\n1 0 0 1 ${n(ox * K)} ${n(oy * K)} cm\n${art}Q\n`;
+      if (!one) {                                                // crosses that land on each other when pages are overlapped
+        ops += '0.6 G 0.3 w\n';
+        for (const x of [MARGIN + OVERLAP / 2, t.pw - MARGIN - OVERLAP / 2]) for (const y of [MARGIN + FOOT + OVERLAP / 2, t.ph - MARGIN - OVERLAP / 2])
+          ops += `${n((x - 3) * K)} ${n(y * K)} m ${n((x + 3) * K)} ${n(y * K)} l S ${n(x * K)} ${n((y - 3) * K)} m ${n(x * K)} ${n((y + 3) * K)} l S\n`;
+      }
+      ops += `0 G 0.7 w ${n(MARGIN * K)} ${n(12 * K)} m ${n((MARGIN + 50) * K)} ${n(12 * K)} l S\n`;
+      for (let m = 0; m <= 50; m += 10) ops += `${n((MARGIN + m) * K)} ${n(12 * K)} m ${n((MARGIN + m) * K)} ${n((m % 50 ? 13.5 : 14.5) * K)} l S\n`;
+      const where = one ? '' : `   page ${j * t.nx + i + 1} of ${t.nx * t.ny}: column ${i + 1}, row ${j + 1}. Overlap 10 mm and match the crosses.`;
+      ops += `0 g BT /F1 8 Tf ${n((MARGIN + 53) * K)} ${n(12 * K)} Td ${pdfText(`50 mm: print at 100%.   ${s.title}${where}`)} Tj ET\n`;
+      pages.push({ pw: t.pw, ph: t.ph, ops });
+    }
+  }
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', null, ...['Helvetica', 'Helvetica-Bold', 'Courier'].map((f) => `<< /Type /Font /Subtype /Type1 /BaseFont /${f} /Encoding /WinAnsiEncoding >>`)];
+  const kids = [];
+  for (const p of pages) {
+    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(p.pw * K)} ${n(p.ph * K)}] /Contents ${objs.length + 2} 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> >>`);
+    kids.push(`${objs.length} 0 R`);
+    objs.push(`<< /Length ${p.ops.length} >>\nstream\n${p.ops}\nendstream`);
+  }
+  objs[1] = `<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${pages.length} >>`;
+  let pdf = '%PDF-1.4\n%\xe2\xe3\xcf\xd3\n';
+  const at = objs.map((o, i) => { const p = pdf.length; pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; return p; }), x = pdf.length;
+  pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${at.map((p) => String(p).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF\n`;
+  return Uint8Array.from(pdf, (c) => c.charCodeAt(0));
+}
+
+Object.assign(Umbra, {sheet, add, rect, circle, toSVG, paperNames, tiling, toPDF});
+})();
+// ---- places
+(() => {
+// A few places to start from. Any latitude, longitude and time zone works.
+const P = `London 51.51 -0.13 Europe/London|Edinburgh 55.95 -3.19 Europe/London|Dublin 53.35 -6.26 Europe/Dublin|Paris 48.86 2.35 Europe/Paris|Madrid 40.42 -3.70 Europe/Madrid|Lisbon 38.72 -9.14 Europe/Lisbon|Rome 41.90 12.50 Europe/Rome|Berlin 52.52 13.40 Europe/Berlin|Amsterdam 52.37 4.90 Europe/Amsterdam|Zurich 47.37 8.54 Europe/Zurich|Vienna 48.21 16.37 Europe/Vienna|Stockholm 59.33 18.07 Europe/Stockholm|Tromso 69.65 18.96 Europe/Oslo|Reykjavik 64.15 -21.94 Atlantic/Reykjavik|Warsaw 52.23 21.01 Europe/Warsaw|Athens 37.98 23.73 Europe/Athens|Istanbul 41.01 28.98 Europe/Istanbul|Cairo 30.04 31.24 Africa/Cairo|Lagos 6.52 3.38 Africa/Lagos|Nairobi -1.29 36.82 Africa/Nairobi|Cape Town -33.92 18.42 Africa/Johannesburg|Dubai 25.20 55.27 Asia/Dubai|Jaipur 26.91 75.79 Asia/Kolkata|Delhi 28.61 77.21 Asia/Kolkata|Mumbai 19.08 72.88 Asia/Kolkata|Bengaluru 12.97 77.59 Asia/Kolkata|Kathmandu 27.72 85.32 Asia/Kathmandu|Singapore 1.35 103.82 Asia/Singapore|Beijing 39.90 116.41 Asia/Shanghai|Seoul 37.57 126.98 Asia/Seoul|Tokyo 35.68 139.69 Asia/Tokyo|Sydney -33.87 151.21 Australia/Sydney|Perth -31.95 115.86 Australia/Perth|Auckland -36.85 174.76 Pacific/Auckland|Honolulu 21.31 -157.86 Pacific/Honolulu|San Francisco 37.77 -122.42 America/Los_Angeles|Seattle 47.61 -122.33 America/Los_Angeles|Denver 39.74 -104.99 America/Denver|Chicago 41.88 -87.63 America/Chicago|New York 40.71 -74.01 America/New_York|Toronto 43.65 -79.38 America/Toronto|Mexico City 19.43 -99.13 America/Mexico_City|Bogota 4.71 -74.07 America/Bogota|Quito -0.18 -78.47 America/Guayaquil|Sao Paulo -23.55 -46.63 America/Sao_Paulo|Buenos Aires -34.60 -58.38 America/Argentina/Buenos_Aires|Ushuaia -54.80 -68.30 America/Argentina/Ushuaia`;
+const PLACES = P.split('|').map((l) => { const m = /^(.*) (\S+) (\S+) (\S+)$/.exec(l); return { name: m[1], lat: +m[2], lon: +m[3], zone: m[4] }; });
+function findPlace(name) {
+  const key = (s) => s.normalize('NFD').replace(/[^a-z]/gi, '').toLowerCase(), k = key(name), hit = PLACES.find((p) => key(p.name) === k) || (k.length > 2 && PLACES.find((p) => key(p.name).startsWith(k)));
+  if (!hit) throw new Error(`no place called "${name}" in the short list (see "umbra places"); give --lat, --lon and --zone instead`);
+  return hit;
+}
+
+Object.assign(Umbra, {PLACES, findPlace});
+})();
+// ---- dial
+(() => {
+// A sundial for any flat surface: hour lines, date lines, and the gnomon that goes with them.
+const { RAD, thisYear, DAY, TILT, dot, cross, sunDir, sunAt, solar, surface, yearOffsets, dayName, checkPlace, checkRange, hm } = Umbra;
+const { text, textBox, textWidth, overlap, roman } = Umbra;
+const { sheet, add, rect, circle } = Umbra;
+
+const DIAL_DEFAULTS = {
+  name: '', facing: null, tilt: 0, width: 180, height: 180, time: 'solar', step: 15, half: 'both', gnomon: 'auto', thickness: 3,
+  tall: null, numerals: 'auto', year: thisYear(), title: '',
+};
+const GRAZE = Math.sin(2 * RAD);          // light flatter than this along the surface makes no usable shadow
+
+/** Cuts polylines to a rectangle [x0, y0, x1, y1]. */
+function clip(lines, [x0, y0, x1, y1]) {
+  const out = [];
+  for (const l of lines) {
+    let run = null;
+    for (let i = 1; i < l.length; i++) {
+      const [a, b] = [l[i - 1], l[i]], dx = b[0] - a[0], dy = b[1] - a[1];
+      let t0 = 0, t1 = 1;
+      for (const [p, q] of [[-dx, a[0] - x0], [dx, x1 - a[0]], [-dy, a[1] - y0], [dy, y1 - a[1]]]) {
+        if (p === 0) { if (q < 0) t1 = -1; } else if (p < 0) t0 = Math.max(t0, q / p); else t1 = Math.min(t1, q / p);
+      }
+      if (t0 > t1) { run = null; continue; }
+      const at = (t) => [a[0] + t * dx, a[1] + t * dy];
+      if (!run || t0 > 0) { run = [at(t0)]; out.push(run); }
+      run.push(at(t1));
+      if (t1 < 1) run = null;
+    }
+  }
+  return out.filter((l) => l.length > 1 && l.some((p) => Math.hypot(p[0] - l[0][0], p[1] - l[0][1]) > 1e-6));
+}
+
+function checkDial(input) {
+  const s = { ...DIAL_DEFAULTS, ...input };
+  checkPlace(s);
+  if (s.facing === null) s.facing = s.lat < 0 ? 0 : 180;
+  checkRange('facing', s.facing, -360, 360); s.facing = ((s.facing % 360) + 360) % 360;
+  checkRange('tilt', s.tilt, 0, 180);
+  checkRange('width', s.width, 60, 5000); checkRange('height', s.height, 60, 5000);
+  checkRange('thickness', s.thickness, 0.1, 50); checkRange('year', s.year, 1950, 2100);
+  if (s.tall !== null) checkRange('gnomon height', s.tall, 1, 5000);
+  if (![60, 30, 15, 10, 5].includes(s.step)) throw new Error('step must be 60, 30, 15, 10 or 5 minutes');
+  const pick = (name, v, list) => { if (!list.includes(v)) throw new Error(`${name} must be one of: ${list.join(', ')}`); };
+  pick('time', s.time, ['solar', 'zone', 'clock']); pick('half', s.half, ['both', 'dec-jun', 'jun-dec']);
+  pick('gnomon', s.gnomon, ['auto', 'plate', 'pin']); pick('numerals', s.numerals, ['auto', 'roman', 'arabic']);
+  return s;
+}
+
+class NoRoom extends Error {}
+function makeDial(input) {
+  try { return draw(input); } catch (e) {
+    if (!(e instanceof NoRoom) || (input.gnomon ?? 'auto') !== 'auto') throw e;
+    const d = draw({ ...input, gnomon: 'pin' });
+    d.notes.unshift('A gnomon plate does not fit here, so the gnomon is a pin.');
+    return d;
+  }
+}
+
+function draw(input) {
+  const s = checkDial(input), f = surface(s.facing, s.tilt), notes = [];
+  const pole = [0, Math.cos(s.lat * RAD), Math.sin(s.lat * RAD)], lean = dot(pole, f.n);
+  const d = lean < 0 ? pole.map((v) => -v) : pole;                 // along the style, away from the surface
+  const styleAngle = Math.asin(Math.min(1, Math.abs(lean))) / RAD;
+  const offsets = yearOffsets(s.year, s.zone), shift = s.time === 'solar' ? 0 : s.lon - offsets.standard / 4;
+  if (s.time === 'clock' && s.half === 'both' && s.step < 60) { s.step = 60; notes.push('Clock time with both halves of the year on one plate has hour loops only. Use one half per plate for finer marks.'); }
+  if (s.time !== 'clock') s.half = 'both';
+  let kind = s.gnomon === 'auto' ? (s.time === 'clock' ? 'pin' : 'plate') : s.gnomon;
+  if (kind === 'plate' && s.time === 'clock') { kind = 'pin'; notes.push('Clock time is read from a single point, so the gnomon is a pin.'); }
+  if (kind === 'plate' && styleAngle > 80) { kind = 'pin'; notes.push('The style stands almost straight out of this surface, so the gnomon is a pin.'); }
+
+  // shadow of a point at height h above the plate, relative to its foot; null when the Sun is no use
+  const cast = (v, h = 1) => { const n = dot(v, f.n); return n > GRAZE && v[2] > 0.008 ? [-h * dot(v, f.x) / n, -h * dot(v, f.y) / n] : null; };
+  const decs = Array.from({ length: 25 }, (_, i) => TILT * Math.sin((i / 24 - 0.5) * Math.PI));
+
+  // in-plane direction of the style and its perpendicular
+  let u = [dot(d, f.x), dot(d, f.y)]; const ul = Math.hypot(...u);
+  u = ul > 1e-6 ? u.map((v) => v / ul) : [0, 1];
+  const w = [-u[1], u[0]], W = [0, 1, 2].map((i) => w[0] * f.x[i] + w[1] * f.y[i]);
+  const heel = styleAngle > 0.5 ? -1 / Math.tan(styleAngle * RAD) : -Infinity;   // where the style meets the surface, per unit height
+
+  // ---- size: the tallest gnomon whose shadow tip stays on the plate for most of the usable year
+  const cloud = [];
+  for (let day = 0; day < 365; day += 7) {
+    if (s.half !== 'both' && (day > 172 && day < 355) === (s.half === 'dec-jun')) continue;
+    const dec = solar(Date.UTC(s.year, 0, 1 + day, 12)).dec;
+    for (let H = -180; H < 180; H += 2.5) { const v = sunDir(s.lat, H, dec), p = v[2] > Math.sin(4 * RAD) && dot(v, f.n) > Math.sin(6 * RAD) && cast(v); if (p) cloud.push(p); }
+  }
+  if (cloud.length < (s.half === 'both' ? 30 : 15)) throw new Error('the Sun hardly ever reaches this surface, so no dial will work there');
+  const sunny = Math.round(cloud.length * 7 / 6);                       // hours a year: samples are 7 days and 10 minutes apart
+  if (sunny < 400) notes.push(`The Sun usefully reaches this surface for only about ${sunny} hours ${s.half === 'both' ? 'a year' : 'in this half of the year'}.`);
+  const band = 0.085 * Math.min(s.width, s.height), IW = s.width - 2 * band, IH = s.height - 2 * band;
+  const cut = kind === 'plate' ? 0.16 : 0.07, q = (i, p) => { const v = cloud.map((c) => c[i]).sort((a, b) => a - b); return v[Math.min(v.length - 1, Math.floor(p * v.length))]; };
+  const must = [[0, 0]];
+  if (kind === 'plate') must.push(u.map((v) => v * Math.max(heel, -2.2)));
+  const lo = [0, 1].map((i) => Math.min(q(i, cut), ...must.map((m) => m[i]))), hi = [0, 1].map((i) => Math.max(q(i, 1 - cut), ...must.map((m) => m[i])));
+  const room = 0.96, h = s.tall ?? Math.floor(10 * Math.min(IW * room / (hi[0] - lo[0]), IH * room / (hi[1] - lo[1]))) / 10;
+  const inner = [-IW / 2, -IH / 2, IW / 2, IH / 2];
+  const Q = [0, 1].map((i) => { const c = -h * (lo[i] + hi[i]) / 2, m = inner[i + 2] - 0.04 * Math.min(IW, IH); const e = [must[0][i], must.at(-1)[i]].map((v) => v * h), a = -m - Math.min(...e), b = m - Math.max(...e); return a > b ? (a + b) / 2 : Math.max(a, Math.min(b, c)); });
+  const inside = (p) => p[0] >= inner[0] && p[0] <= inner[2] && p[1] >= inner[1] && p[1] <= inner[3];
+  let on = 0; for (const c of cloud) if (inside([Q[0] + h * c[0], Q[1] + h * c[1]])) on++;
+  const coverage = on / cloud.length;
+
+  // Which edge of the gnomon plate draws the reading edge of the shadow: the one away from the Sun.
+  const t2 = kind === 'plate' ? s.thickness / 2 : 0;
+  const edge = (v) => -Math.sign(dot(v, W)) * t2;
+  const tip = (v, side = edge(v)) => { const p = cast(v, h); return p && [Q[0] + p[0] + side * w[0], Q[1] + p[1] + side * w[1]]; };
+
+  // ---- hour lines
+  const hours = [], arabic = s.numerals === 'arabic' || (s.numerals === 'auto' && s.time !== 'solar');
+  const numeral = (T) => (arabic ? String(Math.round(T) % 24) : roman((Math.round(T) + 11) % 12 + 1));
+  const times = Array.from({ length: 1440 / s.step }, (_, k) => k * s.step / 60);
+  if (kind === 'plate') {
+    // When the Sun crosses the plane of the gnomon the reading edge changes sides. Mark both sides of that gap.
+    const flip = Math.atan2(-dot(sunDir(s.lat, 0, 0), W), dot(sunDir(s.lat, 90, 0), W)) / RAD;
+    for (const H of [flip, flip + 180]) { const T = (((H - shift) / 15 + 12) % 24 + 24) % 24; if (!times.some((t) => Math.abs(t - T) < 1 / 240 || Math.abs(t - T) > 23.99)) times.push(T); }
+  }
+  for (const T of times) {
+    const major = Math.abs(T - Math.round(T)) < 1e-9;
+    if (s.time === 'clock') {
+      const pts = [];
+      for (let day = 0; day <= 365; day++) {
+        const ms = Date.UTC(s.year, 0, 1 + day) + (T * 60 - offsets.standard) * 60000, a = sunAt(ms, s.lat, s.lon);
+        pts.push({ p: tip(a.dir), rising: solar(ms + DAY / 2).dec > solar(ms - DAY / 2).dec, dec: a.dec, day });
+      }
+      for (const [half, rising] of [['dec-jun', true], ['jun-dec', false]]) {
+        if (s.half !== 'both' && s.half !== half) continue;
+        const from = pts.findIndex((x) => x.rising === rising && !pts[(x.day + 365) % 366].rising === rising), runs = [];
+        const start = from < 0 ? 0 : from; let run = null;             // walk the half in date order across New Year
+        for (let i = 0; i < 366; i++) { const x = pts[(start + i) % 366]; if (x.rising !== rising || !x.p) { run = null; continue; } if (!run) runs.push(run = []); run.push(x.p); }
+        const lines = clip(runs, inner);
+        if (lines.length) hours.push({ T, major, half, lines });
+      }
+      continue;
+    }
+    const H = 15 * (T - 12) + shift, lit = decs.map((dec) => sunDir(s.lat, H, dec)).filter((v) => cast(v));
+    if (!lit.length) continue;
+    const side = dot(lit[0], W), sides = kind === 'plate' && Math.abs(side) < 2e-3 ? [t2, -t2] : [edge(lit[0])];
+    for (const e of sides) {
+      let line;
+      if (kind === 'pin') line = [tip(lit[0], 0), tip(lit[lit.length - 1], 0)];
+      else {                                                          // the whole shadow of the style, run on to the frame
+        const v = lit[lit.length >> 1], g = Math.max(-1.5, Number.isFinite(heel) ? heel : -1.5), hb = Math.max(0, 1 + g * Math.tan(styleAngle * RAD));
+        const c1 = cast(v, h), c2 = cast(v, h * hb), a = c1, b = [g * h * u[0] + c2[0], g * h * u[1] + c2[1]], L = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, far = 4 * (s.width + s.height + h) / L;
+        const back = Number.isFinite(heel) ? (heel >= -1.5 ? 0 : Infinity) : Infinity, at = (k2) => [Q[0] + e * w[0] + b[0] + k2 * (a[0] - b[0]), Q[1] + e * w[1] + b[1] + k2 * (a[1] - b[1])];
+        let k0 = back === 0 ? 0 : -far;
+        if (back && Number.isFinite(heel)) {                           // the style meets the plate somewhere further back: stop there
+          const F = [heel * h * u[0] - b[0], heel * h * u[1] - b[1]]; k0 = Math.max(-far, (F[0] * (a[0] - b[0]) + F[1] * (a[1] - b[1])) / (L * L));
+        }
+        line = [at(k0), at(far)];
+      }
+      const lines = clip([line], inner);
+      if (lines.length) hours.push({ T, major, half: 'both', lines, edge: Math.sign(e) });
+    }
+  }
+  if (!hours.some((x) => x.major)) throw new Error('no hour line falls on the plate; try a larger plate or a shorter gnomon');
+
+  // ---- date lines
+  const dates = [], noonDec = Array.from({ length: 366 }, (_, i) => ({ ms: Date.UTC(s.year, 0, 1 + i, 12), dec: solar(Date.UTC(s.year, 0, 1 + i, 12)).dec }));
+  const solstice = noonDec.reduce((a, b) => (b.dec > a.dec ? b : a)), wantUp = s.half !== 'jun-dec', wantDown = s.half !== 'dec-jun';
+  for (let m = 0; m <= 6; m++) {
+    const a = m === 6 ? solstice : m === 0 ? noonDec[354] : noonDec.find((x) => new Date(x.ms).getUTCMonth() === m - 1 && new Date(x.ms).getUTCDate() === (m === 3 ? 20 : 21));
+    const b = m === 0 || m === 6 ? null : noonDec.filter((x) => x.ms > solstice.ms).reduce((p, c) => (Math.abs(c.dec - a.dec) < Math.abs(p.dec - a.dec) ? c : p));
+    const label = [wantUp || !b ? dayName(a.ms) : null, wantDown && b ? dayName(b.ms) : null].filter(Boolean).join(' - ');
+    const runs = []; let run = null, last = null;
+    for (let H = -180; H <= 180; H += 1) {
+      const v = sunDir(s.lat, H, a.dec), p = tip(v), side = Math.sign(edge(v));
+      if (!p || (last !== null && side !== last)) run = null;
+      last = side; if (!p) continue;
+      if (!run) runs.push(run = []); run.push(p);
+    }
+    const lines = clip(runs, inner);
+    if (lines.length) dates.push({ dec: a.dec, label, lines, major: m % 3 === 0 });
+  }
+
+  // ---- drawing
+  const plate = sheet('dial', `${s.name || 'Sundial'}: dial plate`, s.width, s.height), min = Math.min(s.width, s.height), K = min / 200;
+  add(plate, 'cut', [rect(-s.width / 2, -s.height / 2, s.width / 2, s.height / 2)], { width: 0.3, close: true });
+  add(plate, 'frame', [rect(...inner)], { width: 0.5 * K, close: true });
+  const e1 = 0.12 * band; add(plate, 'frame', [rect(-s.width / 2 + e1, -s.height / 2 + e1, s.width / 2 - e1, s.height / 2 - e1)], { width: 0.25 * K, close: true });
+  const gnomon = kind === 'plate' ? plateGnomon() : pinGnomon();
+  const boxes = [...gnomon.keep], taken = (b) => boxes.some((x) => overlap(x, b)), onPlate = (b) => b.every((p) => Math.abs(p[0]) < s.width / 2 - 1.3 * e1 && Math.abs(p[1]) < s.height / 2 - 1.1 * e1);
+  const size = 0.5 * band; let missing = 0;
+  for (const x of hours) {
+    const min2 = x.T * 60 % 60, data = { t: +x.T.toFixed(5), half: x.half, ...(x.edge ? { edge: x.edge } : {}) };
+    let lines = x.lines;
+    if (!x.major && kind === 'plate') {                                 // part hours are ticks at the frame end
+      const l = lines[0], a = l[l.length - 1], b = l[0], L = Math.hypot(a[0] - b[0], a[1] - b[1]), k = Math.min(1, band * (min2 === 30 ? 1.1 : 0.55) / L);
+      lines = [[[a[0] + k * (b[0] - a[0]), a[1] + k * (b[1] - a[1])], a]];
+    }
+    add(plate, 'hour', lines, { width: (x.major ? 0.5 : min2 === 30 ? 0.3 : 0.18) * K, grey: x.half === 'jun-dec' && s.half === 'both' ? 0.55 : 0, data });
+  }
+  const place = (str, at, sz, turn, pad = 0.12 * sz) => { const b = textBox(str, at[0], at[1], sz, turn, pad); if (!onPlate(b) || taken(b)) return false; boxes.push(b); add(plate, 'text', text(str, at[0], at[1], sz, turn), { width: 0.09 * sz }); return true; };
+  const byHour = new Map(); for (const x of hours) if (x.major) byHour.set(x.T, [...(byHour.get(x.T) || []), x]);
+  const seen = [];
+  const inked = hours.flatMap((x) => (x.major || kind === 'pin' ? x.lines : [])), segments = inked.flatMap((l) => l.slice(1).map((p, i) => [l[i], p]));
+  const clear = (b) => !segments.some((g) => overlap(g, b));
+  const atFrame = (a) => [Math.abs(Math.abs(a[0]) - IW / 2) < 1e-6, Math.abs(Math.abs(a[1]) - IH / 2) < 1e-6];
+  for (const [T, group] of byHour) {
+    const str = numeral(T), ends = [], mid = group.length > 1 && s.time !== 'clock';
+    for (const x of group) for (const l of x.lines) for (const [a, b] of [[l[l.length - 1], l[Math.max(0, l.length - 6)]], [l[0], l[Math.min(l.length - 1, 5)]]]) {
+      const L = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; ends.push({ a, dir: [(a[0] - b[0]) / L, (a[1] - b[1]) / L], far: Math.hypot(a[0] - Q[0], a[1] - Q[1]) });
+    }
+    if (kind === 'plate') ends.splice(1, 1);                             // never number the end at the gnomon's root
+    else ends.sort((p, q2) => q2.far - p.far);
+    if (mid) ends.unshift({ ...ends[0], a: [0, 1].map((i) => (group[0].lines[0].at(-1)[i] + group[1].lines[0].at(-1)[i]) / 2) });
+    const tw = textWidth(str, size) / 2;
+    const done = ends.some((e) => {
+      const [fx, fy] = atFrame(e.a), sx = Math.sign(e.a[0]), sy = Math.sign(e.a[1]);
+      if (fx || fy) {                                                    // on the frame: into the border, sliding along if a neighbour is there
+        const slide = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2].map((v) => v * size), o = 0.5 * band, fit = fx ? Math.min(1, 0.31 * band / tw) * size : size;
+        return (fx ? slide.map((v) => [e.a[0] + sx * o, e.a[1] + v]) : slide.map((v) => [e.a[0] + v, e.a[1] + sy * o])).some((at) => place(str, at, fit, 0, 0.06 * size));
+      }
+      const away = Math.atan2(e.a[1] - Q[1], e.a[0] - Q[0]);
+      return [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2].some((turn) => [0.3, 0.6, 1].some((more) => {
+        const c = Math.cos(away + turn), n = Math.sin(away + turn), out = Math.abs(c) * tw + Math.abs(n) * size / 2 + more * size, at = [e.a[0] + c * out, e.a[1] + n * out];
+        return clear(textBox(str, at[0], at[1], size, 0, 0.1 * size)) && inside(at) && place(str, at, size, 0);
+      }));
+    });
+    if (done) seen.push(T); else missing++;
+  }
+  if (missing) notes.push(`${missing} hour line${missing > 1 ? 's have' : ' has'} no room for a numeral.`);
+  for (const x of dates) {
+    add(plate, 'date', x.lines, { width: (x.major ? 0.3 : 0.18) * K, grey: 0.35, data: { dec: x.dec.toFixed(3), label: x.label } });
+    const sz = 0.2 * band, W2 = textWidth(x.label, sz), all = x.lines.flatMap((l) => l.map((p, i) => ({ p, l, i }))).filter(({ l, i }) => i > 1 && i < l.length - 2);
+    const spots = [0.12, 0.88, 0.2, 0.8, 0.3, 0.7, 0.06, 0.94, 0.4, 0.6, 0.15, 0.85, 0.25, 0.75, 0.09, 0.91, 0.35, 0.65].map((k) => all[Math.floor(k * all.length)]).filter(Boolean);
+    [true, false].some((strict) => spots.some(({ p, l, i }) => {
+      let t = Math.atan2(l[i + 1][1] - l[i - 1][1], l[i + 1][0] - l[i - 1][0]); if (Math.cos(t) < 0) t += Math.PI;
+      const at = [p[0] - Math.sin(t) * sz * 0.95, p[1] + Math.cos(t) * sz * 0.95], a = [at[0] - Math.cos(t) * W2 / 2, at[1] - Math.sin(t) * W2 / 2];
+      if (strict && !clear(textBox(x.label, at[0], at[1], sz, t))) return false;
+      return inside(at) && inside(a) && inside([2 * at[0] - a[0], 2 * at[1] - a[1]]) && place(x.label, at, sz, t, 0.3 * sz);
+    }));
+  }
+  const lat = `${Math.abs(s.lat).toFixed(2)}° ${s.lat < 0 ? 'S' : 'N'}  ${Math.abs(s.lon).toFixed(2)}° ${s.lon < 0 ? 'W' : 'E'}`;
+  const tsz = 0.3 * band, yb = s.height / 2 - 0.5 * band;
+  for (const str of [s.title || s.name, lat].filter(Boolean)) [[0, -yb], [0, yb], [-IW / 3, -yb], [IW / 3, -yb], [-IW / 3, yb], [IW / 3, yb], [-IW / 4, inner[1] + tsz * 1.5], [IW / 4, inner[1] + tsz * 1.5], [0, inner[3] - tsz * 1.5]].some((at) => (!inside(at) || clear(textBox(str, at[0], at[1], tsz, 0, tsz / 2))) && place(str, at, tsz, 0, tsz * 0.65));
+
+  // ---- gnomon parts
+  function plateGnomon() {
+    const T = Math.tan(styleAngle * RAD), H = (a) => h + a * T;           // style height at distance a along u from the foot of the tip
+    let a0 = Number.isFinite(heel) ? heel * h : -Infinity;
+    const lim = clip([[[Q[0], Q[1]], [Q[0] - u[0] * 1e4, Q[1] - u[1] * 1e4]]], inner)[0];
+    const reach = lim ? Math.hypot(lim[1][0] - lim[0][0], lim[1][1] - lim[0][1]) - s.thickness : 0;
+    a0 = Math.max(a0, -reach, -2.2 * h - 20);
+    const a1 = 0.24 * a0, L = a1 - a0, deep = s.thickness;
+    if (L < Math.max(10, 6 * s.thickness)) throw new NoRoom('there is no room for the gnomon plate here; use a pin, a thinner sheet or a larger plate');
+    const curve = Array.from({ length: 17 }, (_, i) => { const t = i / 16; return [(1 - t) ** 2 * a1 + 2 * t * (1 - t) * a1, 2 * t * (1 - t) * 0.42 * h + t * t * h]; });
+    const tabs = [[a0 + 0.14 * L, a0 + 0.5 * L], [a0 + 0.68 * L, a0 + 0.88 * L]];
+    const outline = [[a0, 0], ...tabs.flatMap(([p, r]) => [[p, 0], [p, -deep], [r, -deep], [r, 0]]), ...curve];
+    if (H(a0) > 0.05) outline.push([a0, H(a0)]);
+    const pad = 12, W0 = -a0 + 2 * pad + 20, g = sheet('gnomon', `${s.name || 'Sundial'}: gnomon`, W0, h + deep + 2 * pad + 8), cx = (a0) / 2, cy = (h - deep) / 2 - 4, mv = (l) => l.map((p) => [p[0] - cx, p[1] - cy]);
+    add(g, 'gnomon', [mv(outline)], { width: 0.3, close: true });
+    add(g, 'base', [mv([[a0, 0], [a1, 0]])], { width: 0.15, grey: 0.5 });
+    add(g, 'text', text(`${s.thickness} MM SHEET`, 0, -g.h / 2 + 5, 3), { width: 0.25 });
+    const slot = ([p, r]) => [[p, -t2], [r, -t2], [r, t2], [p, t2]].map(([a, b]) => [Q[0] + a * u[0] + b * w[0], Q[1] + a * u[1] + b * w[1]]);
+    add(plate, 'slot', tabs.map(slot), { width: 0.3, close: true });
+    return { sheet: g, outline, a0, a1, keep: [slot([a0, 0])], styleAngle };
+  }
+  function pinGnomon() {
+    const r = Math.max(0.8, Math.min(2.5, h / 18)), g = sheet('gnomon', `${s.name || 'Sundial'}: pin`, 60, h + 36), y0 = -h / 2 + 4;
+    add(g, 'gnomon', [[[-r, y0], [r, y0], [r, y0 + h - 5 * r], [0, y0 + h], [-r, y0 + h - 5 * r]]], { width: 0.3, close: true });
+    add(g, 'base', [[[-15, y0], [15, y0]]], { width: 0.15, grey: 0.5 });
+    add(g, 'text', text(`TIP ${h.toFixed(1)} MM ABOVE THE FACE`, 0, -g.h / 2 + 5, 2.6), { width: 0.22 });
+    add(plate, 'slot', [circle(Q[0], Q[1], r)], { width: 0.3, close: true });
+    return { sheet: g, outline: [[-r, 0], [r, 0], [r, h - 5 * r], [0, h], [-r, h - 5 * r]], r, keep: [rect(Q[0] - 2 * r, Q[1] - 2 * r, Q[0] + 2 * r, Q[1] + 2 * r)], styleAngle };
+  }
+
+  return { spec: s, frame: f, kind, h, Q, u, w, inner, hours, dates, gnomon, coverage, styleAngle, shift, offsets, notes, plate, sheets: [plate, gnomon.sheet], numbered: seen };
+}
+
+const bearings = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+const bearing = (a) => bearings[Math.round((((a % 360) + 360) % 360) / 45) % 8];
+function describe(s) {
+  if (s.tilt < 0.5) return 'flat, facing the sky';
+  const way = `${+s.facing.toFixed(1)}° (${bearing(s.facing)})`;
+  return Math.abs(s.tilt - 90) < 0.5 ? `upright wall facing ${way}` : `leaning ${+s.tilt.toFixed(1)}° from flat, facing ${way}`;
+}
+
+/** Minutes to add to the dial's reading to get clock time, on the 1st, 11th and 21st of each month. */
+function corrections(s, shift = 0) {
+  const zone = yearOffsets(s.year, s.zone), rows = [];
+  for (let m = 0; m < 12; m++) rows.push([1, 11, 21].map((d) => {
+    const x = zone.days.find((v) => { const t = new Date(v.day); return t.getUTCMonth() === m && t.getUTCDate() === d; });
+    return Math.round(x.offset - 4 * s.lon + 4 * shift - solar(x.ms).eot);
+  }));
+  return rows;
+}
+
+function dialNotes(dial) {
+  const s = dial.spec, lines = [], summer = dial.offsets.summer - dial.offsets.standard;
+  lines.push(`For ${s.name || 'latitude ' + s.lat}, latitude ${s.lat}, longitude ${s.lon}. Surface: ${describe(s)}.`, '');
+  lines.push('# Make it');
+  lines.push('1. Print at 100%. Measure the 50 mm bar on every page before you cut anything.');
+  if (dial.kind === 'plate') lines.push(`2. Cut the gnomon from sheet exactly ${s.thickness} mm thick, or design again for the sheet you have: the noon gap depends on it.`, '3. Cut the two slots in the dial plate and press the tabs in. The longer tab goes in the longer slot.', '4. Glue the gnomon square to the plate. Check both sides with a set square.');
+  else lines.push(`2. Fix a pin with a sharp point through the small circle, square to the plate, with its tip ${dial.h.toFixed(1)} mm above the face.`, '3. The time is where the tip of the shadow falls. The rest of the shadow does not matter.');
+  lines.push('', '# Put it up');
+  if (s.tilt < 0.5) lines.push(`Lay the plate level. The top of the drawing points ${bearing(s.facing + 180)}: true ${bearing(s.facing + 180)}, not the compass needle's.`);
+  else lines.push(`Fix the plate with its lower edge level. The surface must face ${s.facing.toFixed(1)} degrees from true north. If you are not sure it does, measure it with "umbra wall".`);
+  lines.push('Easy check: at a time you know, turn or shim the plate until it reads correctly, then check again some hours later.', '', '# Read it');
+  if (s.time === 'clock') {
+    lines.push(`The dial shows clock time directly${s.half === 'both' ? '. Each hour is a loop: use the black side from 21 December to 21 June and the grey side from 21 June to 21 December' : `, for ${s.half === 'dec-jun' ? '21 December to 21 June' : '21 June to 21 December'} only`}.`);
+    if (summer) lines.push(`Numbers are standard time. Add ${summer} minutes while summer time is in force.`);
+  } else {
+    lines.push('Read the edge of the shadow that is farther from the gnomon. The gap at the noon line is the thickness of the gnomon.', `The dial shows ${s.time === 'zone' ? 'zone time without the season\'s correction' : 'true solar time: XII is when the Sun is due south or north'}. Add these minutes to get clock time${summer ? ' (summer time is included)' : ''}:`, '');
+    lines.push('| ' + 'day'.padEnd(6) + ['1', '11', '21'].map((x) => x.padStart(7)).join(''));
+    corrections(s, dial.shift).forEach((r, m) => lines.push('| ' + dayName(Date.UTC(2001, m, 1)).slice(2).padEnd(6) + r.map((v) => ((v > 0 ? '+' : '') + v).padStart(7)).join('')));
+  }
+  lines.push('', `The shadow tip stays on the plate for about ${Math.round(dial.coverage * 100)}% of the usable sunshine in a year and follows the curved date lines.`, ...dial.notes);
+  return { title: s.name ? `Sundial for ${s.name}` : 'Sundial', lines };
+}
+
+Object.assign(Umbra, {DIAL_DEFAULTS, clip, checkDial, makeDial, bearing, describe, corrections, dialNotes});
+})();
+// ---- lightclock
+(() => {
+// The light clock: a sundial without a pointer. Two printed films face each other across an air gap.
+// Film A (towards the Sun) is black with thin clear slits. As the Sun moves, the stripe of light from
+// each slit slides across film B, where each moment has its own clear windows. Together they spell the time.
+//
+// The frame lies parallel to the Earth's axis, so a stripe's sideways place depends on the time alone:
+// offset = gap x tan(hour angle). The season only slides light along the slits, which does not matter.
+const { RAD, thisYear, TILT, checkPlace, checkRange, yearOffsets, solar, dayName } = Umbra;
+const { sheet, add, rect } = Umbra;
+const { text, dotLit, dotChars } = Umbra;
+
+const CLOCK_DEFAULTS = { name: '', time: 'clock', step: 20, gap: 3, span: 3, slit: 0.08, view: 'back', drift: 3, hours12: false, say: {}, year: thisYear() };
+const CELLS = 5, CELL = 6, COLS = CELLS * CELL - 1, ROWS = 7;
+
+function checkClock(input) {
+  const s = { ...CLOCK_DEFAULTS, ...input };
+  checkPlace(s);
+  checkRange('gap', s.gap, 0.5, 20); checkRange('span', s.span, 1, 4.5); checkRange('slit', s.slit, 0.03, 1);
+  checkRange('drift', s.drift, 1, 15); checkRange('year', s.year, 1950, 2100);
+  if (![60, 30, 20, 15, 10, 5].includes(s.step)) throw new Error('step must be 60, 30, 20, 15, 10 or 5 minutes');
+  if (!['clock', 'solar'].includes(s.time)) throw new Error('time must be clock or solar');
+  if (!['back', 'floor'].includes(s.view)) throw new Error('view must be back or floor');
+  const say = {};
+  for (const [k, v] of Object.entries(s.say)) {
+    const m = /^(\d{1,2}):(\d\d)$/.exec(k), t = String(v).toUpperCase();
+    if (!m || +m[1] > 23 || +m[2] > 59) throw new Error(`"${k}" is not a time like 12:40`);
+    if ((+m[1] * 60 + +m[2]) % s.step) throw new Error(`"${k}" does not start a ${s.step}-minute step`);
+    if (!t.length || t.length > CELLS) throw new Error(`"${t}" must be 1 to ${CELLS} characters`);
+    for (const c of t) if (!dotChars.includes(c)) throw new Error(`cannot write "${c}"`);
+    say[+m[1] * 60 + +m[2]] = t;
+  }
+  s.said = say;
+  return s;
+}
+
+function caption(s, minutes) {
+  const m = ((minutes % 1440) + 1440) % 1440;
+  let t = s.said[m];
+  if (!t) { let h = Math.floor(m / 60); if (s.hours12) h = (h + 11) % 12 + 1; t = `${h}:${String(m % 60).padStart(2, '0')}`; return t.padStart(CELLS); }
+  const left = Math.floor((CELLS - t.length) / 2);
+  return (' '.repeat(left) + t).padEnd(CELLS);
+}
+
+/** Groups the days of a year so that within a group clock minus Sun time stays within +/- drift minutes. */
+function seasons(s) {
+  if (s.time === 'solar') return [{ add: 0, ranges: ['all year'], days: null }];
+  const { days } = yearOffsets(s.year, s.zone), list = days.map((d) => ({ day: d.day, add: d.offset - 4 * s.lon - solar(d.ms).eot }));
+  const groups = [];
+  for (const d of [...list].sort((a, b) => a.add - b.add)) {
+    const g = groups.at(-1);
+    if (g && d.add - g.lo <= 2 * s.drift) { g.hi = d.add; g.days.push(d.day); } else groups.push({ lo: d.add, hi: d.add, days: [d.day] });
+  }
+  return groups.map((g) => {
+    const t = g.days.sort((a, b) => a - b), ranges = [];
+    for (let i = 0, a = t[0]; i < t.length; i++) if (t[i + 1] !== t[i] + 86400000) { ranges.push(a === t[i] ? dayName(a) : `${dayName(a)} - ${dayName(t[i])}`); a = t[i + 1]; }
+    const last = ranges.length - 1;                                        // one range across New Year reads better than two
+    if (last > 0 && ranges[0].startsWith('1 Jan') && ranges[last].endsWith('31 Dec')) ranges[0] = `${ranges.pop().split(' - ')[0]} - ${ranges[0].split(' - ').at(-1)}`;
+    return { add: (g.lo + g.hi) / 2, ranges, days: t };
+  }).sort((a, b) => a.days[0] - b.days[0]);
+}
+
+function makeClock(input) {
+  const s = checkClock(input), notes = [];
+  const south = s.lat < 0 ? -1 : 1, reach = Math.tan(15 * s.span * RAD) * s.gap;
+  const pitch = 2 * reach + s.slit, row = 1.2 * pitch, tall = ROWS * row, slide = s.gap * Math.tan(TILT * RAD);
+  const at = (H) => south * s.gap * Math.tan(H * RAD);                    // where the stripe lands on film B, x east (north of the equator)
+  // Each window stops short of a boundary by half a slit plus the Sun's half width, so that a stripe on the
+  // boundary lights neither neighbour and two different digits are never lit together.
+  const shave = (x) => s.slit / 2 + s.gap * 0.2666 * RAD * (1 + (x / s.gap) ** 2);
+  const colX = (c) => (c - (COLS - 1) / 2) * pitch;
+  const lampGap = 2 * slide + 2, lampH = Math.max(3, row), yTop = tall / 2 + (lampGap + lampH) / 2, rowY = (r) => yTop - r * row; // top edge of row r
+  const lampTop = yTop - tall - lampGap, lampBottom = lampTop - lampH;
+  const W = COLS * pitch + 24, Hh = tall + lampGap + lampH + 2 * slide + 26, films = [];
+
+  const film = (name, title) => {
+    const f = sheet(name, title, W, Hh);
+    add(f, 'film', [rect(-W / 2, -Hh / 2, W / 2, Hh / 2)], { fill: 'black' });
+    for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const cx = x * (W / 2 - 5), cy = y * (Hh / 2 - 5); add(f, 'mark', [rect(cx - 3, cy - 0.1, cx + 3, cy + 0.1), rect(cx - 0.1, cy - 3, cx + 0.1, cy + 3)], { fill: 'white' }); }
+    return f;
+  };
+  const A = film('film-a', 'Film A, towards the Sun');
+  add(A, 'slit', Array.from({ length: COLS }, (_, c) => rect(colX(c) - s.slit / 2, rowY(ROWS) - slide - 0.5, colX(c) + s.slit / 2, rowY(0) + slide + 0.5)), { fill: 'white' });
+  add(A, 'slit', [rect(-s.slit / 2, lampBottom - slide - 0.5, s.slit / 2, lampTop + slide + 0.5)], { fill: 'white' });
+
+  const groups = seasons(s);
+  groups.forEach((g, gi) => {
+    const id = groups.length > 1 ? `B${gi + 1}` : 'B', f = film(`film-${id.toLowerCase()}`, `Film ${id}: ${g.ranges.join(', ')}`);
+    // steps of the clock seen during the window of solar time
+    const steps = [], solarOf = (label) => label - g.add;
+    for (let m = Math.floor((720 - 60 * s.span + g.add) / s.step) * s.step; solarOf(m) < 720 + 60 * s.span; m += s.step) {
+      const a = Math.max(solarOf(m), 720 - 60 * s.span), b = Math.min(solarOf(m + s.step), 720 + 60 * s.span);
+      if (b - a > 0.5) steps.push({ m, text: caption(s, m), x0: at((a - 720) / 4), x1: at((b - 720) / 4), first: a, last: b, whole: b - a > s.step - 0.01 });
+    }
+    const windows = [];
+    for (let c = 0; c < COLS; c++) {
+      const seen = s.view === 'back' ? COLS - 1 - c : c, cell = Math.floor(seen / CELL), col = seen % CELL;
+      if (col === CELL - 1) continue;
+      const open = new Map();                                              // identical runs in neighbouring rows join into one window
+      for (let r = 0; r <= ROWS; r++) {
+        const runs = [];
+        if (r < ROWS) for (let k = 0; k < steps.length; k++) {
+          if (!dotLit(steps[k].text[cell], r, col)) continue;
+          let e = k; while (e + 1 < steps.length && steps[e + 1].text[cell] === steps[k].text[cell]) e++;
+          runs.push([k, e]); k = e;
+        }
+        const keys = new Set(runs.map(String));
+        for (const [key, from] of [...open]) if (!keys.has(key)) {
+          const [k, e] = key.split(',').map(Number), [lo, hi] = [steps[k].x0, steps[e].x1].sort((p, q) => p - q), a = lo + shave(lo), b = hi - shave(hi);
+          if (b - a > 0.005) windows.push(rect(colX(c) + a, rowY(r), colX(c) + b, rowY(from)));
+          open.delete(key);
+        }
+        for (const key of keys) if (!open.has(key)) open.set(key, r);
+      }
+    }
+    add(f, 'window', windows, { fill: 'white' });
+    add(f, 'window', [rect(-reach, lampBottom, reach, lampTop)], { fill: 'white' });
+    add(f, 'text', text(`${groups.length > 1 ? id + ':  ' : ''}${s.time === 'solar' ? 'SUN TIME, ALL YEAR' : g.ranges.join(', ')}`.slice(0, 90), 0, -Hh / 2 + 5, 2.4), { width: 0.2 });
+    f.items.at(-1).grey = 1;
+    films.push({ sheet: f, id, group: g, steps });
+  });
+
+  // the narrowest window a whole step gets is the one nearest noon
+  const width = (step, gap) => { const x = gap * Math.tan(step / 8 * RAD); return 2 * (x - s.slit / 2 - gap * 0.2666 * RAD); }, narrow = width(s.step, s.gap);
+  const change = (s.slit + 2 * s.gap * 0.2666 * RAD) / (s.gap * RAD / 4);   // minutes near noon with a digit partly dark
+  if (narrow < 0.3 * s.slit) {
+    const gap = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 15, 20].find((g) => width(s.step, g) >= s.slit), step = [5, 10, 15, 20, 30, 60].find((t) => width(t, s.gap) >= s.slit);
+    throw new Error(`${s.step}-minute steps are too fine for a ${s.gap} mm gap and ${s.slit} mm slits: the digits would never light. Try ${[step && `--step ${step}`, gap && `--gap ${gap}`].filter(Boolean).join(' or ') || 'a thinner slit'}`);
+  }
+  if (narrow < s.slit) notes.push(`The narrowest windows are ${narrow.toFixed(3)} mm wide, narrower than the slits, so digits reach only ${Math.round(100 * narrow / s.slit)}% of full brightness near noon. A longer step or a wider gap helps.`);
+  if (Math.min(narrow, s.slit) < 0.06) notes.push('Some details are finer than 0.06 mm. Ask a print shop for imagesetter film; an office printer will not do.');
+  if (W > 277) notes.push(`The films are ${Math.ceil(W)} mm wide, too wide for one A4 page. Print on larger film in one piece: a joint would spoil them.`);
+  const stand = makeStand(s, Hh);
+  const z = yearOffsets(s.year, s.zone);
+  return { spec: s, dst: z.summer > z.standard, pitch, row, reach, slide, W, H: Hh, A, films, stand, notes, change, sheets: [A, ...films.map((f) => f.sheet), ...(stand ? [stand] : [])] };
+}
+
+/** Two side cheeks that hold the frame at the angle of the latitude. */
+function makeStand(s, len) {
+  const a = Math.abs(s.lat);
+  if (a < 5 || a > 85) return null;
+  const run = len * Math.cos(a * RAD), rise = len * Math.sin(a * RAD), g = sheet('stand', 'Stand: cut two', run + 20, rise + 24), x = -run / 2, y = -rise / 2 + 4;
+  add(g, 'cut', [[[x, y], [x + run, y], [x + run, y + rise]]], { width: 0.3, close: true });
+  if (rise > 30) add(g, 'text', text(`${a.toFixed(1)}°`, x + run * 0.7, y + rise * 0.2, 4), { width: 0.3 });
+  add(g, 'text', text('CUT TWO. FRAME RESTS ON THE LONG EDGE', 0, -g.h / 2 + 5, 2.6), { width: 0.22 });
+  return g;
+}
+
+function clockNotes(c) {
+  const s = c.spec, lat = Math.abs(s.lat), pole = s.lat < 0 ? 'south' : 'north', eq = s.lat < 0 ? 'north' : 'south';
+  const L = [`For ${s.name || 'latitude ' + s.lat}, latitude ${s.lat}, longitude ${s.lon}. Shows ${s.time === 'solar' ? 'true solar time all year' : 'clock time' + (c.dst ? ', summer time included' : '')} in steps of ${s.step} minutes.`, '', '# You need'];
+  L.push(`- the films, printed at 100% on clear film at 1200 dpi or better (slits are ${s.slit} mm wide), as black as possible`, `- two panes of thin glass or acrylic at least ${Math.ceil(c.W)} x ${Math.ceil(c.H)} mm`, `- spacer strips exactly ${s.gap} mm thick, and clips`, `- tracing paper${s.view === 'floor' ? ' or white card' : ''}`);
+  L.push('', '# Put it together', '1. Tape film A to one pane and film B to the other, printed sides facing each other. Film A is symmetrical, so either way round will do. Film B must read as drawn when you look at its printed side.');
+  L.push(`2. Clip the panes together with the spacers along the edges, so ${s.gap} mm of air, not glass, lies between the two printed sides. Glass there would bend the light and spoil the time.`, '3. Line up the four corner crosses, looking straight through.');
+  L.push(s.view === 'back' ? '4. Tape tracing paper over the back, behind film B. Read it from the shaded side, facing the Sun.' : '4. Hold white card close behind film B and read the light that falls on it from above.');
+  L.push('', '# Point it', `The frame leans at ${lat.toFixed(1)} degrees from level, with its top edge towards ${pole} and film A facing ${eq} and up. The stand sheet has two cheeks at that angle.`, `Fine tuning: at a time you know, slide film B sideways a hair until the digits agree. ${(s.gap * RAD / 4 * 10).toFixed(2)} mm is ten minutes near noon.`);
+  L.push('', '# Read it', `The digits are good for ${s.span} hours each side of solar noon. The bar of light under the digits is lit only during that time. When the bar is dark, ignore the digits: light is entering through the wrong slits.`, `A changing digit fades out and the next fades in over about ${Math.round(c.change)} minutes near noon.`);
+  if (c.films.length > 1) { L.push('', '# Which film B', `The Sun runs up to 16 minutes fast or slow through the year. Each film stays within ${s.drift} minutes for its dates.`, ''); for (const f of c.films) L.push(`${f.id}: ${f.group.ranges.join(', ')}`); }
+  else if (s.time === 'solar') L.push('Solar time differs from clock time by your place in the time zone, the season and summer time.');
+  return { title: s.name ? `Light clock for ${s.name}` : 'Light clock', lines: [...L, '', ...c.notes] };
+}
+
+Object.assign(Umbra, {CLOCK_DEFAULTS, CELLS, checkClock, caption, seasons, makeClock, clockNotes, CELL, COLS, ROWS});
+})();
+// ---- garden
+(() => {
+// A dial to walk on: hour marks on an ellipse, a person standing on the date is the pointer.
+const { RAD, thisYear, DAY, dayName, solar, checkPlace, checkRange, yearOffsets, MONTHS } = Umbra;
+const { sheet, add, circle } = Umbra;
+const { text } = Umbra;
+const { corrections } = Umbra;
+
+/** size is the half-width of the ellipse in metres. Positions are metres east and north of the centre. */
+function makeGarden(input) {
+  const s = { name: '', size: 2.5, year: thisYear(), time: 'zone', ...input };
+  checkPlace(s); checkRange('size', s.size, 0.2, 50); checkRange('year', s.year, 1950, 2100);
+  if (!['zone', 'solar'].includes(s.time)) throw new Error('time must be zone or solar');
+  if (Math.abs(s.lat) < 24) throw new Error('between the tropics you would have to stand outside the ring in summer, and the hours could not be told apart; design a flat dial instead');
+  if (Math.abs(s.lat) > 85) throw new Error('this close to the pole the date marks run together; design a flat dial instead');
+  const offsets = yearOffsets(s.year, s.zone), shift = s.time === 'zone' ? s.lon - offsets.standard / 4 : 0;
+  const sl = Math.sin(s.lat * RAD), cl = Math.cos(s.lat * RAD), a = s.size;
+  const longest = Math.acos(Math.max(-1, Math.min(1, -Math.abs(Math.tan(s.lat * RAD) * Math.tan(23.44 * RAD))))) / RAD;
+  const hours = [];
+  for (let T = 0; T < 24; T++) {
+    const H = ((15 * (T - 12) + shift + 540) % 360) - 180;
+    if (Math.abs(H) <= longest) hours.push({ T, H, e: a * Math.sin(H * RAD), n: a * sl * Math.cos(H * RAD) });
+  }
+  hours.sort((p, q) => p.H - q.H);
+  const notes = [], high = [];
+  for (let d = 0; d < 365; d++) { const ms = Date.UTC(s.year, 0, 1 + d, 12); if (90 - Math.abs(s.lat - solar(ms).dec) > 75) high.push(ms); }
+  if (high.length) {                                                      // these days may wrap round New Year south of the equator
+    const inside = new Set(high), from = high.find((x) => !inside.has(x - DAY) && !(new Date(x).getUTCMonth() === 0 && new Date(x).getUTCDate() === 1 && inside.has(Date.UTC(s.year, 11, 31, 12)))) ?? high[0], to = high.find((x) => !inside.has(x + DAY) && !(new Date(x).getUTCMonth() === 11 && new Date(x).getUTCDate() === 31 && inside.has(Date.UTC(s.year, 0, 1, 12)))) ?? high.at(-1);
+    notes.push(`From ${dayName(from)} to ${dayName(to)} the Sun climbs above 75 degrees. Around the middle of those days a person's shadow is too short to read.`);
+  }
+  const stand = (dec) => a * Math.tan(dec * RAD) * cl;
+  const dates = MONTHS.flatMap((m, i) => [1, 11, 21].map((d) => ({ label: `${d} ${m}`, month: d === 1 ? m : null, i, n: stand(solar(Date.UTC(s.year, i, d, 12)).dec) })));
+  const pegs = [[-a, 0], [a, 0]];                                        // two pegs on the east-west line
+  for (const h of hours) h.tape = pegs.map(([e, n]) => Math.hypot(h.e - e, h.n - n));
+  // plan at a round scale that fits one A4 page
+  const size = (k) => [2 * a * 1000 / k + 34, 2 * a * 1000 / k * Math.max(Math.abs(sl), 0.35) + 44];
+  const scale = [2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find((k) => size(k)[0] <= 190 && size(k)[1] <= 269) || 1000, k = 1000 / scale, plan = sheet('garden', `${s.name || 'Garden dial'}: plan at 1:${scale}`, ...size(scale));
+  const ell = Array.from({ length: 121 }, (_, i) => { const t = (i / 60 - 1) * Math.PI; return [a * k * Math.sin(t), a * k * sl * Math.cos(t)]; });
+  add(plan, 'ellipse', [ell], { width: 0.2, grey: 0.5 });
+  add(plan, 'axis', [[[-a * k - 6, 0], [a * k + 6, 0]], [[0, -a * k * Math.abs(sl) - 4], [0, a * k * Math.abs(sl) + 4]]], { width: 0.15, grey: 0.6 });
+  for (const h of hours) {
+    const p = [h.e * k, h.n * k], r = Math.hypot(...p) || 1;
+    add(plan, 'hour', [circle(p[0], p[1], 1.5)], { width: 0.4, close: true, data: { t: h.T, e: h.e.toFixed(5), n: h.n.toFixed(5) } });
+    add(plan, 'text', text(String(h.T), p[0] * (1 + 6.5 / r), p[1] * (1 + 6.5 / r), 4), { width: 0.35 });
+  }
+  for (const d of dates) {                                                // the half of the year when the Sun climbs is on the right
+    const w = d.month ? 5 : 2.5, side = d.i < 6 ? 1 : -1;
+    add(plan, 'date', [[[0, d.n * k], [side * w, d.n * k]]], { width: d.month ? 0.3 : 0.15, data: { label: d.label } });
+    if (d.month) add(plan, 'text', text(d.month, side * (w + 5), d.n * k, 1.6), { width: 0.16 });
+  }
+  add(plan, 'text', text('N', 0, plan.h / 2 - 5, 4), { width: 0.4 });
+  add(plan, 'text', text(`1 : ${scale}`, plan.w / 2 - 16, -plan.h / 2 + 5, 3), { width: 0.25 });
+  return { spec: s, hours, dates, pegs, plan, scale, shift, offsets, stand, longest, notes, sheets: [plan] };
+}
+
+function gardenNotes(g) {
+  const s = g.spec, m = (v) => v.toFixed(3).padStart(8), dst = g.offsets.summer - g.offsets.standard;
+  const L = [`For ${s.name || 'latitude ' + s.lat}, latitude ${s.lat}, longitude ${s.lon}. The ellipse is ${(2 * s.size).toFixed(2)} m wide.`, '', '# Lay it out',
+    '1. Pick open, level ground. Mark the centre and a true east-west line through it. At solar noon a plumb line\'s shadow runs exactly north-south.',
+    `2. Put a peg ${s.size.toFixed(2)} m west of the centre and another ${s.size.toFixed(2)} m east.`,
+    '3. For each hour hold a tape on each peg and mark where the two lengths meet, on the side given by north or south below.', '4. Paint the date marks on the north-south line, measured from the centre.', '', '# Hour marks, metres', '| hour    east   north   from west peg  from east peg'];
+  for (const h of g.hours) L.push('| ' + String(h.T).padStart(4) + m(h.e) + m(h.n) + '   ' + m(h.tape[0]) + '       ' + m(h.tape[1]));
+  L.push('', '# Date marks, metres north of the centre (negative is south)');
+  L.push('| ' + 'day'.padEnd(6) + ['1', '11', '21'].map((x) => x.padStart(8)).join(''));
+  for (let i = 0; i < 12; i++) L.push('| ' + MONTHS[i].padEnd(6) + g.dates.slice(3 * i, 3 * i + 3).map((d) => m(d.n)).join(''));
+  L.push('', '# Use it', 'Stand on today\'s date with your back to the Sun. Your shadow, or its line carried on, points to the hour.',
+    `Add these minutes to get clock time${dst ? ' (summer time is included)' : ''}:`, '', '| ' + 'day'.padEnd(6) + ['1', '11', '21'].map((x) => x.padStart(7)).join(''));
+  corrections(s, g.shift).forEach((r, i) => L.push('| ' + MONTHS[i].padEnd(6) + r.map((v) => ((v > 0 ? '+' : '') + v).padStart(7)).join('')));
+  L.push('', ...g.notes);
+  return { title: s.name ? `Garden dial for ${s.name}` : 'Garden dial', lines: L };
+}
+
+Object.assign(Umbra, {makeGarden, gardenNotes});
+})();
+// ---- wall
+(() => {
+// Which way does a surface face? Worked out from where the tip of a pin's shadow falls at known times.
+const { RAD, dot, sunAt, surface, checkPlace, checkRange } = Umbra;
+
+const predict = (dir, facing, tilt, pin) => {
+  const f = surface(facing, tilt), n = dot(dir, f.n);
+  return n > 0.02 ? [-pin * dot(dir, f.x) / n, -pin * dot(dir, f.y) / n] : null;
+};
+/** Where the tip's shadow falls: mm right of and above the pin's foot, seen from in front. */
+const shadowOn = (ms, place, facing, tilt, pin) => { const a = sunAt(ms, place.lat, place.lon); return a.alt > 0 ? predict(a.dir, facing, tilt, pin) : null; };
+
+/** readings: [{ ms, x, y }]. plumb: the surface is known to be a true vertical wall. */
+function findWall({ place, pin, readings, plumb = false }) {
+  checkPlace(place); checkRange('pin height', pin, 1, 5000);
+  if (!readings.length) throw new Error('no readings given');
+  const suns = readings.map((r) => {
+    const a = sunAt(r.ms, place.lat, place.lon);
+    if (a.alt < 0) throw new Error(`the Sun was below the horizon at reading ${r.name || new Date(r.ms).toISOString()}: check the time, date and place`);
+    if (!Number.isFinite(r.x) || !Number.isFinite(r.y)) throw new Error('each reading needs x and y in millimetres');
+    return a.dir;
+  });
+  // Compare directions, not millimetres, so one long evening shadow does not outvote the rest.
+  const res = (p) => suns.flatMap((dir, i) => {
+    const f = surface(p[0], plumb ? 90 : p[1]), { x, y } = readings[i], L = Math.hypot(x, y, pin), ray = [0, 1, 2].map((k) => (-x * f.x[k] - y * f.y[k] + pin * f.n[k]) / L);
+    return [0, 1, 2].map((k) => (ray[k] - dir[k]) / RAD);
+  });
+  const cost = (p) => res(p).reduce((s, v) => s + v * v, 0);
+  const starts = [];
+  for (let A = 0; A < 360; A += 10) for (let T = plumb ? 90 : 0; T <= (plumb ? 90 : 180); T += 10) starts.push([[A, T], cost([A, T])]);
+  starts.sort((a, b) => a[1] - b[1]);
+  const step = (p) => {
+    const r = res(p), e = 1e-4, J = [0, 1].map((k) => { const q = [...p]; q[k] += e; return res(q).map((v, i) => (v - r[i]) / e); });
+    const a = J[0].reduce((s, v) => s + v * v, 0), b = J[0].reduce((s, v, i) => s + v * J[1][i], 0), c = J[1].reduce((s, v) => s + v * v, 0) + (plumb ? 1 : 0);
+    const g = J.map((j) => j.reduce((s, v, i) => s + v * r[i], 0)), D = a * c - b * b;
+    return { D, a, b, c, d: [-(c * g[0] - b * g[1]) / D, -(a * g[1] - b * g[0]) / D] };
+  };
+  let best = null;
+  for (const [p0] of starts.slice(0, 8)) {
+    let p = [...p0], v = cost(p);
+    for (let i = 0; i < 60; i++) {
+      const { d, D } = step(p); if (!(Math.abs(D) > 1e-12)) break;
+      let k = 1, q, w; do { q = [p[0] + k * d[0], p[1] + k * d[1]]; w = cost(q); k /= 2; } while (w > v && k > 1e-6);
+      if (!(w < v)) break; p = q; const gain = v - w; v = w; if (gain < 1e-14) break;
+    }
+    if (!best || v < best.v) best = { p, v };
+  }
+  let [facing, tilt] = best.p; if (plumb) tilt = 90;
+  tilt = ((tilt % 360) + 360) % 360; if (tilt > 180) { tilt = 360 - tilt; facing += 180; }
+  facing = ((facing % 360) + 360) % 360;
+  const miss = readings.map((r, i) => { const q = predict(suns[i], facing, tilt, pin); return q ? Math.hypot(q[0] - r.x, q[1] - r.y) : Infinity; });
+  // what a 1 mm slip in every reading would do
+  const slip = [0, 0];
+  readings.forEach((r, i) => { for (const [dx, dy] of [[1, 0], [0, 1]]) {
+    const p = [facing, tilt], base = res(p), old = [r.x, r.y]; r.x += dx; r.y += dy; const moved = res(p).map((v, k) => v - base[k]); [r.x, r.y] = old;
+    const e = 1e-4, J = [0, 1].map((k) => { const q = [...p]; q[k] += e; return res(q).map((v, j) => (v - base[j]) / e); }), { a, b, c, D } = step(p), g = J.map((j) => j.reduce((s, v, k) => s + v * moved[k], 0));
+    slip[0] += ((c * g[0] - b * g[1]) / D) ** 2; slip[1] += ((a * g[1] - b * g[0]) / D) ** 2;
+  } });
+  const angle = Math.sqrt(best.v / readings.length), warnings = [];
+  if (angle > 1) warnings.push(`The readings disagree with each other by about ${angle.toFixed(1)} degrees. Check the times (summer time?), the pin height and which way x and y run.`);
+  if (readings.length === 1) warnings.push('One reading cannot reveal its own mistakes. Take another some hours later.');
+  return { facing, tilt, miss, angle, slip: [Math.sqrt(slip[0]), plumb ? 0 : Math.sqrt(slip[1])], warnings };
+}
+
+Object.assign(Umbra, {shadowOn, findWall});
+})();
+// ---- prove
+(() => {
+// The proof. Reads the exported SVG files and nothing else, rebuilds the object, shines the Sun on it,
+// reads the time off the shadow as a person would, and compares with the true time.
+// It does not import the designers: if a file is wrong, this finds out.
+const { RAD, DAY, dot, sunAt, surface, offsetAt, yearOffsets, fromClock, solar, dayName } = Umbra;
+const { dotLit, dotChars } = Umbra;
+
+/** Paths of an exported drawing, in millimetres from the centre, y up. */
+function readSVG(svg) {
+  const box = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg);
+  if (!box) throw new Error('this is not an Umbra drawing: no viewBox');
+  const w = +box[1], h = +box[2], paths = [];
+  for (const m of svg.matchAll(/<path ([^>]*)>/g)) {
+    const at = Object.fromEntries([...m[1].matchAll(/([\w-]+)="([^"]*)"/g)].map((x) => [x[1], x[2]]));
+    if (!at.d) continue;
+    const lines = at.d.split('M').slice(1).map((l) => l.replace('Z', '').split('L').map((p) => { const [x, y] = p.split(' ').map(Number); return [x - w / 2, h / 2 - y]; }));
+    paths.push({ cls: at.class, data: at, lines });
+  }
+  return { w, h, paths, all: (cls) => paths.filter((p) => p.cls === cls) };
+}
+
+const span = (l, i) => { const v = l.map((p) => p[i]); return [Math.min(...v), Math.max(...v)]; };
+const centre = (l) => [0, 1].map((i) => l.reduce((s, p) => s + p[i], 0) / l.length);
+const within = (poly, x, y) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [a, b] = [poly[i], poly[j]]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+const crosses = (p, q, a, b) => { const o = (u, v, w) => (v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0]); return o(p, q, a) * o(p, q, b) < 0 && o(a, b, p) * o(a, b, q) < 0; };
+
+/** Puts the gnomon into the plate by its tabs and slots, or its pin hole. */
+function assemble(plateSVG, gnomonSVG) {
+  const plate = readSVG(plateSVG), part = readSVG(gnomonSVG), slots = plate.all('slot').flatMap((p) => p.lines), outline = part.all('gnomon')[0]?.lines[0], base = part.all('base')[0]?.lines[0][0][1];
+  if (!slots.length || !outline) throw new Error('these files are not a dial plate and its gnomon');
+  const top = outline.reduce((a, b) => (b[1] > a[1] ? b : a));
+  if (slots.length === 1) return { plate, kind: 'pin', foot: centre(slots[0]), h: top[1] - base };
+  const long = (s) => { const e = [[s[0], s[1]], [s[1], s[2]]].map(([a, b]) => [Math.hypot(b[0] - a[0], b[1] - a[1]), a, b]); return e[0][0] > e[1][0] ? { len: e[0][0], wide: e[1][0] } : { len: e[1][0], wide: e[0][0] }; };
+  const [A, B] = slots.map((s) => ({ c: centre(s), ...long(s) })).sort((a, b) => b.len - a.len);
+  const low = Math.min(...outline.map((p) => p[1])), feet = outline.filter((p) => p[1] < low + 1e-6).map((p) => p[0]).sort((a, b) => a - b);
+  if (feet.length !== 4) throw new Error('this gnomon has no tabs, but the plate has slots');
+  const [a, b] = [[feet[0], feet[1]], [feet[2], feet[3]]].sort((p, q) => (q[1] - q[0]) - (p[1] - p[0]));
+  const mid = (t) => (t[0] + t[1]) / 2, D = Math.hypot(B.c[0] - A.c[0], B.c[1] - A.c[1]), dir = Math.sign(mid(b) - mid(a));
+  const slack = Math.max(Math.abs(D - Math.abs(mid(b) - mid(a))), Math.abs(A.len - (a[1] - a[0])), Math.abs(B.len - (b[1] - b[0])));
+  if (slack > 0.02) throw new Error(`the tabs miss their slots by ${slack.toFixed(2)} mm`);
+  const u = [0, 1].map((i) => dir * (B.c[i] - A.c[i]) / D), poly = outline.map((p) => [p[0] - mid(a), p[1] - base]), k = outline.indexOf(top), n = outline.length;
+  const near = [poly[(k + 1) % n], poly[(k + n - 1) % n]].sort((p, q) => Math.hypot(q[0] - poly[k][0], q[1] - poly[k][1]) - Math.hypot(p[0] - poly[k][0], p[1] - poly[k][1]))[0];
+  return { plate, kind: 'plate', origin: A.c, u, w: [-u[1], u[0]], t: A.wide, poly, style: [near, poly[k]] };
+}
+
+/** Is a point of the plate in the gnomon's shadow? s is the Sun's direction in plate axes (x, y, outward). */
+function shaded(g, p, s) {
+  const r = [p[0] - g.origin[0], p[1] - g.origin[1]], a0 = r[0] * g.u[0] + r[1] * g.u[1], w0 = r[0] * g.w[0] + r[1] * g.w[1];
+  const da = s[0] * g.u[0] + s[1] * g.u[1], dw = s[0] * g.w[0] + s[1] * g.w[1];
+  let k0 = 0, k1 = 1e5;                                                  // the stretch of the ray inside the sheet's thickness
+  if (Math.abs(dw) < 1e-12) { if (Math.abs(w0) > g.t / 2) return false; } else { const q = [(-g.t / 2 - w0) / dw, (g.t / 2 - w0) / dw].sort((x, y) => x - y); k0 = Math.max(0, q[0]); k1 = Math.min(k1, q[1]); }
+  if (k0 >= k1) return false;
+  const P = [a0 + k0 * da, k0 * s[2]], R = [a0 + k1 * da, k1 * s[2]];
+  return within(g.poly, ...P) || within(g.poly, ...R) || g.poly.some((v, i) => crosses(P, R, v, g.poly[(i + 1) % g.poly.length]));
+}
+
+const summary = (list, tried) => {
+  const e = list.map((x) => Math.abs(x.err)).sort((a, b) => a - b), worst = list.reduce((a, b) => (Math.abs(b.err) > (a ? Math.abs(a.err) : -1) ? b : a), null);
+  return { read: list.length, tried, typical: e[e.length >> 1] ?? NaN, p95: e[Math.floor(e.length * 0.95)] ?? NaN, worst, list };
+};
+
+/** Reads a dial through a year. spec: lat, lon, zone, facing, tilt, time, half, year. */
+function proveDial(plateSVG, gnomonSVG, spec, { everyDays = 9, everyMinutes = 17 } = {}) {
+  const g = assemble(plateSVG, gnomonSVG), f = surface(spec.facing, spec.tilt), std = yearOffsets(spec.year, spec.zone).standard;
+  const frames = g.plate.all('frame').map((p) => p.lines[0]).sort((a, b) => span(a, 0)[1] - span(b, 0)[1]), [X0, X1] = span(frames[0], 0), [Y0, Y1] = span(frames[0], 1);
+  const strands = g.plate.all('hour').map((p) => ({ t: +p.data['data-t'], half: p.data['data-half'], lines: p.lines }));
+  const seenOn = (s) => { const n = s[2]; return (q, h) => [q[0] - s[0] * h / n, q[1] - s[1] * h / n]; }, readings = [];
+  let tried = 0;
+  // position along the frame, anticlockwise from the lower left corner
+  const W = X1 - X0, H = Y1 - Y0, along = (p) => { const e = [[Math.abs(p[1] - Y0), p[0] - X0], [Math.abs(p[0] - X1), W + p[1] - Y0], [Math.abs(p[1] - Y1), W + H + X1 - p[0]], [Math.abs(p[0] - X0), 2 * W + H + Y1 - p[1]]].sort((a, b) => a[0] - b[0])[0]; return e[1]; };
+  const ticks = g.kind === 'plate' ? strands.map((h) => ({ t: h.t, at: along(h.lines[0].at(-1)), line: h.lines[0].slice(-2) })).sort((a, b) => a.at - b.at) : [];
+  const gap = (a, b) => { let d = b - a; d -= 24 * Math.round(d / 24); return d; };
+  const steps = [...new Set(strands.map((h) => h.t))].sort((a, b) => a - b), step = Math.min(1, steps.slice(1).map((t, i) => t - steps[i]).sort((a, b) => a - b)[(steps.length - 1) >> 1] || 1);
+
+  // Moments come in two kinds: every so many minutes, and exactly on a mark. The second kind tests the
+  // drawing alone; the first also includes judging by eye between two marks, which are never evenly spaced.
+  const trueTime = (ms, a) => { const c = ((ms / 3600000 + std / 60) % 24 + 24) % 24; return spec.time === 'solar' ? 12 + a.H / 15 : spec.time === 'zone' ? c + a.eot / 60 : c; };
+  const moments = [];
+  for (let day = 0; day < 365; day += everyDays) {
+    const d0 = Date.UTC(spec.year, 0, 1 + day);
+    for (let m = 0; m < 1440; m += everyMinutes) moments.push({ ms: d0 + m * 60000, mark: false });
+    for (const t of steps) { let ms = d0; for (let i = 0; i < 3; i++) ms += (i ? gap(trueTime(ms, sunAt(ms, spec.lat, spec.lon)), t) : ((t - trueTime(ms, sunAt(ms, spec.lat, spec.lon))) % 24 + 24) % 24) * 3600000; moments.push({ ms, mark: true }); }
+  }
+  for (const { ms, mark } of moments) {
+    const a = sunAt(ms, spec.lat, spec.lon), s = [dot(a.dir, f.x), dot(a.dir, f.y), dot(a.dir, f.n)];
+    if (a.alt < 5 || s[2] < Math.sin(6 * RAD)) continue;
+    const truth = trueTime(ms, a);
+    const rising = solar(ms + DAY).dec > solar(ms - DAY).dec, half = rising ? 'dec-jun' : 'jun-dec';
+    if (spec.time === 'clock' && spec.half !== 'both' && spec.half !== half) continue;
+    if (!mark) tried++;
+    let got = null;
+    if (g.kind === 'plate') {
+      const side = -Math.sign(s[0] * g.w[0] + s[1] * g.w[1]) || 1, cast = seenOn(s), pts = [];
+      for (const k of [0.35, 0.85]) {                                      // find the edge of the shadow at two places
+        const q = g.style[0].map((v, i) => v + k * (g.style[1][i] - v)), c = cast([g.origin[0] + q[0] * g.u[0], g.origin[1] + q[0] * g.u[1]], q[1]);
+        let lo = 0, hi = g.t * 1.5; const at = (d) => [c[0] + side * d * g.w[0], c[1] + side * d * g.w[1]];
+        // step a hair inside the style so the first probe is certainly in shadow
+        if (!shaded(g, at(0), s.map((v, i) => (i === 2 ? v * 0.9999 : v)))) { pts.length = 0; break; }
+        const dim = (d) => shaded(g, at(d), s.map((v, i) => (i === 2 ? v * 0.9999 : v)));
+        if (dim(hi)) { pts.length = 0; break; }
+        while (hi - lo > 1e-4) { const mid = (lo + hi) / 2; if (dim(mid)) lo = mid; else hi = mid; }
+        pts.push(at(lo));
+      }
+      if (pts.length === 2) {                                               // lay a ruler along it to the scale on the frame
+        const [p, q] = pts, dx = q[0] - p[0], dy = q[1] - p[1], outs = [dx > 0 ? (X1 - p[0]) / dx : dx < 0 ? (X0 - p[0]) / dx : Infinity, dy > 0 ? (Y1 - p[1]) / dy : dy < 0 ? (Y0 - p[1]) / dy : Infinity], k = Math.min(...outs);
+        if (p[0] > X0 && p[0] < X1 && p[1] > Y0 && p[1] < Y1) {
+          const x = along([p[0] + k * dx, p[1] + k * dy]), i = ticks.findIndex((t) => t.at > x), b = ticks[i < 0 ? 0 : i], c = ticks[(i < 0 ? ticks.length : i || ticks.length) - 1];
+          const d = gap(c.t, b.t);
+          const X = [p[0] + k * dx, p[1] + k * dy], off = ({ line: [m, n] }) => Math.abs((n[0] - m[0]) * (X[1] - m[1]) - (n[1] - m[1]) * (X[0] - m[0])) / Math.hypot(n[0] - m[0], n[1] - m[1]);
+          if (Math.abs(d) <= step + 1e-6) got = c.t + d * off(c) / (off(c) + off(b) || 1);
+        }
+      }
+    } else {
+      const p = seenOn(s)(g.foot, g.h);
+      if (p[0] >= X0 && p[0] <= X1 && p[1] >= Y0 && p[1] <= Y1) {
+        const near = new Map();
+        for (const h of strands) {
+          if (h.half !== 'both' && h.half !== half) continue;
+          for (const l of h.lines) for (let i = 1; i < l.length; i++) {
+            const [u, v] = [l[i - 1], l[i]], dx = v[0] - u[0], dy = v[1] - u[1], k = Math.max(0, Math.min(1, ((p[0] - u[0]) * dx + (p[1] - u[1]) * dy) / (dx * dx + dy * dy || 1)));
+            const r = [u[0] + k * dx - p[0], u[1] + k * dy - p[1]], d = Math.hypot(...r); if (!near.has(h.t) || d < near.get(h.t).d) near.set(h.t, { t: h.t, d, r });
+          }
+        }
+        const first = [...near.values()].sort((x, y) => x.d - y.d)[0];
+        for (const sg of first ? [1, -1] : []) {
+          const n = near.get(+(((first.t + sg * step) % 24 + 24) % 24).toFixed(5));
+          if (n && (first.d < 1e-6 || first.r[0] * n.r[0] + first.r[1] * n.r[1] < 0)) { got = first.t + sg * step * first.d / (first.d + n.d); break; }
+        }
+      }
+    }
+    if (got !== null) readings.push({ ms, err: gap(truth, got) * 60, got, truth, mark });
+  }
+  return { kind: g.kind, ...summary(readings.filter((r) => !r.mark), tried), marks: summary(readings.filter((r) => r.mark), 0) };
+}
+
+/** Shines the Sun through both films. Returns brightness (0 to 1) of every dot and of the lamp, as the viewer sees them. */
+function lightReader(aSVG, bSVG, { lat, gap, view = 'back' }) {
+  const boxes = (svg, cls) => readSVG(svg).all(cls).flatMap((p) => p.lines).map((l) => ({ x: span(l, 0), y: span(l, 1) }));
+  const slits = boxes(aSVG, 'slit').sort((a, b) => a.x[0] - b.x[0]), windows = boxes(bSVG, 'window').sort((a, b) => a.x[0] - b.x[0]);
+  if (!slits.length || !windows.length) throw new Error('these files are not film A and film B');
+  const lampSlit = slits.reduce((a, b) => (b.y[0] < a.y[0] ? b : a)), lampWin = windows.reduce((a, b) => (b.y[0] < a.y[0] ? b : a));
+  const digits = windows.filter((w) => w !== lampWin), top = Math.max(...digits.map((w) => w.y[1])), bottom = Math.min(...digits.map((w) => w.y[0])), cols = slits.filter((s) => s !== lampSlit), rowH = (top - bottom) / 7;
+  const f = surface(lat < 0 ? 0 : 180, Math.abs(lat)), widest = Math.max(...windows.map((w) => w.x[1] - w.x[0]));
+  const disc = [-0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75].map((v) => ({ off: v * 0.2666 * RAD, share: Math.sqrt(1 - v * v) })), total = disc.reduce((s, d) => s + d.share, 0);
+  return (dir) => {
+    const n = dot(dir, f.n), sx = dot(dir, f.x), sy = dot(dir, f.y), dots = Array.from({ length: 7 }, () => new Float64Array(cols.length)); let lamp = 0;
+    if (n < 0.05 || dir[2] < 0) return { dots, lamp, dark: true };
+    for (const d of disc) {
+      const ax = Math.atan2(sx, n) + d.off, dx = -gap * Math.tan(ax), dy = -gap * sy / n;
+      slits.forEach((s) => {
+        const x0 = s.x[0] + dx, x1 = s.x[1] + dx, y0 = s.y[0] + dy, y1 = s.y[1] + dy, c = s === lampSlit ? -1 : cols.indexOf(s);
+        let lo = 0, hi = windows.length; while (lo < hi) { const m = (lo + hi) >> 1; if (windows[m].x[0] < x0 - widest) lo = m + 1; else hi = m; }
+        for (let i = lo; i < windows.length && windows[i].x[0] < x1; i++) {
+          const w = windows[i], ox = Math.min(x1, w.x[1]) - Math.max(x0, w.x[0]); if (ox <= 0) continue;
+          const ya = Math.max(y0, w.y[0]), yb = Math.min(y1, w.y[1]); if (yb <= ya) continue;
+          const part = ox / (s.x[1] - s.x[0]) * d.share / total;
+          if (w === lampWin) { if (c < 0) lamp += part * (yb - ya) / (w.y[1] - w.y[0]); continue; }
+          if (c < 0) continue;
+          const seen = view === 'back' ? cols.length - 1 - c : c;
+          for (let r = 0; r < 7; r++) { const oy = Math.min(yb, top - r * rowH) - Math.max(ya, top - (r + 1) * rowH); if (oy > 0) dots[r][seen] += part * oy / rowH; }
+        }
+      });
+    }
+    return { dots, lamp, dark: false };
+  };
+}
+
+/** Reads the letters: null where a letter is too dim or unclear. */
+function readLetters(dots) {
+  const n = (dots[0].length + 1) / 6, out = [];
+  for (let k = 0; k < n; k++) {
+    const cell = dots.map((r) => [...r.slice(k * 6, k * 6 + 5)]), max = Math.max(...cell.flat());
+    if (max < 0.12) { out.push(max < 0.02 ? ' ' : null); continue; }
+    out.push(dotChars.find((ch) => cell.every((r, i) => r.every((v, j) => (v > max / 2) === dotLit(ch, i, j)))) ?? null);
+  }
+  return out;
+}
+
+/** Reads a light clock. films: [{ svg, days }] with days in UTC midnights, or null for all year. label(minutes) is what should be shown. */
+function proveClock(aSVG, films, spec, label, { everyDays = 12, everyMinutes = 3 } = {}) {
+  const list = [], count = { right: 0, fading: 0, wrong: 0, dark: 0 };
+  let tried = 0;
+  for (const film of films) {
+    const look = lightReader(aSVG, film.svg, spec), days = film.days ?? Array.from({ length: 365 }, (_, i) => Date.UTC(spec.year, 0, 1 + i));
+    const pick = days.filter((_, i) => i % everyDays === 0 || i === days.length - 1);
+    for (const day of pick) {
+      const d = new Date(day), start = fromClock(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), 0, spec.zone);
+      for (let m = 0; m < 1440; m += everyMinutes) {
+        const ms = start + m * 60000, a = sunAt(ms, spec.lat, spec.lon); if (a.alt < 3) continue;
+        const { dots, lamp } = look(a.dir); if (lamp < 0.5) { count.dark++; continue; }
+        const now = spec.time === 'solar' ? 720 + 4 * a.H : ((ms / 60000 + offsetAt(ms, spec.zone)) % 1440 + 1440) % 1440, k = Math.floor(now / spec.step) * spec.step;
+        const got = readLetters(dots); tried++;
+        if (got.join('') === label(k) && !got.includes(null)) { count.right++; list.push({ ms, err: 0 }); continue; }
+        const other = [-3, -2, -1, 1, 2, 3].find((j) => got.join('') === label(k + j * spec.step));
+        if (other !== undefined && !got.includes(null)) { count.wrong++; list.push({ ms, err: other < 0 ? -(now - k) - (-other - 1) * spec.step : k + spec.step - now + (other - 1) * spec.step }); continue; }
+        // letters that can be made out must agree with this step or a neighbour; otherwise the clock is lying
+        const agrees = [-1, 0, 1].some((j) => [...label(k + j * spec.step)].every((c, i) => got[i] === null || got[i] === ' ' || got[i] === c));
+        if (agrees) count.fading++; else { count.wrong++; list.push({ ms, err: 999, got: got.map((c) => c ?? '#').join('') }); }
+      }
+    }
+  }
+  return { count, ...summary(list, tried) };
+}
+
+/** Stands a person on the drawn date marks of a garden plan and follows the shadow to the hours. */
+function proveGarden(svg, spec, scale, { everyDays = 10, everyMinutes = 13 } = {}) {
+  const plan = readSVG(svg), k = scale / 1000, hours = plan.all('hour').map((p) => ({ t: +p.data['data-t'], p: centre(p.lines[0]).map((v) => v * k) }));
+  const marks = plan.all('date').map((p) => ({ ms: Date.parse(`${p.data['data-label']} ${spec.year} 12:00 UTC`), n: p.lines[0][0][1] * k })); marks.push({ ms: Date.UTC(spec.year + 1, 0, 1, 12), n: marks[0].n });
+  const std = yearOffsets(spec.year, spec.zone).standard, list = []; let tried = 0;
+  const trueTime = (ms) => (spec.time === 'solar' ? 12 + sunAt(ms, spec.lat, spec.lon).H / 15 : ms / 3600000 % 24 + std / 60 + solar(ms).eot / 60), gap = (d) => d - 24 * Math.round(d / 24), moments = [];
+  for (let day = 0; day < 365; day += everyDays) {
+    const d0 = Date.UTC(spec.year, 0, 1 + day);
+    for (let m = 0; m < 1440; m += everyMinutes) moments.push({ ms: d0 + m * 60000, mark: false });
+    for (const h of hours) { let ms = d0 + DAY / 2; for (let i = 0; i < 3; i++) ms += gap(h.t - trueTime(ms)) * 3600000; moments.push({ ms, mark: true }); }
+  }
+  for (const { ms, mark } of moments) {
+    const a = sunAt(ms, spec.lat, spec.lon); if (a.alt < 5 || a.alt > 75) continue;          // above 75 degrees a person's shadow is under half a metre
+    if (!mark) tried++;
+    const i = Math.max(0, marks.findIndex((x) => x.ms > ms) - 1), n = marks[i].n + (marks[i + 1].n - marks[i].n) * Math.max(0, (ms - marks[i].ms) / (marks[i + 1].ms - marks[i].ms));
+    const shadow = Math.atan2(-a.dir[0], -a.dir[1]), turn = (x) => { const v = x - shadow; return v - 2 * Math.PI * Math.round(v / 2 / Math.PI); };
+    const seen = hours.map((h) => ({ t: h.t, v: turn(Math.atan2(h.p[0], h.p[1] - n)) })), b = seen.filter((x) => x.v >= 0).sort((x, y) => x.v - y.v)[0], c = seen.filter((x) => x.v < 0).sort((x, y) => y.v - x.v)[0];
+    if (!b || !c) continue;
+    let d = b.t - c.t; d -= 24 * Math.round(d / 24); if (Math.abs(d) > 1.001) continue;
+    const got = c.t + d * -c.v / (b.v - c.v), truth = trueTime(ms);
+    list.push({ ms, err: gap(got - truth) * 60, mark });
+  }
+  return { ...summary(list.filter((x) => !x.mark), tried), marks: summary(list.filter((x) => x.mark), 0) };
+}
+const when = (ms, zone) => { const o = offsetAt(ms, zone), d = new Date(ms + o * 60000); return `${dayName(d.getTime())} ${d.getUTCHours()}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
+
+Object.assign(Umbra, {readSVG, assemble, shaded, proveDial, lightReader, readLetters, proveClock, proveGarden, when});
+})();</script>
+<script>(() => {
+  const U = Umbra, $ = (id) => document.getElementById(id), { dot, RAD } = U;
+  const canvas = $('view'), ctx = canvas.getContext('2d');
+  const start = U.PLACES[0], now = new Date();
+  const S = { mode: 'dial', name: start.name, lat: start.lat, lon: start.lon, zone: start.zone, facing: 205, tilt: 90, dtime: 'solar', half: 'both', width: 180, height: 180, step: 15, thickness: 3, ltime: 'clock', lstep: 20, gap: 3, slit: 0.08, h12: '', say: '', size: 2.5, gtime: 'zone',
+    minutes: 14 * 60 + 10, day: Math.floor((Date.UTC(2001, now.getMonth(), now.getDate()) - Date.UTC(2001, 0, 1)) / U.DAY) };
+  const cam = { yaw: 0, pitch: 0, zoom: 1 };
+  let made = null, reader = null, readerFilm = null, playing = false, drawn = false;
+
+  const lettering = (str, h, width = 0.9) => {
+    const w = U.textWidth(str, 10), d = U.text(str, w / 2, 5, 10).map((l) => 'M' + l.map((p) => `${p[0].toFixed(2)} ${(10 - p[1]).toFixed(2)}`).join('L')).join('');
+    return `<svg viewBox="-0.6 -1 ${(w + 1.2).toFixed(1)} 12" height="${h}" role="img" aria-label="${str.replace(/[&<"]/g, '')}"><path d="${d}" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  };
+  $('logo').innerHTML = lettering('UMBRA', 34, 1);
+
+  // ---- design
+
+  const place = () => ({ name: S.name, lat: +S.lat, lon: +S.lon, zone: S.zone });
+  const words = () => Object.fromEntries(S.say.split(',').map((x) => x.trim()).filter(Boolean).map((x) => { const i = x.indexOf('='); if (i < 0) throw new Error('write words like 12:40=LUNCH'); return [x.slice(0, i).trim(), x.slice(i + 1).trim()]; }));
+  function design() {
+    $('error').textContent = ''; $('proof').textContent = ''; $('notes').replaceChildren(); reader = null; made = null;
+    try {
+      if ([S.lat, S.lon].some((v) => String(v).trim() === '')) throw new Error('latitude and longitude are needed');
+      U.checkPlace(place());
+      if (S.mode === 'dial') { const d = U.makeDial({ ...place(), facing: +S.facing, tilt: +S.tilt, time: S.dtime, half: S.dtime === 'clock' ? S.half : 'both', width: +S.width, height: +S.height, step: S.dtime === 'clock' && S.half === 'both' ? 60 : +S.step, thickness: +S.thickness }); made = { kind: 'dial', d, sheets: d.sheets, notes: U.dialNotes(d) }; } else if (S.mode === 'light') { const d = U.makeClock({ ...place(), time: S.ltime, step: +S.lstep, gap: +S.gap, slit: +S.slit, hours12: !!S.h12, say: words() }); made = { kind: 'light', d, sheets: d.sheets, notes: U.clockNotes(d) }; } else { const d = U.makeGarden({ ...place(), size: +S.size, time: S.gtime }); made = { kind: 'garden', d, sheets: d.sheets, notes: U.gardenNotes(d) }; }
+      $('notes').replaceChildren(...made.d.notes.map((n) => { const li = document.createElement('li'); li.textContent = n; return li; }));
+    } catch (e) { $('error').textContent = e.message[0].toUpperCase() + e.message.slice(1) + (/[.!?]$/.test(e.message) ? '' : '.'); }
+    for (const id of ['pdf', 'svg', 'check']) $(id).disabled = !made;
+    draw();
+  }
+
+  // ---- time
+
+  const year = () => made?.d.spec.year ?? U.thisYear();
+  function moment() {
+    const t = new Date(Date.UTC(year(), 0, 1 + S.day));
+    let ms; try { ms = U.fromClock(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate(), S.minutes / 60, S.zone); } catch { ms = t.getTime() + S.minutes * 60000; }
+    return { ms, day: t.getTime(), sun: U.sunAt(ms, +S.lat || 0, +S.lon || 0) };
+  }
+
+  // ---- 3-D view: world axes are east, north, up; the camera looks at the origin
+
+  let view = null;
+  function look(dir, up, scale, W, H, cx = W / 2, cy = H / 2, dist = 5) {
+    const f = dir, r = norm(U.cross(up, f)), u = U.cross(f, r);          // f points from the target to the eye
+    view = { f, r, u, scale, cx, cy, dist };
+  }
+  const norm = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
+  const P = (p) => { const z = view.dist / (view.dist - dot(p, view.f)); return [view.cx + dot(p, view.r) * view.scale * z, view.cy - dot(p, view.u) * view.scale * z]; };
+  const path = (pts, close = true) => { ctx.beginPath(); pts.forEach((p, i) => { const q = P(p); if (i) ctx.lineTo(...q); else ctx.moveTo(...q); }); if (close) ctx.closePath(); };
+  const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * Math.max(0, Math.min(1, k)))), css = (c, a = 1) => `rgba(${c.join(',')},${a})`;
+
+  function sky(W, H, alt, horizon) {
+    const night = [[18, 24, 54], [48, 56, 100]], dusk = [[92, 112, 170], [240, 176, 140]], day = [[98, 148, 208], [196, 217, 238]];
+    const [a, b] = alt < 0 ? [night, dusk].map((x) => x) : [dusk, day], k = alt < 0 ? 1 + alt / 12 : alt / 18, g = ctx.createLinearGradient(0, 0, 0, Math.max(60, Math.min(H * 1.4, horizon)));
+    g.addColorStop(0, css(mix(a[0], b[0], k))); g.addColorStop(1, css(mix(a[1], b[1], k)));
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  }
+  const lightLevel = (alt) => Math.max(0, Math.min(1, (alt + 8) / 16));
+
+  function sunMark(sun, reach) {
+    // the day's path, and the Sun on it
+    const t = moment(), pts = [];
+    for (let m = 0; m <= 1440; m += 10) { const a = U.sunAt(t.ms - S.minutes * 60000 + m * 60000, +S.lat, +S.lon); pts.push(a.alt > 0 && dot(a.dir, view.f) * reach < view.dist * 0.8 ? P(a.dir.map((v) => v * reach)) : null); }
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); let on = false;
+    for (const p of pts) { if (!p) { on = false; continue; } if (on) ctx.lineTo(...p); else ctx.moveTo(...p); on = true; } ctx.stroke();
+    if (sun.alt <= 0 || dot(sun.dir, view.f) * reach > view.dist * 0.8) return;
+    const [x, y] = P(sun.dir.map((v) => v * reach)), g = ctx.createRadialGradient(x, y, 4, x, y, 60);
+    g.addColorStop(0, '#fffdf0'); g.addColorStop(0.18, '#fff3c4'); g.addColorStop(0.25, 'rgba(255,240,190,.35)'); g.addColorStop(1, 'rgba(255,240,190,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 60, 0, 7); ctx.fill();
+  }
+
+  function ground(z, alt, R = 12) {
+    const k = lightLevel(alt), pts = Array.from({ length: 73 }, (_, i) => [R * Math.sin(i * 5 * RAD), R * Math.cos(i * 5 * RAD), z]).filter((p) => dot(p, view.f) < view.dist * 0.85);
+    if (pts.length < 3) return;
+    ctx.save(); path(pts); ctx.clip(); path(pts); ctx.fillStyle = css(mix([38, 46, 74], [134, 152, 126], k)); ctx.fill();
+    ctx.fillStyle = css(mix([44, 53, 82], [146, 164, 136], k));                                                                 // mown stripes, running north to south
+    for (let x = -6; x < 6; x += 0.8) { const strip = []; for (const [a, dir] of [[x, 1], [x + 0.4, -1]]) for (let i = -12; i <= 12; i++) { const p = [a, i * dir * 0.5, z]; if (dot(p, view.f) < view.dist * 0.8) strip.push(p); } if (strip.length > 2) { path(strip); ctx.fill(); } }
+    ctx.restore();
+  }
+  function compass(z, r) {
+    ctx.fillStyle = '#fff'; ctx.font = '600 15px "Avenir Next","Segoe UI",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const [n, p] of [['N', [0, r, z]], ['E', [r, 0, z]], ['S', [0, -r, z]], ['W', [-r, 0, z]]]) if (dot(p, view.f) < view.dist * 0.7) ctx.fillText(n, ...P(p));
+  }
+
+  function drawDial(W, H, t) {
+    const d = made.d, s = d.spec, f = d.frame, big = Math.max(s.width, s.height) / 2, k = 1 / big;
+    const wall = s.tilt > 45, narrow = Math.min(W, H * 1.05);
+    // the default view stands in front, a little to one side; dragging turns it
+    const az = (s.facing + (wall ? 28 : 18) + cam.yaw) * RAD, el = Math.max(-0.2, Math.min(1.5, ((wall ? 14 : 52) + cam.pitch) * RAD));
+    look([Math.sin(az) * Math.cos(el), Math.cos(az) * Math.cos(el), Math.sin(el)], [0, 0, 1], narrow * 0.29 * cam.zoom, W, H, W / 2, H * 0.5, 5);
+    const at = (x, y, z = 0) => [0, 1, 2].map((i) => k * (x * f.x[i] + y * f.y[i] + z * f.n[i])), sun = t.sun, sn = dot(sun.dir, f.n), lit = sun.alt > 0 && sn > 0, bright = lightLevel(sun.alt);
+    sky(W, H, sun.alt, H * (0.5 + Math.tan(el) * 0.9));
+    const floor = wall ? -2.2 : -0.75; ground(floor, sun.alt); compass(floor, wall ? 3.2 : 1.9);
+    sunMark(sun, 2.6);
+    const tone = lit ? 0.62 + 0.38 * Math.sqrt(sn) : 0.5, face = (c) => css(mix([26, 32, 62], c.map((v) => v * tone), 0.25 + 0.75 * bright)), T = big * 0.08, X = s.width / 2, Y = s.height / 2;
+    const slab = (x, y, z0, z1, col, edge) => {                             // a box whose outer face is the surface
+      const c = [[-x, -y], [x, -y], [x, y], [-x, y]];
+      for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4], out = [0, 1, 2].map((j) => ([f.y[j] * -1, f.x[j], f.y[j], -f.x[j]][i])); if (dot(out, view.f) < 0.02) continue; path([at(...a, z0), at(...b, z0), at(...b, z1), at(...a, z1)]); ctx.fillStyle = edge; ctx.fill(); }
+      path(c.map((p) => at(...p, z1))); ctx.fillStyle = col; ctx.fill();
+    };
+    if (wall) slab(big * 1.75, big * 1.75, -big * 0.4, -T, face([206, 178, 156]), face([150, 126, 112]));
+    else { path([[-0.35, -0.35], [0.35, -0.35], [0.35, 0.35], [-0.35, 0.35]].map(([a, b]) => [a, b, floor])); ctx.fillStyle = 'rgba(20,26,54,.25)'; ctx.fill(); slab(big * 0.42, big * 0.42, -big * 0.7, -T, face([170, 172, 180]), face([150, 152, 162])); }
+    slab(X, Y, -T, 0, face([243, 241, 236]), face([192, 190, 190]));
+    const line = (it, col) => { ctx.beginPath(); for (const l of it.lines) { l.forEach((p, i) => { const q = P(at(...p)); if (i) ctx.lineTo(...q); else ctx.moveTo(...q); }); if (it.close) ctx.closePath(); } ctx.lineWidth = Math.max(0.6, it.width * k * view.scale); ctx.strokeStyle = col; ctx.stroke(); };
+    ctx.lineCap = ctx.lineJoin = 'round';
+    for (const it of d.plate.items) if (it.cls !== 'cut' && it.cls !== 'slot') line(it, it.cls === 'date' ? css([198, 61, 36], 0.75) : it.data.half === 'jun-dec' && s.half === 'both' ? css([64, 98, 160]) : css([38, 42, 66], it.cls === 'text' ? 0.95 : 0.85));
+
+    // the gnomon as a set of faces in plate coordinates
+    const g = d.gnomon, half = d.kind === 'pin' ? 0 : s.thickness / 2, [ux, uy] = d.kind === 'pin' ? [1, 0] : d.u, [wx, wy] = d.kind === 'pin' ? [0, 1] : d.w;
+    const body = g.outline.filter((p) => p[1] >= 0), G = (a, b, w) => [d.Q[0] + a * ux + w * wx, d.Q[1] + a * uy + w * wy, b];
+    if (d.kind === 'pin') {                                                   // a pin is round, so it is drawn facing the viewer
+      const r = g.r, toEye = [dot(view.f, f.x), dot(view.f, f.y)], l = Math.hypot(...toEye) || 1, across = [-toEye[1] / l, toEye[0] / l];
+      if (lit) shadow([g.outline.map(([a, b]) => { const sd = [dot(sun.dir, f.x), dot(sun.dir, f.y)], m = Math.hypot(...sd) || 1; return [d.Q[0] - a * sd[1] / m, d.Q[1] + a * sd[0] / m, b]; })]);
+      path(g.outline.map(([a, b]) => at(d.Q[0] + a * across[0], d.Q[1] + a * across[1], b))); const q0 = P(at(d.Q[0] - r * across[0], d.Q[1] - r * across[1], d.h / 2)), q1 = P(at(d.Q[0] + r * across[0], d.Q[1] + r * across[1], d.h / 2)), gr = ctx.createLinearGradient(...q0, ...q1);
+      gr.addColorStop(0, face([120, 84, 40])); gr.addColorStop(0.4, face([240, 200, 120])); gr.addColorStop(1, face([140, 98, 48])); ctx.fillStyle = gr; ctx.fill();
+    } else {
+      const A = body.map(([a, b]) => G(a, b, -half)), B = body.map(([a, b]) => G(a, b, half)), faces = [[A, -1], [B, 1]].map(([pts, sg]) => ({ pts, n: [wx * sg, wy * sg, 0] }));
+      body.forEach((p, i) => { const j = (i + 1) % body.length, q = body[j], e = [q[0] - p[0], q[1] - p[1]], L = Math.hypot(...e) || 1; if (p[1] === 0 && q[1] === 0) return; faces.push({ pts: [A[i], A[j], B[j], B[i]], n: [e[1] / L * ux, e[1] / L * uy, -e[0] / L] }); });
+      let area = 0; body.forEach((p, i) => { const q = body[(i + 1) % body.length]; area += p[0] * q[1] - q[0] * p[1]; });
+      if (lit) shadow([A, B, ...faces.slice(2).map((x) => x.pts)]);
+      const world = (n) => [0, 1, 2].map((i) => n[0] * f.x[i] + n[1] * f.y[i] + n[2] * f.n[i]);
+      for (const x of faces.map((y, i) => ({ ...y, w: world(i > 1 && area < 0 ? y.n.map((v) => -v) : y.n) })).filter((y) => dot(y.w, norm([0, 1, 2].map((i) => view.f[i] * view.dist - at(...y.pts[0])[i]))) > 0).sort((a, b) => dot(at(...a.pts[0]), view.f) - dot(at(...b.pts[0]), view.f))) {
+        path(x.pts.map((p) => at(...p))); const l = sun.alt > 0 ? Math.max(0, dot(x.w, sun.dir)) : 0; ctx.fillStyle = css(mix([26, 32, 62], mix([112, 74, 38], [246, 206, 124], l), 0.3 + 0.7 * bright)); ctx.fill(); ctx.strokeStyle = 'rgba(60,34,20,.35)'; ctx.lineWidth = 0.7; ctx.stroke();
+      }
+    }
+    function shadow(polys) {
+      const v = [dot(sun.dir, f.x), dot(sun.dir, f.y)], flat = polys.map((poly) => poly.map(([x, y, z]) => [x - z * v[0] / sn, y - z * v[1] / sn]));
+      ctx.save(); path([[-X, -Y], [X, -Y], [X, Y], [-X, Y]].map((p) => at(...p))); ctx.clip(); ctx.beginPath();
+      for (const poly of flat) {
+        let a = 0; poly.forEach((p, i) => { const q = poly[(i + 1) % poly.length]; a += p[0] * q[1] - q[0] * p[1]; });
+        const way = a < 0 ? [...poly].reverse() : poly;                       // one winding, so overlaps do not cancel
+        let c = [...way]; for (const [i, lim, sg] of [[0, 3 * X, 1], [0, -3 * X, -1], [1, 3 * Y, 1], [1, -3 * Y, -1]]) c = cutHalf(c, i, lim, sg); // keeps long evening shadows out from behind the eye
+        c.forEach((p, i) => { const q = P(at(...p)); if (i) ctx.lineTo(...q); else ctx.moveTo(...q); }); ctx.closePath();
+      }
+      ctx.fillStyle = 'rgba(34,42,92,.58)'; ctx.fill('nonzero'); ctx.restore();
+    }
+    // ---- what the dial says
+    if (sun.alt <= 0) return say(null, 'The Sun is down.');
+    if (sn <= 0.02) return say(null, 'The Sun is behind this surface, so it is all in shade.');
+    const T0 = s.time === 'clock' ? (S.minutes - (U.offsetAt(t.ms, S.zone) - d.offsets.standard)) / 60 : 12 + (sun.H - d.shift) / 15;
+    const tip = [d.Q[0] - d.h * dot(sun.dir, f.x) / sn, d.Q[1] - d.h * dot(sun.dir, f.y) / sn], on = Math.abs(tip[0]) < X && Math.abs(tip[1]) < Y;
+    const rising = U.solar(t.ms + U.DAY).dec > U.solar(t.ms - U.DAY).dec, wrong = s.time === 'clock' && s.half !== 'both' && (s.half === 'dec-jun') !== rising;
+    if (wrong) return say(null, 'This plate is for the other half of the year.');
+    if (s.time === 'clock' && !on) return say(null, 'The tip of the shadow is off the plate.');
+    const summer = U.offsetAt(t.ms, S.zone) - d.offsets.standard;
+    say(U.hm(T0), s.time === 'clock' ? (summer ? `Read at the tip of the shadow. Add ${summer} minutes for summer time.` : `Read at the tip of the shadow${s.half === 'both' ? `, on the ${rising ? 'black' : 'blue'} side of the loop` : ''}.`) : `${Math.abs(Math.round((S.minutes / 60 - T0) * 60))} minutes ${S.minutes / 60 >= T0 ? 'behind' : 'ahead of'} the clock today.`);
+  }
+  const cutHalf = (poly, i, lim, sg) => poly.flatMap((p, k) => { const q = poly[(k + 1) % poly.length], a = sg * (lim - p[i]), b = sg * (lim - q[i]), out = a >= 0 ? [p] : []; if (a * b < 0) { const m = a / (a - b); out.push([p[0] + m * (q[0] - p[0]), p[1] + m * (q[1] - p[1])]); } return out; });
+
+  function drawGarden(W, H, t) {
+    const g = made.d, a = g.spec.size, south = g.spec.lat < 0, sun = t.sun, k = 1 / a, narrow = Math.min(W, H * 1.2);
+    const az = ((south ? 0 : 180) + 24 + cam.yaw) * RAD, el = Math.max(0.12, Math.min(1.5, (34 + cam.pitch) * RAD));
+    look([Math.sin(az) * Math.cos(el), Math.cos(az) * Math.cos(el), Math.sin(el)], [0, 0, 1], narrow * 0.3 * cam.zoom, W, H, W / 2, H * 0.55, 5);
+    sky(W, H, sun.alt, H * 0.5); ground(0, sun.alt); sunMark(sun, 2.4); compass(0, 1.55);
+    const at = (e, n, z = 0) => [e * k, n * k, z * k], b = lightLevel(sun.alt), stone = css(mix([60, 68, 100], [236, 234, 230], b)), ink = css(mix([10, 14, 34], [38, 42, 66], b));
+    const disc = (e, n, r, col) => { path(Array.from({ length: 28 }, (_, i) => at(e + r * Math.cos(i * Math.PI / 14), n + r * Math.sin(i * Math.PI / 14)))); ctx.fillStyle = col; ctx.fill(); };
+    const sl = Math.sin(g.spec.lat * RAD), strip = g.dates.map((d) => d.n), lo = Math.min(...strip) - 0.06 * a, hi = Math.max(...strip) + 0.06 * a;
+    path([at(-0.14 * a, lo), at(0.14 * a, lo), at(0.14 * a, hi), at(-0.14 * a, hi)]); ctx.fillStyle = stone; ctx.fill();
+    for (const d of g.dates) { const w = (d.month ? 0.11 : 0.05) * a * (d.i < 6 ? 1 : -1); path([at(0, d.n), at(w, d.n)], false); ctx.strokeStyle = ink; ctx.lineWidth = d.month ? 1.6 : 0.8; ctx.stroke(); }
+    const write = (str, e, n, size) => { ctx.strokeStyle = ink; ctx.lineWidth = Math.max(0.8, 0.1 * size * k * view.scale); for (const l of U.text(str, e, n, size, south ? Math.PI : 0)) { path(l.map((p) => at(...p)), false); ctx.stroke(); } };
+    ctx.lineCap = ctx.lineJoin = 'round';
+    for (const d of g.dates) if (d.month) write(d.month, 0.2 * a * (d.i < 6 ? 1 : -1), d.n, 0.035 * a);
+    for (const h of g.hours) { disc(h.e, h.n, 0.085 * a, stone); write(String(h.T), h.e, h.n, 0.085 * a); }
+    const n = g.stand(sun.dec), tall = 1.7;
+    if (sun.alt > 0) {
+      const l = Math.min(tall / Math.tan(sun.alt * RAD), 2.6 * a), ex = -sun.dir[0] / Math.hypot(sun.dir[0], sun.dir[1]), ny = -sun.dir[1] / Math.hypot(sun.dir[0], sun.dir[1]), w = 0.2;
+      path([at(-w * ny, n + w * ex), at(ex * l - w * 0.6 * ny, n + ny * l + w * 0.6 * ex), at(ex * l + w * 0.6 * ny, n + ny * l - w * 0.6 * ex), at(w * ny, n - w * ex)]); ctx.fillStyle = 'rgba(34,42,92,.55)'; ctx.fill();
+      ctx.setLineDash([5, 6]); path([at(0, n), at(ex * 1.25 * a, n + ny * 1.25 * a)], false); ctx.strokeStyle = '#c63d24'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.setLineDash([]);
+    }
+    const seg = (z0, z1, w0, w1, col) => { const r = view.r; path([[-w0, z0], [w0, z0], [w1, z1], [-w1, z1]].map(([x, z]) => at(x * r[0], n + x * r[1], z))); ctx.fillStyle = col; ctx.fill(); };
+    seg(0, 0.85, 0.13, 0.16, css(mix([20, 26, 54], [46, 62, 110], b))); seg(0.85, 1.42, 0.17, 0.23, css(mix([60, 24, 30], [198, 61, 36], b)));
+    const [hx, hy] = P(at(0, n, 1.58)), hr = 0.13 * k * view.scale; ctx.beginPath(); ctx.arc(hx, hy, hr, 0, 7); ctx.fillStyle = css(mix([60, 48, 56], [176, 122, 92], b)); ctx.fill();
+    if (sun.alt <= 0) return say(null, 'The Sun is down.');
+    const T0 = 12 + (sun.H - g.shift) / 15;
+    say(U.hm(T0), `Stand on ${U.dayName(t.day)}. ${sun.alt > 75 ? 'The Sun is so high that your shadow is very short.' : `${Math.abs(Math.round((S.minutes / 60 - T0) * 60))} minutes ${S.minutes / 60 >= T0 ? 'behind' : 'ahead of'} the clock today.`}`);
+  }
+
+  // The light clock is seen as its user sees it: the back of the tracing paper. Below, one slit in section.
+  function drawLight(W, H, t) {
+    const c = made.d, film = c.films.find((f) => !f.group.days || f.group.days.includes(t.day)) ?? c.films[0];
+    if (!reader || readerFilm !== film) { reader = U.lightReader(U.toSVG(c.A), U.toSVG(film.sheet), c.spec); readerFilm = film; }
+    const sun = t.sun, r = sun.alt > 0 ? reader(sun.dir) : { dots: Array.from({ length: 7 }, () => new Float64Array(U.COLS)), lamp: 0, dark: true };
+    ctx.fillStyle = css(mix([14, 18, 38], [44, 52, 86], lightLevel(sun.alt))); ctx.fillRect(0, 0, W, H);
+    const top = Math.max(96, H * 0.17), secH = Math.min(230, H * 0.28), bottom = H - 96 - secH, w = Math.min(W - 48, (bottom - top) * c.W / c.H), px = w / c.W, h = c.H * px, x0 = (W - w) / 2, y0 = top + (bottom - top - h) / 2;
+    ctx.fillStyle = css(mix([24, 28, 50], [92, 100, 134], lightLevel(sun.alt))); ctx.fillRect(x0 - 8, y0 - 8, w + 16, h + 16); ctx.fillStyle = css(mix([18, 22, 42], [66, 73, 106], lightLevel(sun.alt))); ctx.fillRect(x0, y0, w, h);
+    const cw = c.pitch * px, rh = c.row * px, slitTop = c.films[0].sheet.items.find((i) => i.cls === 'window').lines, yTop = Math.max(...slitTop.flat().map((p) => p[1])), cy = y0 + (c.H / 2 - yTop) * px, cx = x0 + (w - U.COLS * cw) / 2;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const glow = (x, y, ww, hh, v) => { const g = ctx.createLinearGradient(x, 0, x + ww, 0); g.addColorStop(0, `rgba(255,214,130,${0.12 * v})`); g.addColorStop(0.5, `rgba(255,240,200,${v})`); g.addColorStop(1, `rgba(255,214,130,${0.12 * v})`); ctx.fillStyle = g; ctx.fillRect(x, y, ww, hh); };
+    for (let row = 0; row < 7; row++) for (let col = 0; col < U.COLS; col++) { const v = r.dots[row][col]; if (v > 0.01) glow(cx + col * cw, cy + row * rh, cw, rh + 0.5, Math.min(1, v * 1.15)); }
+    const lampY = Math.min(...slitTop.flat().map((p) => p[1])); if (r.lamp > 0.01) glow(x0 + w / 2 - cw * 0.5, y0 + (c.H / 2 - lampY) * px - rh, cw, rh, r.lamp);
+    ctx.restore();
+
+    // section through one slit
+    const steps = film.steps, sx = W / 2, unit = Math.min(W * 0.4, 420) / c.reach, ya = H - 90 - secH * 0.72, yb = H - 90 - secH * 0.2, south = c.spec.lat < 0 ? -1 : 1;
+    ctx.lineWidth = 5; ctx.strokeStyle = '#0a0d1e'; for (const [a, b] of [[-c.reach * unit - 20, -4], [4, c.reach * unit + 20]]) { ctx.beginPath(); ctx.moveTo(sx + a, ya); ctx.lineTo(sx + b, ya); ctx.stroke(); }
+    const off = sun.alt > 0 && !r.dark ? Math.tan(sun.H * RAD) * c.spec.gap * south : null, live = off !== null && Math.abs(off) <= c.reach;
+    ctx.font = '12px "Avenir Next","Segoe UI",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    let edge = -Infinity;
+    for (const st of [...steps].sort((a, b) => a.x0 - b.x0)) {
+      const a = sx + Math.min(st.x0, st.x1) * unit, b = sx + Math.max(st.x0, st.x1) * unit, here = live && off * unit + sx >= a && off * unit + sx < b;
+      ctx.fillStyle = here ? '#ffd98a' : '#7d88b4'; ctx.fillRect(a + 1, yb - 3, b - a - 2, 6);
+      const tw = ctx.measureText(st.text.trim()).width; if ((a + b) / 2 - tw / 2 > edge + 6) { ctx.fillStyle = here ? '#fff' : '#b8c1e0'; ctx.fillText(st.text.trim(), (a + b) / 2, yb + 10); edge = (a + b) / 2 + tw / 2; }
+    }
+    if (live) { const dx = off * unit, k = (ya - (H - 90 - secH)) / (yb - ya); ctx.strokeStyle = 'rgba(255,226,150,.95)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(sx - dx * k, ya - (yb - ya) * k); ctx.lineTo(sx + dx, yb); ctx.stroke(); }
+    ctx.fillStyle = '#b8c1e0'; ctx.textAlign = 'left'; const lx = Math.max(16, sx - c.reach * unit - 20); if (W > 560) { ctx.fillText('Film A: a slit', lx, ya - 20); ctx.fillText('Film B: a window for each step', lx, yb - 24); }
+
+    const got = U.readLetters(r.dots), which = c.films.length > 1 ? `Using film ${film.id}, for ${film.group.ranges.join(', ')}. ` : '';
+    if (sun.alt <= 0) return say(null, 'The Sun is down.');
+    if (r.dark) return say(null, 'The Sun is behind the frame.');
+    if (r.lamp < 0.5) return say(null, 'The bar under the digits is dark: outside the clock\'s hours, so ignore the digits.');
+    say(got.includes(null) ? '--:--' : got.join('').trim(), which + (got.includes(null) ? 'A digit is changing.' : ''));
+  }
+
+  function say(reading, note) { $('hud-dial').innerHTML = reading ? lettering(reading, 42) : lettering('-', 42); $('hud-note').textContent = note; }
+
+  function draw() {
+    if (drawn) return; drawn = true;
+    requestAnimationFrame(() => {
+      drawn = false;
+      const box = canvas.getBoundingClientRect(), q = Math.min(2, devicePixelRatio || 1), W = box.width, H = box.height; if (!W || !H) return;
+      if (canvas.width !== Math.round(W * q) || canvas.height !== Math.round(H * q)) { canvas.width = Math.round(W * q); canvas.height = Math.round(H * q); }
+      ctx.setTransform(q, 0, 0, q, 0, 0); ctx.clearRect(0, 0, W, H);
+      const t = moment(); $('hud-clock').innerHTML = lettering(U.hm(S.minutes / 60), 42);
+      $('time-out').textContent = U.hm(S.minutes / 60); $('date-out').textContent = U.dayName(t.day); $('hud-name').textContent = { dial: 'Dial reads', light: 'Light spells', garden: 'Your shadow says' }[S.mode];
+      shadeTrack(t);
+      if (!made) { sky(W, H, 30, H); return say(null, 'Nothing to show yet. See the message beside the form.'); }
+      ({ dial: drawDial, light: drawLight, garden: drawGarden })[made.kind](W, H, t);
+    });
+  }
+  function shadeTrack(t) {                                                     // the time slider shows when it is light
+    const stops = []; for (let i = 0; i <= 24; i++) { const a = U.sunAt(t.ms + (i * 60 - S.minutes) * 60000, +S.lat || 0, +S.lon || 0).alt; stops.push(`${css(mix([40, 48, 96], [255, 214, 120], (a + 4) / 12))} ${(i / 24 * 100).toFixed(1)}%`); }
+    $('time').style.setProperty('--track', `linear-gradient(90deg, ${stops.join(',')})`);
+  }
+
+  // ---- controls
+
+  const FIELDS = ['lat', 'lon', 'zone', 'name', 'facing', 'tilt', 'dtime', 'half', 'width', 'height', 'step', 'thickness', 'ltime', 'lstep', 'gap', 'slit', 'h12', 'say', 'size', 'gtime'];
+  const INTRO = { dial: 'A dial for one surface at one place, with its gnomon.', light: 'No pointer. Sunlight falls through two printed films and spells the time.', garden: 'Marks on the ground. You stand on the date and your shadow points to the hour.' };
+  function show() {
+    for (const k of FIELDS) if (document.activeElement !== $(k)) $(k).value = S[k];
+    $('facing-out').textContent = `${S.facing}° ${U.bearing(+S.facing)}`; $('tilt-out').textContent = `${S.tilt}°${+S.tilt === 0 ? ' flat' : +S.tilt === 90 ? ' upright' : ''}`;
+    for (const f of document.querySelectorAll('[data-for]')) f.hidden = f.dataset.for !== S.mode;
+    for (const b of document.querySelectorAll('nav button')) b.setAttribute('aria-selected', b.dataset.mode === S.mode);
+    $('half-row').hidden = S.dtime !== 'clock'; $('thick-row').hidden = S.dtime === 'clock'; $('step').disabled = S.dtime === 'clock' && S.half === 'both';
+    $('intro').textContent = INTRO[S.mode]; $('time').value = S.minutes; $('date').value = S.day;
+    const p = U.PLACES.find((x) => x.lat === +S.lat && x.lon === +S.lon && x.zone === S.zone); $('place').value = p ? p.name : '';
+  }
+  const change = () => { show(); design(); };
+  $('place').append(new Option('My own coordinates', ''), ...U.PLACES.map((p) => p.name).sort().map((n) => new Option(n, n)));
+  try { $('zones').append(...Intl.supportedValuesOf('timeZone').map((z) => new Option(z))); } catch { /* older browser: type it */ }
+  $('place').addEventListener('change', (e) => { const p = U.PLACES.find((x) => x.name === e.target.value); if (!p) return; const flip = p.lat * S.lat < 0; Object.assign(S, p); if (flip) S.facing = (540 - S.facing) % 360; change(); });
+  for (const k of FIELDS) $(k).addEventListener('input', (e) => { S[k] = e.target.value; change(); });
+  for (const b of document.querySelectorAll('nav button')) b.addEventListener('click', () => { S.mode = b.dataset.mode; Object.assign(cam, { yaw: 0, pitch: 0, zoom: 1 }); change(); });
+  $('presets').addEventListener('click', (e) => { const v = e.target.dataset.tilt; if (v === undefined) return; S.tilt = v === 'lat' ? Math.round(Math.abs(S.lat)) : +v; if (v === 'lat' || +v === 0) S.facing = S.lat < 0 ? 0 : 180; Object.assign(cam, { yaw: 0, pitch: 0, zoom: 1 }); change(); });
+  $('form').addEventListener('submit', (e) => e.preventDefault());
+  $('time').addEventListener('input', (e) => { S.minutes = +e.target.value; draw(); }); $('date').addEventListener('input', (e) => { S.day = +e.target.value; draw(); });
+  let last = 0;
+  const run = (ts) => { if (!playing) return; if (last) { S.minutes = (S.minutes + (ts - last) * 0.06) % 1440; $('time').value = S.minutes; draw(); } last = ts; requestAnimationFrame(run); };
+  $('play').addEventListener('click', () => { playing = !playing; last = 0; $('play').innerHTML = playing ? '&#10074;&#10074;' : '&#9654;'; $('play').setAttribute('aria-label', playing ? 'Stop' : 'Run the day'); requestAnimationFrame(run); });
+
+  let grab = null;
+  canvas.addEventListener('pointerdown', (e) => { grab = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointermove', (e) => { if (!grab) return; cam.yaw += (e.clientX - grab[0]) * 0.35; cam.pitch += (e.clientY - grab[1]) * 0.3; limit(); grab = [e.clientX, e.clientY]; draw(); });
+  for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => { grab = null; });
+  const limit = () => { const wall = S.mode === 'dial' && S.tilt > 45; if (wall) cam.yaw = Math.max(-100, Math.min(45, cam.yaw)); cam.pitch = Math.max(-45, Math.min(50, cam.pitch)); };
+  canvas.addEventListener('wheel', (e) => { e.preventDefault(); cam.zoom = Math.max(0.5, Math.min(3, cam.zoom * Math.exp(-e.deltaY * 0.001))); draw(); }, { passive: false });
+  canvas.addEventListener('keydown', (e) => { const m = { ArrowLeft: ['yaw', -6], ArrowRight: ['yaw', 6], ArrowUp: ['pitch', 5], ArrowDown: ['pitch', -5] }[e.key]; if (!m) return; e.preventDefault(); cam[m[0]] += m[1]; limit(); draw(); });
+  new ResizeObserver(draw).observe(canvas);
+
+  // ---- files and proof
+
+  const give = (name, data, type) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+  $('pdf').addEventListener('click', () => give(`umbra-${made.kind}.pdf`, U.toPDF(made.sheets, { notes: made.notes }), 'application/pdf'));
+  $('svg').addEventListener('click', async () => { for (const s of made.sheets) { give(`umbra-${s.name}.svg`, U.toSVG(s), 'image/svg+xml'); await new Promise((r) => setTimeout(r, 200)); } });
+  const mins = (v) => (Math.abs(v) < 1 ? `${Math.round(Math.abs(v) * 60)} seconds` : `${Math.abs(v).toFixed(1)} minutes`);
+  $('check').addEventListener('click', () => {
+    $('proof').textContent = 'Reading the files back through a year of sunshine...'; $('check').disabled = true;
+    setTimeout(() => {
+      try {
+        const d = made.d, s = d.spec, svg = made.sheets.map(U.toSVG);
+        if (made.kind === 'light') { const r = U.proveClock(svg[0], d.films.map((f, i) => ({ svg: svg[i + 1], days: f.group.days })), s, (m) => U.caption(s, m), { everyDays: 25, everyMinutes: 5 }), p = (v) => `${(100 * v / r.tried).toFixed(0)}%`, lies = r.list.filter((x) => x.err === 999).length; $('proof').textContent = `Tried ${r.tried} moments with the bar lit: ${p(r.count.right)} right, ${p(r.count.fading)} with a digit changing, ${p(r.count.wrong - lies)} one step early or late, ${lies} nonsense.`; } else {
+          const r = made.kind === 'dial' ? U.proveDial(svg[0], svg[1], s, { everyDays: 15 }) : U.proveGarden(svg[0], s, d.scale);
+          $('proof').textContent = `Read ${r.read + r.marks.read} times through the year. On the marks: never more than ${mins(r.marks.worst.err)} off. Judging by eye between marks: typically within ${mins(r.typical)}.`;
+        }
+      } catch (e) { $('proof').textContent = `The check failed: ${e.message}`; }
+      $('check').disabled = false;
+    }, 30);
+  });
+
+  // ---- wall finder
+
+  let found = null;
+  $('ask-wall').addEventListener('click', () => { if (!$('readings').value) $('readings').placeholder = `${U.thisYear()}-05-04 10:15  -62  -118\n${U.thisYear()}-05-04 13:00  45  -140`; $('wall').showModal(); });
+  $('solve').addEventListener('click', () => {
+    found = null; $('use').hidden = true;
+    try {
+      const readings = $('readings').value.split('\n').map((l, i) => [l.trim(), i]).filter(([l]) => l).map(([l, i]) => { const m = /^(\d{4})-(\d\d?)-(\d\d?)[\s,]+(\d\d?):(\d\d)[\s,]+(-?[\d.]+)[\s,]+(-?[\d.]+)$/.exec(l); if (!m || +m[4] > 23 || +m[5] > 59) throw new Error(`Line ${i + 1} should look like 2027-05-04 10:15 -62 -118`); return { ms: U.fromClock(+m[1], +m[2], +m[3], +m[4] + m[5] / 60, S.zone), x: +m[6], y: +m[7], name: `on line ${i + 1}` }; });
+      found = U.findWall({ place: place(), pin: +$('pin').value, readings, plumb: $('plumb').checked });
+      $('wall-out').textContent = `It faces ${found.facing.toFixed(1)}° (${U.bearing(found.facing)}) and tilts ${found.tilt.toFixed(1)}°. ${found.warnings.join(' ')}`; $('use').hidden = false;
+    } catch (e) { $('wall-out').textContent = e.message; }
+  });
+  $('use').addEventListener('click', () => { S.facing = +found.facing.toFixed(1) % 360; S.tilt = +found.tilt.toFixed(1); $('wall').close(); change(); });
+
+  change();
+  globalThis.studio = { S, change, draw, get made() { return made; } };
+})();
+</script>
+</body>
+</html>

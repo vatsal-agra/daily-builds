@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Umbra: sundial workshop</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<main>
+  <section class="scene" aria-label="Preview">
+    <canvas id="view" tabindex="0" aria-label="Three-dimensional preview. Drag to look around."></canvas>
+    <div class="hud">
+      <div><span class="k">Clock</span><span class="v" id="hud-clock"></span></div>
+      <div><span class="k" id="hud-name">Dial reads</span><span class="v red" id="hud-dial"></span></div>
+      <p id="hud-note"></p>
+    </div>
+    <div class="scrub">
+      <button id="play" class="round" aria-label="Run the day">&#9654;</button>
+      <label><span>Time</span><input id="time" type="range" min="0" max="1435" step="5"><output id="time-out"></output></label>
+      <label><span>Date</span><input id="date" type="range" min="0" max="364" step="1"><output id="date-out"></output></label>
+    </div>
+  </section>
+  <aside>
+    <header><h1 id="logo" aria-label="Umbra"></h1><p>Sundials for your exact spot, ready to print and cut.</p></header>
+    <nav role="tablist">
+      <button role="tab" data-mode="dial">Wall or table</button><button role="tab" data-mode="light">Light clock</button><button role="tab" data-mode="garden">Garden</button>
+    </nav>
+    <p id="intro"></p>
+    <form id="form" autocomplete="off">
+      <fieldset><legend>Where</legend>
+        <label class="wide">Place<select id="place"></select></label>
+        <label>Latitude<input id="lat" type="number" step="0.01" min="-90" max="90"></label>
+        <label>Longitude<input id="lon" type="number" step="0.01" min="-180" max="180"></label>
+        <label class="wide">Time zone<input id="zone" list="zones" spellcheck="false"></label><datalist id="zones"></datalist>
+        <label class="wide">Name on the dial<input id="name" maxlength="40"></label>
+      </fieldset>
+      <fieldset data-for="dial"><legend>Surface</legend>
+        <div class="wide row" id="presets"><button type="button" data-tilt="0">Table</button><button type="button" data-tilt="90">Wall</button><button type="button" data-tilt="lat">Leaning at your latitude</button></div>
+        <label class="wide">Faces <output id="facing-out"></output><input id="facing" type="range" min="0" max="360" step="0.1"></label>
+        <label class="wide">Tilt <output id="tilt-out"></output><input id="tilt" type="range" min="0" max="180" step="0.1"></label>
+        <button type="button" class="link wide" id="ask-wall">Not sure which way your wall faces? Measure it.</button>
+      </fieldset>
+      <fieldset data-for="dial"><legend>Dial</legend>
+        <label class="wide">Shows<select id="dtime"><option value="solar">Solar time</option><option value="zone">Zone time, corrected for your longitude</option><option value="clock">Clock time, by date</option></select></label>
+        <label class="wide" id="half-row">Part of the year<select id="half"><option value="both">All year, hour loops</option><option value="dec-jun">21 December to 21 June</option><option value="jun-dec">21 June to 21 December</option></select></label>
+        <label>Width, mm<input id="width" type="number" min="60" max="5000"></label><label>Height, mm<input id="height" type="number" min="60" max="5000"></label>
+        <label>Marks every<select id="step"><option value="60">hour</option><option value="30">30 min</option><option value="15">15 min</option><option value="10">10 min</option><option value="5">5 min</option></select></label>
+        <label id="thick-row">Gnomon sheet, mm<input id="thickness" type="number" min="0.1" max="50" step="0.1"></label>
+      </fieldset>
+      <fieldset data-for="light"><legend>Films</legend>
+        <label class="wide">Shows<select id="ltime"><option value="clock">Clock time, one film for each season</option><option value="solar">Solar time, one film all year</option></select></label>
+        <label>Changes every<select id="lstep"><option value="60">hour</option><option value="30">30 min</option><option value="20">20 min</option><option value="15">15 min</option><option value="10">10 min</option><option value="5">5 min</option></select></label>
+        <label>Air gap, mm<input id="gap" type="number" min="0.5" max="20" step="0.5"></label>
+        <label>Slit, mm<input id="slit" type="number" min="0.03" max="1" step="0.01"></label>
+        <label>Hours<select id="h12"><option value="">24-hour</option><option value="1">12-hour</option></select></label>
+        <label class="wide">Words at set times<input id="say" placeholder="12:40=LUNCH, 16:00=TEA"></label>
+      </fieldset>
+      <fieldset data-for="garden"><legend>Ring</legend>
+        <label>Half width, m<input id="size" type="number" min="0.2" max="50" step="0.1"></label>
+        <label>Shows<select id="gtime"><option value="zone">Zone time</option><option value="solar">Solar time</option></select></label>
+      </fieldset>
+    </form>
+    <p id="error" role="alert"></p>
+    <ul id="notes"></ul>
+    <div class="actions"><button id="pdf" class="main">Download PDF</button><button id="svg">SVG files</button><button id="check">Check it</button></div>
+    <p id="proof" aria-live="polite"></p>
+  </aside>
+</main>
+<dialog id="wall">
+  <form method="dialog">
+    <h2>Which way does it face?</h2>
+    <p>Fix a pin square to the surface. A few times in one day, mark the tip of its shadow and note the clock. Measure each mark from the pin's foot, looking straight at the surface.</p>
+    <label>Pin height, mm<input id="pin" type="number" value="100" min="1" max="5000"></label>
+    <label class="tick"><input id="plumb" type="checkbox"> It is a true vertical wall</label>
+    <label>One mark per line: date, time, mm right (left is minus), mm up (down is minus)<textarea id="readings" rows="5" spellcheck="false"></textarea></label>
+    <p id="wall-out" role="status"></p>
+    <div class="actions"><button type="button" id="solve" class="main">Work it out</button><button type="button" id="use" hidden>Use this</button><button value="close">Close</button></div>
+  </form>
+</dialog>
+<script>/*ENGINE*/</script>
+<script>/*APP*/</script>
+</body>
+</html>

@@ -95,7 +95,7 @@ function draw(input) {
   const lo = [0, 1].map((i) => Math.min(q(i, cut), ...must.map((m) => m[i]))), hi = [0, 1].map((i) => Math.max(q(i, 1 - cut), ...must.map((m) => m[i])));
   const room = 0.96, h = s.tall ?? Math.floor(10 * Math.min(IW * room / (hi[0] - lo[0]), IH * room / (hi[1] - lo[1]))) / 10;
   const inner = [-IW / 2, -IH / 2, IW / 2, IH / 2];
-  const Q = [0, 1].map((i) => { const c = -h * (lo[i] + hi[i]) / 2, m = inner[i + 2] - 0.04 * Math.min(IW, IH); return Math.max(-m, Math.min(m, c)); });
+  const Q = [0, 1].map((i) => { const c = -h * (lo[i] + hi[i]) / 2, m = inner[i + 2] - 0.04 * Math.min(IW, IH); const e = [must[0][i], must.at(-1)[i]].map((v) => v * h), a = -m - Math.min(...e), b = m - Math.max(...e); return a > b ? (a + b) / 2 : Math.max(a, Math.min(b, c)); });
   const inside = (p) => p[0] >= inner[0] && p[0] <= inner[2] && p[1] >= inner[1] && p[1] <= inner[3];
   let on = 0; for (const c of cloud) if (inside([Q[0] + h * c[0], Q[1] + h * c[1]])) on++;
   const coverage = on / cloud.length;
