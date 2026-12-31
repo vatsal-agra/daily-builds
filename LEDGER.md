@@ -1296,3 +1296,17 @@
     - studio: 3-D view with a live shadow, downloads;
     - garden dial: stand on the date, your shadow points to the hour.
 - **Verdict:** Shipped. 4/4 required + 3/3 stretch. In simulation, dials read within a minute on their marks, checked on about 900 random dials. The light clock is right about 80% of the time it is in use, mid-change 16%, and otherwise a minute or so early or late. The review and later testing found 18 issues, all fixed; the worst were dials up to 5 minutes off while the Sun crossed the gnomon, and a light clock that briefly showed "19:30" at 10:00. 51 tests, 24 studio checks and `demo.sh` green. Limits: nobody has built one yet; the light clock needs 1200 dpi film and an exact air gap; flat surfaces only.
+
+## 2026-12-31 — Kumiki
+- **What:** A from-scratch **interlocking-puzzle workshop**, and the repo's first mechanical-puzzle build. It solves the wooden puzzles made of notched sticks, invents new ones that take many moves to open, cuts any solid shape into pieces that lock, and writes the files to print or saw them.
+- **Stack:** Plain JavaScript modules with no dependencies, one engine shared by a Node command line and a single-file offline browser studio; hand-written WebGL 2; Playwright for the studio test only.
+- **Features shipped:**
+  - All 4 required:
+    - fit: every way the pieces fill a shape, from text blocks or standard burr numbers;
+    - take apart: fewest slides to free a piece, or proof that it is impossible, replayed by a separate referee;
+    - invent: burrs with many moves and one solution, optionally saw cuts only;
+    - carve: hearts, letters or STL models cut into a chain of locks with one key.
+  - Both stretch:
+    - studio: pull wooden pieces by hand, hints from any position, recut sticks, invent and carve;
+    - workshop files: STL with play between pieces, full-size saw patterns, a step-by-step booklet.
+- **Verdict:** Shipped. 4/4 required + 2/2 stretch. It invents level 9 burrs (nine moves to free the first piece) in seconds; 10 is the most reported for a single-solution one. Its count of saw-cut solid burrs matches the reported 314, and slow separate searches agree on hundreds of thousands of puzzles. The review and later testing found 18 issues, all fixed; the worst were printed pieces that would have jammed and saw patterns drawn as mirror images. 21 tests, 32 studio checks and `demo.sh` green. Limits: pieces slide but never twist; nobody has made one yet.
