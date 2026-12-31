@@ -17,6 +17,7 @@ const HELP = `kumiki - interlocking wooden puzzles
   solve <file>             every way the pieces fit, and how to take each one apart
       --moves              write out the moves of the easiest solution
       --max <n>            stop after n fits (default 20000)
+      --effort <n>         millions of steps to spend looking for fits (default 1)
   invent                   search for a new burr
       --kind six|three     six sticks (default) or three thick ones
       --length <n>         stick length: 6, 8, 10 or 12 (three: 5, 7 or 9)
@@ -30,9 +31,10 @@ const HELP = `kumiki - interlocking wooden puzzles
   piece <number>           show a burr piece by its standard number
   help
 
-  --out <file>  save the puzzle     --seed <n>  another try     A puzzle file may be "-" (stdin).
+  --out <file>  save the puzzle     --seed <n>  another try
+  A puzzle file may be "-" (stdin).
 `;
-const FLAGS = { solve: ['moves!', 'max'], invent: ['kind', 'length', 'saw!', 'any!', 'holes', 'time', 'level', 'seed', 'out'], carve: ['pieces', 'size', 'seed', 'out', 'moves!'], piece: [], help: [] };
+const FLAGS = { solve: ['moves!', 'max', 'effort'], invent: ['kind', 'length', 'saw!', 'any!', 'holes', 'time', 'level', 'seed', 'out'], carve: ['pieces', 'size', 'seed', 'out', 'moves!'], piece: [], help: [] };
 
 class Usage extends Error {}
 function options(cmd, args) {
@@ -44,6 +46,7 @@ function options(cmd, args) {
     if (known.includes(k + '!')) o[k] = true;
     else if (known.includes(k)) { if (args[i + 1] === undefined || args[i + 1].startsWith('--')) throw new Usage(`${a} needs a value`); o[k] = args[++i]; } else throw new Usage(`${cmd} has no option ${a}`);
   }
+  if (o._.length > (cmd === 'invent' || cmd === 'help' ? 0 : 1)) throw new Usage(`did not expect "${o._.at(-1)}"`);
   return o;
 }
 const whole = (o, k, d, min = 1, max = 1e9) => { if (o[k] === undefined) return d; const n = Number(o[k]); if (!Number.isInteger(n) || n < min || n > max) throw new Usage(`--${k} must be a whole number from ${min}${max < 1e9 ? ` to ${max}` : ' up'}`); return n; };
@@ -54,9 +57,9 @@ const referee = (problem) => { if (problem) throw new Error(`the referee rejecte
 const writeMoves = (answer, labels) => { let n = 0, phase = 0, left = answer.levels[0]; for (const m of answer.moves) { say(`  ${String(++n).padStart(3)}. ${moveText(m, labels)}`); if (--left === 0 && ++phase < answer.levels.length) left = answer.levels[phase]; } };
 
 function solve(o) {
-  const p = readPuzzle(o._[0]), labels = p.pieces.map((q) => q.label), max = whole(o, 'max', 20000), r = fits(p.goal, p.pieces, { limit: max });
+  const p = readPuzzle(o._[0]), labels = p.pieces.map((q) => q.label), max = whole(o, 'max', 20000), r = fits(p.goal, p.pieces, { limit: max, nodeLimit: whole(o, 'effort', 1) * 1e6 });
   say(`${p.name}: ${plural(p.pieces.length, 'piece')}, ${plural(cellCount(p), 'cell')} of wood`);
-  if (!r.fits.length) { say(`No fit: ${r.why}.`); return 1; }
+  if (!r.fits.length) { say(r.complete ? `No fit: ${r.why}.` : 'No fit found before the search ran out of effort; there may be one. Try --effort 30.'); return 1; }
   say(`${r.complete ? '' : 'at least '}${plural(r.fits.length, 'way')} to fill the shape${r.holes ? `, ${plural(r.holes, 'empty cell')} inside` : ''}`);
   const tally = new Map(); let best = null, stuck = 0, unknown = 0;
   for (const f of r.fits) {
@@ -73,8 +76,9 @@ function solve(o) {
   if (!best) { say(unknown ? 'No solution found.' : 'So this puzzle has no real solution.'); return 1; }
   const good = r.fits.length - stuck - unknown;
   say(`${plural(good, 'real solution')}${good === 1 && r.complete && !unknown ? ', and it is the only one' : ''}`);
-  for (const [id, n] of [...tally].sort((a, b) => parseInt(a[0]) - parseInt(b[0]) || b[1] - a[1]).slice(0, 12)) say(`  ${String(n).padStart(5)} x  moves ${id}`);
+  for (const [id, n] of [...tally].sort((a, b) => parseInt(a[0]) - parseInt(b[0]) || b[1] - a[1]).slice(0, 12)) say(`  ${String(n).padStart(5)} x  moves ${id || 'none'}`);
   if (tally.size > 12) say(`  ... and ${tally.size - 12} more patterns`);
+  if (p.pieces.length === 1) { say('One piece: nothing to take apart.'); return 0; }
   say(`Level ${best.a.levels[0]}: the first piece comes free on move ${best.a.levels[0]}`);
   const m = maze(best.f, 50000); say(`${m.complete ? '' : 'over '}${plural(m.positions, 'position')} to wander through before anything comes out${m.complete ? `, ${m.exits} with a way out` : ''}`);
   if (o.moves) { say('\nTaking it apart (backwards to put it together):'); writeMoves(best.a, labels); }
@@ -91,7 +95,7 @@ function invent(o) {
   say(`${plural(v.tried, 'change')} tried, ${plural(v.solved, 'design')} taken apart`);
   const b = v.best; if (!b) { say('Nothing found that comes apart. Try more time, more holes or another seed.'); return 1; }
   referee(checkFit(b.puzzle.goal, b.puzzle.pieces, b.fit)); referee(checkMoves(b.fit, b.answer.moves));
-  say(`\n${b.puzzle.name}: ${b.solutions === 1 ? 'one solution' : plural(b.solutions, 'solution')}, though the pieces seem to fit in ${plural(b.looksRight, 'way')}; ${plural(b.holes, 'empty cell')} inside`);
+  say(`\n${b.puzzle.name}: ${b.solutions === 1 ? 'one solution' : plural(b.solutions, 'solution')}${b.looksRight > b.solutions ? `, though the pieces seem to fit in ${plural(b.looksRight, 'way')}` : ''}; ${plural(b.holes, 'empty cell')} inside`);
   save(o, printPuzzle(b.puzzle)); if (!o.out) say('\n' + printPuzzle(b.puzzle)); return 0;
 }
 
@@ -111,6 +115,7 @@ function carveCmd(o) {
 
 function piece(o) {
   const n = Number(o._[0]); if (!o._.length) throw new Usage('which number? 1 to 4096');
+  if (Number.isNaN(n)) throw new Usage(`"${o._[0]}" is not a number`);
   const c = stickFromNumber(n); say(`Piece ${n}, lower half then upper half:\n\n${toText(c)}\n`);
   if (!connected(c)) { say('It falls into separate parts, so it is not a usable piece.'); return 1; }
   const low = numberFromStick(c); if (low !== n) say(`The usual number for this piece is ${low}.`);

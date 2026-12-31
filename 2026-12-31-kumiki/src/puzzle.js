@@ -66,6 +66,7 @@ export function parsePuzzle(text) {
     if (p.kind !== 'piece') continue;
     const m = /^(.*?)\s*(?:\bx\s*(\d+))?$/i.exec(p.label), count = m[2] === undefined ? 1 : +m[2]; let label = m[1].trim(), cells;
     if (!label) label = p.value && /^burr/i.test(p.value) ? p.value.split(/\s+/)[1] : String.fromCharCode(65 + pieces.length % 26);
+    if (/(^|\s)[#.?]+(\s|$)/.test(label)) throw new PuzzleError(p.line, 'put the cells on the lines below the piece name');
     if (count < 1 || count > LIMIT) throw new PuzzleError(p.line, `make between 1 and ${LIMIT} of a piece`);
     if (p.value && p.rows.length) throw new PuzzleError(p.rows[0].line, 'the piece has both a name and rows of cells');
     if (p.value) {

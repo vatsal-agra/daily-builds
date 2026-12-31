@@ -8,7 +8,7 @@
 //   - to be held, some cell of it must sit right behind the previous piece, along d;
 //   - to move no other way, something must stand against it on the five other sides.
 // The finished puzzle is then tested by the ordinary take-apart search.
-import { DIRS, connected, random } from './cells.js';
+import { DIRS, connected, components, random } from './cells.js';
 import { Contacts, eachMove, takeApart, FAR } from './apart.js';
 
 function cut(rest, prev, want, d, rnd) {
@@ -23,7 +23,7 @@ function cut(rest, prev, want, d, rnd) {
   // Beyond the seed there may be more wood behind the previous piece; it must come too.
   for (const k of chain(rnd.pick(seeds), piece)) piece.add(k);
   const locks = () => DIRS.filter((e) => e !== d && ![...piece].some((k) => has(k + e) && !piece.has(k + e)));
-  for (let tries = 0; tries < 60; tries++) {
+  for (let tries = 0; tries < 30 + 3 * want; tries++) {
     const open = locks();
     if (!open.length && piece.size >= want * 0.85) break;
     const edge = new Map();
@@ -33,6 +33,8 @@ function cut(rest, prev, want, d, rnd) {
     for (let i = 0; i < Math.min(12, list.length); i++) {
       const c = list.splice(rnd.int(list.length), 1)[0], add = chain(c, piece);
       let cost = Math.abs(piece.size + add.length - want) / want + rnd() * 0.8;
+      // favour lumps over lace: stronger pieces, fewer crumbs left behind
+      cost -= 0.12 * edge.get(c);
       if (piece.size + add.length > want * 1.6) cost += 5;
       // a new column that has wood on a side still open to movement helps lock the piece
       for (const e of open) if (add.some((k) => has(k + e) && !piece.has(k + e) && !add.includes(k + e))) cost -= 0.6;
@@ -40,6 +42,11 @@ function cut(rest, prev, want, d, rnd) {
     }
     if (!best || bestCost > 4) break;
     for (const k of best) piece.add(k);
+  }
+  // crumbs cut off from the main body come along
+  for (let again = true; again;) {
+    again = false; const parts = components([...rest].filter((k) => !piece.has(k))).sort((a, b) => b.length - a.length);
+    for (const p of parts.slice(1)) { again = true; for (const k of p) for (const c of chain(k, piece)) piece.add(c); }
   }
   if (locks().length || piece.size < Math.max(3, want * 0.4) || piece.size > want * 2) return null;
   const left = [...rest].filter((k) => !piece.has(k));
@@ -66,17 +73,16 @@ export function chainFault(pieces) {
   return '';
 }
 
-export function carve(cells, count = 5, { seed = 1, tries = 4000, until = null } = {}) {
+export function carve(cells, count = 5, { seed = 1, seconds = 15 } = {}) {
   if (!Number.isInteger(count) || count < 3 || count > 16) throw new Error('cut into 3 to 16 pieces');
   if (!connected(cells)) throw new Error('the shape is in more than one part');
   if (cells.length < 8 * count) throw new Error(`the shape has ${cells.length} cells, too few for ${count} pieces; make it bigger or ask for at most ${Math.max(3, Math.floor(cells.length / 8))}`);
-  const rnd = random(seed); let deepest = 0;
-  for (let t = 1; t <= tries; t++) {
-    if (until && until()) break;
+  const rnd = random(seed), stop = Date.now() + 1000 * seconds; let deepest = 0;
+  for (let t = 1; Date.now() < stop; t++) {
     const pieces = []; let rest = cells, prev = null, last = 0, ok = true;
     for (let i = 0; i < count - 1 && ok; i++) {
       const want = rest.length / (count - i), set = new Set(rest); let got = null;
-      for (let a = 0; a < 40 && !got; a++) {
+      for (let a = 0; a < 40 && !got && Date.now() < stop; a++) {
         const d = rnd.pick(DIRS); if (d === last) continue;
         const c = cut(set, prev, want, d, rnd);
         if (c && !chainFault([...pieces, c.piece, c.left])) { got = c; last = d; }
@@ -91,5 +97,5 @@ export function carve(cells, count = 5, { seed = 1, tries = 4000, until = null }
     const answer = takeApart(list, { maxStates: 20000 });
     if (answer.status === 'apart') return { pieces: list, answer, tries: t };
   }
-  throw new Error(`no way found to lock ${count} pieces together in this shape (got as far as ${deepest + 1}); try fewer pieces, a bigger size or another seed`);
+  throw new Error(`no way found to lock ${count} pieces together in this shape within ${seconds} seconds (got as far as ${deepest + 1}); try fewer pieces, another size or another seed`);
 }
