@@ -2,8 +2,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parsePuzzle, printPuzzle, PuzzleError, cellCount } from './src/puzzle.js';
-import { fits } from './src/fit.js';
-import { takeApart, maze } from './src/apart.js';
+import { solvePuzzle } from './src/solve.js';
+import { plateSTL, pieceSTL, booklet } from './src/workshop.js';
 import { checkFit, checkMoves } from './src/referee.js';
 import { Inventor } from './src/invent.js';
 import { carve } from './src/carve.js';
@@ -31,10 +31,12 @@ const HELP = `kumiki - interlocking wooden puzzles
   piece <number>           show a burr piece by its standard number
   help
 
+  --make <folder>  write STL files and a booklet to print
+      --cell <mm>  size of one cell (default 10)   --gap <mm>  play between pieces (default 0.3)
   --out <file>  save the puzzle     --seed <n>  another try
   A puzzle file may be "-" (stdin).
 `;
-const FLAGS = { solve: ['moves!', 'max', 'effort'], invent: ['kind', 'length', 'saw!', 'any!', 'holes', 'time', 'level', 'seed', 'out'], carve: ['pieces', 'size', 'seed', 'out', 'moves!'], piece: [], help: [] };
+const FLAGS = { solve: ['moves!', 'max', 'effort', 'make', 'cell', 'gap'], invent: ['kind', 'length', 'saw!', 'any!', 'holes', 'time', 'level', 'seed', 'out', 'make', 'cell', 'gap'], carve: ['pieces', 'size', 'seed', 'out', 'moves!', 'make', 'cell', 'gap'], piece: [], help: [] };
 
 class Usage extends Error {}
 function options(cmd, args) {
@@ -56,37 +58,40 @@ const readPuzzle = (file) => { if (!file) throw new Usage('which puzzle file?');
 const referee = (problem) => { if (problem) throw new Error(`the referee rejected this solution: ${problem}. This is a bug in Kumiki.`); };
 const writeMoves = (answer, labels) => { let n = 0, phase = 0, left = answer.levels[0]; for (const m of answer.moves) { say(`  ${String(++n).padStart(3)}. ${moveText(m, labels)}`); if (--left === 0 && ++phase < answer.levels.length) left = answer.levels[phase]; } };
 
+const amount = (o, k, d, min, max) => { if (o[k] === undefined) return d; const n = Number(o[k]); if (!(n >= min && n <= max)) throw new Usage(`--${k} must be a number of millimetres from ${min} to ${max}`); return n; };
+const sizes = (o) => { const cell = amount(o, 'cell', 10, 2, 60), gap = amount(o, 'gap', 0.3, 0, 2); if (gap > cell / 5) throw new Usage(`--gap may be at most a fifth of a cell, ${cell / 5} mm here`); return { cell, gap }; };
+// STL files and the booklet
+function build(o, p, best) {
+  if (!o.make) return 0;
+  const s = sizes(o), dir = o.make; fs.mkdirSync(dir, { recursive: true });
+  const files = [['booklet.html', booklet(p, best, s)], ['all-pieces.stl', plateSTL(p.pieces.map((q) => q.cells), s)], ...p.pieces.map((q, i) => [`piece-${String(i + 1).padStart(2, '0')}-${q.label.replace(/[^\w]+/g, '_')}.stl`, pieceSTL(q.cells, s)]), ['puzzle.txt', printPuzzle(p)]];
+  for (const [n, data] of files) fs.writeFileSync(path.join(dir, n), data);
+  say(`\nWrote ${files.length} files to ${dir}: open booklet.html, print all-pieces.stl`); return 0;
+}
+
 function solve(o) {
-  const p = readPuzzle(o._[0]), labels = p.pieces.map((q) => q.label), max = whole(o, 'max', 20000), r = fits(p.goal, p.pieces, { limit: max, nodeLimit: whole(o, 'effort', 1) * 1e6 });
+  sizes(o); const p = readPuzzle(o._[0]), r = solvePuzzle(p, { limit: whole(o, 'max', 20000), nodeLimit: whole(o, 'effort', 1) * 1e6 });
   say(`${p.name}: ${plural(p.pieces.length, 'piece')}, ${plural(cellCount(p), 'cell')} of wood`);
-  if (!r.fits.length) { say(r.complete ? `No fit: ${r.why}.` : 'No fit found before the search ran out of effort; there may be one. Try --effort 30.'); return 1; }
-  say(`${r.complete ? '' : 'at least '}${plural(r.fits.length, 'way')} to fill the shape${r.holes ? `, ${plural(r.holes, 'empty cell')} inside` : ''}`);
-  const tally = new Map(); let best = null, stuck = 0, unknown = 0;
-  for (const f of r.fits) {
-    referee(checkFit(p.goal, p.pieces, f));
-    const a = takeApart(f);
-    if (a.status === 'stuck') { stuck++; continue; }
-    if (a.status === 'unknown') { unknown++; continue; }
-    referee(checkMoves(f, a.moves));
-    const id = a.levels.join('.'); tally.set(id, (tally.get(id) || 0) + 1);
-    if (!best || a.levels[0] < best.a.levels[0] || (a.levels[0] === best.a.levels[0] && a.moves.length < best.a.moves.length)) best = { f, a };
+  if (!r.fits) { say(r.complete ? `No fit: ${r.why}.` : 'No fit found before the search ran out of effort; there may be one. Try --effort 30.'); return 1; }
+  say(`${r.complete ? '' : 'at least '}${plural(r.fits, 'way')} to fill the shape${r.holes ? `, ${plural(r.holes, 'empty cell')} inside` : ''}`);
+  if (r.stuck) say(`${plural(r.stuck, 'fit')} cannot be put together: the pieces block each other`);
+  if (r.unknown) say(`${plural(r.unknown, 'fit')} too large to decide`);
+  if (!r.real) { say(r.unknown || !r.complete ? 'No solution found.' : 'So this puzzle has no real solution.'); return 1; }
+  say(`${plural(r.real, 'real solution')}${r.real === 1 && r.complete && !r.unknown ? ', and it is the only one' : ''}`);
+  const best = r.solutions[0];
+  if (p.pieces.length === 1) say('One piece: nothing to take apart.');
+  else {
+    for (const [id, n] of r.tally.slice(0, 12)) say(`  ${String(n).padStart(5)} x  moves ${id}`);
+    if (r.tally.length > 12) say(`  ... and ${r.tally.length - 12} more patterns`);
+    say(`Level ${best.answer.levels[0]}: the first piece comes free on move ${best.answer.levels[0]}`);
+    say(`${r.maze.complete ? '' : 'over '}${plural(r.maze.positions, 'position')} to wander through before anything comes out${r.maze.complete ? `, ${r.maze.exits} with a way out` : ''}`);
+    if (o.moves) { say('\nTaking it apart (backwards to put it together):'); writeMoves(best.answer, p.pieces.map((q) => q.label)); }
   }
-  if (stuck) say(`${plural(stuck, 'fit')} cannot be put together: the pieces block each other`);
-  if (unknown) say(`${plural(unknown, 'fit')} too large to decide`);
-  if (!best) { say(unknown ? 'No solution found.' : 'So this puzzle has no real solution.'); return 1; }
-  const good = r.fits.length - stuck - unknown;
-  say(`${plural(good, 'real solution')}${good === 1 && r.complete && !unknown ? ', and it is the only one' : ''}`);
-  for (const [id, n] of [...tally].sort((a, b) => parseInt(a[0]) - parseInt(b[0]) || b[1] - a[1]).slice(0, 12)) say(`  ${String(n).padStart(5)} x  moves ${id || 'none'}`);
-  if (tally.size > 12) say(`  ... and ${tally.size - 12} more patterns`);
-  if (p.pieces.length === 1) { say('One piece: nothing to take apart.'); return 0; }
-  say(`Level ${best.a.levels[0]}: the first piece comes free on move ${best.a.levels[0]}`);
-  const m = maze(best.f, 50000); say(`${m.complete ? '' : 'over '}${plural(m.positions, 'position')} to wander through before anything comes out${m.complete ? `, ${m.exits} with a way out` : ''}`);
-  if (o.moves) { say('\nTaking it apart (backwards to put it together):'); writeMoves(best.a, labels); }
-  return 0;
+  return build(o, p, best);
 }
 
 function invent(o) {
-  const kind = o.kind || 'six'; if (!['six', 'three'].includes(kind)) throw new Usage('--kind is six or three');
+  sizes(o); const kind = o.kind || 'six'; if (!['six', 'three'].includes(kind)) throw new Usage('--kind is six or three');
   const frame = kind === 'six' ? sixFrame(whole(o, 'length', 6, 6, 12)) : threeFrame(3, whole(o, 'length', 7, 5, 9));
   const seconds = whole(o, 'time', 20, 1, 86400), target = whole(o, 'level', Infinity), seed = whole(o, 'seed', Math.floor(Math.random() * 1e6), 0);
   const v = new Inventor(frame, { sawable: !!o.saw, unique: !o.any, holes: whole(o, 'holes', 12, 0), seed }), t = Date.now();
@@ -96,12 +101,12 @@ function invent(o) {
   const b = v.best; if (!b) { say('Nothing found that comes apart. Try more time, more holes or another seed.'); return 1; }
   referee(checkFit(b.puzzle.goal, b.puzzle.pieces, b.fit)); referee(checkMoves(b.fit, b.answer.moves));
   say(`\n${b.puzzle.name}: ${b.solutions === 1 ? 'one solution' : plural(b.solutions, 'solution')}${b.looksRight > b.solutions ? `, though the pieces seem to fit in ${plural(b.looksRight, 'way')}` : ''}; ${plural(b.holes, 'empty cell')} inside`);
-  save(o, printPuzzle(b.puzzle)); if (!o.out) say('\n' + printPuzzle(b.puzzle)); return 0;
+  save(o, printPuzzle(b.puzzle)); if (!o.out && !o.make) say('\n' + printPuzzle(b.puzzle)); return build(o, b.puzzle, b);
 }
 
 function carveCmd(o) {
   const what = o._[0]; if (!what) throw new Usage(`carve what? ${Object.keys(SHAPES).join(', ')}, a letter, or a model.stl`);
-  const size = whole(o, 'size', 0, 3, 24), seed = whole(o, 'seed', 1, 0); let cells;
+  sizes(o); const size = whole(o, 'size', 0, 3, 24), seed = whole(o, 'seed', 1, 0); let cells;
   if (/\.stl$/i.test(what)) cells = voxelise(readSTL(fs.readFileSync(what)), size || 12);
   else if (what.length === 1) { if (o.size) throw new Usage('letters have one size'); cells = letter(what); } else cells = shape(what.toLowerCase(), size);
   const c = carve(cells, whole(o, 'pieces', 5, 3, 16), { seed }), labels = c.pieces.map((_, i) => String.fromCharCode(65 + i));
@@ -110,7 +115,7 @@ function carveCmd(o) {
   say('Piece A is the key. Nothing else can move until it is out, and then each piece frees the next.');
   if (o.moves) writeMoves(c.answer, labels);
   const p = { name: `${path.basename(what)} in ${c.pieces.length} pieces`, goal: { required: cells, optional: [] }, frame: null, pieces: c.pieces.map((x, i) => ({ label: labels[i], cells: x })) };
-  save(o, printPuzzle(p)); if (!o.out) say('\n' + printPuzzle(p)); return 0;
+  save(o, printPuzzle(p)); if (!o.out && !o.make) say('\n' + printPuzzle(p)); return build(o, p, { fit: c.pieces, answer: c.answer });
 }
 
 function piece(o) {

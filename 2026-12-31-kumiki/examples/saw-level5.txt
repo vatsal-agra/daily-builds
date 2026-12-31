@@ -1,0 +1,8 @@
+name: Saw-cut, level five
+goal: burr
+piece 188: burr 188
+piece 495: burr 495
+piece 670: burr 670
+piece 928: burr 928
+piece 992: burr 992
+piece 1024: burr 1024

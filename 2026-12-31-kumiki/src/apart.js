@@ -62,7 +62,8 @@ export function eachMove(contacts, who, at, each) {
 
 // pieces: lists of cells, in place. start: optional displacements, three numbers a piece.
 // Returns { status: 'apart' | 'stuck' | 'unknown', moves, levels, states }.
-// moves: [{ pieces, axis, sign, steps }], steps 0 meaning "until it is out".
+// moves: [{ pieces, axis, sign, steps, group }], steps 0 meaning "until it is out"; group is
+// everything still together before the move.
 // levels[0] is the usual measure of difficulty: moves up to and including the first removal.
 export function takeApart(pieces, { start = null, maxStates = 300000, contacts = null } = {}) {
   const con = contacts || new Contacts(pieces), first = new Int32Array(3 * pieces.length), result = { status: 'apart', moves: [], levels: [], states: 0, group: null };
@@ -79,7 +80,7 @@ export function takeApart(pieces, { start = null, maxStates = 300000, contacts =
     for (const s of r.path) {
       // moving most of the puzzle one way is moving the rest the other way
       const on = who.filter((_, a) => s.set >> a & 1), flip = 2 * on.length > who.length;
-      result.moves.push({ pieces: flip ? who.filter((p) => !on.includes(p)) : on, axis: s.axis, sign: flip ? -s.sign : s.sign, steps: s.steps });
+      result.moves.push({ pieces: flip ? who.filter((p) => !on.includes(p)) : on, axis: s.axis, sign: flip ? -s.sign : s.sign, steps: s.steps, group: who });
     }
     // carry on with both halves; the larger one first
     const halves = [[], []], places = [[], []];

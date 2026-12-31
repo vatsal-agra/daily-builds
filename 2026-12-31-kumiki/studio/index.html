@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kumiki</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="The puzzle in 3-D. Drag a piece to slide it, drag the background to look around."></canvas>
+
+<aside id="bench">
+  <header><h1>Kumiki</h1><p>Interlocking puzzles. Pull a piece and see if it gives.</p></header>
+  <nav role="tablist" aria-label="Workbench">
+    <button role="tab" data-tab="shelf" aria-selected="true">Shelf</button>
+    <button role="tab" data-tab="invent" aria-selected="false">Invent</button>
+    <button role="tab" data-tab="carve" aria-selected="false">Carve</button>
+    <button role="tab" data-tab="write" aria-selected="false">Write</button>
+  </nav>
+  <section data-panel="shelf"><ul id="shelf"></ul></section>
+  <section data-panel="invent" hidden>
+    <p>Searches for a burr that takes as many moves as possible to open.</p>
+    <label>Sticks <select id="kind"><option value="six">Six, crossing in pairs</option><option value="three">Three thick ones</option></select></label>
+    <label class="check"><input type="checkbox" id="saw"> Only cuts a saw can make</label>
+    <label class="check"><input type="checkbox" id="unique" checked> One solution only</label>
+    <button id="invent" class="main">Start searching</button>
+    <p id="invent-out" class="out" role="status"></p>
+  </section>
+  <section data-panel="carve" hidden>
+    <p>Cuts a solid shape into pieces that hold each other. Only the key moves at first.</p>
+    <label>Shape <select id="shape"></select></label>
+    <label id="letter-row" hidden>Letter or digit <input id="letter" maxlength="1" value="K" size="2"></label>
+    <label id="size-row">Size <input type="range" id="size" min="3" max="16" value="7"><output id="size-out"></output></label>
+    <label id="file-row" hidden>Model <input type="file" id="file" accept=".stl"></label>
+    <label>Pieces <input type="range" id="count" min="3" max="12" value="5"><output id="count-out"></output></label>
+    <button id="carve" class="main">Carve</button>
+    <p id="carve-out" class="out" role="status"></p>
+  </section>
+  <section data-panel="write" hidden>
+    <p><code>#</code> is wood, <code>.</code> is air. One line per row, one word per layer, bottom layer first.</p>
+    <textarea id="text" spellcheck="false" aria-label="Puzzle text"></textarea>
+    <button id="solve" class="main">Solve</button>
+    <p id="write-out" class="out" role="status"></p>
+  </section>
+</aside>
+
+<aside id="card">
+  <h2 id="name"></h2>
+  <p id="facts"></p>
+  <label id="which-row" hidden>Solution <select id="which"></select></label>
+  <ol id="pieces"></ol>
+  <div id="editor" hidden></div>
+  <div class="make"><button id="stl">Print file (STL)</button><button id="book">Booklet</button><button id="save">Puzzle text</button></div>
+</aside>
+
+<footer id="bar">
+  <p id="say" role="status"></p>
+  <div>
+    <button id="reset" title="Put it back together">Reset</button>
+    <button id="hint">Hint</button>
+    <button id="back" aria-label="One move back">&#9664;</button>
+    <input type="range" id="scrub" min="0" max="1" value="0" step="1" aria-label="Moves of the solution">
+    <button id="next" aria-label="One move forward">&#9654;</button>
+    <button id="play">Show solution</button>
+  </div>
+</footer>
+<script>/*ENGINE*/</script>
+<script>/*APP*/</script>
+</body>
+</html>

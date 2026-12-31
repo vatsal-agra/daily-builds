@@ -1,0 +1,1570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kumiki</title>
+<style>:root{--ink:#131d2c;--deep:#1b2940;--line:#3a4d6b;--text:#eef0ea;--soft:#a9b6c9;--red:#e2563a;--focus:#ffd28a}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#233552;color:var(--text);font:14px/1.45 "Avenir Next","Segoe UI",system-ui,sans-serif}
+[hidden]{display:none!important}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none;cursor:grab}
+#view.over{cursor:pointer}#view.drag{cursor:grabbing}
+aside{position:fixed;top:16px;background:rgba(19,29,44,.9);border-radius:6px;padding:18px;max-height:calc(100% - 140px);overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+#bench{left:16px;width:288px}#card{right:16px;width:256px}
+h1{font-size:30px;line-height:1;margin:0;font-weight:700;letter-spacing:-.02em}
+header p{margin:6px 0 16px;color:var(--soft)}
+h2{font-size:18px;line-height:1.25;margin:0 0 4px}
+section>p:first-child{margin:0 0 12px;color:var(--soft)}
+button,select,input,textarea{font:inherit;color:inherit}
+button{background:var(--deep);border:1px solid var(--line);border-radius:4px;padding:6px 10px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--soft)}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+button.main{background:var(--red);border-color:var(--red);color:#1a0d08;font-weight:600;width:100%;padding:9px;margin-top:6px}
+button.main:hover:not(:disabled){background:#f06a4d;border-color:#f06a4d}
+nav{display:flex;margin:0 0 14px;border-bottom:1px solid var(--line)}
+nav button{flex:1;border:0;background:none;border-radius:0;padding:7px 0;color:var(--soft);border-bottom:3px solid transparent;margin-bottom:-1px}
+nav button[aria-selected=true]{color:var(--text);border-bottom-color:var(--red);font-weight:600}
+label{display:flex;align-items:center;gap:8px;margin:0 0 10px}label select,label input[type=range]{flex:1;min-width:0}
+output{min-width:2ch;text-align:right;font-variant-numeric:tabular-nums}
+select,textarea,input:not([type=range],[type=checkbox],[type=file]){background:var(--ink);border:1px solid var(--line);border-radius:4px;padding:6px 8px}
+input[type=range],input[type=checkbox]{accent-color:var(--red)}input[type=file]{min-width:0;font-size:12px}
+textarea{width:100%;height:230px;font:13px/1.35 ui-monospace,Menlo,Consolas,monospace;resize:vertical;white-space:pre;overflow:auto}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--focus)}
+.out{margin:10px 0 0;min-height:1.4em;white-space:pre-line}.out.bad{color:#ffb09c}
+#shelf{list-style:none;margin:0;padding:0}
+#shelf button{width:100%;text-align:left;border:0;border-radius:4px;background:none;padding:8px 10px;display:grid;grid-template-columns:52px 1fr;gap:10px;align-items:center}
+#shelf button:hover{background:var(--deep)}#shelf button[aria-current=true]{background:#2a3d5c}
+#shelf svg{width:52px;height:46px}#shelf b{display:block;font-weight:600}#shelf span span{color:var(--soft);font-size:12.5px}
+#facts{margin:0 0 12px;color:var(--soft);white-space:pre-line}
+#pieces{list-style:none;margin:0 0 12px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:2px 6px}
+#pieces button{width:100%;display:flex;align-items:center;gap:8px;background:none;border-color:transparent;padding:4px 6px;text-align:left;overflow:hidden;white-space:nowrap}
+#pieces button[aria-pressed=true]{border-color:var(--focus)}#pieces i{width:14px;height:14px;border-radius:3px;flex:none}
+#pieces .out-now{opacity:.5}
+#editor{border-top:1px solid var(--line);padding:10px 0 12px}
+#editor .row{display:flex;gap:4px;margin:0 0 4px;justify-content:center}#editor .gap{height:6px}
+#editor .cell{width:30px;height:26px;padding:0;border-radius:2px}#editor .cell[aria-pressed=true]{background:var(--c);border-color:var(--c)}
+#editor .solid{width:22px;height:26px;border-radius:2px;background:var(--c);opacity:.55}
+#editor p{margin:4px 0 8px;color:var(--soft);font-size:12.5px}#editor input{width:80px}
+.make{display:flex;flex-wrap:wrap;gap:6px}.make button{padding:5px 9px}
+#bar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(660px,calc(100% - 32px));background:rgba(19,29,44,.9);border-radius:6px;padding:10px 14px 12px}
+#bar p{margin:0 0 8px;min-height:1.45em;text-align:center;font-size:15px}
+#bar div{display:flex;gap:8px;align-items:center}#scrub{flex:1;min-width:60px}
+@media (max-width:900px){
+  aside{top:auto;position:static;width:auto!important;max-height:none;border-radius:0;background:var(--ink)}
+  html,body{overflow:auto;height:auto}body{display:flex;flex-direction:column}
+  #view{position:sticky;top:0;height:56vh;flex:none;order:0;z-index:1}#bar{order:1;position:static;transform:none;width:auto;border-radius:0;background:var(--deep)}#card{order:2}#bench{order:3}
+  #bar div{flex-wrap:wrap;justify-content:center}#scrub{order:9;flex:1 1 100%}
+}
+@media (prefers-reduced-motion:no-preference){button{transition:background .12s,border-color .12s}}
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="The puzzle in 3-D. Drag a piece to slide it, drag the background to look around."></canvas>
+
+<aside id="bench">
+  <header><h1>Kumiki</h1><p>Interlocking puzzles. Pull a piece and see if it gives.</p></header>
+  <nav role="tablist" aria-label="Workbench">
+    <button role="tab" data-tab="shelf" aria-selected="true">Shelf</button>
+    <button role="tab" data-tab="invent" aria-selected="false">Invent</button>
+    <button role="tab" data-tab="carve" aria-selected="false">Carve</button>
+    <button role="tab" data-tab="write" aria-selected="false">Write</button>
+  </nav>
+  <section data-panel="shelf"><ul id="shelf"></ul></section>
+  <section data-panel="invent" hidden>
+    <p>Searches for a burr that takes as many moves as possible to open.</p>
+    <label>Sticks <select id="kind"><option value="six">Six, crossing in pairs</option><option value="three">Three thick ones</option></select></label>
+    <label class="check"><input type="checkbox" id="saw"> Only cuts a saw can make</label>
+    <label class="check"><input type="checkbox" id="unique" checked> One solution only</label>
+    <button id="invent" class="main">Start searching</button>
+    <p id="invent-out" class="out" role="status"></p>
+  </section>
+  <section data-panel="carve" hidden>
+    <p>Cuts a solid shape into pieces that hold each other. Only the key moves at first.</p>
+    <label>Shape <select id="shape"></select></label>
+    <label id="letter-row" hidden>Letter or digit <input id="letter" maxlength="1" value="K" size="2"></label>
+    <label id="size-row">Size <input type="range" id="size" min="3" max="16" value="7"><output id="size-out"></output></label>
+    <label id="file-row" hidden>Model <input type="file" id="file" accept=".stl"></label>
+    <label>Pieces <input type="range" id="count" min="3" max="12" value="5"><output id="count-out"></output></label>
+    <button id="carve" class="main">Carve</button>
+    <p id="carve-out" class="out" role="status"></p>
+  </section>
+  <section data-panel="write" hidden>
+    <p><code>#</code> is wood, <code>.</code> is air. One line per row, one word per layer, bottom layer first.</p>
+    <textarea id="text" spellcheck="false" aria-label="Puzzle text"></textarea>
+    <button id="solve" class="main">Solve</button>
+    <p id="write-out" class="out" role="status"></p>
+  </section>
+</aside>
+
+<aside id="card">
+  <h2 id="name"></h2>
+  <p id="facts"></p>
+  <label id="which-row" hidden>Solution <select id="which"></select></label>
+  <ol id="pieces"></ol>
+  <div id="editor" hidden></div>
+  <div class="make"><button id="stl">Print file (STL)</button><button id="book">Booklet</button><button id="save">Puzzle text</button></div>
+</aside>
+
+<footer id="bar">
+  <p id="say" role="status"></p>
+  <div>
+    <button id="reset" title="Put it back together">Reset</button>
+    <button id="hint">Hint</button>
+    <button id="back" aria-label="One move back">&#9664;</button>
+    <input type="range" id="scrub" min="0" max="1" value="0" step="1" aria-label="Moves of the solution">
+    <button id="next" aria-label="One move forward">&#9654;</button>
+    <button id="play">Show solution</button>
+  </div>
+</footer>
+<script>'use strict';
+globalThis.Kumiki = {};
+// ---- cells
+(() => {
+// Solid pieces as sets of unit cells. A cell (x, y, z) is packed into one integer, so a
+// slide by one cell is an addition. Coordinates stay below 64; shapes are at most MAX long,
+// which keeps a neighbour across the edge from being mistaken for a real cell.
+const MAX = 48;
+const pack = (x, y, z) => x + 64 * y + 4096 * z;
+const unpack = (k) => [k & 63, (k >> 6) & 63, k >> 12];
+const DIRS = [1, -1, 64, -64, 4096, -4096];
+const DIR_NAMES = ['right', 'left', 'back', 'front', 'up', 'down'];
+
+// The 24 turns of a cube, as [axis, sign] for each new coordinate.
+const TURNS = (() => {
+  const out = [];
+  for (const p of [[0, 1, 2], [1, 2, 0], [2, 0, 1], [0, 2, 1], [2, 1, 0], [1, 0, 2]]) {
+    const even = out.length < 12 ? 1 : -1;
+    for (let s = 0; s < 8; s++) {
+      const g = p.map((a, i) => [a, s >> i & 1 ? -1 : 1]);
+      if (g[0][1] * g[1][1] * g[2][1] === even) out.push(g);
+    }
+  }
+  return out;
+})();
+
+function bounds(cells) {
+  const lo = [99, 99, 99], hi = [-1, -1, -1];
+  for (const k of cells) unpack(k).forEach((v, i) => { if (v < lo[i]) lo[i] = v; if (v > hi[i]) hi[i] = v; });
+  return { lo, hi, size: hi.map((v, i) => v - lo[i] + 1) };
+}
+const byNumber = (a, b) => a - b;
+
+// Packs loose [x, y, z] triples into a sorted shape that touches the three zero planes.
+function normal(points) {
+  const lo = [0, 1, 2].map((i) => points.reduce((m, p) => Math.min(m, p[i]), Infinity));
+  return points.map((p) => pack(p[0] - lo[0], p[1] - lo[1], p[2] - lo[2])).sort(byNumber);
+}
+const turn = (cells, g) => normal(cells.map((k) => { const p = unpack(k); return g.map(([a, s]) => s * p[a]); }));
+const mirror = (cells) => normal(cells.map((k) => { const p = unpack(k); return [-p[0], p[1], p[2]]; }));
+
+// Every different way to hold the shape.
+function turns(cells) {
+  const seen = new Map();
+  for (const g of TURNS) { const t = turn(cells, g), id = t.join(); if (!seen.has(id)) seen.set(id, t); }
+  return [...seen.values()];
+}
+// The same string for the same piece however it is held.
+const shapeId = (cells) => turns(cells).map((t) => t.join()).reduce((a, b) => (a < b ? a : b));
+
+function components(cells) {
+  const left = new Set(cells), out = [];
+  for (const start of cells) {
+    if (!left.delete(start)) continue;
+    const part = [start];
+    for (let i = 0; i < part.length; i++) for (const d of DIRS) if (left.delete(part[i] + d)) part.push(part[i] + d);
+    out.push(part);
+  }
+  return out;
+}
+const connected = (cells) => cells.length > 0 && components(cells).length === 1;
+
+function box(w, d, h) {
+  const out = [];
+  for (let z = 0; z < h; z++) for (let y = 0; y < d; y++) for (let x = 0; x < w; x++) out.push(pack(x, y, z));
+  return out;
+}
+
+// Text: one word per layer, bottom layer first; one line per row. '#' is wood, '.' is air.
+function toText(cells, optional = []) {
+  const { lo, size } = bounds([...cells, ...optional]), a = new Set(cells), b = new Set(optional), rows = [];
+  for (let y = 0; y < size[1]; y++) {
+    const words = [];
+    for (let z = 0; z < size[2]; z++) {
+      let w = '';
+      for (let x = 0; x < size[0]; x++) { const k = pack(x + lo[0], y + lo[1], z + lo[2]); w += a.has(k) ? '#' : b.has(k) ? '?' : '.'; }
+      words.push(w);
+    }
+    rows.push(words.join(' '));
+  }
+  return rows.join('\n');
+}
+
+// A small repeatable random source.
+function random(seed) {
+  let s = seed >>> 0;
+  const f = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  f.int = (n) => Math.floor(f() * n);
+  f.pick = (list) => list[f.int(list.length)];
+  return f;
+}
+
+for (const [k, v] of Object.entries({MAX, pack, unpack, DIRS, DIR_NAMES, TURNS, bounds, byNumber, normal, turn, mirror, turns, shapeId, components, connected, box, toText, random})) { if (k in Kumiki) throw new Error('two exports called ' + k); Kumiki[k] = v; }
+})();
+// ---- burr
+(() => {
+// Burrs: square sticks crossing at the middle.
+const { pack, unpack, connected, normal, box, turns, bounds } = Kumiki;
+
+// Six sticks, 2 x 2 x length, in three crossing pairs. `sticks` lists the cells each stick
+// could own; a cell claimed by one stick only is always wood.
+function sixFrame(length = 6) {
+  if (!Number.isInteger(length) || length < 6 || length > 12 || length % 2) throw new Error('a six-piece burr needs an even length from 6 to 12');
+  const c = length / 2, sticks = [];
+  for (let axis = 0; axis < 3; axis++) for (const side of [-2, 0]) {
+    const cells = [];
+    for (let l = 0; l < length; l++) for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) {
+      const p = [0, 0, 0]; p[axis] = l; p[(axis + 1) % 3] = c + side + a; p[(axis + 2) % 3] = c - 1 + b;
+      cells.push(pack(...p));
+    }
+    sticks.push({ axis, cells });
+  }
+  return finish({ kind: 'burr', args: [length], length, sticks });
+}
+// Three thick sticks through one point.
+function threeFrame(width = 4, length = 8) {
+  if (![width, length].every(Number.isInteger) || width < 2 || width > 6 || length < width + 2 || length > 16 || (length - width) % 2) throw new Error('a three-piece burr needs a width from 2 to 6, and a length at least 2 more and at most 16, both even or both odd');
+  const a = (length - width) / 2, sticks = [];
+  for (let axis = 0; axis < 3; axis++) {
+    const cells = [];
+    for (let l = 0; l < length; l++) for (let u = 0; u < width; u++) for (let v = 0; v < width; v++) {
+      const p = [0, 0, 0]; p[axis] = l; p[(axis + 1) % 3] = a + u; p[(axis + 2) % 3] = a + v;
+      cells.push(pack(...p));
+    }
+    sticks.push({ axis, cells });
+  }
+  return finish({ kind: 'three', args: [width, length], length, sticks });
+}
+function finish(frame) {
+  const owners = new Map();
+  frame.sticks.forEach((s, i) => { for (const k of s.cells) owners.has(k) ? owners.get(k).push(i) : owners.set(k, [i]); });
+  frame.fixed = []; frame.shared = [];
+  for (const [k, who] of owners) if (who.length === 1) frame.fixed.push([k, who[0]]); else frame.shared.push([k, who]);
+  return frame;
+}
+const frameGoal = (f) => ({ required: f.fixed.map((c) => c[0]), optional: f.shared.map((c) => c[0]) });
+
+// Standard numbering of six-piece burr sticks. Lay the stick along x. Twelve cells may be
+// cut away: the top rows (1 2 4 8 and 16 32 64 128) and the middle of the bottom rows
+// (256 512 and 1024 2048). The number is one more than the sum of what is missing.
+const CUTS = [];
+for (const y of [0, 1]) for (let i = 0; i < 4; i++) CUTS.push([i, y, 1]);
+for (const y of [0, 1]) for (const i of [1, 2]) CUTS.push([i, y, 0]);
+
+function stickFromNumber(n, length = 6) {
+  if (!Number.isInteger(n) || n < 1 || n > 4096) throw new Error(`burr piece numbers run from 1 to 4096, not ${n}`);
+  const a = length / 2 - 2, gone = new Set(CUTS.filter((_, i) => (n - 1) >> i & 1).map(([i, y, z]) => pack(a + i, y, z)));
+  return box(length, 2, 2).filter((k) => !gone.has(k));
+}
+// The lowest number that describes the piece, or null if it is not such a stick.
+function numberFromStick(cells) {
+  const { size } = bounds(cells), length = Math.max(...size);
+  if (length < 6 || length % 2 || size.filter((s) => s === 2).length !== 2) return null;
+  const a = length / 2 - 2; let best = null;
+  for (const t of turns(cells)) {
+    const have = new Set(t); let n = 1, count = 4 * length;
+    CUTS.forEach(([i, y, z], b) => { if (!have.has(pack(a + i, y, z))) { n += 1 << b; count--; } });
+    if (count === t.length && t.every((k) => unpack(k)[1] < 2 && k >> 12 < 2) && (best === null || n < best)) best = n;
+  }
+  return best;
+}
+
+// Can a saw cut it? Every cut runs the full width of a face, so what is left of each
+// slice across the stick must be a solid rectangle.
+function sawable(cells, axis) {
+  const slices = new Map();
+  for (const k of cells) { const p = unpack(k), s = p[axis]; if (!slices.has(s)) slices.set(s, []); p[axis] = 0; slices.get(s).push(pack(...p)); }
+  for (const s of slices.values()) { const z = bounds(s).size; if (z[0] * z[1] * z[2] !== s.length) return false; }
+  return true;
+}
+const isSawable = (cells) => { const { size } = bounds(cells), long = size.indexOf(Math.max(...size)); return connected(cells) && sawable(normal(cells.map(unpack)), long); };
+
+for (const [k, v] of Object.entries({sixFrame, threeFrame, frameGoal, stickFromNumber, numberFromStick, sawable, isSawable})) { if (k in Kumiki) throw new Error('two exports called ' + k); Kumiki[k] = v; }
+})();
+// ---- puzzle
+(() => {
+// The puzzle text format.
+//
+//   name: Small lock
+//   goal: burr            six-stick burr (also: burr 8, three 4 8, box 3 3 3)
+//   piece A: burr 1024    by number; x2 makes two of them
+//   piece B x2
+//     ##. #..             one word per layer, bottom first; one line per row
+//     .#. ...
+//
+// In a goal, '?' marks a cell that may stay empty.
+const { MAX, box, pack, unpack, normal, connected, toText } = Kumiki;
+const { sixFrame, threeFrame, frameGoal, stickFromNumber, numberFromStick } = Kumiki;
+
+class PuzzleError extends Error { constructor(line, text) { super(line ? `line ${line}: ${text}` : text); this.line = line; } }
+const LIMIT = 24;
+
+function blocks(rows, allowOptional) {
+  const words = rows.map((r) => r.text.trim().split(/\s+/)), wood = [], optional = [], h = words[0].length, w = words[0][0].length;
+  words.forEach((ws, y) => {
+    const at = rows[y].line;
+    if (ws.length !== h) throw new PuzzleError(at, `this row has ${ws.length} layer${ws.length === 1 ? '' : 's'}, the first row has ${h}`);
+    ws.forEach((word, z) => {
+      if (word.length !== w) throw new PuzzleError(at, `"${word}" is ${word.length} wide, the others are ${w}`);
+      [...word].forEach((ch, x) => { if (ch === '#') wood.push([x, y, z]); else if (ch === '?' && allowOptional) optional.push([x, y, z]); else if (ch !== '.') throw new PuzzleError(at, `"${ch}" is not allowed here; use ${allowOptional ? '#, ? and .' : '# and .'}`); });
+    });
+  });
+  if (Math.max(w, words.length, h) > MAX) throw new PuzzleError(rows[0].line, `too big; the limit is ${MAX} cells each way`);
+  return { wood, optional };
+}
+
+function parsePuzzle(text) {
+  const lines = String(text).split(/\r?\n/).map((t, i) => ({ text: t.replace(/\/\/.*$/, ''), line: i + 1 })), items = [];
+  let name = 'Untitled';
+  for (const l of lines) {
+    const t = l.text.trim();
+    if (!t) continue;
+    let m;
+    if ((m = /^name\s*:\s*(.*)$/i.exec(t))) { name = m[1].trim() || name; continue; }
+    if ((m = /^(goal|piece)\b\s*([^:]*?)\s*(?::\s*(.*))?$/i.exec(t))) { items.push({ kind: m[1].toLowerCase(), label: m[2], value: (m[3] || '').trim(), line: l.line, rows: [] }); continue; }
+    if (/^[#.?\s]+$/.test(t)) { if (!items.length) throw new PuzzleError(l.line, 'cells before any "goal" or "piece"'); items.at(-1).rows.push(l); continue; }
+    throw new PuzzleError(l.line, `"${t.length > 30 ? t.slice(0, 30) + '…' : t}" makes no sense here; expected "name:", "goal", "piece" or rows of # and .`);
+  }
+  const goals = items.filter((i) => i.kind === 'goal');
+  if (!goals.length) throw new PuzzleError(0, 'there is no goal; add for example "goal: burr" or "goal: box 3 3 3"');
+  if (goals.length > 1) throw new PuzzleError(goals[1].line, 'a second goal; a puzzle has one');
+  const nums = (item, words) => words.map((w) => { if (!/^\d+$/.test(w)) throw new PuzzleError(item.line, `"${w}" is not a whole number`); return +w; });
+  const boxed = (item, args) => { if (args.length !== 3 || args.some((a) => a < 1 || a > MAX)) throw new PuzzleError(item.line, `box needs three sizes from 1 to ${MAX}`); return box(...args); };
+  const g = goals[0]; let goal, frame = null;
+  const [word, ...rest] = g.value.split(/\s+/).filter(Boolean);
+  if (g.value && g.rows.length) throw new PuzzleError(g.rows[0].line, 'the goal has both a name and rows of cells');
+  if (word) {
+    const args = nums(g, rest);
+    try {
+      if (/^burr$/i.test(word)) { frame = sixFrame(...args); goal = frameGoal(frame); } else if (/^three$/i.test(word)) { frame = threeFrame(...args); goal = frameGoal(frame); } else if (/^box$/i.test(word)) goal = { required: boxed(g, args), optional: [] };
+      else throw new PuzzleError(g.line, `unknown goal "${word}"; use burr, three, box, or rows of cells`);
+    } catch (e) { throw e instanceof PuzzleError ? e : new PuzzleError(g.line, e.message); }
+  } else {
+    if (!g.rows.length) throw new PuzzleError(g.line, 'the goal is empty');
+    const b = blocks(g.rows, true), all = normal([...b.wood, ...b.optional]);
+    if (!b.wood.length) throw new PuzzleError(g.line, 'the goal has no # cells');
+    const lo = [0, 1, 2].map((i) => Math.min(...b.wood.concat(b.optional).map((p) => p[i]))), key = (p) => pack(p[0] - lo[0], p[1] - lo[1], p[2] - lo[2]);
+    goal = { required: b.wood.map(key), optional: b.optional.map(key) }; if (all.length !== goal.required.length + goal.optional.length) throw new PuzzleError(g.line, 'bad goal');
+  }
+  const pieces = [];
+  for (const p of items) {
+    if (p.kind !== 'piece') continue;
+    const m = /^(.*?)\s*(?:\bx\s*(\d+))?$/i.exec(p.label), count = m[2] === undefined ? 1 : +m[2]; let label = m[1].trim(), cells;
+    if (!label) label = p.value && /^burr/i.test(p.value) ? p.value.split(/\s+/)[1] : String.fromCharCode(65 + pieces.length % 26);
+    if (/(^|\s)[#.?]+(\s|$)/.test(label)) throw new PuzzleError(p.line, 'put the cells on the lines below the piece name');
+    if (count < 1 || count > LIMIT) throw new PuzzleError(p.line, `make between 1 and ${LIMIT} of a piece`);
+    if (p.value && p.rows.length) throw new PuzzleError(p.rows[0].line, 'the piece has both a name and rows of cells');
+    if (p.value) {
+      const [w, ...r] = p.value.split(/\s+/), args = nums(p, r);
+      if (/^burr$/i.test(w)) {
+        if (args.length !== 1) throw new PuzzleError(p.line, 'write "burr" and one piece number, for example "burr 1024"');
+        try { cells = stickFromNumber(args[0], frame && frame.kind === 'burr' ? frame.length : 6); } catch (e) { throw new PuzzleError(p.line, e.message); }
+      } else if (/^box$/i.test(w)) cells = boxed(p, args);
+      else throw new PuzzleError(p.line, `unknown piece "${w}"; use burr, box, or rows of cells`);
+    } else {
+      if (!p.rows.length) throw new PuzzleError(p.line, `piece ${label} has no cells`);
+      const b = blocks(p.rows, false); if (!b.wood.length) throw new PuzzleError(p.line, `piece ${label} has no # cells`);
+      cells = normal(b.wood);
+    }
+    if (!connected(cells)) throw new PuzzleError(p.line, `piece ${label} is in more than one part; cells must share a face`);
+    for (let i = 0; i < count; i++) pieces.push({ label: count > 1 ? `${label}${i + 1}` : label, cells });
+  }
+  if (!pieces.length) throw new PuzzleError(0, 'there are no pieces');
+  if (pieces.length > LIMIT) throw new PuzzleError(0, `${pieces.length} pieces; the limit is ${LIMIT}`);
+  const used = new Map();
+  for (const p of pieces) { const n = (used.get(p.label) || 0) + 1; used.set(p.label, n); if (n > 1) p.label += `#${n}`; }
+  return { name, goal, frame, pieces };
+}
+
+function printPuzzle({ name, goal, frame, pieces }) {
+  const out = [`name: ${name}`];
+  if (frame) out.push(`goal: ${frame.kind} ${frame.args.join(' ')}`); else out.push('goal', toText(goal.required, goal.optional));
+  for (const p of pieces) {
+    const n = frame && frame.kind === 'burr' ? numberFromStick(p.cells) : null;
+    out.push(n ? `piece ${p.label}: burr ${n}` : `piece ${p.label}\n${toText(p.cells)}`);
+  }
+  return out.join('\n') + '\n';
+}
+const cellCount = (p) => p.pieces.reduce((s, q) => s + q.cells.length, 0);
+const spots = (goal) => goal.required.concat(goal.optional).map(unpack);
+
+for (const [k, v] of Object.entries({PuzzleError, parsePuzzle, printPuzzle, cellCount, spots})) { if (k in Kumiki) throw new Error('two exports called ' + k); Kumiki[k] = v; }
+})();
+// ---- fit
+(() => {
+// Finds every way to fill the goal with the pieces: exact cover, always branching on the
+// tightest spot.
+const { TURNS, turns, bounds, shapeId, unpack } = Kumiki;
+
+// rows: [{ items, group }]. Items 0..nPrimary-1 must be covered once, the rest at most once.
+// Exactly need[g] rows of each group are used. Calls found(rowNumbers); return true to stop.
+function cover(rows, nPrimary, nItems, need, found, nodeLimit = Infinity) {
+  const byItem = Array.from({ length: nItems }, () => []), byGroup = need.map(() => []), dead = new Int32Array(rows.length), size = new Int32Array(nItems), room = new Int32Array(need.length), left = need.slice(), covered = new Uint8Array(nItems), chosen = [];
+  rows.forEach((r, i) => { byGroup[r.group].push(i); room[r.group]++; for (const c of r.items) { byItem[c].push(i); size[c]++; } });
+  let nodes = 0, stop = false;
+  const kill = (r) => { if (dead[r]++ === 0) { room[rows[r].group]--; for (const c of rows[r].items) size[c]--; } };
+  const revive = (r) => { if (--dead[r] === 0) { room[rows[r].group]++; for (const c of rows[r].items) size[c]++; } };
+  function search() {
+    if (stop) return;
+    if (++nodes > nodeLimit) { stop = true; return; }
+    let best = Infinity, list = null, group = -1;
+    for (let c = 0; c < nPrimary; c++) if (!covered[c] && size[c] < best) { best = size[c]; list = byItem[c]; if (!best) return; }
+    for (let g = 0; g < need.length; g++) if (left[g]) { const s = room[g] - left[g] + 1; if (s <= 0) return; if (s < best) { best = s; list = byGroup[g]; group = g; } }
+    if (!list) { if (found(chosen.slice())) stop = true; return; }
+    const skipped = [];
+    for (const r of list) {
+      if (dead[r]) continue;
+      const row = rows[r], g = row.group;
+      if (!left[g]) continue;
+      left[g]--; chosen.push(r);
+      for (const c of row.items) { covered[c] = 1; for (const o of byItem[c]) kill(o); }
+      if (!left[g]) for (const o of byGroup[g]) kill(o);
+      search();
+      if (!left[g]) for (const o of byGroup[g]) revive(o);
+      for (const c of row.items) { covered[c] = 0; for (const o of byItem[c]) revive(o); }
+      left[g]++; chosen.pop();
+      if (stop) break;
+      // When filling a group rather than a spot, a row once tried stays out, or the same
+      // set of equal pieces would be found in every order.
+      if (group >= 0) { kill(r); skipped.push(r); }
+    }
+    for (const r of skipped) revive(r);
+  }
+  search();
+  return { nodes, complete: nodes <= nodeLimit };
+}
+
+// Turns that leave the goal looking the same, as maps from cell to cell.
+function goalSymmetries(goal) {
+  const all = goal.required.concat(goal.optional), id = (r, o) => r.slice().sort((a, b) => a - b).join() + '|' + o.slice().sort((a, b) => a - b).join(), base = new Set(all), want = id(goal.required, goal.optional), lo = bounds(all).lo, out = [];
+  for (const g of TURNS) {
+    const pts = all.map((k) => { const p = unpack(k); return g.map(([a, s]) => s * p[a]); }), m = [0, 1, 2].map((i) => pts.reduce((v, p) => Math.min(v, p[i]), Infinity) - lo[i]);
+    const to = pts.map((p) => p[0] - m[0] + 64 * (p[1] - m[1]) + 4096 * (p[2] - m[2]));
+    if (!to.every((k) => base.has(k))) continue;
+    const n = goal.required.length;
+    if (id(to.slice(0, n), to.slice(n)) === want) out.push(new Map(all.map((k, i) => [k, to[i]])));
+  }
+  return out;
+}
+
+// All fits, each a list of cell lists in the order of `pieces`. Two fits that differ only
+// by turning the whole thing, or by swapping equal pieces, count once.
+function fits(goal, pieces, { limit = Infinity, nodeLimit = Infinity } = {}) {
+  const total = pieces.reduce((s, p) => s + p.cells.length, 0), none = (why) => ({ fits: [], complete: true, nodes: 0, holes: 0, why });
+  const holes = goal.required.length + goal.optional.length - total;
+  if (total < goal.required.length) return none(`the pieces have ${total} cells; the shape needs at least ${goal.required.length}`);
+  if (holes < 0) return none(`the pieces have ${total} cells; the shape has room for ${total + holes}`);
+  const all = goal.required.concat(goal.optional), index = new Map(all.map((k, i) => [k, i])), space = bounds(all), groups = new Map();
+  pieces.forEach((p, i) => { const id = shapeId(p.cells); if (!groups.has(id)) groups.set(id, { id, cells: p.cells, members: [] }); groups.get(id).members.push(i); });
+  const list = [...groups.values()], rows = [], syms = goalSymmetries(goal);
+  list.forEach((g, gi) => {
+    for (const t of turns(g.cells)) {
+      const s = bounds(t).size;
+      for (let z = space.lo[2]; z + s[2] - 1 <= space.hi[2]; z++) for (let y = space.lo[1]; y + s[1] - 1 <= space.hi[1]; y++) for (let x = space.lo[0]; x + s[0] - 1 <= space.hi[0]; x++) {
+        const d = x + 64 * y + 4096 * z, items = [];
+        for (const k of t) { const i = index.get(k + d); if (i === undefined) break; items.push(i); }
+        if (items.length === t.length) rows.push({ items, group: gi });
+      }
+    }
+  });
+  // Keep one placement per orbit for one single piece: this removes most turned copies early.
+  let use = rows;
+  if (syms.length > 1) {
+    let best = null;
+    list.forEach((g, gi) => {
+      if (g.members.length > 1) return;
+      const mine = rows.map((r, i) => i).filter((i) => rows[i].group === gi), name = new Map(mine.map((i) => [rows[i].items.map((c) => all[c]).sort((a, b) => a - b).join(), i])), drop = new Set();
+      for (const i of mine) { if (drop.has(i)) continue; for (const s of syms) { const j = name.get(rows[i].items.map((c) => s.get(all[c])).sort((a, b) => a - b).join()); if (j > i) drop.add(j); } }
+      if (!best || drop.size > best.size) best = drop;
+    });
+    if (best && best.size) use = rows.filter((_, i) => !best.has(i));
+  }
+  const seen = new Set(), out = [];
+  const canon = (chosen) => {
+
+    const names = syms.map((s) => chosen.map((r) => use[r].group + ':' + use[r].items.map((c) => s.get(all[c])).sort((a, b) => a - b).join()).sort().join('/'));
+    return names.reduce((a, b) => (a < b ? a : b));
+  };
+  const res = cover(use, goal.required.length, all.length, list.map((g) => g.members.length), (chosen) => {
+    const id = canon(chosen);
+    if (seen.has(id)) return false;
+    seen.add(id);
+    const next = list.map(() => 0), fit = new Array(pieces.length);
+    for (const r of chosen.slice().sort((a, b) => a - b)) { const g = use[r].group; fit[list[g].members[next[g]++]] = use[r].items.map((c) => all[c]).sort((a, b) => a - b); }
+    out.push(fit);
+    return out.length >= limit;
+  }, nodeLimit);
+  return { fits: out, complete: res.complete && out.length < limit, nodes: res.nodes, holes, why: out.length ? '' : res.complete ? 'the pieces cannot fill the shape' : 'search stopped at its limit' };
+}
+
+for (const [k, v] of Object.entries({cover, goalSymmetries, fits})) { if (k in Kumiki) throw new Error('two exports called ' + k); Kumiki[k] = v; }
+})();
+// ---- apart
+(() => {
+// Takes a fitted puzzle apart. A state is where every piece sits relative to the first one.
+// A move slides one group of pieces together along an axis by any distance. The search is
+// breadth first, so the number of moves until something comes free is the smallest possible.
+//
+// The group is never guessed: push one piece, and it drags along whatever stands in its way.
+const { bounds, unpack } = Kumiki;
+
+const FAR = 1e6;
+const KEEP = 2e6;
+
+// How far piece i can slide towards + along each axis before it touches piece j.
+class Contacts {
+  constructor(pieces) {
+    this.n = pieces.length;
+    this.box = pieces.map((c) => bounds(c));
+    this.cells = pieces.map((c) => c.map(unpack));
+    this.grid = pieces.map((c, i) => { const { lo, size } = this.box[i], g = new Uint8Array(size[0] * size[1] * size[2]); for (const [x, y, z] of this.cells[i]) g[x - lo[0] + size[0] * (y - lo[1] + size[1] * (z - lo[2]))] = 1; return g; });
+    this.memo = Array.from({ length: this.n * this.n }, () => new Map());
+  }
+  // offset (dx, dy, dz) is j's displacement minus i's
+  get(i, j, dx, dy, dz) {
+    const memo = this.memo[i * this.n + j], key = (dx + 512) + 1024 * (dy + 512) + 1048576 * (dz + 512), hit = memo.get(key);
+    if (hit) return hit;
+    const { lo, size } = this.box[j], g = this.grid[j], [w, d, h] = size, a = lo[0] + dx, b = lo[1] + dy, c = lo[2] + dz, out = [FAR, FAR, FAR];
+    for (const [x0, y0, z0] of this.cells[i]) {
+      const x = x0 - a, y = y0 - b, z = z0 - c, inx = x >= 0 && x < w, iny = y >= 0 && y < d, inz = z >= 0 && z < h;
+      if (iny && inz) for (let v = Math.max(x + 1, 0); v < w && v - x - 1 < out[0]; v++) if (g[v + w * (y + d * z)]) { out[0] = v - x - 1; break; }
+      if (inx && inz) for (let v = Math.max(y + 1, 0); v < d && v - y - 1 < out[1]; v++) if (g[x + w * (v + d * z)]) { out[1] = v - y - 1; break; }
+      if (inx && iny) for (let v = Math.max(z + 1, 0); v < h && v - z - 1 < out[2]; v++) if (g[x + w * (y + d * v)]) { out[2] = v - z - 1; break; }
+    }
+    memo.set(key, out);
+    return out;
+  }
+}
+
+// Every move from one state, for the pieces in `who`. Calls each(set, axis, sign, slack):
+// the group can slide 1..slack, or leave if slack is FAR. Return true from it to stop.
+function eachMove(contacts, who, at, each) {
+  const m = who.length, all = 2 ** m - 1, d = new Int32Array(m * m);
+  for (let axis = 0; axis < 3; axis++) {
+    for (let a = 0; a < m; a++) for (let b = 0; b < m; b++) if (a !== b) d[a * m + b] = contacts.get(who[a], who[b], at[3 * b] - at[3 * a], at[3 * b + 1] - at[3 * a + 1], at[3 * b + 2] - at[3 * a + 2])[axis];
+    for (const sign of [1, -1]) {
+      const done = new Set(), gap = (a, b) => (sign > 0 ? d[a * m + b] : d[b * m + a]);
+      for (let i = 0; i < m; i++) {
+        let reach = 0, set = 1 << i, list = [i];
+        while (true) {
+          // everything closer than one more step comes along
+          let slack = FAR;
+          for (let q = 0; q < list.length; q++) for (let b = 0; b < m; b++) if (!(set & (1 << b)) && gap(list[q], b) <= reach) { set |= 1 << b; list.push(b); }
+          if (set === all) break;
+          for (const a of list) for (let b = 0; b < m; b++) if (!(set & (1 << b))) slack = Math.min(slack, gap(a, b));
+          const id = set * 2048 + Math.min(slack, 2047);
+          if (!done.has(id)) { done.add(id); if (each(set, axis, sign, reach + 1, slack)) return true; }
+          if (slack === FAR) break;
+          reach = slack;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+// pieces: lists of cells, in place. start: optional displacements, three numbers a piece.
+// Returns { status: 'apart' | 'stuck' | 'unknown', moves, levels, states }.
+// moves: [{ pieces, axis, sign, steps, group }], steps 0 meaning "until it is out"; group is
+// everything still together before the move.
+// levels[0] is the usual measure of difficulty: moves up to and including the first removal.
+function takeApart(pieces, { start = null, maxStates = 300000, contacts = null } = {}) {
+  const con = contacts || new Contacts(pieces), first = new Int32Array(3 * pieces.length), result = { status: 'apart', moves: [], levels: [], states: 0, group: null };
+  if (pieces.length > 30) throw new Error('at most 30 pieces');
+  if (start) first.set(start);
+  const jobs = [[pieces.map((_, i) => i), first]];
+  while (jobs.length) {
+    const [who, from] = jobs.pop();
+    if (who.length < 2) continue;
+    const r = free(con, who, from, maxStates - result.states);
+    result.states += r.states;
+    if (!r.ok) { result.status = r.full ? 'unknown' : 'stuck'; result.group = who; return result; }
+    result.levels.push(r.path.length);
+    for (const s of r.path) {
+      // moving most of the puzzle one way is moving the rest the other way
+      const on = who.filter((_, a) => s.set >> a & 1), flip = 2 * on.length > who.length;
+      result.moves.push({ pieces: flip ? who.filter((p) => !on.includes(p)) : on, axis: s.axis, sign: flip ? -s.sign : s.sign, steps: s.steps, group: who });
+    }
+    // carry on with both halves; the larger one first
+    const halves = [[], []], places = [[], []];
+    who.forEach((p, a) => { const h = r.path.at(-1).set >> a & 1; halves[h].push(p); places[h].push(...r.at.slice(3 * a, 3 * a + 3)); });
+    const order = halves[0].length >= halves[1].length ? [1, 0] : [0, 1];
+    for (const h of order) jobs.push([halves[h], places[h]]);
+  }
+  return result;
+}
+
+function free(con, who, from, budget) {
+  const m = who.length, w = 3 * m, seen = new Set(), queue = [], came = [];
+  const key = (s) => { let t = ''; for (let i = 3; i < w; i++) t += String.fromCharCode(s[i] - s[i % 3] + 1000); return t; };
+  const start = Array.from(from.slice(0, w)); seen.add(key(start)); queue.push(start); came.push(null);
+  const path = (n, last) => { const out = [last]; while (came[n]) { out.push(came[n]); n = came[n].from; } return out.reverse(); };
+  for (let n = 0; n < queue.length; n++) {
+    if (n >= budget || seen.size > KEEP) return { ok: false, full: true, states: n };
+    const at = queue[n]; let out = null;
+    eachMove(con, who, at, (set, axis, sign, lowest, slack) => {
+      if (slack === FAR) { out = { set, axis, sign, steps: 0 }; return true; }
+      for (let steps = lowest; steps <= slack; steps++) {
+        const to = at.slice(); for (let a = 0; a < m; a++) if (set >> a & 1) to[3 * a + axis] += sign * steps;
+        const k = key(to); if (!seen.has(k)) { seen.add(k); queue.push(to); came.push({ set, axis, sign, steps, from: n }); }
+      }
+      return false;
+    });
+    if (out) return { ok: true, path: path(n, out), at, states: n + 1 };
+  }
+  return { ok: false, full: false, states: queue.length };
+}
+
+// How big is the maze? Counts every position reachable without anything coming out, and
+// how many of them allow a removal. Stops counting at `max`.
+function maze(pieces, max = 100000) {
+  const con = new Contacts(pieces), who = pieces.map((_, i) => i), start = new Array(3 * pieces.length).fill(0), seen = new Set(), queue = [start], w = start.length;
+  const key = (s) => { let t = ''; for (let i = 3; i < w; i++) t += String.fromCharCode(s[i] - s[i % 3] + 1000); return t; };
+  seen.add(key(start)); let exits = 0, n = 0;
+  for (; n < queue.length && n < max; n++) {
+    const at = queue[n]; let out = false; const next = [];
+    eachMove(con, who, at, (set, axis, sign, lowest, slack) => {
+      if (slack === FAR) { out = true; return true; }
+      for (let steps = lowest; steps <= slack; steps++) { const to = at.slice(); for (let a = 0; a < who.length; a++) if (set >> a & 1) to[3 * a + axis] += sign * steps; next.push(to); }
+      return false;
+    });
+    if (out) { exits++; continue; }
+    for (const to of next) { const k = key(to); if (!seen.has(k)) { seen.add(k); queue.push(to); } }
+  }
+  return { positions: queue.length, exits, complete: n >= queue.length };
+}
+
+for (const [k, v] of Object.entries({FAR, Contacts, eachMove, takeApart, maze})) { if (k in Kumiki) throw new Error('two exports called ' + k); Kumiki[k] = v; }
+})();
+// ---- referee
+(() => {
+// Replays a solution with nothing but sets of cells, one unit step at a time. It shares no
+// code with the solver on purpose: it is here to catch the solver lying.
+const at = (k) => [k % 64, Math.floor(k / 64) % 64, Math.floor(k / 4096)];
+const name = (p) => p[0] + ',' + p[1] + ',' + p[2];
+
+function checkFit(goal, pieces, fit) {
+  const must = new Set(goal.required.map((k) => name(at(k)))), may = new Set([...must, ...goal.optional.map((k) => name(at(k)))]), seen = new Set();
+  if (fit.length !== pieces.length) return 'wrong number of pieces';
+  for (let i = 0; i < fit.length; i++) {
+    for (const k of fit[i]) { const c = name(at(k)); if (seen.has(c)) return `two pieces share cell ${c}`; if (!may.has(c)) return `cell ${c} is outside the shape`; seen.add(c); must.delete(c); }
+    if (!congruent(pieces[i].cells.map(at), fit[i].map(at))) return `piece ${i + 1} has changed shape`;
+  }
+  return must.size ? `${must.size} cells are empty` : '';
+}
+// Same shape up to turning (not mirroring): try all 48 axis maps, keep those with determinant 1.
+function congruent(a, b) {
+  if (a.length !== b.length) return false;
+  const low = (ps) => [0, 1, 2].map((i) => Math.min(...ps.map((p) => p[i]))), lb = low(b), want = new Set(b.map((p) => name(p.map((v, i) => v - lb[i]))));
+  for (const [x, y, z, odd] of [[0, 1, 2, 1], [1, 2, 0, 1], [2, 0, 1, 1], [1, 0, 2, -1], [0, 2, 1, -1], [2, 1, 0, -1]]) for (const sx of [1, -1]) for (const sy of [1, -1]) {
+    const sz = odd * sx * sy, t = a.map((p) => [sx * p[x], sy * p[y], sz * p[z]]), l = low(t);
+    if (t.every((p) => want.has(name(p.map((v, i) => v - l[i]))))) return true;
+  }
+  return false;
+}
+
+function checkMoves(fit, moves) {
+  const pos = fit.map((c) => c.map(at)); let groups = [fit.map((_, i) => i)];
+  for (let n = 0; n < moves.length; n++) {
+    const m = moves[n], g = groups.find((x) => m.pieces.every((p) => x.includes(p)));
+    if (!g || !m.pieces.length || m.pieces.length >= g.length) return `move ${n + 1} moves pieces that are not together`;
+    const rest = g.filter((p) => !m.pieces.includes(p)), wall = new Set(rest.flatMap((p) => pos[p].map(name)));
+    const lim = (f, ps) => ps.reduce((v, p) => pos[p].reduce((u, c) => f(u, c[m.axis]), v), f === Math.min ? Infinity : -Infinity);
+    const clear = () => (m.sign > 0 ? lim(Math.min, m.pieces) > lim(Math.max, rest) : lim(Math.max, m.pieces) < lim(Math.min, rest));
+    for (let s = 0; m.steps ? s < m.steps : !clear(); s++) {
+      if (s > 400) return `move ${n + 1} never gets clear`;
+      for (const p of m.pieces) for (const c of pos[p]) { c[m.axis] += m.sign; if (wall.has(name(c))) return `move ${n + 1}: piece ${p + 1} hits something after ${s} steps`; }
+    }
+    if (!m.steps) groups = groups.flatMap((x) => (x === g ? [m.pieces, rest] : [x]));
+  }
+  const left = groups.filter((g) => g.length > 1).length;
+  return left ? `${left} group${left > 1 ? 's are' : ' is'} still together` : '';
+}
+
+for (const [k, v] of Object.entries({checkFit, checkMoves})) { if (k in Kumiki) throw new Error('two exports called ' + k); Kumiki[k] = v; }
+})();
+// ---- words
+(() => {
+// Solutions in words.
+const WAY = [['to the right', 'to the left'], ['away from you', 'towards you'], ['up', 'down']];
+const list = (names) => (names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names.at(-1));
+const moveText = (m, labels) => {
+  const who = `${m.pieces.length > 1 ? 'pieces' : 'piece'} ${list(m.pieces.map((p) => labels[p]))}`, way = WAY[m.axis][m.sign > 0 ? 0 : 1];
+  return m.steps ? `Slide ${who} ${way} by ${m.steps}.` : m.sign > 0 && m.axis === 2 ? `Lift ${who} up and out.` : `Pull ${who} ${way} and out.`;
+};
+const plural = (n, one, many = one + 's') => `${n.toLocaleString('en')} ${n === 1 ? one : many}`;
+
+for (const [k, v] of Object.entries({list, moveText, plural})) { if (k in Kumiki) throw new Error('two exports called ' + k); Kumiki[k] = v; }
+})();
+// ---- solve
+(() => {
+// The whole question in one call: how do the pieces fit, and which fits are real?
+const { fits } = Kumiki;
+const { takeApart, maze } = Kumiki;
+const { checkFit, checkMoves } = Kumiki;
+
+const judge = (problem) => { if (problem) throw new Error(`the referee rejected this solution: ${problem}. This is a bug in Kumiki.`); };
+
+function solvePuzzle(p, { limit = 20000, nodeLimit = 1e6, keep = 40, progress = null } = {}) {
+  const r = fits(p.goal, p.pieces, { limit, nodeLimit }), out = { fits: r.fits.length, complete: r.complete, holes: r.holes, why: r.why, stuck: 0, unknown: 0, real: 0, tally: [], solutions: [], maze: null }, tally = new Map(); let all = [];
+  const order = (a, b) => a.answer.levels[0] - b.answer.levels[0] || a.answer.moves.length - b.answer.moves.length;
+  r.fits.forEach((fit, i) => {
+    if (progress && i % 50 === 0) progress(i, r.fits.length);
+    judge(checkFit(p.goal, p.pieces, fit));
+    const answer = takeApart(fit);
+    if (answer.status !== 'apart') { out[answer.status]++; return; }
+    judge(checkMoves(fit, answer.moves));
+    const id = answer.levels.join('.'); tally.set(id, (tally.get(id) || 0) + 1); out.real++;
+    all.push({ fit, answer }); if (all.length > 4 * keep) all = all.sort(order).slice(0, keep);
+  });
+  out.solutions = all.sort(order).slice(0, keep);
+  out.tally = [...tally].sort((a, b) => parseInt(a[0]) - parseInt(b[0]) || b[1] - a[1]);
+  if (out.solutions.length && p.pieces.length > 1) out.maze = maze(out.solutions[0].fit, 50000);
+  return out;
+}
+
+for (const [k, v] of Object.entries({solvePuzzle})) { if (k in Kumiki) throw new Error('two exports called ' + k); Kumiki[k] = v; }
+})();
+// ---- invent
+(() => {
+// Invents burrs. A design says who owns each shared cell in the middle: one of the sticks
+// that pass through it, or nobody. Annealing flips cells and keeps what takes more moves to
+// open. Promising designs are then solved from scratch, to see if they fit another way.
+const { DIRS, components, bounds, unpack, pack, random, shapeId } = Kumiki;
+const { frameGoal, numberFromStick } = Kumiki;
+const { fits } = Kumiki;
+const { takeApart } = Kumiki;
+
+// How far a piece is from being usable: loose parts, and slices no saw could leave.
+function faults(cells, axis, sawable) {
+  if (!cells.length) return 9;
+  let f = components(cells).length - 1;
+  if (sawable) {
+    const slices = new Map();
+    for (const k of cells) { const p = unpack(k), s = p[axis]; if (!slices.has(s)) slices.set(s, []); p[axis] = 0; slices.get(s).push(pack(...p)); }
+    for (const s of slices.values()) { const z = bounds(s).size; if (z[0] * z[1] * z[2] !== s.length) f++; }
+  }
+  return f;
+}
+
+class Inventor {
+  constructor(frame, { sawable = false, unique = true, holes = 12, seed = 1 } = {}) {
+    // thicker sticks are legal puzzles, but this search has never opened one
+    if (frame.kind === 'three' && frame.args[0] !== 3) throw new Error('three-piece burrs can only be invented 3 cells thick');
+    if (!Number.isInteger(holes) || holes < 0) throw new Error('the number of holes must be zero or more');
+    Object.assign(this, { frame, sawable, unique, maxHoles: Math.min(holes, frame.shared.length), rnd: random(seed), tried: 0, solved: 0, best: null, checked: new Set() });
+    this.goal = frameGoal(frame);
+    this.fixed = frame.sticks.map(() => []); for (const [k, i] of frame.fixed) this.fixed[i].push(k);
+    this.index = new Map(frame.shared.map(([k], i) => [k, i]));
+    this.restart();
+  }
+  restart() {
+    const { frame, rnd } = this;
+    this.owner = frame.shared.map(([, who]) => rnd.pick(who)); this.holes = 0; this.idle = 0; this.heat = 1;
+    this.faults = frame.sticks.map((_, i) => faults(this.cells(i), frame.sticks[i].axis, this.sawable));
+    this.score = this.judge();
+    this.top = this.score;
+  }
+  cells(i) { const out = this.fixed[i].slice(); this.frame.shared.forEach(([k], n) => { if (this.owner[n] === i) out.push(k); }); return out; }
+  judge() {
+    this.level = 0;
+    const f = this.faults.reduce((a, b) => a + b, 0);
+    if (f) return -2 * f;
+    const pieces = this.frame.sticks.map((_, i) => this.cells(i)), r = takeApart(pieces, { maxStates: 4000 });
+    this.solved++;
+    if (r.status !== 'apart') return r.status === 'stuck' ? Math.min(0.6, 0.15 * Math.log2(r.states)) : 0;
+    this.level = r.levels[0];
+    return this.level + 0.05 * (r.moves.length - this.level) - (this.unique ? 0.08 * this.holes : 0);
+  }
+  propose() {
+    const { frame, rnd, owner } = this, n = rnd.int(owner.length), undo = [];
+    const set = (i, v) => { if (owner[i] !== v) { undo.push([i, owner[i]]); this.holes += (v < 0) - (owner[i] < 0); owner[i] = v; } };
+    const choices = frame.shared[n][1].filter((w) => w !== owner[n]); if (owner[n] >= 0 && this.maxHoles) choices.push(-1);
+    const v = rnd.pick(choices); set(n, v);
+    // cuts for a saw are wider than a cell, so often change a neighbour along with it
+    if (rnd() < (this.sawable ? 0.75 : 0.35)) { const m = this.index.get(frame.shared[n][0] + rnd.pick(DIRS)); if (m !== undefined && (v < 0 || frame.shared[m][1].includes(v))) set(m, v); }
+    if (rnd() < 0.15) { const a = rnd.int(owner.length); set(a, rnd.pick(frame.shared[a][1])); }
+    return undo;
+  }
+  // Runs n trials. Returns the new best design if there is one.
+  run(n) {
+    const { frame, rnd } = this; let news = null;
+    for (let t = 0; t < n; t++) {
+      this.tried++;
+      const owner = this.owner; // a restart replaces it
+      const undo = this.propose(), oldF = this.faults.slice(), oldS = this.score, oldL = this.level, back = () => { for (const [i, v] of undo.reverse()) { this.holes += (v < 0) - (owner[i] < 0); owner[i] = v; } this.faults = oldF; this.score = oldS; this.level = oldL; };
+      if (this.holes > this.maxHoles || !undo.length) { back(); continue; }
+      const touched = new Set(); for (const [i, v] of undo) { if (v >= 0) touched.add(v); if (owner[i] >= 0) touched.add(owner[i]); }
+      for (const i of touched) this.faults[i] = faults(this.cells(i), frame.sticks[i].axis, this.sawable);
+      const s = this.judge();
+      if (s >= oldS || rnd() < Math.exp((s - oldS) / (0.08 + 0.5 * this.heat))) this.score = s; else { back(); this.idle++; this.cool(); continue; }
+      if (s > this.top + 1e-9) { this.top = s; this.idle = 0; } else this.idle++;
+      if (this.level > (this.best ? this.best.level : 0)) { const b = this.examine(); if (b) news = this.best = b; }
+      this.cool();
+    }
+    return news;
+  }
+  cool() { this.heat *= 0.9985; if (this.idle > 2500) this.restart(); else if (this.heat < 0.02) this.heat = 0.6; }
+  // Solves the pieces afresh. The level of a puzzle is that of its easiest solution.
+  examine() {
+    const cells = this.frame.sticks.map((_, i) => this.cells(i)), id = cells.map(shapeId).sort().join('/');
+    if (this.checked.has(id)) return null;
+    this.checked.add(id);
+    const floor = this.best ? this.best.level : 0, pieces = cells.map((c) => ({ cells: c })), all = fits(this.goal, pieces, { limit: 3000, nodeLimit: 60000 });
+    if (!all.complete) return null;
+    let solutions = 0, level = Infinity, fit = null, answer = null;
+    for (const f of all.fits) {
+      const r = takeApart(f, { maxStates: 20000 });
+      if (r.status === 'unknown') return null;
+      if (r.status !== 'apart') continue;
+      solutions++;
+      if (this.unique && solutions > 1) return null;
+      if (r.levels[0] < level) { level = r.levels[0]; fit = f; answer = r; }
+      if (level <= floor) return null;
+    }
+    if (!fit) return null;
+    const numbers = this.frame.kind === 'burr' ? fit.map(numberFromStick) : null;
+    return { level, solutions, looksRight: all.fits.length, holes: all.holes, fit, answer, numbers, puzzle: this.toPuzzle(fit, level, numbers) };
+  }
+  toPuzzle(fit, level, numbers) {
+    const labels = numbers ? numbers.map(String) : fit.map((_, i) => String.fromCharCode(65 + i)), count = new Map();
+    const pieces = fit.map((c, i) => { const n = (count.get(labels[i]) || 0) + 1; count.set(labels[i], n); return { label: n > 1 ? `${labels[i]}#${n}` : labels[i], cells: c }; });
+    return { name: `${this.frame.kind === 'burr' ? 'Six-piece burr' : 'Three-piece burr'}, level ${level}`, goal: this.goal, frame: this.frame, pieces };
+  }
+}
+
+for (const [k, v] of Object.entries({Inventor})) { if (k in Kumiki) throw new Error('two exports called ' + k); Kumiki[k] = v; }
+})();
+// ---- shapes
+(() => {
+// Solid shapes to carve: built-in ones, typed letters, and STL models.
+const { MAX, normal, components } = Kumiki;
+
+const solid = (w, d, h, inside) => { const out = []; for (let z = 0; z < h; z++) for (let y = 0; y < d; y++) for (let x = 0; x < w; x++) if (inside(x + 0.5 - w / 2, y + 0.5 - d / 2, z + 0.5)) out.push([x, y, z]); return out; };
+const flat = (rows, deep) => { const out = []; rows.forEach((r, i) => [...r].forEach((c, x) => { if (c !== '.' && c !== ' ') for (let y = 0; y < deep; y++) out.push([x, y, rows.length - 1 - i]); })); return out; };
+
+// size is roughly the longest side in cells
+const SHAPES = {
+  cube: { size: 5, make: (n) => solid(n, n, n, () => true) },
+  ball: { size: 7, make: (n) => solid(n, n, n, (x, y, z) => x * x + y * y + (z - n / 2) ** 2 <= (n / 2) ** 2 + 0.3) },
+  pyramid: { size: 9, make: (n) => solid(n, n, Math.ceil(n / 2), (x, y, z) => Math.max(Math.abs(x), Math.abs(y)) < n / 2 - Math.floor(z)) },
+  heart: { size: 9, make: (n) => solid(n, Math.max(3, Math.round(n / 3)), n, (x, y, z) => { const a = x / (n * 0.44), b = (z - n * 0.42) / (n * 0.44); return (a * a + b * b - 1) ** 3 - a * a * b ** 3 <= 0.02; }) },
+  tower: { size: 10, make: (n) => { const w = Math.max(4, Math.round(n * 0.5)); return solid(w, w, n, (x, y, z) => { const r = Math.max(Math.abs(x), Math.abs(y)); return z < n - 1 ? (z > n - 3 || z < 2 || r < w / 2 - 0.9 || w < 5) : r > w / 2 - 1 && (Math.floor(x + w / 2) + Math.floor(y + w / 2)) % 2 === 0; }); } },
+  duck: { size: 10, make: (n) => { const s = n / 10; return solid(n, Math.round(6 * s), n, (x, y, z) => { const X = x / s, Y = y / s, Z = z / s; return (X / 5) ** 2 + (Y / 3) ** 2 + ((Z - 2.6) / 2.7) ** 2 <= 1 || (X - 2) ** 2 + Y ** 2 + (Z - 7) ** 2 <= 6.5 || (X > 3 && X < 5 && Math.abs(Y) < 1.1 && Z > 6 && Z < 7.1) || (X < -3 && Math.abs(Y) < 1.1 && Z > 3 && Z < 5); }); } },
+};
+
+const FONT = 'A.###.#...##...#######...##...##...# B####.#...##...#####.#...##...#####. C.#####....#....#....#....#.....#### D####.#...##...##...##...##...#####. E######....#....####.#....#....##### F######....#....####.#....#....#.... G.#####....#....#..###...##...#.#### H#...##...##...#######...##...##...# I#####..#....#....#....#....#..##### J..###...#....#....#.#..#.#..#..##.. K#...##..#.#.#..##...#.#..#..#.#...# L#....#....#....#....#....#....##### M#...###.###.#.##.#.##...##...##...# N#...###..###..##.#.##..###..###...# O.###.#...##...##...##...##...#.###. P####.#...##...#####.#....#....#.... Q.###.#...##...##...##.#.##..#..##.# R####.#...##...#####.#.#..#..#.#...# S.#####....#.....###.....#....#####. T#####..#....#....#....#....#....#.. U#...##...##...##...##...##...#.###. V#...##...##...##...##...#.#.#...#.. W#...##...##...##.#.##.#.###.###...# X#...##...#.#.#...#...#.#.#...##...# Y#...##...#.#.#...#....#....#....#.. Z#####....#...#...#...#...#....##### 0.###.#...##..###.#.###..##...#.###. 1..#...##....#....#....#....#...###. 2.###.#...#....#...#...#...#...##### 3#####...#...#.....#.....##...#.###. 4...#...##..#.#.#..#.#####...#....#. 5######....####.....#....##...#.###. 6..##..#...#....####.#...##...#.###. 7#####....#...#...#...#....#....#... 8.###.#...##...#.###.#...##...#.###. 9.###.#...##...#.####....#...#..##..'.split(' ');
+const GLYPHS = new Map(FONT.map((g) => [g[0], g.slice(1).match(/.{5}/g)]));
+
+// One letter, each font dot `scale` cells wide. Strokes that touch only corner to corner
+// are thickened, because such a joint would be no joint at all.
+function letter(ch, scale = 2, deep = 3) {
+  const rows = GLYPHS.get(String(ch).toUpperCase());
+  if (!rows) throw new Error(`there is no letter "${ch}"; use A to Z or 0 to 9`);
+  const on = rows.map((r) => [...r].map((c) => c === '#'));
+  for (let y = 0; y + 1 < 7; y++) for (let x = 0; x + 1 < 5; x++) { if (rows[y][x] === '#' && rows[y + 1][x + 1] === '#' && !on[y][x + 1] && !on[y + 1][x]) on[y + 1][x] = true; if (rows[y][x + 1] === '#' && rows[y + 1][x] === '#' && !on[y][x] && !on[y + 1][x + 1]) on[y + 1][x + 1] = true; }
+  const big = []; for (const r of on) for (let i = 0; i < scale; i++) big.push(r.map((v) => (v ? '#' : '.').repeat(scale)).join(''));
+  return normal(flat(big, deep));
+}
+
+function shape(name, size) {
+  const s = Object.hasOwn(SHAPES, name) ? SHAPES[name] : null;
+  if (!s) throw new Error(`there is no shape "${name}"; use ${Object.keys(SHAPES).join(', ')}, or a letter`);
+  const n = size || s.size;
+  if (!Number.isInteger(n) || n < 3 || n > 24) throw new Error('the size must be a whole number of cells from 3 to 24');
+  return largest(normal(s.make(n)));
+}
+const largest = (cells) => components(cells).sort((a, b) => b.length - a.length)[0].sort((a, b) => a - b);
+
+// Triangles from an STL file, text or binary.
+function readSTL(bytes) {
+  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), view = new DataView(b.buffer, b.byteOffset, b.byteLength), out = [];
+  if (b.length >= 84 && b.length === 84 + 50 * view.getUint32(80, true)) {
+    for (let i = 84; i < b.length; i += 50) out.push([0, 1, 2].map((v) => [0, 1, 2].map((c) => view.getFloat32(i + 12 + 12 * v + 4 * c, true))));
+  } else {
+    const nums = [...new TextDecoder().decode(b).matchAll(/vertex\s+(\S+)\s+(\S+)\s+(\S+)/g)].map((m) => [+m[1], +m[2], +m[3]]);
+    for (let i = 0; i + 2 < nums.length; i += 3) out.push(nums.slice(i, i + 3));
+  }
+  if (!out.length) throw new Error('this is not an STL file, or it has no triangles');
+  if (out.some((t) => t.some((v) => v.some((c) => !Number.isFinite(c))))) throw new Error('the STL file has broken numbers in it');
+  return out;
+}
+// Cells whose centre is inside the model. Three rays vote, one along each axis, so a small
+// hole in the mesh does not leak.
+function voxelise(triangles, size = 12) {
+  if (!Number.isInteger(size) || size < 3 || size > 24) throw new Error('the size must be a whole number of cells from 3 to 24');
+  const lo = [0, 1, 2].map((i) => triangles.reduce((m, t) => Math.min(m, t[0][i], t[1][i], t[2][i]), Infinity)), hi = [0, 1, 2].map((i) => triangles.reduce((m, t) => Math.max(m, t[0][i], t[1][i], t[2][i]), -Infinity));
+  const step = Math.max(...hi.map((v, i) => v - lo[i])) / size, dim = hi.map((v, i) => Math.max(1, Math.min(MAX, Math.ceil((v - lo[i]) / step - 1e-6))));
+  if (!(step > 0)) throw new Error('the STL model has no size');
+  const votes = new Uint8Array(dim[0] * dim[1] * dim[2]), at = (p) => p[0] + dim[0] * (p[1] + dim[1] * p[2]);
+  for (let axis = 0; axis < 3; axis++) {
+    const u = (axis + 1) % 3, v = (axis + 2) % 3, hits = new Map();
+    // a hair off centre, so rays do not run along the model's own edges
+    const cu = (i) => lo[u] + (i + 0.5 + 1.3e-4) * step, cv = (j) => lo[v] + (j + 0.5 + 2.1e-4) * step;
+    for (const [a, b, c] of triangles) {
+      const area = (b[u] - a[u]) * (c[v] - a[v]) - (c[u] - a[u]) * (b[v] - a[v]); if (!area) continue;
+      const r = (i, o) => [Math.max(0, Math.floor((Math.min(a[i], b[i], c[i]) - lo[i]) / step - 1)), Math.min(o - 1, Math.ceil((Math.max(a[i], b[i], c[i]) - lo[i]) / step))], [u0, u1] = r(u, dim[u]), [v0, v1] = r(v, dim[v]);
+      for (let i = u0; i <= u1; i++) for (let j = v0; j <= v1; j++) {
+        const x = cu(i), y = cv(j), s = ((x - a[u]) * (c[v] - a[v]) - (c[u] - a[u]) * (y - a[v])) / area, t = ((b[u] - a[u]) * (y - a[v]) - (x - a[u]) * (b[v] - a[v])) / area;
+        if (s < 0 || t < 0 || s + t > 1) continue;
+        const id = i + dim[u] * j; if (!hits.has(id)) hits.set(id, []); hits.get(id).push(a[axis] + s * (b[axis] - a[axis]) + t * (c[axis] - a[axis]));
+      }
+    }
+    for (const [id, list] of hits) {
+      const p = [0, 0, 0]; p[u] = id % dim[u]; p[v] = Math.floor(id / dim[u]);
+      for (let k = 0; k < dim[axis]; k++) { const w = lo[axis] + (k + 0.5) * step; if (list.reduce((n, h) => n + (h > w), 0) % 2) { p[axis] = k; votes[at(p)]++; } }
+    }
+  }
+  const pts = []; for (let z = 0; z < dim[2]; z++) for (let y = 0; y < dim[1]; y++) for (let x = 0; x < dim[0]; x++) if (votes[at([x, y, z])] >= 2) pts.push([x, y, z]);
+  if (!pts.length) throw new Error('nothing solid was found in the model; is it closed?');
+  return largest(normal(pts));
+}
+
+for (const [k, v] of Object.entries({SHAPES, letter, shape, readSTL, voxelise})) { if (k in Kumiki) throw new Error('two exports called ' + k); Kumiki[k] = v; }
+})();
+// ---- carve
+(() => {
+// Cuts a solid into a chain of locks. Piece 1, the key, can leave in one direction only.
+// Piece 2 is held by piece 1, piece 3 by piece 2, and so on: until the key is found,
+// nothing else moves, alone or in a group.
+//
+// Built one piece at a time from what remains, after the idea of recursive interlocking
+// (Song, Fu and Cohen-Or, 2012):
+//   - to leave along d, a piece must own everything beyond its cells along d;
+//   - to be held, some cell of it must sit right behind the previous piece, along d;
+//   - to move no other way, something must stand against it on the five other sides.
+// The finished puzzle is then tested by the ordinary take-apart search.
+const { DIRS, connected, components, random } = Kumiki;
+const { Contacts, eachMove, takeApart, FAR } = Kumiki;
+
+function cut(rest, prev, want, d, rnd) {
+  const has = (k) => rest.has(k), piece = new Set(), opposite = -d;
+  const chain = (k, taken) => { const out = []; for (let c = k; has(c) && !taken.has(c); c += d) out.push(c); return out; };
+  let seeds;
+  if (prev) { seeds = []; for (const k of prev) if (has(k + opposite)) seeds.push(k + opposite); } else {
+    // the key starts at the surface
+    seeds = [...rest].filter((k) => !has(k + d));
+  }
+  if (!seeds.length) return null;
+  // Beyond the seed there may be more wood behind the previous piece; it must come too.
+  for (const k of chain(rnd.pick(seeds), piece)) piece.add(k);
+  const locks = () => DIRS.filter((e) => e !== d && ![...piece].some((k) => has(k + e) && !piece.has(k + e)));
+  for (let tries = 0; tries < 30 + 3 * want; tries++) {
+    const open = locks();
+    if (!open.length && piece.size >= want * 0.85) break;
+    const edge = new Map();
+    for (const k of piece) for (const e of DIRS) { const c = k + e; if (has(c) && !piece.has(c)) edge.set(c, (edge.get(c) || 0) + 1); }
+    let best = null, bestCost = Infinity;
+    const list = [...edge.keys()];
+    for (let i = 0; i < Math.min(12, list.length); i++) {
+      const c = list.splice(rnd.int(list.length), 1)[0], add = chain(c, piece);
+      let cost = Math.abs(piece.size + add.length - want) / want + rnd() * 0.8;
+      // favour lumps over lace: stronger pieces, fewer crumbs left behind
+      cost -= 0.12 * edge.get(c);
+      if (piece.size + add.length > want * 1.6) cost += 5;
+      // a new column that has wood on a side still open to movement helps lock the piece
+      for (const e of open) if (add.some((k) => has(k + e) && !piece.has(k + e) && !add.includes(k + e))) cost -= 0.6;
+      if (cost < bestCost) { bestCost = cost; best = add; }
+    }
+    if (!best || bestCost > 4) break;
+    for (const k of best) piece.add(k);
+  }
+  // crumbs cut off from the main body come along
+  for (let again = true; again;) {
+    again = false; const parts = components([...rest].filter((k) => !piece.has(k))).sort((a, b) => b.length - a.length);
+    for (const p of parts.slice(1)) { again = true; for (const k of p) for (const c of chain(k, piece)) piece.add(c); }
+  }
+  if (locks().length || piece.size < Math.max(3, want * 0.4) || piece.size > want * 2) return null;
+  const left = [...rest].filter((k) => !piece.has(k));
+  if (left.length < 3 || !connected(left)) return null;
+  return { piece: [...piece], left };
+}
+
+// Which groups can move at all, from the assembled state?
+function freeMoves(pieces) {
+  const who = pieces.map((_, i) => i), out = new Map();
+  eachMove(new Contacts(pieces), who, new Array(3 * who.length).fill(0), (set, axis, sign, low, slack) => {
+    // moving one part or moving all the others the opposite way is the same thing
+    const full = 2 ** who.length - 1, count = (v) => { let n = 0; for (; v; v &= v - 1) n++; return n; }, twice = 2 * count(set), flip = twice > who.length || (twice === who.length && !(set & 1)), s = flip ? full & ~set : set;
+    const id = `${s},${axis},${flip ? -sign : sign}`; if (!out.has(id)) out.set(id, { pieces: who.filter((i) => s >> i & 1), axis, sign: flip ? -sign : sign, out: slack === FAR }); return false;
+  });
+  return [...out.values()];
+}
+// '' if each piece in turn is the only thing that can move, and it moves one way only.
+function chainFault(pieces) {
+  for (let i = 0; i < pieces.length - 1; i++) {
+    const m = freeMoves(pieces.slice(i));
+    if (m.length !== 1 || m[0].pieces.length !== 1 || m[0].pieces[0] !== 0 || !m[0].out) return `with ${pieces.length - i} pieces left, ${m.length} things can move`;
+  }
+  return '';
+}
+
+function carve(cells, count = 5, { seed = 1, seconds = 15 } = {}) {
+  if (!Number.isInteger(count) || count < 3 || count > 16) throw new Error('cut into 3 to 16 pieces');
+  if (!connected(cells)) throw new Error('the shape is in more than one part');
+  if (cells.length < 8 * count) throw new Error(`the shape has ${cells.length} cells, too few for ${count} pieces; make it bigger or ask for at most ${Math.max(3, Math.floor(cells.length / 8))}`);
+  const rnd = random(seed), stop = Date.now() + 1000 * seconds; let deepest = 0;
+  for (let t = 1; Date.now() < stop; t++) {
+    const pieces = []; let rest = cells, prev = null, last = 0, ok = true;
+    for (let i = 0; i < count - 1 && ok; i++) {
+      const want = rest.length / (count - i), set = new Set(rest); let got = null;
+      for (let a = 0; a < 40 && !got && Date.now() < stop; a++) {
+        const d = rnd.pick(DIRS); if (d === last) continue;
+        const c = cut(set, prev, want, d, rnd);
+        if (c && !chainFault([...pieces, c.piece, c.left])) { got = c; last = d; }
+      }
+      if (!got) { ok = false; break; }
+      pieces.push(got.piece); prev = got.piece; rest = got.left; deepest = Math.max(deepest, i + 1);
+    }
+    if (!ok) continue;
+    pieces.push(rest);
+    const list = pieces.map((p) => p.slice().sort((a, b) => a - b));
+    if (chainFault(list)) continue;
+    const answer = takeApart(list, { maxStates: 20000 });
+    if (answer.status === 'apart') return { pieces: list, answer, tries: t };
+  }
+  throw new Error(`no way found to lock ${count} pieces together in this shape within ${seconds} seconds (got as far as ${deepest + 1}); try fewer pieces, another size or another seed`);
+}
+
+for (const [k, v] of Object.entries({freeMoves, chainFault, carve})) { if (k in Kumiki) throw new Error('two exports called ' + k); Kumiki[k] = v; }
+})();
+// ---- stage
+(() => {
+// Where every piece is after each move, so a solution can be drawn.
+const { bounds, unpack } = Kumiki;
+
+// How far a group must slide to be fully clear of the rest of its group.
+function clearance(boxes, at, m) {
+  const rest = m.group.filter((p) => !m.pieces.includes(p)), a = m.axis, lo = (p) => boxes[p].lo[a] + at[p][a], hi = (p) => boxes[p].hi[a] + at[p][a];
+  return Math.max(1, m.sign > 0 ? Math.max(...rest.map(hi)) - Math.min(...m.pieces.map(lo)) + 1 : Math.max(...m.pieces.map(hi)) - Math.min(...rest.map(lo)) + 1);
+}
+// Returns moves.length + 1 lists of displacements. Pieces that are out keep the place where
+// they came clear; whoever draws them decides where to put them down.
+function trace(fit, moves, extra = 1) {
+  const boxes = fit.map(bounds), at = fit.map(() => [0, 0, 0]), out = [at.map((p) => p.slice())];
+  for (const m of moves) {
+    const d = m.steps || clearance(boxes, at, m) + extra;
+    for (const p of m.pieces) at[p][m.axis] += m.sign * d;
+    out.push(at.map((p) => p.slice()));
+  }
+  return out;
+}
+const shifted = (cells, d) => cells.map((k) => { const p = unpack(k); return [p[0] + d[0], p[1] + d[1], p[2] + d[2]]; });
+
+for (const [k, v] of Object.entries({clearance, trace, shifted})) { if (k in Kumiki) throw new Error('two exports called ' + k); Kumiki[k] = v; }
+})();
+// ---- iso
+(() => {
+// Pictures of blocks as SVG, seen from the front, right and above. On a whole-number grid
+// drawing the cubes from far to near is exact: no cube ever overlaps a nearer one.
+const C = Math.cos(Math.PI / 6), flat = ([x, y, z]) => [(x + y) * C, (x - y) * 0.5 - z];
+const shade = (hex, f) => '#' + [1, 3, 5].map((i) => Math.max(0, Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * f))).toString(16).padStart(2, '0')).join('');
+// The three faces we can see: outward step, four corners, brightness.
+const FACES = [
+  { n: [0, 0, 1], c: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], f: 1.08 },
+  { n: [0, -1, 0], c: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], f: 0.86 },
+  { n: [1, 0, 0], c: [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]], f: 0.68 },
+];
+const EDGE = { 0: [[0, -1, 0], [1, 0, 0], [0, 1, 0], [-1, 0, 0]], 1: [[0, 0, -1], [1, 0, 0], [0, 0, 1], [-1, 0, 0]], 2: [[0, 0, -1], [0, 1, 0], [0, 0, 1], [0, -1, 0]] };
+
+// parts: [{ points: [[x, y, z]], colour }]; arrow: { from, to } in the same space.
+function picture(parts, { unit = 14, arrow = null, width = null, label = '' } = {}) {
+  const id = (x, y, z) => x + ',' + y + ',' + z, own = new Map(), list = [], n1 = (v) => Math.round(v * 100) / 100;
+  parts.forEach((p, i) => { for (const [x, y, z] of p.points) { own.set(id(x, y, z), i); list.push([x, y, z, i]); } });
+  list.sort((a, b) => (a[0] - a[1] + a[2]) - (b[0] - b[1] + b[2]));
+  const box = [Infinity, Infinity, -Infinity, -Infinity], see = (p) => { const [u, v] = flat(p); box[0] = Math.min(box[0], u); box[1] = Math.min(box[1], v); box[2] = Math.max(box[2], u); box[3] = Math.max(box[3], v); return `${n1(u * unit)} ${n1(v * unit)}`; };
+  let body = '';
+  for (const [x, y, z, i] of list) FACES.forEach((f, k) => {
+    if (own.has(id(x + f.n[0], y + f.n[1], z + f.n[2]))) return;
+    const pts = f.c.map((c) => see([x + c[0], y + c[1], z + c[2]])), col = shade(parts[i].colour, f.f);
+    body += `<path d="M${pts.join('L')}Z" fill="${col}" stroke="${col}" stroke-width=".6"/>`;
+    EDGE[k].forEach((e, j) => {
+      const same = own.get(id(x + e[0], y + e[1], z + e[2])) === i, buried = own.get(id(x + e[0] + f.n[0], y + e[1] + f.n[1], z + e[2] + f.n[2])) === i;
+      if (!same || buried) body += `<path d="M${pts[j]}L${pts[(j + 1) % 4]}" stroke="${shade(parts[i].colour, 0.38)}" stroke-width="1" stroke-linecap="round"/>`;
+    });
+  });
+  if (arrow) {
+    const [a, b] = [see(arrow.from), see(arrow.to)].map((s) => s.split(' ').map(Number)), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], w = unit * 0.55, q = (s, t) => `${n1(b[0] - u[0] * s - u[1] * t)} ${n1(b[1] - u[1] * s + u[0] * t)}`;
+    for (const [col, wide] of [['#fff', 7], ['#c8371f', 3.4]]) body += `<path d="M${a.join(' ')}L${q(w, 0)}" stroke="${col}" stroke-width="${wide}" stroke-linecap="round"/><path d="M${q(0, 0)}L${q(w * 1.5, w * 0.8)}L${q(w * 1.5, -w * 0.8)}Z" fill="${col}" stroke="${col}" stroke-width="${wide - 3}" stroke-linejoin="round"/>`;
+  }
+  const pad = 5, v = [box[0] * unit - pad, box[1] * unit - pad, (box[2] - box[0]) * unit + 2 * pad, (box[3] - box[1]) * unit + 2 * pad].map(n1);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${v.join(' ')}" width="${width || Math.round(v[2])}" role="img" aria-label="${label.replace(/[&<"]/g, '')}" fill="none">${body}</svg>`;
+}
+
+for (const [k, v] of Object.entries({picture})) { if (k in Kumiki) throw new Error('two exports called ' + k); Kumiki[k] = v; }
+})();
+// ---- workshop
+(() => {
+// Files for making a puzzle: STL for a printer, and a booklet with patterns and steps.
+const { bounds, turns, unpack, pack } = Kumiki;
+const { numberFromStick, isSawable } = Kumiki;
+const { trace, shifted } = Kumiki;
+const { picture } = Kumiki;
+const { moveText, plural, list } = Kumiki;
+
+const WOODS = ['#d9a760', '#8a5a3a', '#c0673b', '#e6cf9b', '#a8433a', '#6f7f56', '#5b3d4f', '#c99a8a', '#4c5f73', '#b98a2f', '#7a6a58', '#9fb1a5', '#d07f5f', '#59483c', '#cdbb86', '#87606f'];
+const wood = (i) => WOODS[i % WOODS.length];
+
+// The surface of a piece shrunk by `inset` on every side. Each cell is divided at `marks`
+// (distances from its faces); a slice at the rim is solid only if everything it touches is.
+// Returns quads as corner indices into points, turning outwards.
+function surface(cells, inset, marks = []) {
+  const have = new Set(cells), cuts = [0, inset, ...marks.map((m) => inset + m)], line = [...cuts, ...cuts.map((c) => 1 - c).reverse()], n = line.length - 1, points = [], index = new Map(), quads = [];
+  const { lo } = bounds(cells), rim = (i) => (inset && i === 0 ? -1 : inset && i === n - 1 ? 1 : 0), first = inset ? 0 : 1, last = inset ? n - 1 : n - 2;
+  const solid = (k, i) => {
+    if (!have.has(k)) return false;
+    const r = i.map(rim);
+    for (let m = 1; m < 8; m++) { let q = k, counts = true; for (let a = 0; a < 3; a++) if (m >> a & 1) { if (!r[a]) counts = false; q += r[a] * [1, 64, 4096][a]; } if (counts && !have.has(q)) return false; }
+    return true;
+  };
+  const point = (p) => { const id = p.map((v) => Math.round(v * 1e6)).join(); let i = index.get(id); if (i === undefined) { i = points.length; index.set(id, i); points.push(p); } return i; };
+  for (const k of cells) {
+    const base = unpack(k).map((v, a) => v - lo[a]);
+    for (let x = first; x <= last; x++) for (let y = first; y <= last; y++) for (let z = first; z <= last; z++) {
+      const i = [x, y, z]; if (!solid(k, i)) continue;
+      for (let a = 0; a < 3; a++) for (const s of [1, -1]) {
+        const j = i.slice(); let q = k; j[a] += s; if (j[a] < first) { j[a] = last; q -= [1, 64, 4096][a]; } else if (j[a] > last) { j[a] = first; q += [1, 64, 4096][a]; }
+        if (solid(q, j)) continue;
+        const u = (a + 1) % 3, v = (a + 2) % 3, at = (du, dv) => { const p = [0, 0, 0]; p[a] = base[a] + line[i[a] + (s > 0 ? 1 : 0)]; p[u] = base[u] + line[i[u] + du]; p[v] = base[v] + line[i[v] + dv]; return point(p); };
+        const c = [at(0, 0), at(1, 0), at(1, 1), at(0, 1)]; quads.push({ corners: s > 0 ? c : c.reverse(), axis: a, sign: s });
+      }
+    }
+  }
+  return { points, quads };
+}
+
+// Lay a piece down so that little of it hangs in the air, and it is low.
+function layFlat(cells) {
+  let best = null, cost = Infinity;
+  for (const t of turns(cells)) { const have = new Set(t); let hang = 0; for (const k of t) if (k >= 4096 && !have.has(k - 4096)) hang++; const c = hang * 10 + bounds(t).size[2]; if (c < cost) { cost = c; best = t; } }
+  return best;
+}
+function stl(solids) {
+  const count = solids.reduce((n, s) => n + 2 * s.mesh.quads.length, 0), buf = new ArrayBuffer(84 + 50 * count), v = new DataView(buf); let o = 84;
+  [...'Kumiki puzzle, millimetres'].forEach((c, i) => v.setUint8(i, c.charCodeAt(0))); v.setUint32(80, count, true);
+  for (const { mesh, scale, move } of solids) for (const q of mesh.quads) for (const [a, b, c] of [[0, 1, 2], [0, 2, 3]]) {
+    [0, 1, 2].forEach((i) => v.setFloat32(o + 4 * i, i === q.axis ? q.sign : 0, true)); o += 12;
+    for (const i of [a, b, c]) { mesh.points[q.corners[i]].forEach((p, d) => v.setFloat32(o + 4 * d, p * scale + move[d], true)); o += 12; }
+    o += 2;
+  }
+  return new Uint8Array(buf);
+}
+const down = (gap) => -gap / 2; // the shrunk piece must still sit on the bed
+const pieceSTL = (cells, { cell = 10, gap = 0.3 } = {}) => stl([{ mesh: surface(layFlat(cells), gap / 2 / cell), scale: cell, move: [0, 0, down(gap)] }]);
+// All pieces side by side in rows, 5 mm apart.
+function plateSTL(pieces, { cell = 10, gap = 0.3 } = {}) {
+  const laid = pieces.map(layFlat), size = laid.map((c) => bounds(c).size), area = size.reduce((s, z) => s + (z[0] * cell + 5) * (z[1] * cell + 5), 0), wide = Math.max(Math.sqrt(area) * 1.15, ...size.map((z) => z[0] * cell)); let x = 0, y = 0, deep = 0;
+  return stl(laid.map((c, i) => {
+    const w = size[i][0] * cell; if (x && x + w > wide) { x = 0; y += deep + 5; deep = 0; }
+    const s = { mesh: surface(c, gap / 2 / cell), scale: cell, move: [x, y, down(gap)] }; x += w + 5; deep = Math.max(deep, size[i][1] * cell); return s;
+  }));
+}
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+// The four long faces of a square stick, unrolled, at full size. For each cell of a face,
+// how deep the wood is cut away behind it.
+function stickFaces(cells) {
+  const { size } = bounds(cells), long = size.indexOf(Math.max(...size)), w = size[(long + 1) % 3]; if (w !== size[(long + 2) % 3]) return null;
+  const have = new Set(cells), { lo } = bounds(cells), L = size[long], u = (long + 1) % 3, v = (long + 2) % 3;
+  const at = (l, a, b) => { const p = [0, 0, 0]; p[long] = lo[long] + l; p[u] = lo[u] + a; p[v] = lo[v] + b; return have.has(pack(...p)); };
+  // rolling the stick a quarter turn brings the next face up; row r runs from the edge shared
+  // with the face above
+  const views = [(r, d) => [w - 1 - r, w - 1 - d], (r, d) => [d, w - 1 - r], (r, d) => [r, d], (r, d) => [w - 1 - d, r]];
+  return views.map((f) => Array.from({ length: w }, (_, r) => Array.from({ length: L }, (_, l) => { let d = 0; while (d < w && !at(l, ...f(r, d))) d++; return d; })));
+}
+function pattern(cells, cell, colour) {
+  const faces = stickFaces(cells), L = faces[0][0].length, w = faces[0].length, W = L * cell, H = w * cell; let s = '';
+  faces.forEach((f, i) => {
+    const y = i * H; s += `<rect x="0" y="${y}" width="${W}" height="${H}" fill="#fff"/>`;
+    f.forEach((row, r) => row.forEach((d, l) => {
+      if (d) s += `<rect x="${l * cell}" y="${y + r * cell}" width="${cell}" height="${cell}" fill="${colour}" fill-opacity="${d >= w ? 0.85 : 0.2 + 0.4 * (d / w)}"/><text x="${(l + 0.5) * cell}" y="${y + (r + 0.5) * cell + cell * 0.12}" font-size="${cell * 0.34}" text-anchor="middle" fill="${d >= w ? '#fff' : '#222'}">${d >= w ? 'cut' : +(d * cell).toFixed(1)}</text>`;
+      // a line wherever the depth changes
+      if (l && row[l - 1] !== d) s += `<path d="M${l * cell} ${y + r * cell}v${cell}"/>`; if (r && f[r - 1][l] !== d) s += `<path d="M${l * cell} ${y + r * cell}h${cell}"/>`;
+    }));
+    s += `<rect x="0" y="${y}" width="${W}" height="${H}"/>`;
+  });
+  for (let l = 0; l <= L; l++) s += `<path d="M${l * cell} ${-1.5}v1.5"/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W + 2}mm" height="${4 * H + 4}mm" viewBox="-1 -3 ${W + 2} ${4 * H + 4}" fill="none" stroke="#222" stroke-width=".25" font-family="sans-serif"><style>text{stroke:none}</style>${s}</svg>`;
+}
+const layers = (cells, colour) => {
+  const { lo, size } = bounds(cells), have = new Set(cells); let s = '';
+  for (let z = 0; z < size[2]; z++) for (let y = 0; y < size[1]; y++) for (let x = 0; x < size[0]; x++) s += `<rect x="${z * (size[0] + 1) + x}" y="${size[1] - 1 - y}" width="1" height="1" fill="${have.has(pack(x + lo[0], y + lo[1], z + lo[2])) ? colour : 'none'}"/>`;
+  const w = size[2] * (size[0] + 1) - 1; return `<svg viewBox="-.1 -.1 ${w + 0.2} ${size[1] + 0.2}" width="${Math.min(640, w * 12)}" stroke="#888" stroke-width=".06" fill="none">${s}</svg>`;
+};
+
+function booklet(puzzle, { fit, answer }, { cell = 10, gap = 0.3 } = {}) {
+  const names = puzzle.pieces.map((p) => p.label), moves = answer.moves, stage = trace(fit, moves), all = bounds(fit.flat()), mm = (v) => +(v * cell).toFixed(1);
+  const sticks = puzzle.frame && puzzle.frame.kind === 'burr' && puzzle.pieces.every((p) => numberFromStick(p.cells));
+  const cards = puzzle.pieces.map((p, i) => {
+    const flatPiece = layFlat(p.cells), n = sticks ? numberFromStick(p.cells) : null;
+    return `<figure><div>${picture([{ points: flatPiece.map(unpack), colour: wood(i) }], { unit: Math.max(4, Math.min(13, 130 / Math.max(...bounds(flatPiece).size))), label: 'piece ' + p.label })}</div><figcaption><b>${esc(p.label)}</b> ${plural(p.cells.length, 'cell')}${n ? `<br>burr piece ${n}${isSawable(p.cells) ? '' : ', has a blind corner'}` : ''}</figcaption></figure>`;
+  }).join('');
+  const plans = puzzle.pieces.map((p, i) => `<section class="plan"><h3>${esc(p.label)}</h3>${sticks ? pattern(p.cells, cell, wood(i)) : layers(layFlat(p.cells), wood(i))}</section>`).join('');
+  const steps = moves.map((m, k) => k).reverse().map((k, n) => {
+    const m = moves[k], at = stage[k + 1], back = { ...m, sign: -m.sign }, out = !m.steps, who = `${m.pieces.length > 1 ? 'pieces' : 'piece'} ${list(m.pieces.map((p) => names[p]))}`;
+    const parts = m.group.map((p) => ({ points: shifted(fit[p], at[p]), colour: m.pieces.includes(p) ? wood(p) : mix(wood(p)) }));
+    const b = m.pieces.map((p) => bounds(fit[p])), mid = [0, 1, 2].map((a) => m.pieces.reduce((s, p, i) => s + (b[i].lo[a] + b[i].hi[a] + 1) / 2 + at[p][a], 0) / m.pieces.length), d = stage[k + 1][m.pieces[0]][m.axis] - stage[k][m.pieces[0]][m.axis], from = mid.slice(), to = mid.slice(); to[m.axis] -= Math.sign(d) * Math.max(2.2, Math.min(4, Math.abs(d)));
+    const rest = m.group.filter((p) => !m.pieces.includes(p)), text = out ? `Bring ${who} in and slide ${['right', 'left', 'away from you', 'towards you', 'up', 'down'][2 * back.axis + (back.sign > 0 ? 0 : 1)]} ${rest.length > 1 ? 'into' : 'against'} ${rest.length > 1 ? 'the rest' : 'piece ' + names[rest[0]]}, ${plural(Math.abs(d) - 1, 'cell')} from touching to home.` : moveText(back, names);
+    return `<li><div>${picture(parts, { unit: Math.min(12, 150 / Math.max(...all.size)), arrow: { from, to }, label: text })}</div><p><b>${n + 1}</b> ${esc(text)}</p></li>`;
+  }).join('');
+  const size = all.size.map(mm).join(' × ');
+  return `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(puzzle.name)}</title><style>
+body{font:15px/1.5 "Avenir Next","Segoe UI",system-ui,sans-serif;color:#22262e;max-width:190mm;margin:12mm auto;padding:0 5mm}h1{font-size:30px;line-height:1.15;margin:0 0 4px}h2{font-size:20px;margin:36px 0 8px;border-top:2px solid #22262e;padding-top:10px}h3{margin:0 0 4px;font-size:16px}
+.top{display:flex;gap:24px;align-items:center;flex-wrap:wrap}.top p{max-width:60ch;margin:6px 0}.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}figure{margin:0;text-align:center;break-inside:avoid}figure div{height:120px;display:grid;place-items:center}figure svg{max-width:100%;max-height:118px}figcaption{font-size:13px}
+.plan{break-inside:avoid;margin:0 0 9mm}.plan svg{max-width:none}.scroll{overflow-x:auto}ol{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px}li{break-inside:avoid}li div{height:190px;display:grid;place-items:center}li svg{max-width:100%;max-height:186px}li p{margin:4px 0 0}li b{color:#c8371f}@media print{body{margin:0;max-width:none}h2{break-after:avoid}}
+</style><div class="top"><div>${picture(fit.map((c, i) => ({ points: c.map(unpack), colour: wood(i) })), { unit: Math.min(16, 170 / Math.max(...all.size)), label: puzzle.name })}</div><div><h1>${esc(puzzle.name)}</h1><p>${plural(names.length, 'piece')}, ${size} mm when closed. ${answer.levels.length ? `The first piece comes free on move ${answer.levels[0]}; ${plural(moves.length, 'move')} in all.` : ''}</p><p>One cell is ${cell} mm. The STL files are ${+gap.toFixed(2)} mm smaller where pieces meet, so they slide.</p></div></div>
+<h2>Pieces</h2><div class="cards">${cards}</div>
+<h2>${sticks ? 'Patterns' : 'Layers'}</h2><p>${sticks ? `Print at 100%. Each pattern shows the four long sides of a stick ${mm(2)} × ${mm(2)} × ${mm(puzzle.frame.length)} mm, in the order they come up as you roll it away from you. Numbers say how many millimetres deep to cut; “cut” means nothing is left there. Wrap the pattern round the stick, or copy the marks. Check a printed square: it should measure ${cell} mm.` : 'Each piece from the bottom layer to the top, left to right, lying the way it is printed.'}</p><div class="scroll">${plans}</div>
+${moves.length ? `<h2>Putting it together</h2><p>This gives the solution away. Hide it from whoever gets the puzzle.</p><ol>${steps}</ol>` : ''}</html>`;
+}
+const mix = (hex) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.3 + 236 * 0.7).toString(16).padStart(2, '0')).join('');
+
+for (const [k, v] of Object.entries({WOODS, wood, surface, layFlat, pieceSTL, plateSTL, stickFaces, booklet})) { if (k in Kumiki) throw new Error('two exports called ' + k); Kumiki[k] = v; }
+})();
+Kumiki.SHELF = [{"text":"name: A classic solid burr\ngoal: burr\npiece A: burr 1\npiece B: burr 188\npiece C: burr 824\npiece D: burr 975\npiece E x2: burr 1024\n","note":"Six sticks, no gaps. Find the key.","fit":[[131,132,195,196,4227,4228,4291,4292,8323,8324,8387,8388,12419,12420,12483,12484,16515,16516,16579,16580,20611,20612,20675,20676],[8256,8257,8258,8259,8260,8261,8320,8322,8325,12352,12353,12354,12355,12356,12357,12416,12418,12421],[4098,4099,4162,4163,4226,4290,4354,4355,4418,4419,8194,8195,8386,8450,8451,8514,8515],[8384,8385,8389,8448,8449,8452,8453,12480,12481,12482,12485,12544,12545,12546,12547,12548,12549],[129,130,193,194,4225,4289,8321,12417,16513,16577,20609,20610,20673,20674],[12290,12291,12610,12611,16386,16387,16450,16451,16514,16578,16642,16643,16706,16707]]},{"text":"name: Saw-cut, level five\ngoal: burr\npiece 188: burr 188\npiece 495: burr 495\npiece 670: burr 670\npiece 928: burr 928\npiece 992: burr 992\npiece 1024: burr 1024\n","note":"Five moves before anything is free.","fit":[[8256,8257,8258,8259,8260,8261,8320,8322,8325,12352,12353,12354,12355,12356,12357,12416,12418,12421],[129,130,193,194,4225,4289,8321,8385,12481,16513,16514,16577,16578,20609,20610,20673,20674],[8384,8386,8389,8448,8449,8450,8452,8453,12480,12482,12483,12485,12544,12545,12546,12547,12548,12549],[131,132,195,196,4228,4292,8323,8324,12419,12420,16516,16580,20611,20612,20675,20676],[4098,4099,4162,4163,4227,4291,4354,4355,4418,4419,8194,8195,8387,8514,8515],[12290,12291,12610,12611,16386,16387,16450,16451,16515,16579,16642,16643,16706,16707]]},{"text":"name: Level nine, found by Kumiki\ngoal: burr\npiece 372: burr 372\npiece 762: burr 762\npiece 766: burr 766\npiece 768: burr 768\npiece 960: burr 960\npiece 1015: burr 1015\n","note":"Nine moves. Only one way to build it.","fit":[[8256,8257,8258,8260,8261,8320,8321,8322,8325,12352,12353,12354,12355,12356,12357,12416,12417,12421],[12290,12291,12418,12482,12610,12611,16386,16387,16450,16451,16514,16515,16579,16642,16643,16706,16707],[131,132,195,196,4228,4292,8324,12420,12483,12484,16516,16580,20611,20612,20675,20676],[8384,8389,8448,8449,8450,8452,8453,12480,12485,12544,12545,12546,12547,12548,12549],[129,130,193,194,4225,4289,8385,8386,12481,16513,16577,20609,20610,20673,20674],[4098,4099,4162,4163,4354,4355,4418,4419,8194,8195,8259,8323,8387,8451,8514,8515]]},{"text":"name: Three thick sticks\ngoal: three 3 7\npiece A\n##...## ##...## ##...##\n##...## ####### ##...##\n####.## ##...## ##...##\npiece B\n### ### ###\n### ### ###\n..# ... ...\n..# ... ...\n..# ... #..\n### ### ###\n### ### ###\npiece C\n### ### .#. ### ### ### ###\n### ### ##. ... ... ### ###\n### ### ... ... ..# ### ###\n","note":"Only three pieces, seven moves.","fit":[[8320,8321,8325,8326,8384,8385,8389,8390,8448,8449,8450,8451,8453,8454,12416,12417,12421,12422,12480,12481,12482,12483,12484,12485,12486,12544,12545,12549,12550,16512,16513,16517,16518,16576,16577,16581,16582,16640,16641,16645,16646],[8194,8195,8196,8258,8259,8260,8324,8388,8452,8514,8515,8516,8578,8579,8580,12290,12291,12292,12354,12355,12356,12610,12611,12612,12674,12675,12676,16386,16387,16388,16450,16451,16452,16642,16706,16707,16708,16770,16771,16772],[130,131,132,194,195,196,258,259,260,4226,4227,4228,4290,4291,4292,4354,4355,4356,8323,8386,8387,12418,12419,12420,16514,16515,16516,16644,20610,20611,20612,20674,20675,20676,20738,20739,20740,24706,24707,24708,24770,24771,24772,24834,24835,24836]]},{"text":"name: Locked heart\ngoal\n....#.... ..#####.. .#######. ######### ######### ######### ######### ######### .###.###.\n....#.... ..#####.. .#######. ######### ######### ######### ######### ######### .###.###.\n....#.... ..#####.. .#######. ######### ######### ######### ######### ######### .###.###.\npiece A\n...#. .#### .##.. .##..\n...#. .#### ##### ####.\n...#. .#### .#### ...#.\npiece B\n...#.. .####. .####. .###.. ..#...\n...#.. ...##. ..#### .####. ..#...\n...#.. ...##. ..#### #####. ###...\npiece C\n.....# ....## ##.### ###### ..#### ..###.\n...... .....# ...### ...### .##### ..###.\n...... ...... ...... ...... .....# ......\npiece D\n.#... ##... ####. ###.. ###.. ##### .....\n..... #.... ####. ####. ####. ####. ...#.\n.#... .###. .##.. ..... ..... ..... .....\npiece E\n......... ......... ......... ......... ......... .###.....\n......... ......... ....#.... ....##... ......... .##......\n#........ #.......# ###...### ######### ########. .###.###.\n","note":"One key, then each piece frees the next.","fit":[[4,68,132,4098,4099,4100,4101,4162,4163,4164,4165,4226,4227,4228,4229,8194,8195,8257,8258,8259,8260,8261,8322,8323,8324,8325,12290,12291,12353,12354,12355,12356,12420],[4102,4166,4230,8196,8197,8198,8199,8262,8263,8326,8327,12292,12293,12294,12295,12357,12358,12359,12360,12421,12422,12423,12424,16388,16389,16390,16452,16453,16454,16455,16515,16516,16517,16518,16519,20485,20549,20611,20612,20613],[12296,16391,16392,16456,20483,20484,20486,20487,20488,20550,20551,20552,24579,24580,24581,24582,24583,24584,24646,24647,24648,28677,28678,28679,28680,28740,28741,28742,28743,28744,28808,32773,32774,32775,32837,32838,32839],[8193,8321,12288,12289,12352,12417,12418,12419,16384,16385,16386,16387,16448,16449,16450,16451,16513,16514,20480,20481,20482,20544,20545,20546,20547,24576,24577,24578,24640,24641,24642,24643,28672,28673,28674,28675,28676,28736,28737,28738,28739,32835],[12416,16512,16520,20548,20608,20609,20610,20614,20615,20616,24644,24645,24704,24705,24706,24707,24708,24709,24710,24711,24712,28800,28801,28802,28803,28804,28805,28806,28807,32769,32770,32771,32833,32834,32897,32898,32899,32901,32902,32903]]},{"text":"name: Locked duck\ngoal\n.......... ...####... ..######.. ...####... .......... .......... .......... .......... ..........\n...####... .########. .########. .########. ..######.. ......##.. .....####. .....####. ......##..\n..######.. .########. ########## ########## ########.. .....####. .....##### .....####. .....####.\n..######.. .########. ########## ########## ########.. .....####. .....##### .....####. .....####.\n...####... .########. .########. .########. ..######.. ......##.. .....####. .....####. ......##..\n.......... ...####... ..######.. ...####... .......... .......... .......... .......... ..........\npiece A\n.... #... .... .... ....\n.... ###. ##.. ##.. ....\n.### .### ##.. ###. ..##\n...# #### ##.. ###. ....\n.##. .##. .... .... ....\npiece B\n...... .....# .....# ......\n..#.#. ....## ...... ......\n#####. ..#### ...### ......\n####.. ..#### ...#.. ......\n...... ..##.. .####. .##...\npiece C\n..... .###. .#### .##.. .....\n...#. ..### .#### ..#.. ..#..\n.#.#. .###. .###. ####. .....\n..... .#... ###.. ..... .....\n..... ..... ..#.. ..... .....\npiece D\n.#..... ###.... #...... ..##... ..##... ....... ....... .......\n....... ####... ####... .#####. ...#### .....## ....### .....#.\n....... ..##... .##.... ..#..#. ....... ....... ....... .......\npiece E\n###..... .##..... ........ ...####. ...####. ....##..\n........ .###.... ...#.... ...###.. ...####. ...####.\n...#.... ...#.... ...#.... ...##### ...####. ...####.\n........ ........ ........ ......#. ...#.##. ....##..\npiece F\n...... ...#.. ..##.. ...#.. ......\n...### .####. .###.. .#.... ..#...\n..##.. .###.. ####.. ###... ###...\n...... ...... #.#... ###... ###...\n...... ...... ...... .#.... ..##..\n","note":"Six pieces in a chain of locks.","fit":[[8327,8328,8329,8393,8455,8456,12294,12358,12359,12360,12423,12424,12425,12486,12487,12488,12489,12551,12552,16454,16455,16518,16519,16582,16583,20550,20551,20614,20615,20616,20678,20679,20680,24712,24713],[133,135,195,196,197,198,199,259,260,261,262,4168,4231,4232,4293,4294,4295,4296,4357,4358,4359,4360,4421,4422,8264,8390,8391,8392,8454,8516,8517,8518,8519,12612,12613],[70,132,134,4100,4101,4102,4165,4166,4167,4228,4229,4230,4292,8196,8197,8198,8199,8260,8261,8262,8263,8324,8325,8326,8387,8388,8389,8453,12292,12293,12357,12419,12420,12421,12422,16453],[194,4289,4290,4291,4353,4354,4355,4356,4419,4420,8385,8449,8450,8451,8452,8514,8515,12483,12484,12546,12547,12548,12549,12550,12611,12614,16579,16580,16644,16645,16646,16647,20742,20743,24837,24838,24839,28934],[12354,12355,12356,12485,16451,16452,16515,16516,16517,16581,20613,20677,24645,24646,24647,24648,24709,24710,24711,24773,24774,24775,24776,24777,24840,28741,28742,28743,28744,28805,28806,28807,28808,28869,28870,28871,28872,28933,28935,28936,32838,32839,32901,32902,32903,32904,32965,32966,32967,32968,33030,33031],[67,68,69,130,131,4099,4161,4162,4163,4164,4225,4226,4227,8194,8195,8257,8258,8259,8320,8321,8322,8323,8384,8386,12291,12353,12416,12417,12418,12480,12481,12482,12545,16450,16512,16513,16514,16576,16577,16578,16642,16643]]},{"text":"name: Letter K\ngoal\n##....#### ##....#### ##..####.. ##..####.. ##..##.... ##..##.... ######.... ######.... ##..####.. ##..####.. ##....#### ##....#### ##......## ##......##\n##....#### ##....#### ##..####.. ##..####.. ##..##.... ##..##.... ######.... ######.... ##..####.. ##..####.. ##....#### ##....#### ##......## ##......##\n##....#### ##....#### ##..####.. ##..####.. ##..##.... ##..##.... ######.... ######.... ##..####.. ##..####.. ##....#### ##....#### ##......## ##......##\npiece A\n##. ##. ##. ##. ##. ##. ### #.. ...\n##. ##. ##. ##. ##. ##. ##. ##. ...\n##. ##. ##. ##. ##. ##. ##. ### #..\npiece B\n....#. ....#. ....#. ....#. ...##. .####. ##.... ##.... ##.... ##.... ##.... ##....\n....## ....## ....## ....## ....## ....## ##.... ##.... ##.... ##.... ##.... ##....\n...... ...... ...... ...... ...... ...... .#.... ##.... ##.... ##.... ##.... ##....\npiece C\n...... .##... .#.... .#.... .#.... .#.... ####.. ####.. ..#### ..#### ....## ....##\n..#... ..#... ...... ...... ...... ...... ####.. ####.. ..#### ..#### ....## ....##\n###... ...... ...... ...... ...... ...... ####.. ####.. ..#### ..#### ....## ....##\npiece D\n....#### ....#### ...###.. .....#.. ........ ........ ........ ........\n....#### ....#### .....#.. .....#.. ........ ........ ##...... ##......\n....#### ....#### .....#.. ..####.. ..##.... ..##.... ####.... .###....\n","note":"Four pieces.","fit":[[0,1,64,65,128,129,4096,4097,4160,4161,4224,4225,8192,8193,8256,8257,8320,8321,12288,12289,12352,12353,12416,12417,16384,16385,16448,16449,16512,16513,20480,20481,20544,20545,20608,20609,24576,24577,24578,24640,24641,24704,24705,28672,28736,28737,28800,28801,28802,32896],[8196,8260,8261,12292,12356,12357,16388,16452,16453,20484,20548,20549,24579,24580,24644,24645,28673,28674,28675,28676,28740,28741,32768,32769,32832,32833,32897,36864,36865,36928,36929,36992,36993,40960,40961,41024,41025,41088,41089,45056,45057,45120,45121,45184,45185,49152,49153,49216,49217,49280,49281,53248,53249,53312,53313,53376,53377],[8262,8324,8325,8326,12293,12294,12358,16389,20485,24581,28677,32772,32773,32774,32775,32836,32837,32838,32839,32900,32901,32902,32903,36868,36869,36870,36871,36932,36933,36934,36935,36996,36997,36998,36999,40966,40967,40968,40969,41030,41031,41032,41033,41094,41095,41096,41097,45062,45063,45064,45065,45126,45127,45128,45129,45190,45191,45192,45193,49160,49161,49224,49225,49288,49289,53256,53257,53320,53321,53384,53385],[6,7,8,9,70,71,72,73,134,135,136,137,4102,4103,4104,4105,4166,4167,4168,4169,4230,4231,4232,4233,8197,8198,8199,8263,8327,12295,12359,12420,12421,12422,12423,16516,16517,20612,20613,24642,24643,24706,24707,24708,24709,28738,28739,28803,28804,28805]]},{"text":"name: Soma cube\ngoal: box 3 3 3\npiece V\n  ##\n  #.\npiece L\n  ###\n  #..\npiece T\n  ###\n  .#.\npiece Z\n  ##.\n  .##\npiece corner\n  ## #.\n  #. ..\npiece left\n  ## .#\n  #. ..\npiece right\n  ## ..\n  #. #.\n","note":"480 ways to build a cube.","fit":[[65,128,129],[0,1,2,64],[130,4225,4226,8322],[66,4161,4162,8257],[4096,8192,8193,8256],[4160,4224,8320,8321],[4097,4098,8194,8258]]}];</script>
+<script>'use strict';
+const K = globalThis.Kumiki, $ = (id) => document.getElementById(id), canvas = $('view'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+// ---------------------------------------------------------------- small vector kit
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => mul(a, 1 / (Math.hypot(...a) || 1));
+const times = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[4 * c + r] += a[4 * k + r] * b[4 * c + k]; return o; };
+const look = (eye, at, up) => { const f = unit(sub(at, eye)), s = unit(cross(f, up)), u = cross(s, f); return new Float32Array([s[0], u[0], -f[0], 0, s[1], u[1], -f[1], 0, s[2], u[2], -f[2], 0, -dot(s, eye), -dot(u, eye), dot(f, eye), 1]); };
+const onto = (m, p) => { const w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15]; return [(m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12]) / w, (m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13]) / w]; };
+
+// ---------------------------------------------------------------- drawing
+const gl = canvas.getContext('webgl2', { antialias: true });
+if (!gl) { document.body.innerHTML = '<p style="padding:40px;font-size:18px;max-width:60ch">This page needs WebGL 2, which this browser does not offer or has switched off. The command line tool does everything except the 3-D view.</p>'; throw new Error('no WebGL 2'); }
+const program = (vs, fs) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const h = gl.createShader(t); gl.shaderSource(h, '#version 300 es\nprecision highp float;\n' + s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; u[n] = gl.getUniformLocation(p, n); } return { p, u }; };
+const woodShader = program(`layout(location=0) in vec3 a; layout(location=1) in vec4 n; uniform mat4 cam, sun; uniform vec3 shift; out vec3 P, N, W; out float O; out vec4 L;
+void main(){ P=a; W=a+shift; N=n.xyz; O=n.w; L=sun*vec4(W,1.); gl_Position=cam*vec4(W,1.); }`, `in vec3 P, N, W; in float O; in vec4 L; uniform vec3 colour, eye, light; uniform int grain; uniform float seed, glow; uniform highp sampler2DShadow depth; out vec4 o;
+float h(vec3 p){ p=fract(p*.3183+vec3(.1,.17,.13)); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float noise(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z); }
+void main(){
+  vec3 q = grain==0 ? P : grain==1 ? P.yzx : P.zxy; vec3 nn=normalize(N), g = grain==0 ? nn : grain==1 ? nn.yzx : nn.zxy;
+  q += seed*vec3(7.3,3.1,5.7);
+  vec2 c = q.yz - (floor(q.yz/40.)*40.+vec2(17.+seed,-3.)); c += .35*vec2(noise(q*vec3(.22,.8,.8)), noise(q*vec3(.22,.8,.8)+9.));
+  float ring = fract(length(c)*2.1 + .4*noise(q*vec3(.3,1.4,1.4))); ring = smoothstep(0.,.75,ring)*(1.-smoothstep(.86,1.,ring));
+  float fibre = noise(q*vec3(1.6,34.,34.)), end = smoothstep(.6,.9,abs(g.x));
+  vec3 wood = colour*(.80+.24*ring+.16*(fibre-.5)*(1.-end)); wood = mix(wood, wood*vec3(.80,.74,.70), end*.7);
+  float sh=0.; vec3 l=L.xyz/L.w*.5+.5; for(int x=-1;x<2;x++) for(int y=-1;y<2;y++) sh+=texture(depth, vec3(l.xy+vec2(x,y)/1536., l.z-.0025)); sh/=9.;
+  vec3 v=normalize(eye-W), r=normalize(light+v); float d=max(dot(nn,light),0.)*sh, s=pow(max(dot(nn,r),0.),38.)*sh*(.10+.14*ring);
+  vec3 sky=mix(vec3(.30,.28,.30),vec3(.62,.68,.80),nn.z*.5+.5);
+  vec3 col = wood*wood*(sky*O*.62+vec3(1.55,1.42,1.22)*d)+vec3(1.,.93,.8)*s + wood*wood*.16*pow(1.-max(dot(nn,v),0.),3.);
+  col = mix(col, vec3(1.,.55,.28), glow*(.30+.5*pow(1.-max(dot(nn,v),0.),2.)));
+  o=vec4(sqrt(col),1.); }`);
+const shadowShader = program('layout(location=0) in vec3 a; uniform mat4 sun; uniform vec3 shift; void main(){ gl_Position=sun*vec4(a+shift,1.); }', 'void main(){}');
+const backShader = program('out vec2 u; void main(){ u=vec2(gl_VertexID%2*2,gl_VertexID/2*2); gl_Position=vec4(u*2.-1.,.9999,1.); }', 'in vec2 u; uniform vec2 mid; uniform float aspect; out vec4 o; void main(){ float d=length((u-mid)*vec2(aspect,1.)); vec3 c=mix(vec3(.235,.345,.51),vec3(.085,.125,.20),smoothstep(0.,.95,d)); o=vec4(c+(fract(sin(dot(gl_FragCoord.xy,vec2(12.9,78.2)))*43758.5)-.5)/255.,1.); }');
+const SM = 1536, shadow = gl.createTexture(), shadowBuffer = gl.createFramebuffer();
+gl.bindTexture(gl.TEXTURE_2D, shadow); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SM, SM);
+for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+gl.bindFramebuffer(gl.FRAMEBUFFER, shadowBuffer); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shadow, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+
+// Mesh of one piece, in the puzzle's own coordinates. Normals are shared at the rim, which
+// reads as a planed edge.
+function mesh(cells) {
+  const { points, quads } = K.surface(cells, 0.018, [0.075]), lo = K.bounds(cells).lo, have = new Set(cells), normal = points.map(() => [0, 0, 0]), seen = points.map(() => 0), v = new Float32Array(points.length * 7), idx = new Uint32Array(quads.length * 6);
+  quads.forEach((q, i) => { const bit = 1 << (2 * q.axis + (q.sign > 0 ? 1 : 0)); for (const c of q.corners) if (!(seen[c] & bit)) { seen[c] |= bit; normal[c][q.axis] += q.sign; } const [a, b, c, d] = q.corners; idx.set([a, b, c, a, c, d], 6 * i); });
+  points.forEach((p, i) => {
+    const w = add(p, lo), n = unit(normal[i]); let near = 0;
+    // corners inside a notch are darker: count wood just off the surface
+    const o = add(w, mul(n, 0.35)); for (let m = 0; m < 8; m++) { const q = o.map((c, a) => Math.floor(c + (m >> a & 1 ? 0.45 : -0.45))); if (q.every((c) => c >= 0) && have.has(K.pack(...q))) near++; }
+    v.set([...w, ...n, 1 - 0.1 * Math.max(0, near - 1)], 7 * i);
+  });
+  const vao = gl.createVertexArray(), buf = gl.createBuffer(), ib = gl.createBuffer(); gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW); gl.bindVertexArray(null);
+  return { vao, n: idx.length, free() { gl.deleteVertexArray(vao); gl.deleteBuffer(buf); gl.deleteBuffer(ib); } };
+}
+
+// ---------------------------------------------------------------- the puzzle on the bench
+// A state says where each piece is. `clusters` are pieces still together; `home` is where a
+// cluster is drawn. States pile up in `past`, so every move can be stepped back.
+const S = { puzzle: null, fit: null, answer: null, result: null, past: [], now: 0, meshes: [], shown: [], glow: [], pick: -1, playing: false, solutionFrom: -1, freed: false };
+const view = { turn: -0.62, tilt: 0.5, zoom: 1, dist: 30, cam: null, eye: null };
+const state = () => S.past[S.now];
+
+function boxOf(pieces, at) { const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; for (const p of pieces) for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], S.boxes[p].lo[a] + at[p][a]); hi[a] = Math.max(hi[a], S.boxes[p].hi[a] + 1 + at[p][a]); } return { lo, hi, mid: lo.map((v, a) => (v + hi[a]) / 2) }; }
+// Free places in a ring round the middle.
+function slot(taken) { const n = Math.max(3, S.fit.length - 1), k = [...Array(n + 1).keys()].find((i) => !taken.includes(i)), t = Math.PI * (0.25 + 2 * k / n) - 0.3; return { k, at: [Math.cos(t) * S.size * 1.75, Math.sin(t) * S.size * 1.75, 0] }; }
+const places = (s) => s.at.map((d, p) => { const c = s.clusters.find((x) => x.pieces.includes(p)); return add(d, c.shift); });
+
+function show(puzzle, fit, answer, result) {
+  S.meshes.forEach((m) => m.free());
+  Object.assign(S, { puzzle, fit, answer, result, meshes: fit.map(mesh), contacts: new K.Contacts(fit), boxes: fit.map(K.bounds), glow: fit.map(() => 0), pick: -1, playing: false, solutionFrom: -1, freed: false, tween: null, queue: [] });
+  const all = K.bounds(fit.flat()); S.size = Math.max(...all.size);
+  S.grain = fit.map((c) => { const z = K.bounds(c).size; return z.indexOf(Math.max(...z)); });
+  const at = fit.map(() => [0, 0, 0]), pieces = fit.map((_, i) => i);
+  S.past = [{ at, clusters: [{ pieces, shift: mul(boxOf(pieces, at).mid, -1), slot: -1 }], how: null }]; S.now = 0; S.shown = places(S.past[0]);
+  view.zoom = 1; view.dist = goodDistance(); card(); refresh();
+}
+
+// The state after a move, and the moment before the freed pieces are put aside.
+function after(s, m) {
+  const c = s.clusters.find((x) => x.pieces.includes(m.pieces[0])), move = { ...m, group: c.pieces }, d = m.steps || K.clearance(S.boxes, s.at, move) + 1, at = s.at.map((p) => p.slice());
+  for (const p of m.pieces) at[p][m.axis] += m.sign * d;
+  const next = { at, clusters: s.clusters, how: { ...move }, via: null };
+  if (!m.steps) split(next, c, m.pieces);
+  return next;
+}
+function split(s, c, gone) {
+  s.via = places(s);
+  let a = gone, b = c.pieces.filter((p) => !gone.includes(p)); if (a.length > b.length) [a, b] = [b, a];
+  const spot = slot(s.clusters.map((x) => x.slot)), home = c.slot < 0 ? [0, 0, 0] : add(boxOf(c.pieces, s.at).mid, c.shift), keep = c.slot < 0 ? home : add(boxOf(b, s.at).mid, c.shift);
+  s.clusters = s.clusters.filter((x) => x !== c).concat([{ pieces: b, shift: sub(keep, boxOf(b, s.at).mid), slot: c.slot }, { pieces: a, shift: sub(spot.at, boxOf(a, s.at).mid), slot: spot.k }]);
+}
+const apart = (s) => s.clusters.every((c) => c.pieces.length === 1);
+
+// ---- movement on screen
+function go(to, ms) {
+  // rapid presses jump the queue rather than pile up
+  const s = state(), forward = to === S.now + 1; S.now = to; const t = state(), end = places(t); S.queue = [];
+  if (forward && t.via) S.queue.push([t.via, ms], [end, ms * 0.8]); else if (!forward && s.via && to === S.past.indexOf(s) - 1) S.queue.push([s.via, ms * 0.6], [end, ms * 0.8]); else S.queue.push([end, ms]);
+  S.tween = null; if (still) { S.shown = end; S.queue = []; }
+  refresh();
+}
+function push(next, ms, merge) { S.past.length = S.now + 1; if (S.solutionFrom > S.now) S.solutionFrom = -1; if (merge) { S.past.pop(); S.now--; } S.past.push(next); go(S.now + 1, ms); }
+
+function animate(dt) {
+  if (!S.tween && S.queue && S.queue.length) { const [to, ms] = S.queue.shift(); S.tween = { from: S.shown.map((p) => p.slice()), to, t: 0, ms: Math.max(1, ms) }; }
+  if (S.tween) { const w = S.tween; w.t = Math.min(1, w.t + dt / w.ms); const e = w.ms < 130 ? w.t : w.t * w.t * (3 - 2 * w.t); S.shown = w.from.map((p, i) => p.map((v, a) => v + (w.to[i][a] - v) * e)); if (w.t >= 1) S.tween = null; } else if (S.playing && !S.queue.length) { if (S.now + 1 < S.past.length) { S.wait = (S.wait || 0) + dt; if (S.wait > 260) { S.wait = 0; go(S.now + 1, 520); } } else { S.playing = false; refresh(); } }
+  S.glow = S.glow.map((g) => Math.max(0, g - dt / 900));
+  const d = goodDistance(); view.dist += (d - view.dist) * (still ? 1 : 1 - Math.exp(-dt / 220));
+}
+function area() { const w = canvas.clientWidth, h = canvas.clientHeight; if (innerWidth <= 900) return { x: 0, y: 0, w, h }; return { x: 304, y: 0, w: Math.max(200, w - 304 - 272), h: h - 110 }; }
+function goodDistance() { if (!S.fit) return 30; const r = S.past[S.now].clusters.length > 1 ? S.size * 2.35 : S.size * 1.12, a = area(), f = Math.min(a.w, a.h) / canvas.clientHeight; return r / Math.max(0.15, f) / 0.3 * view.zoom; }
+
+let last = 0, dirty = true;
+function frame(t) {
+  const dt = Math.min(60, t - last); last = t; animate(dt);
+  const w = canvas.clientWidth, h = canvas.clientHeight, dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(w * dpr), H = Math.round(h * dpr);
+  if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; dirty = true; }
+  const key = [view.turn, view.tilt, view.dist, S.shown.join(), S.glow.join(), S.pick].join('|');
+  if (S.fit && W && H && (dirty || key !== frame.key)) { frame.key = key; dirty = false; draw(W, H); }
+  requestAnimationFrame(frame);
+}
+function camera() {
+  const w = canvas.clientWidth, h = canvas.clientHeight, a = area(), ct = Math.cos(view.tilt), eye = mul([Math.sin(view.turn) * ct * -1, -Math.cos(view.turn) * ct, Math.sin(view.tilt)], view.dist), f = 1 / 0.3, near = Math.max(0.5, view.dist * 0.2), far = view.dist * 3;
+  const cx = (a.x + a.w / 2) / w * 2 - 1, cy = 1 - (a.y + a.h / 2) / h * 2;
+  view.cam = times(new Float32Array([f * h / w, 0, 0, 0, 0, f, 0, 0, -cx, -cy, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0]), look(eye, [0, 0, 0], [0, 0, 1])); view.eye = eye; view.mid = [(cx + 1) / 2, (cy + 1) / 2];
+}
+const LIGHT = unit([-0.42, -0.5, 0.95]);
+function draw(W, H) {
+  camera();
+  const r = S.size * 2.8, lm = look(mul(LIGHT, r * 2), [0, 0, 0], [0, 1, 0]), sun = times(new Float32Array([1 / r, 0, 0, 0, 0, 1 / r, 0, 0, 0, 0, -1 / (r * 1.6), 0, 0, 0, -1.25, 1]), lm);
+  gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.bindFramebuffer(gl.FRAMEBUFFER, shadowBuffer); gl.viewport(0, 0, SM, SM); gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(shadowShader.p); gl.uniformMatrix4fv(shadowShader.u.sun, false, sun);
+  const each = (u) => S.meshes.forEach((m, i) => { if (S.pick >= 0 && S.pick !== i) return; gl.uniform3fv(u.shift, S.shown[i]); if (u.colour) { gl.uniform3fv(u.colour, rgb(K.wood(i))); gl.uniform1i(u.grain, S.grain[i]); gl.uniform1f(u.seed, (i * 0.618) % 1 * 3); gl.uniform1f(u.glow, S.glow[i]); } gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0); });
+  each(shadowShader.u);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
+  gl.useProgram(backShader.p); gl.uniform2fv(backShader.u.mid, view.mid); gl.uniform1f(backShader.u.aspect, W / H); gl.bindVertexArray(null); gl.disable(gl.CULL_FACE); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.enable(gl.CULL_FACE);
+  gl.useProgram(woodShader.p); const u = woodShader.u; gl.uniformMatrix4fv(u.cam, false, view.cam); gl.uniformMatrix4fv(u.sun, false, sun); gl.uniform3fv(u.eye, view.eye); gl.uniform3fv(u.light, LIGHT); gl.bindTexture(gl.TEXTURE_2D, shadow); gl.uniform1i(u.depth, 0); each(u);
+}
+
+// ---------------------------------------------------------------- pulling pieces by hand
+const toScreen = (p) => { const [x, y] = onto(view.cam, p); return [(x + 1) / 2 * canvas.clientWidth, (1 - y) / 2 * canvas.clientHeight]; };
+// Which cube is under the pointer?
+function under(x, y) {
+  if (!S.fit || !view.cam) return null;
+  const w = canvas.clientWidth, h = canvas.clientHeight, a = area(), f = unit(mul(view.eye, -1)), s = unit(cross(f, [0, 0, 1])), u = cross(s, f), sx = (x - (a.x + a.w / 2)) / h * 2 * 0.3, sy = -(y - (a.y + a.h / 2)) / h * 2 * 0.3, d = add(f, add(mul(s, sx), mul(u, sy))); let best = null, near = Infinity;
+  S.fit.forEach((cells, p) => {
+    if (S.pick >= 0 && S.pick !== p) return;
+    for (const k of cells) { const c = add(K.unpack(k), S.shown[p]); let t0 = 0, t1 = Infinity; for (let i = 0; i < 3 && t0 <= t1; i++) { let lo = (c[i] - view.eye[i]) / d[i], hi = (c[i] + 1 - view.eye[i]) / d[i]; if (lo > hi) [lo, hi] = [hi, lo]; t0 = Math.max(t0, lo); t1 = Math.min(t1, hi); } if (t0 <= t1 && t0 < near) { near = t0; best = { p, at: add(view.eye, mul(d, t0)) }; } }
+  });
+  return best;
+}
+// One step of a piece. It pushes along whatever is in its way. If that is everything, it is stuck.
+// With `eager`, a piece whose way out is open all along leaves by itself.
+function step(p, axis, sign, merge, eager) {
+  const s = state(), c = s.clusters.find((x) => x.pieces.includes(p)); if (c.pieces.length === 1) return 'alone';
+  const gap = (i, j) => { const [a, b] = sign > 0 ? [i, j] : [j, i]; return S.contacts.get(a, b, ...sub(s.at[b], s.at[a]))[axis]; }, set = [p];
+  for (const i of set) for (const j of c.pieces) if (!set.includes(j) && gap(i, j) === 0) set.push(j);
+  if (set.length === c.pieces.length) { const by = c.pieces.filter((j) => j !== p && gap(p, j) === 0); return { by: by.length ? by : c.pieces.filter((j) => j !== p) }; }
+  const next = { at: s.at.map((q) => q.slice()), clusters: s.clusters, via: null, how: { pieces: set, axis, sign, steps: 1, group: c.pieces, hand: true } }; for (const i of set) next.at[i][axis] += sign;
+  const rest = c.pieces.filter((j) => !set.includes(j));
+  if (eager && set.every((i) => rest.every((j) => gap(i, j) === K.FAR))) { const d = K.clearance(S.boxes, s.at, next.how) + 1; for (const i of set) next.at[i][axis] += sign * (d - 1); }
+  const a = boxOf(set, next.at), b = boxOf(rest, next.at), clear = [0, 1, 2].some((i) => a.lo[i] >= b.hi[i] || b.lo[i] >= a.hi[i]);
+  if (clear) { split(next, c, set); next.how.steps = 0; } else if (merge) next.how.steps = s.how.steps + 1;
+  push(next, clear ? 260 : 90, merge);
+  return clear ? 'out' : 'moved';
+}
+const drag = { on: null };
+const touches = new Map();
+canvas.addEventListener('pointerdown', (e) => {
+  canvas.setPointerCapture(e.pointerId); canvas.focus({ preventScroll: true }); touches.set(e.pointerId, [e.offsetX, e.offsetY]);
+  if (touches.size === 2) { const [a, b] = [...touches.values()]; drag.pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), zoom: view.zoom }; drag.on = null; return; }
+  const hit = e.button === 0 && !e.shiftKey ? under(e.offsetX, e.offsetY) : null; S.playing = false;
+  drag.on = hit ? { p: hit.p, x: e.offsetX, y: e.offsetY, at: hit.at, axis: -1, steps: 0, blocked: '' } : { p: -1, x: e.offsetX, y: e.offsetY };
+  if (hit) S.glow[hit.p] = 0.45; canvas.classList.add('drag'); refresh();
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (touches.has(e.pointerId)) touches.set(e.pointerId, [e.offsetX, e.offsetY]);
+  if (drag.pinch && touches.size === 2) { const [a, b] = [...touches.values()]; view.zoom = Math.max(0.35, Math.min(2.5, drag.pinch.zoom * drag.pinch.d / Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])))); return; }
+  const d = drag.on; if (!d) { if (e.pointerType === 'mouse') canvas.classList.toggle('over', !!under(e.offsetX, e.offsetY)); return; }
+  if (d.p < 0) { view.turn += (e.offsetX - d.x) * 0.008; view.tilt = Math.max(-1.35, Math.min(1.35, view.tilt + (e.offsetY - d.y) * 0.008)); d.x = e.offsetX; d.y = e.offsetY; return; }
+  for (let n = 0; n < 12; n++) {
+    const dx = e.offsetX - d.x, dy = e.offsetY - d.y, len = Math.hypot(dx, dy); if (len < 9) return;
+    const o = toScreen(d.at), way = [0, 1, 2].map((a) => { const q = d.at.slice(); q[a] += 1; const t = toScreen(q); return [t[0] - o[0], t[1] - o[1]]; });
+    let best = d.axis, score = 0; way.forEach(([x, y], a) => { const l = Math.hypot(x, y), c = Math.abs(dx * x + dy * y) / (l * len) * Math.min(1, l / 12); if (c > score + (a === d.axis ? -0.12 : 0)) { score = c; best = a; } });
+    const [x, y] = way[best], along = (dx * x + dy * y) / (x * x + y * y); if (Math.abs(along) < 0.55) return;
+    const sign = along > 0 ? 1 : -1, id = best + ',' + sign; if (d.blocked === id) return;
+    const s = state(), same = d.steps > 0 && s.how && s.how.hand && s.how.steps > 0 && s.how.axis === best && s.how.sign === sign && s.how.pieces.includes(d.p);
+    const was = s.how && s.how.pieces.join(), r = step(d.p, best, sign, false, same);
+    if (r === 'alone') { say('That piece is already out. Use Back to put it in again.'); d.blocked = id; return; }
+    if (r.by) { d.blocked = id; for (const j of r.by) S.glow[j] = 1; say(`Piece ${label(d.p)} is held there by ${K.list(r.by.map(label))}.`); return; }
+    // steps that carry on in one line are one move
+    if (same && r === 'moved' && state().how.pieces.join() === was) { const t = S.past.pop(), p = S.past.pop(); t.how.steps = p.how.steps + 1; S.past.push(t); S.now--; }
+    if (same && r === 'out' && state().how.pieces.join() === was) { const t = S.past.pop(); S.past.pop(); S.past.push(t); S.now--; refresh(true); }
+    d.steps++; d.axis = best; d.blocked = ''; d.x += x * sign; d.y += y * sign; d.at[best] += sign; S.playing = false;
+    if (r === 'out') { drag.on = null; canvas.classList.remove('drag'); freed(); refresh(true); return; }
+    refresh(true); say(K.moveText(state().how, labels()));
+  }
+});
+const lift = (e) => { touches.delete(e.pointerId); if (touches.size < 2) drag.pinch = null; if (!touches.size) { drag.on = null; canvas.classList.remove('drag'); } };
+canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift);
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); view.zoom = Math.max(0.35, Math.min(2.5, view.zoom * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
+canvas.addEventListener('keydown', (e) => { const k = { ArrowLeft: [-0.12, 0], ArrowRight: [0.12, 0], ArrowUp: [0, 0.12], ArrowDown: [0, -0.12] }[e.key]; if (k) { view.turn += k[0]; view.tilt = Math.max(-1.35, Math.min(1.35, view.tilt + k[1])); e.preventDefault(); } });
+
+function freed() {
+  if (S.freed) { say(apart(state()) ? 'All apart. Step back to put it together.' : 'Out it comes.'); return; }
+  const first = S.past.findIndex((s) => s.how && !s.how.steps), helped = S.solutionFrom >= 0 || S.hinted, level = S.answer.levels[0]; S.freed = true;
+  say(helped ? 'The first piece is out.' : `The first piece is out in ${K.plural(first, 'move')}. ${first <= level ? 'It cannot be done in fewer.' : `It can be done in ${level}.`}`);
+}
+
+// ---------------------------------------------------------------- words and buttons
+const label = (p) => S.puzzle.pieces[p].label, labels = () => S.puzzle.pieces.map((p) => p.label);
+function say(t) { $('say').textContent = t; }
+function refresh(quiet) {
+  const s = state(), n = S.past.length - 1; if (!s) return;
+  $('scrub').max = Math.max(1, n); $('scrub').value = S.now; $('scrub').disabled = !n; $('back').disabled = $('reset').disabled = S.now === 0; $('next').disabled = S.now >= n;
+  const done = apart(s); $('hint').disabled = done; $('play').textContent = S.playing ? 'Pause' : S.solutionFrom >= 0 && S.now < n ? 'Play' : 'Show solution'; $('play').disabled = done;
+  if (!quiet) { const h = s.how; say(S.fit.length < 2 ? 'One piece: nothing to take apart.' : done ? 'All apart. Step back to put it together.' : h ? `${S.now}. ${K.moveText(h, labels())}` : 'Drag a piece to slide it. Drag the background to look around.'); }
+  document.querySelectorAll('#pieces button').forEach((b, i) => { const c = s.clusters.find((x) => x.pieces.includes(i)); b.classList.toggle('out-now', c.pieces.length === 1 && S.fit.length > 1); b.setAttribute('aria-pressed', S.pick === i); });
+}
+// The rest of the solution, from wherever the pieces are now.
+function plan() {
+  let s = state(); const out = [];
+  for (const c of s.clusters) { if (c.pieces.length < 2) continue; const r = K.takeApart(c.pieces.map((p) => S.fit[p]), { start: c.pieces.flatMap((p) => s.at[p]), maxStates: 150000 }); if (r.status !== 'apart') return null; for (const m of r.moves) out.push({ ...m, pieces: m.pieces.map((i) => c.pieces[i]), group: m.group.map((i) => c.pieces[i]) }); }
+  return out;
+}
+$('hint').onclick = () => { S.playing = false; const m = plan(); if (!m) { say('This position is too tangled to search. Step back a little.'); return; } S.hinted = true; for (const p of m[0].pieces) S.glow[p] = 1.4; const left = m.findIndex((x) => !x.steps) + 1; refresh(); say(`${K.moveText(m[0], labels())} ${left > 1 ? `Then ${K.plural(left - 1, 'more move')} until something comes out.` : ''}`); };
+$('play').onclick = () => {
+  if (S.playing) { S.playing = false; refresh(); return; }
+  if (!(S.solutionFrom >= 0 && S.now < S.past.length - 1)) { const m = plan(); if (!m) { say('This position is too tangled to search. Step back a little.'); return; } S.past.length = S.now + 1; S.solutionFrom = S.now; for (const x of m) S.past.push(after(S.past.at(-1), x)); }
+  S.playing = true; S.wait = 200; refresh();
+};
+$('back').onclick = () => { S.playing = false; if (S.now) go(S.now - 1, 380); };
+$('next').onclick = () => { S.playing = false; if (S.now < S.past.length - 1) go(S.now + 1, 380); };
+$('scrub').oninput = () => { S.playing = false; const to = +$('scrub').value; if (to < S.past.length && to !== S.now) go(to, 220); };
+$('reset').onclick = () => { S.playing = false; go(0, 420); S.past.length = 1; S.solutionFrom = -1; S.freed = S.hinted = false; refresh(); };
+
+function card() {
+  const p = S.puzzle, r = S.result, a = S.answer; $('name').textContent = p.name; let t = `${K.plural(S.fit.length, 'piece')}`;
+  if (r) t += r.real === 1 && r.complete && !r.unknown ? ', one solution' : `, ${r.complete ? '' : 'at least '}${K.plural(r.real, 'solution')}`;
+  if (a.levels.length) t += `\n${a.levels[0] > 1 ? `First piece out on move ${a.levels[0]}` : 'A piece comes straight out'}, ${K.plural(a.moves.length, 'move')} in all`;
+  if (r && r.stuck) t += `\n${K.plural(r.stuck, 'more way')} to fit on paper, impossible in wood`;
+  $('facts').textContent = t;
+  const sols = r ? r.solutions : []; $('which-row').hidden = sols.length < 2; $('which').innerHTML = sols.map((s, i) => `<option value="${i}">${i + 1}: moves ${s.answer.levels.join('.')}</option>`).join(''); $('which').value = Math.max(0, sols.findIndex((s) => s.fit === S.fit));
+    $('pieces').innerHTML = p.pieces.map((q, i) => `<li><button aria-pressed="false" title="Show only this piece"><i style="background:${K.wood(i)}"></i>${esc(q.label)}</button></li>`).join('');
+  document.querySelectorAll('#pieces button').forEach((b, i) => { b.onclick = () => { S.pick = S.pick === i ? -1 : i; editor(); refresh(true); say(S.pick < 0 ? 'All pieces are shown.' : `Piece ${label(S.pick)} alone. Choose it again to see the rest.`); }; }); editor();
+}
+$('which').onchange = () => { const s = S.result.solutions[$('which').value]; show(S.puzzle, s.fit, s.answer, S.result); };
+
+// Cutting a burr stick by hand: twelve cells and a number.
+function editor() {
+  const box = $('editor'), i = S.pick, ok = i >= 0 && S.puzzle.frame && S.puzzle.frame.kind === 'burr'; box.hidden = !ok; if (!ok) return;
+  const n = K.numberFromStick(S.puzzle.pieces[i].cells); let v = n - 1;
+  const paint = () => {
+    const c = (b) => `<button class="cell" data-b="${b}" aria-pressed="${!(v >> b & 1)}" aria-label="cell ${b + 1}, ${v >> b & 1 ? 'cut away' : 'wood'}"></button>`, end = '<span class="solid"></span>', row = (a) => `<div class="row">${end}${a}${end}</div>`;
+    box.style.setProperty('--c', K.wood(i)); box.innerHTML = `<p>Click cells to cut or fill. Upper half, then lower half.</p>${row([4, 5, 6, 7].map(c).join(''))}${row([0, 1, 2, 3].map(c).join(''))}<div class="gap"></div>${row(end + [10, 11].map(c).join('') + end)}${row(end + [8, 9].map(c).join('') + end)}<label>Piece number <input id="number" inputmode="numeric" value="${v + 1}"></label><button id="recut" class="main">Solve with this piece</button><p id="edit-out" class="out" role="status"></p>`;
+    box.querySelectorAll('.cell').forEach((b) => { b.onclick = () => { v ^= 1 << +b.dataset.b; paint(); box.querySelector(`[data-b="${b.dataset.b}"]`).focus(); }; });
+    $('number').onchange = () => { const x = Number($('number').value); if (Number.isInteger(x) && x >= 1 && x <= 4096) { v = x - 1; paint(); } else { $('edit-out').textContent = 'Piece numbers run from 1 to 4096.'; $('edit-out').classList.add('bad'); } };
+    $('recut').onclick = () => {
+      const cells = K.stickFromNumber(v + 1, S.puzzle.frame.length); if (!K.connected(cells)) { $('edit-out').textContent = 'That cuts the stick into loose parts.'; $('edit-out').classList.add('bad'); return; }
+      const pieces = S.puzzle.pieces.map((q, j) => (j === i ? { label: /^\d+(#\d+)?$/.test(q.label) ? unique(String(K.numberFromStick(cells)), j) : q.label, cells } : q)); solve({ ...S.puzzle, name: S.puzzle.name.replace(/( \(changed\))?$/, ' (changed)'), pieces }, 'edit-out');
+    };
+  };
+  const unique = (l, j) => { let k = 1, t = l; while (S.puzzle.pieces.some((q, m) => m !== j && q.label === t)) t = `${l}#${++k}`; return t; };
+  paint();
+}
+
+// ---------------------------------------------------------------- long jobs run in a worker
+let worker = null, src = null;
+function work(job, on, fail) {
+  stop();
+  if (!src) src = URL.createObjectURL(new Blob([document.scripts[0].textContent, `
+const K = globalThis.Kumiki; onmessage = ({ data: d }) => { try { if (d.kind === 'solve') postMessage({ done: K.solvePuzzle(d.puzzle, { limit: 5000, nodeLimit: 6e5 }) }); else if (d.kind === 'carve') { const c = K.carve(d.cells, d.count, { seed: d.seed, seconds: 12 }); postMessage({ done: c }); } else if (d.kind === 'stl') postMessage({ done: K.voxelise(K.readSTL(d.bytes), d.size) }); else {
+  const v = new K.Inventor(d.three ? K.threeFrame() : K.sixFrame(), d), t = Date.now(); let told = 0; while (true) { const b = v.run(40), s = (Date.now() - t) / 1000; if (b) postMessage({ best: b, s, solved: v.solved }); else if (s - told > 0.5) { told = s; postMessage({ s, solved: v.solved }); } } } } catch (e) { postMessage({ error: e.message }); } };`], { type: 'text/javascript' }));
+  const w = worker = new Worker(src); w.onmessage = ({ data }) => { if (w !== worker) return; if (data.error) { stop(); fail(data.error); } else { if (data.done) stop(); on(data); } }; w.onerror = (e) => { if (w === worker) { stop(); fail(e.message || 'the search crashed'); } }; w.postMessage(job);
+}
+function stop() { if (worker) { worker.terminate(); worker = null; } if ($('invent').dataset.on) { delete $('invent').dataset.on; $('invent').textContent = 'Start searching'; } $('solve').disabled = $('carve').disabled = false; const r = $('recut'); if (r) r.disabled = false; }
+const tell = (id, t, bad) => { const o = $(id); if (!o) return; o.textContent = t; o.classList.toggle('bad', !!bad); };
+const mark = (name) => document.querySelectorAll('#shelf button').forEach((b) => b.setAttribute('aria-current', b.dataset.name === name));
+
+function solve(puzzle, out, then) {
+  tell(out, 'Working…');
+  work({ kind: 'solve', puzzle }, ({ done: r }) => {
+    if (!r.fits) tell(out, r.complete ? `No fit: ${r.why}.` : 'No fit found in the time allowed; there may be one.', true);
+    else if (!r.real) tell(out, `${K.plural(r.fits, 'way')} to fill the shape on paper, but none can be put together.`, true);
+    else { mark(''); show(puzzle, r.solutions[0].fit, r.solutions[0].answer, r); $('text').value = K.printPuzzle(puzzle); tell(out, 'It is on the bench.'); if (then) then(); }
+  }, (e) => tell(out, e, true));
+  $('solve').disabled = true; const r = $('recut'); if (r) r.disabled = true;
+}
+$('solve').onclick = () => { let p; try { p = K.parsePuzzle($('text').value); } catch (e) { tell('write-out', e.message.replace(/^./, (c) => c.toUpperCase()), true); return; } solve(p, 'write-out'); };
+
+$('invent').onclick = () => {
+  if ($('invent').dataset.on) { stop(); tell('invent-out', S.found ? `Stopped. Level ${S.found.level} is on the bench.` : 'Stopped before anything was found.'); return; }
+  S.found = null; tell('invent-out', 'Searching…');
+  const line = (d) => tell('invent-out', `${Math.round(d.s)} s, ${K.plural(d.solved, 'design')} taken apart\n${S.found ? `Best so far: level ${S.found.level}` : 'Nothing that opens yet'}`);
+  work({ kind: 'invent', three: $('kind').value === 'three', sawable: $('saw').checked, unique: $('unique').checked, seed: Math.floor(Math.random() * 1e9) }, (d) => { if (d.best) { const b = S.found = d.best; mark(''); show(b.puzzle, b.fit, b.answer, { real: b.solutions, complete: true, unknown: 0, stuck: b.looksRight - b.solutions, solutions: [] }); $('text').value = K.printPuzzle(b.puzzle); } line(d); }, (e) => tell('invent-out', e, true));
+  $('invent').dataset.on = '1'; $('invent').textContent = 'Stop';
+};
+
+$('shape').innerHTML = [...Object.keys(K.SHAPES), 'letter', 'model'].map((s) => `<option value="${s}">${s === 'model' ? 'STL model…' : s === 'letter' ? 'Letter or digit…' : s[0].toUpperCase() + s.slice(1)}</option>`).join('');
+const shapeRow = () => { const v = $('shape').value; $('letter-row').hidden = v !== 'letter'; $('size-row').hidden = v === 'letter'; $('file-row').hidden = v !== 'model'; if (K.SHAPES[v]) $('size').value = K.SHAPES[v].size; else if (v === 'model') $('size').value = 12; sizes(); };
+const sizes = () => { $('size-out').textContent = $('size').value; $('count-out').textContent = $('count').value; };
+$('shape').onchange = shapeRow; $('size').oninput = $('count').oninput = sizes; $('shape').value = 'heart'; shapeRow();
+$('carve').onclick = async () => {
+  const kind = $('shape').value, count = +$('count').value, size = +$('size').value, seed = Math.floor(Math.random() * 1e9);
+  const cut = (cells, name) => {
+    tell('carve-out', 'Cutting…');
+    work({ kind: 'carve', cells, count, seed }, ({ done: c }) => { const p = { name: `${name} in ${c.pieces.length} pieces`, goal: { required: cells, optional: [] }, frame: null, pieces: c.pieces.map((x, i) => ({ label: String.fromCharCode(65 + i), cells: x })) }; mark(''); show(p, c.pieces, c.answer, null); $('text').value = K.printPuzzle(p); tell('carve-out', `${K.plural(cells.length, 'cell')}. Find the key: it is the only piece that moves.`); }, (e) => tell('carve-out', e.replace(/^./, (x) => x.toUpperCase()), true)); $('carve').disabled = true;
+  };
+  try {
+    if (kind === 'model') { const f = $('file').files[0]; if (!f) throw new Error('Choose an STL file first.'); const bytes = new Uint8Array(await f.arrayBuffer()); tell('carve-out', 'Reading the model…'); work({ kind: 'stl', bytes, size }, ({ done }) => cut(done, f.name.replace(/\.stl$/i, '')), (e) => tell('carve-out', e.replace(/^./, (x) => x.toUpperCase()), true)); $('carve').disabled = true; } else if (kind === 'letter') cut(K.letter($('letter').value || ' '), $('letter').value.toUpperCase()); else cut(K.shape(kind, size), kind[0].toUpperCase() + kind.slice(1));
+  } catch (e) { tell('carve-out', e.message, true); }
+};
+
+const tab = (n) => { document.querySelectorAll('nav button').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === n)); document.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== n; }); };
+document.querySelectorAll('nav button').forEach((b) => { b.onclick = () => tab(b.dataset.tab); });
+const file = (name, data, type) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }, slug = () => S.puzzle.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'puzzle';
+$('stl').onclick = () => file(slug() + '.stl', K.plateSTL(S.puzzle.pieces.map((p) => p.cells)), 'model/stl');
+$('book').onclick = () => file(slug() + '-booklet.html', K.booklet(S.puzzle, S), 'text/html');
+$('save').onclick = () => file(slug() + '.txt', K.printPuzzle(S.puzzle), 'text/plain');
+
+// ---------------------------------------------------------------- the shelf
+function open(text) { const p = K.parsePuzzle(text), r = K.solvePuzzle(p, { limit: 600, nodeLimit: 2e5 }); stop(); show(p, r.solutions[0].fit, r.solutions[0].answer, r); $('text').value = text; mark(p.name); }
+K.SHELF.forEach(({ text, note, fit }) => {
+  const p = K.parsePuzzle(text), li = document.createElement('li'), b = document.createElement('button'); b.dataset.name = p.name;
+  b.innerHTML = K.picture(fit.map((c, i) => ({ points: c.map(K.unpack), colour: K.wood(i) })), { unit: 5, width: 52, label: '' }) + `<span><b>${esc(p.name)}</b><span>${esc(note)}</span></span>`;
+  b.onclick = () => open(text); li.append(b); $('shelf').append(li);
+});
+open(K.SHELF[0].text);
+addEventListener('resize', () => { dirty = true; });
+globalThis.studio = { S, view, step, open, under, toScreen, state, draw: () => { dirty = true; }, busy: () => !!(S.tween || S.queue.length || S.playing) };
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
