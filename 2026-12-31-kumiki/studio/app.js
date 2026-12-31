@@ -304,8 +304,9 @@ $('shape').onchange = shapeRow; $('size').oninput = $('count').oninput = sizes; 
 $('carve').onclick = async () => {
   const kind = $('shape').value, count = +$('count').value, size = +$('size').value, seed = Math.floor(Math.random() * 1e9);
   const cut = (cells, name) => {
+    const lost = cells.lost ? ` The model has loose parts: ${K.plural(cells.lost, 'cell')} left out.` : '';
     tell('carve-out', 'Cutting…');
-    work({ kind: 'carve', cells, count, seed }, ({ done: c }) => { const p = { name: `${name} in ${c.pieces.length} pieces`, goal: { required: cells, optional: [] }, frame: null, pieces: c.pieces.map((x, i) => ({ label: String.fromCharCode(65 + i), cells: x })) }; mark(''); show(p, c.pieces, c.answer, null); $('text').value = K.printPuzzle(p); tell('carve-out', `${K.plural(cells.length, 'cell')}. Find the key: it is the only piece that moves.`); }, (e) => tell('carve-out', e.replace(/^./, (x) => x.toUpperCase()), true)); $('carve').disabled = true;
+    work({ kind: 'carve', cells, count, seed }, ({ done: c }) => { const p = { name: `${name} in ${c.pieces.length} pieces`, goal: { required: cells, optional: [] }, frame: null, pieces: c.pieces.map((x, i) => ({ label: String.fromCharCode(65 + i), cells: x })) }; mark(''); show(p, c.pieces, c.answer, null); $('text').value = K.printPuzzle(p); tell('carve-out', `${K.plural(cells.length, 'cell')}. Find the key: it is the only piece that moves.${lost}`); }, (e) => tell('carve-out', e.replace(/^./, (x) => x.toUpperCase()), true)); $('carve').disabled = true;
   };
   try {
     if (kind === 'model') { const f = $('file').files[0]; if (!f) throw new Error('Choose an STL file first.'); const bytes = new Uint8Array(await f.arrayBuffer()); tell('carve-out', 'Reading the model…'); work({ kind: 'stl', bytes, size }, ({ done }) => cut(done, f.name.replace(/\.stl$/i, '')), (e) => tell('carve-out', e.replace(/^./, (x) => x.toUpperCase()), true)); $('carve').disabled = true; } else if (kind === 'letter') cut(K.letter($('letter').value || ' '), $('letter').value.toUpperCase()); else cut(K.shape(kind, size), kind[0].toUpperCase() + kind.slice(1));

@@ -107,7 +107,7 @@ function invent(o) {
 function carveCmd(o) {
   const what = o._[0]; if (!what) throw new Usage(`carve what? ${Object.keys(SHAPES).join(', ')}, a letter, or a model.stl`);
   sizes(o); const size = whole(o, 'size', 0, 3, 24), seed = whole(o, 'seed', 1, 0); let cells;
-  if (/\.stl$/i.test(what)) cells = voxelise(readSTL(fs.readFileSync(what)), size || 12);
+  if (/\.stl$/i.test(what)) { cells = voxelise(readSTL(fs.readFileSync(what)), size || 12); if (cells.lost) say(`The model is in loose parts at this size. Using the largest and leaving out ${plural(cells.lost, 'cell')}.`); }
   else if (what.length === 1) { if (o.size) throw new Usage('letters have one size'); cells = letter(what); } else cells = shape(what.toLowerCase(), size);
   const c = carve(cells, whole(o, 'pieces', 5, 3, 16), { seed }), labels = c.pieces.map((_, i) => String.fromCharCode(65 + i));
   referee(checkFit({ required: cells, optional: [] }, c.pieces.map((x) => ({ cells: x })), c.pieces)); referee(checkMoves(c.pieces, c.answer.moves));

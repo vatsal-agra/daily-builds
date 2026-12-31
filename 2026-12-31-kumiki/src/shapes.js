@@ -78,5 +78,7 @@ export function voxelise(triangles, size = 12) {
   }
   const pts = []; for (let z = 0; z < dim[2]; z++) for (let y = 0; y < dim[1]; y++) for (let x = 0; x < dim[0]; x++) if (votes[at([x, y, z])] >= 2) pts.push([x, y, z]);
   if (!pts.length) throw new Error('nothing solid was found in the model; is it closed?');
-  return largest(normal(pts));
+  const all = normal(pts), one = largest(all);
+  one.lost = all.length - one.length; // cells in loose parts, left out
+  return one;
 }

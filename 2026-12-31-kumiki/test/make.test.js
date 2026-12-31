@@ -76,6 +76,7 @@ test('cutting patterns rebuild the piece, and not its mirror image', () => {
 });
 test('STL models become cells again', () => {
   const rnd = random(3); for (let i = 0; i < 20; i++) { const cells = randomParts(rnd, 5, 4, 4, 1).parts[0], s = bounds(cells).size, back = voxelise(readSTL(pieceSTL(cells, { gap: 0 })), Math.max(...s)); assert.equal(shapeId(back), shapeId(normal(cells.map(unpack)))); }
+  assert.ok(voxelise(readSTL(plateSTL([box(3, 3, 3), box(2, 2, 2)])), 10).lost > 0); assert.equal(voxelise(readSTL(pieceSTL(box(3, 3, 3))), 6).lost, 0);
   assert.throws(() => readSTL(new Uint8Array(3)), /not an STL/); assert.throws(() => readSTL(new TextEncoder().encode('vertex a b c\nvertex 1 2 3\nvertex 1 2 3')), /broken/);
   assert.equal(surface(box(1, 1, 1), 0).quads.length, 6);
 });

@@ -31,6 +31,17 @@ separate versions, and fed the command line rubbish.
 | 11 | The inventor accepted thick three-stick burrs, for which it never found one design. | refused, with the reason; solving them still works |
 | 12 | "though the pieces seem to fit in 1 way" when there was only one. | said only when there are false fits |
 
+## Second round, after the studio and the workshop files
+
+| # | problem | fix |
+|---|---|---|
+| 13 | STL pieces were not shrunk on the faces of their lowest row, so printed pieces would have jammed. Found by measuring the volume of the exported file. | the marker for "ignore this neighbour" no longer looks like a real position |
+| 14 | Saw patterns were a mirror image of the piece. | rows run the right way; a test follows the paper with an imaginary saw and compares the result |
+| 15 | Reset crashed after a few moves. | fixed; covered by the browser test |
+| 16 | A key had to be dragged its full length to come out. | once its way is open, it leaves by itself |
+| 17 | Choosing one piece only dimmed the others, so an inner piece stayed hidden. | the others disappear |
+| 18 | An STL model in loose parts was cut down to its largest part without a word. | says how much was left out |
+
 ## Limits that stay
 
 - Pieces only slide along the three axes. Real burrs sometimes open by twisting; Kumiki will
@@ -38,5 +49,7 @@ separate versions, and fed the command line rubbish.
 - The first removal takes the fewest moves possible. After that, each group is again opened
   in the fewest moves, but another choice of first removal might make the total shorter.
 - Very small shapes cannot always be locked (a 4-cell cube into 8 pieces, for one).
+- Nobody has printed or sawn one of these yet. The files are checked by computer only.
+- In the studio a piece that is out goes back in by stepping back, not by dragging.
 - Cutler's larger count, 119,979 solid burrs from all pieces, was not reproduced: it needs a
   different enumeration.
