@@ -1,0 +1,8 @@
+name: Level nine, found by Kumiki
+goal: burr
+piece 372: burr 372
+piece 762: burr 762
+piece 766: burr 766
+piece 768: burr 768
+piece 960: burr 960
+piece 1015: burr 1015

@@ -1,0 +1,23 @@
+name: Soma cube
+goal: box 3 3 3
+piece V
+  ##
+  #.
+piece L
+  ###
+  #..
+piece T
+  ###
+  .#.
+piece Z
+  ##.
+  .##
+piece corner
+  ## #.
+  #. ..
+piece left
+  ## .#
+  #. ..
+piece right
+  ## ..
+  #. #.

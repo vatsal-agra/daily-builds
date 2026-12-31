@@ -1,0 +1,7 @@
+name: A classic solid burr
+goal: burr
+piece A: burr 1
+piece B: burr 188
+piece C: burr 824
+piece D: burr 975
+piece E x2: burr 1024
