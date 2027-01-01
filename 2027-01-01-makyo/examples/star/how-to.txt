@@ -1,0 +1,11 @@
+star: a clear block that throws a picture
+
+Piece      60 x 60 mm, 7.8 mm thick at its thinnest, 10 mm at its thickest
+Material   clear, refractive index 1.49
+Light      the Sun, square on to the piece
+Picture    60 x 60 mm on a wall parallel to the piece, 300 mm away along the light
+Finest     details smaller than about 2.8 mm blur away, because the Sun is not a point
+
+The flat face goes towards the light, the carved face towards the wall.
+The top of the picture is at +Y. In the files you look at the worked face, so the piece looks left-right reversed there. That is right: do not mirror it.
+Polish the carved face until it is clear, without rounding the surface. Both faces must be clear.

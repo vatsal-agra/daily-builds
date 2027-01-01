@@ -1310,3 +1310,17 @@
     - studio: pull wooden pieces by hand, hints from any position, recut sticks, invent and carve;
     - workshop files: STL with play between pieces, full-size saw patterns, a step-by-step booklet.
 - **Verdict:** Shipped. 4/4 required + 2/2 stretch. It invents level 9 burrs (nine moves to free the first piece) in seconds; 10 is the most reported for a single-solution one. Its count of saw-cut solid burrs matches the reported 314, and slow separate searches agree on hundreds of thousands of puzzles. The review and later testing found 18 issues, all fixed; the worst were printed pieces that would have jammed and saw patterns drawn as mirror images. 21 tests, 32 studio checks and `demo.sh` green. Limits: pieces slide but never twist; nobody has made one yet.
+
+## 2027-01-01 — Makyo
+- **What:** A from-scratch **designer of surfaces that throw a picture**, and the repo's first caustics / optimal-transport build. Give it a picture and it shapes a clear block or a mirror that looks almost plain, yet puts that picture on the wall when light hits it, and writes the files to mill it.
+- **Stack:** Plain JavaScript modules with no dependencies, one engine shared by a Node command line and a single-file offline browser studio; hand-written WebGL 2; Playwright for the studio test only.
+- **Features shipped:**
+  - All 4 required:
+    - picture to surface: PNG, words or drawings, with real refraction;
+    - real lights: the Sun or a lamp of any size, slanted light, wall or floor, sharpened against the light's own blur;
+    - workshop files: closed STL, 16-bit height map, ball-nose G-code, set-up sheet, fitted to a given sheet thickness;
+    - proof by light: rebuilds the surface from the STL or G-code, cutter ridges included, and sends random photons through it.
+  - Both stretch:
+    - magic mirrors;
+    - studio: a 3-D room where you move the wall and watch the picture form, photos and freehand drawing, downloads.
+- **Verdict:** Shipped. 4/4 required + 2/2 stretch. Simple pictures come out with a 97 to 99% match in simulation, designed in about a second; on more than 200 random set-ups, photons through the exported STL never fell more than 5 points short of the claim. The review found 13 issues, all fixed; the worst was the top of the picture going missing in slanted light. 25 tests, 24 studio checks and `demo.sh` green. Limits: nobody has made one yet; the surface must be true to about 0.01 mm, so ordinary 3-D prints will struggle; sunlight is too wide for fine detail beyond about 300 mm.

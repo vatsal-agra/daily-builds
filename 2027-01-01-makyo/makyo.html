@@ -157,7 +157,7 @@ const ball = (x, y, cx, cy, rx, ry = rx) => (Math.hypot((x - cx) / rx, (y - cy) 
 const poly = (x, y, p) => { let d = Infinity, s = 1; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const ex = p[j][0] - p[i][0], ey = p[j][1] - p[i][1], wx = x - p[i][0], wy = y - p[i][1], t = clamp((wx * ex + wy * ey) / (ex * ex + ey * ey)); d = Math.min(d, Math.hypot(wx - ex * t, wy - ey * t)); const a = y >= p[i][1], b = y < p[j][1], c = ex * wy > ey * wx; if ((a && b && c) || (!a && !b && !c)) s = -s; } return s * d; };
 const seg = (x, y, a, b) => { const ex = b[0] - a[0], ey = b[1] - a[1], t = clamp(((x - a[0]) * ex + (y - a[1]) * ey) / (ex * ex + ey * ey)); return Math.hypot(x - a[0] - ex * t, y - a[1] - ey * t); };
 const star = (n, r, q, cx = 0, cy = 0) => Array.from({ length: 2 * n }, (_, i) => { const a = Math.PI * (i / n + 0.5), l = i & 1 ? q : r; return [cx + l * Math.cos(a), cy + l * Math.sin(a)]; });
-const STAR = star(5, 0.85, 0.36), TINY = [[-0.45, 0.5, 0.13], [-0.68, -0.15, 0.08], [0.02, 0.1, 0.1], [-0.3, -0.6, 0.07], [0.72, 0.74, 0.07]].map(([x, y, r]) => star(5, r, r * 0.42, x, y));
+const STAR = star(5, 0.85, 0.36), TINY = [[-0.45, 0.5, 0.13], [-0.68, -0.15, 0.08], [0.02, 0.1, 0.1], [-0.12, -0.3, 0.07], [0.72, 0.74, 0.07]].map(([x, y, r]) => star(5, r, r * 0.42, x, y));
 const E = 0.012, fill = (d) => step(E, -E, d);
 
 /** Built-in drawings: brightness at (x, y), each from -1 to 1, y up. */

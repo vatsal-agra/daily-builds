@@ -1,0 +1,19 @@
+{
+  "kind": "block",
+  "width": 60,
+  "height": 60,
+  "base": 7.764253285951229,
+  "index": 1.49,
+  "light": "sun",
+  "lampSize": 3,
+  "lampDistance": 1500,
+  "slant": 0,
+  "lean": 0,
+  "distance": 300,
+  "picture": [
+    60,
+    60
+  ],
+  "relief": 2.2357467140487715,
+  "match": 0.9862
+}
