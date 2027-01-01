@@ -50,6 +50,7 @@ export function toGcode(D, { ball = 6, gap, feed = 1500, rough = 2500, plunge = 
   const { h, nx, ny, S, relief, steep } = D, R = ball / 2, dx = S.width / nx, dy = S.height / ny, read = smooth(nx, ny, dx, dy, h);
   for (const [k, v] of Object.entries({ ball, feed, rough, plunge, spindle })) if (!(v > 0)) throw new Error(`${k} should be a positive number`);
   gap = gap || passGap(S, ball); if (gap > ball / 2) throw new Error('the passes are further apart than half the cutter'); if (S.height / gap > 40000) throw new Error('more than 40000 passes: use a larger cutter or a wider gap');
+  const stepX = Math.min(0.4, Math.max(0.1, dx)); if ((S.height / gap) * (S.width / stepX) > 5e6) throw new Error(`passes ${gap.toFixed(3)} mm apart would make a file of ${Math.round(S.height / gap * S.width / stepX / 6e4)} MB: use a larger ball or a wider gap`);
   const reach = Math.min(0.95 * R, R * Math.sin(steep * RAD) + Math.max(dx, dy)), over = R * Math.sin(steep * RAD) + 0.5, ri = Math.ceil(reach / dx), rj = Math.ceil(reach / dy);
   /** Height of the ball's tip when it just touches the surface at (x, y), judged over the whole area under the ball. */
   const tip = (x, y) => {
@@ -73,18 +74,18 @@ export function toGcode(D, { ball = 6, gap, feed = 1500, rough = 2500, plunge = 
     out.push(`G0 Z${safe}`); return len;
   };
   const down = Math.min(R, 2); for (let z = -down, k = 1; z > -relief - 1e-9 - down && relief > down; z -= down, k++) { out.push(`(rough cut ${k})`); roughLength += raster(ball * 0.4, 1, (x, y) => Math.max(z, tip(x, y) + allowance), rough); }
-  out.push('(finish)'); length = raster(gap, Math.min(0.4, Math.max(0.1, dx)), tip, feed); out.push('M5', 'M30', '');
-  return { code: out.join('\n'), gap, ball, minutes: length / feed + roughLength / rough, ridge: gap * gap / (8 * R), tooTight: D.tight < R };
+  out.push('(finish)'); length = raster(gap, stepX, tip, feed); out.push('M5', 'M30', '');
+  return { code: out.join('\n'), gap, ball, minutes: length / feed + roughLength / rough, finish: length / feed, ridge: gap * gap / (8 * R), tooTight: D.tight < R };
 }
 
-const mm = (v) => (v < 10 ? v.toFixed(1) : v.toFixed(0));
+const time = (m) => (m < 90 ? `${Math.round(m)} minutes` : `${(m / 60).toFixed(1)} hours`), mm = (v) => (v < 10 ? v.toFixed(1) : v.toFixed(0));
 /** How to set the piece up, in words. */
 export function howTo(D, name, cut) {
   const { S } = D, mirror = S.kind === 'mirror', sun = S.light === 'sun', detail = 2 * Math.max(...S.blur), lines = [];
   lines.push(`${name}: a ${mirror ? 'mirror' : 'clear block'} that throws a picture`, '', `Piece      ${mm(S.width)} x ${mm(S.height)} mm, ${mm(S.base)} mm thick at its thinnest, ${mm(S.base + D.relief)} mm at its thickest`, `Material   ${mirror ? 'anything that takes a mirror polish' : `clear, refractive index ${S.index}`}`, `Light      ${sun ? 'the Sun' : `a lamp ${mm(S.lampSize)} mm across, ${mm(S.lampDistance)} mm away`}${S.slant ? `, coming from above at ${S.slant} degrees to the piece's face-on direction` : ', square on to the piece'}`,
     `Picture    ${mm(S.picture[0])} x ${mm(S.picture[1])} mm on a ${S.lean === 90 ? 'floor or table' : S.lean ? `wall leaning ${S.lean} degrees` : 'wall parallel to the piece'}, ${mm(S.distance)} mm away along the light`, `Finest     details smaller than about ${mm(detail)} mm blur away, because the ${sun ? 'Sun' : 'lamp'} is not a point`, '');
   lines.push(mirror ? 'The worked face is the mirror. Light strikes it and the picture appears on the same side.' : 'The flat face goes towards the light, the carved face towards the wall.', 'The top of the picture is at +Y. In the files you look at the worked face, so the piece looks left-right reversed there. That is right: do not mirror it.', mirror ? 'Polish to a mirror without rounding the surface.' : 'Polish the carved face until it is clear, without rounding the surface. Both faces must be clear.');
-  if (cut) lines.push('', `Cutting    ${cut.ball} mm ball nose, passes ${cut.gap.toFixed(3)} mm apart, about ${cut.minutes < 90 ? `${Math.round(cut.minutes)} minutes` : `${(cut.minutes / 60).toFixed(1)} hours`}`, ...(cut.tooTight ? [`Warning: hollows as tight as ${D.tight.toFixed(1)} mm radius are too tight for this cutter and will be left shallow.`] : []));
+  if (cut) lines.push('', `Cutting    ${cut.ball} mm ball nose, passes ${cut.gap.toFixed(3)} mm apart, about ${time(cut.minutes)}`, ...(cut.gap < 0.08 && cut.ball >= 3 ? [`           Passes this close show the picture even before polishing. If you will polish anyway, 0.1 mm is enough: about ${time(cut.finish * cut.gap / 0.1 + cut.minutes - cut.finish)}.`] : []), ...(cut.tooTight ? [`Warning: hollows as tight as ${D.tight.toFixed(1)} mm radius are too tight for this cutter and will be left shallow.`] : []));
   return lines.join('\n') + '\n';
 }
 export const wanted = (D) => asSeen(D.nx, D.ny, D.goal), expected = (D) => asSeen(D.nx, D.ny, D.seen);

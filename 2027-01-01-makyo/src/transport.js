@@ -118,13 +118,14 @@ function once({ nx, ny, lx, ly, tx, ty, f, g, start, tol = 0.01, most = 40, repo
 
 /**
  * Turns the map round: where on the picture each node of the piece must send its light.
- * Returns positions U, V in cells of the picture, from 0 to nx and ny.
+ * Returns positions U, V in cells of the picture, from 0 to nx and ny. lit: the share of
+ * the piece's height, from the bottom, that the map covers; the rest copies its edge.
  */
-export function invert(nx, ny, lx, ly, tx, ty, u) {
+export function invert(nx, ny, lx, ly, tx, ty, u, lit = 1) {
   const sx = nx + 1, N = nodes(nx, ny), hx = lx / nx, hy = ly / ny, X = new Float64Array(N), Y = new Float64Array(N), U = new Float64Array(N).fill(-1), V = new Float64Array(N);
   for (let j = 0, n = 0; j <= ny; j++) for (let i = 0; i <= nx; i++, n++) {
     X[n] = i && i < nx ? i + (u[n + 1] - u[n - 1]) / (2 * hx) * nx / tx : i;
-    Y[n] = j && j < ny ? j + (u[n + sx] - u[n - sx]) / (2 * hy) * ny / ty : j;
+    Y[n] = j && j < ny ? j + (u[n + sx] - u[n - sx]) / (2 * hy) * ny / ty : j; Y[n] *= lit;
   }
   const tri = (a, b, c, ua, va, ub, vb, uc, vc) => {
     const x0 = X[a], y0 = Y[a], ex = X[b] - x0, ey = Y[b] - y0, fx = X[c] - x0, fy = Y[c] - y0, D = ex * fy - ey * fx; if (Math.abs(D) < 1e-12) return;
@@ -135,6 +136,7 @@ export function invert(nx, ny, lx, ly, tx, ty, u) {
     }
   };
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const n = j * sx + i; if ((i + j) & 1) { tri(n, n + 1, n + sx, i, j, i + 1, j, i, j + 1); tri(n + sx + 1, n + sx, n + 1, i + 1, j + 1, i, j + 1, i + 1, j); } else { tri(n, n + 1, n + sx + 1, i, j, i + 1, j, i + 1, j + 1); tri(n, n + sx + 1, n + sx, i, j, i + 1, j + 1, i, j + 1); } }
+  for (let j = Math.floor(lit * ny) + 1; j <= ny; j++) for (let i = 0; i <= nx; i++) { const n = j * sx + i; U[n] = U[n - sx]; V[n] = ny; }
   // a node missed by rounding takes its neighbours' average
   for (let j = 0, n = 0; j <= ny; j++) for (let i = 0; i <= nx; i++, n++) if (U[n] < 0) { let a = 0, b = 0, c = 0; for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = n + di + dj * sx; if (i + di >= 0 && i + di <= nx && j + dj >= 0 && j + dj <= ny && U[k] >= 0) { a += U[k] - di; b += V[k] - dj; c++; } } if (c) { U[n] = Math.max(0, Math.min(nx, a / c)); V[n] = Math.max(0, Math.min(ny, b / c)); } }
   return [U, V];

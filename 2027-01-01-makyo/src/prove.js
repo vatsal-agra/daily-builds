@@ -89,16 +89,18 @@ export function shoot(piece, setup, { photons = 2e6, across = 128, seed = 1 } = 
   const going = unit([0, -Math.sin(th), mirror ? -Math.cos(th) : Math.cos(th)]), side = [1, 0, 0], rise = [0, going[2], -going[1]], leaves = [0, -Math.sin(th), Math.cos(th)];
   const wall = [0, -Math.sin(ph), Math.cos(ph)], spot = leaves.map((c, k) => c * distance + (k === 2 ? base : 0)), up = [0, Math.cos(ph), Math.sin(ph)], right = [-1, 0, 0];     // the viewer looks along +z
   const sun = Math.tan(0.533 / 2 * RAD), lamp = light === 'lamp', zs = mirror ? piece.thickest : 0, source = going.map((c, k) => -c * lampDistance + (k === 2 ? (mirror ? base : 0) : 0)), o = [0, 0, 0];
-  const m = Math.ceil(Math.sqrt(photons)); let sent = 0, through = 0, inside = 0, lost = 0;
+  const m = Math.ceil(Math.sqrt(photons)); // slanted light reaches the rim of a mirror from beside it, so start a little wider
+  const wide = mirror ? piece.thickest * Math.tan(th) + (lamp ? piece.thickest * H / lampDistance : 0) + 0.5 : 0; let sent = 0, through = 0, inside = 0, lost = 0;
   for (let b = 0; b < m; b++) for (let a = 0; a < m; a++) {
     // aim at an evenly spread, jittered point of the entry plane, from a random point of the light's disc
-    const x = ((a + roll()) / m - 0.5) * W, y = ((b + roll()) / m - 0.5) * H, r = Math.sqrt(roll()), f = 2 * Math.PI * roll(), u = r * Math.cos(f), q = r * Math.sin(f); let d, k;
+    const x = ((a + roll()) / m - 0.5) * (W + 2 * wide), y = ((b + roll()) / m - 0.5) * (H + 2 * wide), r = Math.sqrt(roll()), f = 2 * Math.PI * roll(), u = r * Math.cos(f), q = r * Math.sin(f); let d, k;
     if (lamp) { const s = source.map((c, i) => c + lampSize / 2 * (u * side[i] + q * rise[i])), D = [x - s[0], y - s[1], zs - s[2]], l = Math.hypot(...D); d = D.map((c) => c / l); k = Math.abs(d[2]) * lampDistance * lampDistance / (l * l); } else { d = unit(going.map((c, i) => c + sun * (u * side[i] + q * rise[i]))); k = Math.abs(d[2]); }
     sent += k; let px = x, py = y, z = zs;
     if (!mirror) { const e = bend(d, [0, 0, -1], 1 / index); d = e.d; k *= e.pass; }
     // walk to where the ray meets the worked face
-    let ok = true; for (let i = 0; i < 12; i++) { if (!piece.face(px, py, o)) { ok = false; break; } const g = o[0] - piece.foot - z, den = d[2] - o[1] * d[0] - o[2] * d[1], t = g / den; px += t * d[0]; py += t * d[1]; z += t * d[2]; if (Math.abs(t) < 1e-7) break; }
-    if (!ok) { lost += k; continue; } const n = unit([-o[1], -o[2], 1]);
+    let ok = true; const e9 = 1e-9, into = (v, h) => Math.max(-h, Math.min(h, v)); for (let i = 0; i < 12; i++) { if (!(mirror ? piece.face(into(px, W / 2 - e9), into(py, H / 2 - e9), o) : piece.face(px, py, o))) { ok = false; break; } const g = o[0] - piece.foot - z, den = d[2] - o[1] * d[0] - o[2] * d[1], t = g / den; px += t * d[0]; py += t * d[1]; z += t * d[2]; if (Math.abs(t) < 1e-7) break; }
+    if (mirror && (Math.abs(px) > W / 2 || Math.abs(py) > H / 2)) ok = false;
+    if (!ok) { if (mirror) sent -= k; else lost += k; continue; } const n = unit([-o[1], -o[2], 1]);
     if (mirror) { const c = dot(d, n); if (c >= 0) { lost += k; continue; } d = d.map((e, i) => e - 2 * c * n[i]); } else { const e = bend(d, n.map((c) => -c), index); if (!e) { lost += k; continue; } d = e.d; k *= e.pass; }
     const toward = dot(d, wall), P = [px, py, z], gap = [spot[0] - P[0], spot[1] - P[1], spot[2] - P[2]], t = dot(gap, wall) / toward; if (!(t > 0)) { lost += k; continue; } through += k;
     const q2 = [P[0] + t * d[0] - spot[0], P[1] + t * d[1] - spot[1], P[2] + t * d[2] - spot[2]], i = Math.floor((dot(q2, right) / pw + 0.5) * w), j = Math.floor((0.5 - dot(q2, up) / phh) * h);

@@ -40,7 +40,12 @@ export function shine(S, nx, ny, h, view = {}) {
     }
   }
   const scale = nx * ny / total; for (let i = 0; i < raw.length; i++) raw[i] *= scale; for (let i = 0; i < held.length; i++) held[i] *= scale;
-  return { W, H, pad, raw, held, X, Y, seen: disc(raw, W, H, rx, ry), rx, ry, kept: inside / total };
+  const seen = disc(raw, W, H, rx, ry);
+  // nodes on the rim stand for half a cell, so a sharp picture would look dim there: show what is just inside
+  const row = (a, b) => { seen[a] = Math.max(seen[a], seen[b]); };
+  if (rx < 1.5) for (let j = 0; j <= ny; j++) { const a = (j + pad) * W + pad; row(a, a + 1); row(a + nx, a + nx - 1); }
+  if (ry < 1.5) for (let i = 0; i <= nx; i++) { const a = pad * W + pad + i; row(a, a + W); row(a + ny * W, a + (ny - 1) * W); }
+  return { W, H, pad, raw, held, X, Y, seen, rx, ry, kept: inside / total };
 }
 
 const drop = (v, W, x, y, m) => { const a = x | 0, b = y | 0, s = x - a, t = y - b, o = b * W + a; v[o] += m * (1 - s) * (1 - t); v[o + 1] += m * s * (1 - t); v[o + W] += m * (1 - s) * t; v[o + W + 1] += m * s * t; };
@@ -88,6 +93,13 @@ export function sharpened(goal, nx, ny, rx, ry, floor, turns = 12) {
   return g;
 }
 
+/** Slanted light enters a block through its flat face, so it never reaches a strip along the top of the carved one. This is the share it does reach. */
+function litShare(S) {
+  if (S.kind === 'mirror' || !S.slant) return 1; S.arrive(0, 0, S.base, 0, 0);
+  const guess = Math.min(0.15 * S.height, 0.03 * S.width * S.height / Math.abs(S.bend[1])), strip = (S.base + guess) * Math.abs(S.a[1] / S.a[2]), lit = 1 - strip / S.height;
+  if (lit < 0.3) throw new Error('the block is too thick for its height to be lit at this slant: make it larger or thinner'); return lit;
+}
+
 /**
  * S: a scene. want: brightness wanted at the (nx+1)(ny+1) nodes of the picture, in the
  * frame of the piece (see picture.js). Returns the surface and how well it does.
@@ -95,13 +107,14 @@ export function sharpened(goal, nx, ny, rx, ry, floor, turns = 12) {
 export function design(S, nx, ny, want, { rounds = 8, dark = 0.06, sharpen = true, report } = {}) {
   const sx = nx + 1, N = sx * (ny + 1), dx = S.width / nx, dy = S.height / ny, [pw, ph] = S.picture;
   let top = 0, mean = 0; for (const v of want) { if (!(v >= 0)) throw new Error('the picture has values that are not brightnesses'); top = Math.max(top, v); } if (!(top > 0)) throw new Error('the picture is completely black, so there is nowhere to send the light');
+  let least = Infinity; for (const v of want) least = Math.min(least, v); if (top - least < 0.02 * top) throw new Error('the picture is one even brightness, which is what a flat window gives');
   const goal = want.map((v) => dark + (1 - dark) * v / top); for (const v of goal) mean += v; mean /= N; for (let i = 0; i < N; i++) goal[i] /= mean;
   const ask = sharpen ? sharpened(goal, nx, ny, S.blur[0] * nx / pw, S.blur[1] * ny / ph, 0.5 * dark / mean) : goal;
   // work in stretched coordinates in which the needed slope is exactly the gradient of the transport potential
-  const s = S.bend.map((b) => Math.sqrt(Math.abs(b))), f = new Float64Array(N);
-  for (let j = 0, n = 0; j <= ny; j++) for (let i = 0; i <= nx; i++, n++) f[n] = S.land((i - nx / 2) * dx, (j - ny / 2) * dy, S.base, 0, 0).power;
+  const s = S.bend.map((b) => Math.sqrt(Math.abs(b))), f = new Float64Array(N), lit = litShare(S);
+  for (let j = 0, n = 0; j <= ny; j++) for (let i = 0; i <= nx; i++, n++) f[n] = Math.max(1e-3, S.land((i - nx / 2) * dx, (j * lit - ny / 2) * dy, S.base, 0, 0).power);
   const lx = pw / s[0], ly = ph / s[1], hx = lx / nx, hy = ly / ny, flat = new Float64Array(nx * ny).fill(1);
-  const plan = transport({ nx, ny, lx, ly, tx: S.width / s[0], ty: S.height / s[1], f: ask, g: f }), [U, V] = invert(nx, ny, lx, ly, S.width / s[0], S.height / s[1], plan.u);
+  const plan = transport({ nx, ny, lx, ly, tx: S.width / s[0], ty: lit * S.height / s[1], f: ask, g: f }), [U, V] = invert(nx, ny, lx, ly, S.width / s[0], lit * S.height / s[1], plan.u, lit);
   const p = new Float64Array(N), q = new Float64Array(N); let h = new Float64Array(N), best = null, flow = null;
   const settle = () => {
     for (let j = 0, n = 0; j <= ny; j++) for (let i = 0; i <= nx; i++, n++) { const a = S.aim((i - nx / 2) * dx, (j - ny / 2) * dy, S.base + h[n], (U[n] / nx - 0.5) * pw, (V[n] / ny - 0.5) * ph); p[n] = a[0]; q[n] = a[1]; }
@@ -132,5 +145,13 @@ export function design(S, nx, ny, want, { rounds = 8, dark = 0.06, sharpen = tru
     relief = Math.max(relief, best.h[n]); steep = Math.max(steep, Math.hypot(P[n], Q[n]));
     if (i && j && i < nx && j < ny) { const a = (best.h[n + 1] + best.h[n - 1] - 2 * best.h[n]) / (dx * dx), c = (best.h[n + sx] + best.h[n - sx] - 2 * best.h[n]) / (dy * dy), b = (best.h[n + sx + 1] - best.h[n + sx - 1] - best.h[n - sx + 1] + best.h[n - sx - 1]) / (4 * dx * dy), k = (a + c) / 2 + Math.hypot((a - c) / 2, b); if (k > 1 / tight) tight = 1 / k; }
   }
+  if (best.kept < 0.9 || relief > 0.4 * S.distance || relief > Math.max(S.width, S.height)) throw new Error('no surface can bend the light that sharply: move the wall further away, or make the picture smaller');
   return { ...best, S, nx, ny, goal, lift: plan.lift, steps: plan.steps, relief, steep: Math.atan(steep) * 180 / Math.PI, tight };
+}
+
+/** The same, in a blank of a given thickness: the thinnest part is whatever the relief leaves. */
+export function designIn(blank, S, scene, ...rest) {
+  let D = design(S, ...rest);
+  for (let k = 0; k < 2; k++) { const base = blank - D.relief; if (base < 0.5) throw new Error(`the surface is ${D.relief.toFixed(1)} mm deep, so a ${blank} mm blank is too thin: use one of at least ${Math.ceil(D.relief + 1)} mm, or move the wall further away`); D = design(scene(base), ...rest); }
+  D.S = scene(blank - D.relief); return D;
 }

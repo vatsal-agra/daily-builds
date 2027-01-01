@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { check, N } from './src/optics.js';
-import { design, gridFor } from './src/design.js';
+import { design, designIn, gridFor } from './src/design.js';
 import { DRAWINGS, drawing, lettering, onGrid } from './src/picture.js';
 import { readPng, shade, writePng } from './src/png.js';
 import { expected, howTo, toGcode, toHeightMap, toStl, wanted } from './src/make.js';
@@ -22,11 +22,12 @@ The piece
   --mirror                 a polished mirror instead of a clear block
   --width 100              mm; the height follows the picture
   --base 5                 least thickness, mm
+  --blank 12               or the thickness of the sheet you will cut it from, mm
   --material acrylic       ${Object.keys(N).join(', ')}, or an index such as 1.49
   --picture-width 100      size of the picture on the wall, mm; same as the piece if left out
   --invert                 bright and dark swapped
   --dark 0.06              light left in the black parts, 0.01 to 0.5
-  --fine 256               cells along the longer side, 64 to 768
+  --fine 256               cells along the longer side, 64 to 768; chosen for the light if left out
 The light
   --lamp 3                 a lamp 3 mm across instead of the Sun (a phone's flash is about 2 to 4)
   --lamp-distance 1500     mm
@@ -42,7 +43,7 @@ Proof
   --photons 2000000        how many to send
 `;
 const die = (m) => { console.error(`makyo: ${m}`); process.exit(1); };
-const FLAGS = ['mirror', 'invert', 'no-gcode', 'help'], VALUES = ['out', 'width', 'base', 'material', 'picture-width', 'dark', 'fine', 'lamp', 'lamp-distance', 'slant', 'distance', 'lean', 'ball', 'gap', 'feed', 'photons'];
+const FLAGS = ['mirror', 'invert', 'no-gcode', 'help'], VALUES = ['out', 'width', 'base', 'blank', 'material', 'picture-width', 'dark', 'fine', 'lamp', 'lamp-distance', 'slant', 'distance', 'lean', 'ball', 'gap', 'feed', 'photons'];
 function parse(argv) {
   const o = { _: [] };
   for (let i = 0; i < argv.length; i++) {
@@ -61,6 +62,8 @@ function load(name) {
   if (!fs.existsSync(name)) throw new Error(`there is no file or built-in drawing "${name}". Try: makyo pictures`); if (fs.statSync(name).isDirectory()) throw new Error(`"${name}" is a folder, not a picture`);
   const b = fs.readFileSync(name); if (b[0] === 0xff && b[1] === 0xd8) throw new Error('that is a JPEG. Save it as PNG, or drop it into the studio, makyo.html, which reads both'); return readPng(b, (d) => zlib.inflateSync(d));
 }
+/** Enough cells that the flat facets of the STL stay below the blur of the light. */
+const cells = (S) => Math.max(256, Math.min(512, Math.max(S.width, S.height) / Math.min(...S.blur) * 1.5));
 /** Stretches brightness so the picture is as bright as it can be, and saves it as a normal image. */
 const save = (file, p, top) => fs.writeFileSync(file, writePng(p.w, p.h, Float32Array.from(p.v, (v) => shade(Math.min(1, v / top))), { pack: (d) => zlib.deflateSync(d) }));
 const peak = (v) => Float64Array.from(v).sort()[Math.floor(v.length * 0.998)] || 1, mm = (v) => (v < 10 ? v.toFixed(1) : v.toFixed(0)), pct = (v) => `${(100 * v).toFixed(0)}%`;
@@ -70,10 +73,10 @@ function make(o) {
   const pic = load(name), given = settings(o), shape = pic.h / pic.w, height = given.width * shape; if (height < 10 || height > 1000) die(`the picture is ${pic.w} × ${pic.h}, so the piece would be ${mm(height)} mm high. It should be 10 to 1000 mm: change --width or crop the picture`);
   let S = check({ ...given, height }); const pw = num(o, 'picture-width', 1, 1e5);
   // the picture on the wall keeps its shape
-  const w = pw ?? Math.min(S.plain[0], S.plain[1] / shape); S = check({ ...given, height, picture: [w, w * shape] });
-  const [nx, ny] = gridFor(S.width, S.height, num(o, 'fine', 64, 768) ?? 256), D = design(S, nx, ny, onGrid(pic, nx, ny, { invert: !!o.invert }), { dark: num(o, 'dark', 0.01, 0.5) });
+  const w = pw ?? Math.min(S.plain[0], S.plain[1] / shape); const at = (base) => check({ ...given, height, picture: [w, w * shape], ...(base ? { base } : {}) }), blank = num(o, 'blank', 1, 500); if (blank && o.base) die('give --base or --blank, not both'); S = at();
+  const [nx, ny] = gridFor(S.width, S.height, num(o, 'fine', 64, 768) ?? cells(S)), job = [nx, ny, onGrid(pic, nx, ny, { invert: !!o.invert }), { dark: num(o, 'dark', 0.01, 0.5) }], D = blank ? designIn(blank, S, at, ...job) : design(S, ...job); S = D.S;
   const title = path.basename(name).replace(/\.png$/i, '').replace(/^text:/, ''), cut = o['no-gcode'] ? null : toGcode(D, { ball: num(o, 'ball', 0.5, 50), gap: num(o, 'gap', 0.005, 10), feed: num(o, 'feed', 10, 30000), title }), dir = o.out, put = (f, d) => fs.writeFileSync(path.join(dir, f), d);
-  fs.mkdirSync(dir, { recursive: true }); fs.rmSync(path.join(dir, 'piece.nc'), { force: true }); const pack = (d) => zlib.deflateSync(d), want = wanted(D), top = peak(want.v), setup = Object.fromEntries(['kind', 'width', 'height', 'base', 'index', 'light', 'lampSize', 'lampDistance', 'slant', 'lean', 'distance', 'picture'].map((k) => [k, S[k]]));
+  if (fs.existsSync(dir) && !fs.statSync(dir).isDirectory()) die(`"${dir}" is a file, not a folder`); fs.mkdirSync(dir, { recursive: true }); for (const f of ['piece.nc', 'proof-stl.png', 'proof-cut.png', 'proof-polished.png']) fs.rmSync(path.join(dir, f), { force: true }); const pack = (d) => zlib.deflateSync(d), want = wanted(D), top = peak(want.v), setup = Object.fromEntries(['kind', 'width', 'height', 'base', 'index', 'light', 'lampSize', 'lampDistance', 'slant', 'lean', 'distance', 'picture'].map((k) => [k, S[k]]));
   put('piece.stl', toStl(D, `Makyo ${title}`)); put('height.png', toHeightMap(D, pack)); if (cut) put('piece.nc', cut.code); save(path.join(dir, 'wanted.png'), want, top); save(path.join(dir, 'expected.png'), expected(D), top);
   put('setup.json', `${JSON.stringify({ ...setup, relief: D.relief, match: +D.match.toFixed(4) }, null, 2)}\n`); put('how-to.txt', howTo(D, title, cut));
   console.log(howTo(D, title, cut)); console.log(`Match with the picture: ${pct(D.match)} (simulated). Files are in ${dir}`);
@@ -83,7 +86,7 @@ function make(o) {
 }
 function prove(o) {
   const dir = o._[1]; if (!dir) die('prove needs a folder made by "makyo make"'); const at = (f) => path.join(dir, f), need = (f) => { if (!fs.existsSync(at(f))) throw new Error(`there is no ${f} in ${dir}`); return fs.readFileSync(at(f)); };
-  let setup; try { setup = JSON.parse(need('setup.json')); } catch (e) { if (e instanceof SyntaxError) throw new Error('setup.json is damaged'); throw e; } check(setup); const want = readPng(need('wanted.png'), (d) => zlib.inflateSync(d)), photons = num(o, 'photons', 1e4, 1e8) ?? 2e6; let good = true;
+  let setup; try { setup = JSON.parse(need('setup.json')); } catch (e) { if (e instanceof SyntaxError) throw new Error('setup.json is damaged'); throw e; } check(setup); for (const k of ['width', 'height', 'base', 'index', 'distance', 'relief', 'match', 'slant', 'lean']) if (!Number.isFinite(setup[k])) throw new Error(`setup.json has no ${k}`); if (!Array.isArray(setup.picture)) throw new Error('setup.json has no picture size'); const want = readPng(need('wanted.png'), (d) => zlib.inflateSync(d)), photons = num(o, 'photons', 1e4, 1e8) ?? 2e6; let good = true;
   const run = (label, piece, n, file) => { const r = shoot(piece, setup, { photons: n }), m = agreement(r, want); save(at(file), r, peak(r.v)); console.log(`${label}\n  ${pct(m)} match with the picture; ${pct(r.passed)} of the light gets through, ${pct(r.inFrame)} of that lands in the frame  (${file})`); return m; };
   const solid = fromStl(need('piece.stl')); console.log(`piece.stl is a sound solid, ${mm(solid.width)} × ${mm(solid.height)} × ${mm(solid.thickest)} mm, ${solid.triangles} triangles`);
   if (Math.abs(solid.width - setup.width) > 0.01 || Math.abs(solid.height - setup.height) > 0.01) throw new Error('piece.stl is not the size given in setup.json');

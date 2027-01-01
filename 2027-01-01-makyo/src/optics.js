@@ -17,7 +17,7 @@ export function scene(s) {
   const e2 = [0, Math.cos(th), mirror ? -Math.sin(th) : Math.sin(th)];          // across the light, upwards
   const mid = [0, -Math.sin(th), Math.cos(th)], wall = [0, -Math.sin(ph), Math.cos(ph)], up = [0, Math.cos(ph), Math.sin(ph)];
   const O = [0, mid[1] * s.distance, s.base + mid[2] * s.distance];
-  const spread = lamp ? s.lampSize / 2 : Math.tan(SUN / 2 * RAD);
+  const spread = lamp ? s.lampSize / 2 : Math.tan((s.sunSize ?? SUN) / 2 * RAD);
   const src = lamp ? [-axis[0] * s.lampDistance, -axis[1] * s.lampDistance, (mirror ? s.base : 0) - axis[2] * s.lampDistance] : null;
   const a = [0, 0, 0], o = { X: 0, Y: 0, power: 0, hit: false };
 
@@ -36,7 +36,10 @@ export function scene(s) {
       k = s.lampDistance * s.lampDistance / (dx * dx + dy * dy + dz * dz);
     }
     const l = Math.sqrt(dx * dx + dy * dy + dz * dz); dx /= l; dy /= l; dz /= l; k *= Math.abs(dz);
-    if (!mirror) { const c = dz, g = Math.sqrt(1 - (1 - c * c) / (n * n)); k *= 1 - fresnel(c, g, n); dx /= n; dy /= n; dz = g; }
+    if (!mirror) { const c = dz, g = Math.sqrt(1 - (1 - c * c) / (n * n)); k *= 1 - fresnel(c, g, n); dx /= n; dy /= n; dz = g;
+      // light that would have to come in through the side does not count: the sides are covered
+      if (Math.abs(x - z * dx / dz) > s.width / 2 + 1e-6 || Math.abs(y - z * dy / dz) > s.height / 2 + 1e-6) k = 0;
+    }
     a[0] = dx; a[1] = dy; a[2] = dz; return k;
   }
   const fresnel = (ci, ct, r) => { const p = (ci - r * ct) / (ci + r * ct), q = (r * ci - ct) / (r * ci + ct); return (p * p + q * q) / 2; };   // r = n2 / n1
