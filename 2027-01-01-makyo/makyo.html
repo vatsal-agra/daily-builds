@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Makyo: surfaces that throw a picture</title>
+<style>:root { --ink: #17211f; --soft: #566662; --paper: #e3e8e4; --field: #f7f9f7; --line: #b4c0ba; --sun: #f0b13c; --side: 368px; --room: #0d0f15; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font: 15px/1.45 "Gill Sans Nova", "Gill Sans", "Trebuchet MS", "Noto Sans", sans-serif; color: var(--ink); background: var(--paper); }
+main { display: grid; grid-template-columns: 1fr var(--side); height: 100vh; }
+[hidden] { display: none !important; }
+.room { position: relative; overflow: hidden; min-width: 0; background: var(--room); color: #e9e6dc; }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#view:active { cursor: grabbing; }
+:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; } #view:focus-visible { outline-offset: -3px; }
+#status { position: absolute; left: 24px; top: 20px; margin: 0; max-width: 40ch; font-size: 17px; pointer-events: none; }
+.face { position: absolute; right: 20px; top: 20px; display: grid; gap: 14px; width: clamp(110px, 17vw, 200px); }
+figure { margin: 0; } figure canvas { width: 100%; height: auto; display: block; border-radius: 3px; box-shadow: 0 0 0 1px #ffffff26; } figcaption { font-size: 13px; margin-top: 5px; color: #c9c6bd; }
+.play { position: absolute; left: 20px; right: 20px; bottom: 18px; display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: center; padding: 10px 16px; border-radius: 12px; background: #1b1e27e6; }
+.play label { flex: 1 1 200px; display: grid; grid-template-columns: auto 1fr 4.6em; gap: 10px; align-items: center; font-size: 13px; color: #c9c6bd; }
+.play output { font-variant-numeric: tabular-nums; color: #fff; text-align: right; }
+.play button { background: #2c303c; color: #fff; border-color: #474c5b; } #sweep { width: 38px; height: 38px; padding: 0; border-radius: 50%; }
+.play input[type=range] { --track: #474c5b; }
+aside { overflow-y: auto; padding: 22px 24px 30px; }
+h1 { margin: 0; font-size: 34px; line-height: 1; font-weight: 600; letter-spacing: -0.01em; } header p { margin: 8px 0 4px; color: var(--soft); }
+h2, legend { font-size: 17px; font-weight: 600; padding: 0; margin: 0 0 8px; }
+fieldset { border: 0; padding: 0; margin: 20px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; align-items: end; }
+.wide { grid-column: 1 / -1; } .row { display: flex; gap: 8px; } .row button { flex: 1; } .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px; }
+label { font-size: 13px; color: var(--soft); min-width: 0; } label output { color: var(--ink); }
+.tick { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; } .tick input { width: 16px; height: 16px; margin: 0; accent-color: var(--ink); }
+input, select { width: 100%; font: inherit; font-size: 15px; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; margin-top: 3px; }
+input[type=range] { appearance: none; -webkit-appearance: none; padding: 0; margin: 0; height: 24px; background: none; border: 0; --track: var(--line); }
+input[type=range]::-webkit-slider-runnable-track { height: 5px; border-radius: 3px; background: var(--track); } input[type=range]::-moz-range-track { height: 5px; border-radius: 3px; background: var(--track); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -6.5px; border-radius: 50%; background: var(--sun); border: 2px solid #fff; } input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--sun); border: 2px solid #fff; }
+button { font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; cursor: pointer; } button:hover:not(:disabled) { border-color: var(--ink); } .play button:hover { border-color: #fff; } button:disabled { opacity: 0.5; cursor: default; }
+button.main { width: 100%; background: var(--ink); color: #fff; border-color: var(--ink); padding: 10px; margin-bottom: 8px; } button.main:hover:not(:disabled) { background: #2d3d39; }
+.thumbs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; } .thumbs button { padding: 0; border: 0; border-radius: 5px; overflow: hidden; background: #000; aspect-ratio: 1; } .thumbs canvas { width: 100%; display: block; } .thumbs button[aria-pressed=true] { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--sun); }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; background: var(--field); } .seg label { text-align: center; padding: 7px 4px; font-size: 15px; color: var(--ink); cursor: pointer; } .seg input { position: absolute; opacity: 0; width: 1px; } .seg label:has(:checked) { background: var(--ink); color: #fff; } .seg label:has(:focus-visible) { outline: 3px solid var(--sun); outline-offset: -3px; }
+#ink { width: 100%; display: block; border-radius: 6px; background: #000; touch-action: none; cursor: crosshair; margin-bottom: 8px; }
+#facts { margin: 20px 0 0; } #error { margin: 10px 0 0; color: #a3260f; font-weight: 600; } #error:empty { display: none; }
+.take { margin-top: 20px; padding-top: 18px; border-top: 2px solid var(--ink); }
+.drop .room::after { content: "Drop the picture"; position: absolute; inset: 16px; display: grid; place-items: center; font-size: 28px; border: 3px dashed var(--sun); border-radius: 12px; background: #0d0f15b0; }
+@media (max-width: 820px) { main { display: block; height: auto; } .room { height: 74vh; min-height: 440px; } .play label { flex-basis: 100%; } .face { width: 96px; } #status { max-width: 22ch; font-size: 15px; } }
+</style>
+</head>
+<body>
+<main>
+  <section class="room" aria-label="Preview">
+    <canvas id="view" tabindex="0" aria-label="The piece, the light and the wall. Drag to look around, scroll to zoom."></canvas>
+    <p id="status" role="status"></p>
+    <div class="face"><figure><canvas id="wall"></canvas><figcaption id="wall-cap">On the wall</figcaption></figure><figure id="proof-fig" hidden><canvas id="proof"></canvas><figcaption id="proof-cap"></figcaption></figure></div>
+    <div class="play">
+      <button id="sweep" aria-label="Sweep the wall in and out">&#9654;</button>
+      <label><span>Wall</span><input id="v-distance" type="range" min="0" max="1" step="0.001"><output id="v-distance-out"></output></label>
+      <label><span>Light angle</span><input id="v-slant" type="range" min="-20" max="20" step="0.5"><output id="v-slant-out"></output></label>
+      <label><span>Light width</span><input id="v-size" type="range" min="-2" max="3" step="0.05"><output id="v-size-out"></output></label>
+      <button id="reset" hidden>Put back</button>
+    </div>
+  </section>
+  <aside>
+    <header><h1>Makyo</h1><p>Clear blocks and mirrors that throw a picture when light hits them.</p></header>
+    <form id="form" autocomplete="off">
+      <fieldset><legend>Picture</legend>
+        <div class="thumbs wide" id="thumbs"></div>
+        <label class="wide">Words<input id="words" maxlength="80" placeholder="HAPPY|BIRTHDAY"></label>
+        <div class="row wide"><button type="button" id="open">Open a photo</button><button type="button" id="draw">Draw one</button><input id="file" type="file" accept="image/*" hidden></div>
+        <div class="wide" id="pad" hidden><canvas id="ink" width="320" height="320" aria-label="Draw here"></canvas><div class="row"><button type="button" id="pen-size">Thick pen</button><button type="button" id="rub">Rubber</button><button type="button" id="wipe">Clear</button></div></div>
+        <label class="tick"><input id="invert" type="checkbox">Swap bright and dark</label>
+        <label class="wide">Light left in the dark parts <output id="dark-out"></output><input id="dark" type="range" min="0.02" max="0.4" step="0.01"></label>
+      </fieldset>
+      <fieldset><legend>Piece</legend>
+        <div class="seg wide" role="radiogroup" aria-label="Kind of piece"><label><input type="radio" name="kind" value="block">Clear block</label><label><input type="radio" name="kind" value="mirror">Mirror</label></div>
+        <label>Width, mm<input id="width" type="number" min="10" max="1000"></label>
+        <label>Sheet thickness, mm<input id="blank" type="number" min="1" max="500" step="0.5" placeholder="any"></label>
+        <label class="wide" id="index-row">Material<select id="index"><option value="1.49">Acrylic</option><option value="1.52">Glass</option><option value="1.585">Polycarbonate</option><option value="1.51">Clear resin</option></select></label>
+      </fieldset>
+      <fieldset><legend>Light and wall</legend>
+        <div class="seg wide" role="radiogroup" aria-label="Light"><label><input type="radio" name="light" value="sun">Sun</label><label><input type="radio" name="light" value="lamp">Lamp</label></div>
+        <label data-for="lamp">Lamp is, mm across<input id="lampSize" type="number" min="0.05" max="200" step="0.5"></label>
+        <label data-for="lamp">Lamp to piece, mm<input id="lampDistance" type="number" min="100" max="1000000"></label>
+        <label>Piece to wall, mm<input id="distance" type="number" min="20" max="20000"></label>
+        <label>Light comes down at, °<input id="slant" type="number" min="0" max="75"></label>
+        <label class="wide">Picture falls on<select id="lean"><option value="0">a wall</option><option value="90">the floor or a table</option></select></label>
+      </fieldset>
+    </form>
+    <p id="facts"></p>
+    <p id="error" role="alert"></p>
+    <section class="take"><h2>Make it</h2>
+      <div class="pair"><label>Ball cutter, mm<input id="ball" type="number" min="0.5" max="50" step="0.5" value="6"></label><label>Between passes, mm<input id="gap" type="number" min="0.005" max="10" step="0.01" placeholder="chosen"></label></div>
+      <button id="zip" class="main">Download all files</button><div class="row"><button id="stl">STL only</button><button id="check">Check with photons</button></div>
+    </section>
+  </aside>
+</main>
+<script id="engine">'use strict';
+globalThis.Makyo = {};
+// ---- font
+(() => {
+// A single-line engraving alphabet (from Umbra, two builds ago). Capitals are 10 units high.
+// Each stroke is either points "x y x y ..." or an arc "@ cx cy rx ry from to" in degrees, anticlockwise.
+
+const GLYPHS = {
+  A: [7.4, '0 0 3.7 10 7.4 0', '1.3 3.5 6.1 3.5'], B: [6, '0 0 0 10 3 10', '@ 3 7.7 2.3 2.3 90 -90', '0 5.4 3.2 5.4', '@ 3.2 2.7 2.7 2.7 90 -90', '3.2 0 0 0'],
+  C: [7.6, '@ 5 5 5 5 55 305'], D: [7.4, '3 0 0 0 0 10 3 10', '@ 3 5 4.4 5 90 -90'], E: [5.2, '5.2 0 0 0 0 10 5.2 10', '0 5.3 4.4 5.3'],
+  F: [5, '0 0 0 10 5 10', '0 5.3 4.2 5.3'], G: [8.4, '@ 5 5 5 5 50 335', '9.53 2.9 8.4 4.6 5.6 4.6'], H: [7, '0 0 0 10', '7 0 7 10', '0 5.3 7 5.3'],
+  I: [0.4, '0.2 0 0.2 10'], J: [3.6, '3.6 10 3.6 2.4', '@ 1.4 2.4 2.2 2.4 0 -120'], K: [6.4, '0 0 0 10', '6.2 10 0 4.2', '2.2 6.2 6.4 0'],
+  L: [4.8, '0 10 0 0 4.8 0'], M: [8.6, '0 0 0.9 10 4.3 2 7.7 10 8.6 0'], N: [7.4, '0 0 0 10 7.4 0 7.4 10'], O: [9.4, '@ 4.7 5 4.7 5 0 360'],
+  P: [5.6, '0 0 0 10 3 10', '@ 3 7.4 2.6 2.6 90 -90', '3 4.8 0 4.8'], Q: [9.4, '@ 4.7 5 4.7 5 0 360', '5.6 2.6 9.2 -1'], R: [6.2, '0 0 0 10 3 10', '@ 3 7.4 2.6 2.6 90 -90', '3 4.8 0 4.8', '2.8 4.8 6.2 0'],
+  S: [5.4, '@ 2.8 7.6 2.4 2.4 40 270', '@ 2.8 2.6 2.6 2.6 90 -145'], T: [6.6, '0 10 6.6 10', '3.3 10 3.3 0'], U: [7, '0 10 0 3.5', '@ 3.5 3.5 3.5 3.5 180 360', '7 3.5 7 10'],
+  V: [7.4, '0 10 3.7 0 7.4 10'], W: [11, '0 10 2.8 0 5.5 9 8.2 0 11 10'], X: [6.6, '0 0 6.6 10', '0 10 6.6 0'], Y: [6.8, '0 10 3.4 5 6.8 10', '3.4 5 3.4 0'], Z: [6.4, '0 10 6.4 10 0 0 6.4 0'],
+  0: [6.4, '@ 3.2 5 3.2 5 0 360'], 1: [3.2, '0 7.8 2.4 10 2.4 0'], 2: [5.8, '@ 2.8 7.2 2.8 2.8 165 -35', '5.1 5.6 0 0 5.8 0'], 3: [5.6, '@ 2.6 7.6 2.4 2.4 150 -90', '@ 2.6 2.6 2.8 2.6 90 -150'],
+  4: [6.4, '4.8 0 4.8 10 0 3 6.4 3'], 5: [5.8, '5.2 10 0.9 10 0.4 5.3', '@ 2.7 3.2 3 3.2 130 -145'], 6: [6, '@ 3 3.1 3 3.1 0 360', '4.7 10 0.55 4.9'], 7: [5.8, '0 10 5.8 10 1.8 0'],
+  8: [5.6, '@ 2.8 7.7 2.3 2.3 0 360', '@ 2.8 2.7 2.8 2.7 0 360'], 9: [6, '@ 3 6.9 3 3.1 0 360', '1.3 0 5.45 5.1'],
+  '.': [0.6, '0 0 0.6 0 0.6 0.6 0 0.6 0 0'], ',': [0.8, '0.6 0.6 0 -1.6'], ':': [0.6, '0 2 0.6 2 0.6 2.6 0 2.6 0 2', '0 6.4 0.6 6.4 0.6 7 0 7 0 6.4'], '-': [3.4, '0 4.6 3.4 4.6'], '+': [5, '0 4.6 5 4.6', '2.5 7.1 2.5 2.1'],
+  '/': [4.4, '0 -1 4.4 11'], "'": [0.4, '0.4 10 0 7.6'], '"': [2, '0.4 10 0.2 7.6', '1.8 10 1.6 7.6'], '°': [2.8, '@ 1.4 8.6 1.4 1.4 0 360'], '(': [2, '@ 5 5 5 7.4 125 235'], ')': [2, '@ -3 5 5 7.4 -55 55'],
+  '&': [7.4, '7.4 0 1.5 7', '@ 2.9 8 1.75 2 215 -40', '4.2 6.7 1.2 4.5', '@ 2.6 2.4 2.6 2.4 125 330', '4.85 1.2 6.9 4.4'], '=': [5, '0 3.4 5 3.4', '0 6 5 6'], '?': [5, '@ 2.4 7.6 2.4 2.4 160 -60', '3.6 5.5 2.4 4.2 2.4 2.8', '2.4 0.5 2.4 0'], '!': [0.4, '0.2 10 0.2 3', '0.2 0.5 0.2 0'], ' ': [3],
+};
+const GAP = 3.4;
+
+function strokes(g) {
+  return g.slice(1).map((s) => {
+    if (s[0] !== '@') { const v = s.split(' ').map(Number), p = []; for (let i = 0; i < v.length; i += 2) p.push([v[i], v[i + 1]]); return p; }
+    const [cx, cy, rx, ry, a, b] = s.slice(2).split(' ').map(Number), n = Math.max(4, Math.ceil(Math.abs(b - a) / 15)), p = [];
+    for (let i = 0; i <= n; i++) { const t = (a + (b - a) * i / n) * Math.PI / 180; p.push([cx + rx * Math.cos(t), cy + ry * Math.sin(t)]); }
+    return p;
+  });
+}
+const SHAPES = Object.fromEntries(Object.entries(GLYPHS).map(([k, g]) => [k, { w: g[0], strokes: strokes(g) }]));
+
+/** Text as the font can draw it: capitals, accents dropped, anything else a question mark. */
+const plain = (s) => [...String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[–—−]/g, '-').replace(/[’‘]/g, "'").toUpperCase()].map((c) => (SHAPES[c] ? c : '?')).join('');
+
+function textWidth(s, size) { const t = plain(s); let w = 0; for (const c of t) w += SHAPES[c].w + GAP; return Math.max(0, w - GAP) * size / 10; }
+
+/** Strokes for text centred on (x, y), capitals `size` high, turned by `turn` radians. */
+function text(s, x, y, size, turn = 0) {
+  const k = size / 10, c = Math.cos(turn), n = Math.sin(turn), out = [];
+  let at = -textWidth(s, size) / 2;
+  for (const ch of plain(s)) {
+    const g = SHAPES[ch];
+    for (const line of g.strokes) out.push(line.map(([u, v]) => { const a = at + u * k, b = (v - 5) * k; return [x + a * c - b * n, y + a * n + b * c]; }));
+    at += (g.w + GAP) * k;
+  }
+  return out;
+}
+
+Object.assign(Makyo, {plain, textWidth, text});
+})();
+// ---- picture
+(() => {
+const { text, textWidth } = Makyo;
+
+// A picture is { w, h, v }: amounts of light from 0 to 1, rows from the top, as someone facing the wall should see it.
+
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), step = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const ball = (x, y, cx, cy, rx, ry = rx) => (Math.hypot((x - cx) / rx, (y - cy) / ry) - 1) * Math.min(rx, ry);     // below 0 inside
+const poly = (x, y, p) => { let d = Infinity, s = 1; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const ex = p[j][0] - p[i][0], ey = p[j][1] - p[i][1], wx = x - p[i][0], wy = y - p[i][1], t = clamp((wx * ex + wy * ey) / (ex * ex + ey * ey)); d = Math.min(d, Math.hypot(wx - ex * t, wy - ey * t)); const a = y >= p[i][1], b = y < p[j][1], c = ex * wy > ey * wx; if ((a && b && c) || (!a && !b && !c)) s = -s; } return s * d; };
+const seg = (x, y, a, b) => { const ex = b[0] - a[0], ey = b[1] - a[1], t = clamp(((x - a[0]) * ex + (y - a[1]) * ey) / (ex * ex + ey * ey)); return Math.hypot(x - a[0] - ex * t, y - a[1] - ey * t); };
+const star = (n, r, q, cx = 0, cy = 0) => Array.from({ length: 2 * n }, (_, i) => { const a = Math.PI * (i / n + 0.5), l = i & 1 ? q : r; return [cx + l * Math.cos(a), cy + l * Math.sin(a)]; });
+const STAR = star(5, 0.85, 0.36), TINY = [[-0.45, 0.5, 0.13], [-0.68, -0.15, 0.08], [0.02, 0.1, 0.1], [-0.3, -0.6, 0.07], [0.72, 0.74, 0.07]].map(([x, y, r]) => star(5, r, r * 0.42, x, y));
+const E = 0.012, fill = (d) => step(E, -E, d);
+
+/** Built-in drawings: brightness at (x, y), each from -1 to 1, y up. */
+const DRAWINGS = {
+  heart: (x, y) => { const X = Math.abs(x) / 1.5, Y = (y + 0.82) / 1.5, d = Y + X > 1 ? Math.hypot(X - 0.25, Y - 0.75) - Math.SQRT2 / 4 : Math.min(Math.hypot(X, Y - 1), Math.hypot(X - Math.max(X + Y, 0) / 2, Y - Math.max(X + Y, 0) / 2)) * Math.sign(X - Y); return fill(d) * (0.62 + 0.38 * step(0.9, 0, Math.hypot(x + 0.32, y - 0.38))); },
+  star: (x, y) => { const a = Math.atan2(x, y + 0.05), k = ((a / (Math.PI / 5)) % 2 + 2) % 2; return fill(poly(x, y + 0.05, STAR)) * (k < 1 ? 1 : 0.5); },
+  moon: (x, y) => Math.max(fill(Math.max(ball(x, y, 0.1, 0, 0.78), -ball(x, y, -0.28, 0.16, 0.66))) * (0.75 + 0.25 * Math.sin(9 * x + 3 * Math.sin(7 * y))), ...TINY.map((p) => fill(poly(x, y, p)))),
+  cat: (x, y) => {
+    const m = Math.abs(x), body = Math.min(ball(x, y, 0, 0.3, 0.42, 0.36), ball(x, y, 0, -0.5, 0.46, 0.5), poly(m, y, [[0.1, 0.5], [0.41, 0.35], [0.43, 0.9]]), ball(m, y, 0.24, -0.88, 0.2, 0.1));
+    let tail = Infinity; for (let i = 0, p = [0.3, -0.84]; i < 14; i++) { const t = (i + 1) / 14, q = [0.3 + 0.5 * Math.sin(t * 2.6) , -0.84 + 0.95 * t]; tail = Math.min(tail, seg(x, y, p, q) - 0.075); p = q; }
+    const eye = ball(m, y, 0.17, 0.34, 0.1, 0.075), slit = ball(m, y, 0.17, 0.34, 0.025, 0.07), nose = poly(m, y, [[0, 0.16], [0.05, 0.21], [-0.05, 0.21]]), lip = Math.abs(Math.hypot(m - 0.06, y - 0.15) - 0.06) + (y > 0.15 ? 1 : 0) - 0.012;
+    const fur = 0.62 + 0.18 * step(-0.1, 0.1, Math.sin(14 * y + 5 * m)) * step(0.15, 0.4, m);
+    return Math.max(fill(Math.min(body, tail)) * fur * (1 - fill(Math.min(nose, lip))) * (1 - fill(eye)), fill(eye) * (1 - fill(slit)));
+  },
+  rings: (x, y) => { const r = Math.hypot(x, y); return step(0.95, 0.9, r) * (0.5 + 0.5 * Math.cos(r * 20)) ** 2; },
+  waves: (x, y) => { let v = 0.9 * fill(ball(x, y, 0.35, 0.5, 0.26)); for (let k = 0; k < 6; k++) { const c = 0.12 - 0.2 * k + (0.05 + 0.012 * k) * Math.sin(5.2 * x + 1.9 * k), d = y - c; if (d < 0) v = (0.2 + 0.13 * (k & 1)) + 0.75 * Math.exp(d / 0.045); } return clamp(v); },
+};
+
+function drawing(name, size = 512) {
+  const f = DRAWINGS[name]; if (!f) throw new Error(`no drawing called "${name}". There is ${Object.keys(DRAWINGS).join(', ')}`);
+  const v = new Float32Array(size * size); for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) v[j * size + i] = f((2 * i + 1) / size - 1, 1 - (2 * j + 1) / size);
+  return { w: size, h: size, v };
+}
+
+/** Words as a picture; | starts a new line. */
+function lettering(s, size = 512) {
+  const lines = String(s).split('|').map((l) => l.trim()).filter(Boolean); if (!lines.length) throw new Error('there is no text to draw');
+  if (lines.some((l) => l.length > 24) || lines.length > 6) throw new Error('at most 6 lines of 24 letters: more would be too fine to show');
+  const wide = Math.max(...lines.map((l) => textWidth(l, 10))), tall = lines.length * 15 - 5, m = 4, W = wide + 2 * m + 3, H = tall + 2 * m + 3, k = size / Math.max(W, H), w = Math.round(W * k), h = Math.round(H * k), v = new Float32Array(w * h), r = 0.95;
+  lines.forEach((l, n) => { for (const line of text(l, W / 2, H - m - 1.5 - 5 - 15 * n, 10)) for (let i = 1; i < line.length; i++) { const a = line[i - 1], b = line[i], x0 = Math.floor((Math.min(a[0], b[0]) - 2) * k), x1 = Math.ceil((Math.max(a[0], b[0]) + 2) * k), y0 = Math.floor((H - Math.max(a[1], b[1]) - 2) * k), y1 = Math.ceil((H - Math.min(a[1], b[1]) + 2) * k); for (let y = Math.max(0, y0); y < Math.min(h, y1); y++) for (let x = Math.max(0, x0); x < Math.min(w, x1); x++) { const d = seg((x + 0.5) / k, H - (y + 0.5) / k, a, b), o = y * w + x; v[o] = Math.max(v[o], step(r + 0.15, r - 0.15, d)); } } });
+  return { w, h, v };
+}
+
+/**
+ * Averages a picture onto the nodes of a grid, in the frame of the piece: node (0, 0) is at
+ * the viewer's bottom right, because the viewer looks at the wall along +z.
+ * turn: 'mirror' flips left and right (to look from behind a screen).
+ */
+function onGrid(pic, nx, ny, { invert = false, flip = false } = {}) {
+  const { w, h, v } = pic, sum = new Float64Array((w + 1) * (h + 1)), out = new Float64Array((nx + 1) * (ny + 1));
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = (y + 1) * (w + 1) + x + 1; sum[o] = v[y * w + x] + sum[o - 1] + sum[o - w - 1] - sum[o - w - 2]; }
+  const read = (x, y) => { const i = Math.min(w - 1, Math.floor(x)), j = Math.min(h - 1, Math.floor(y)), s = x - i, t = y - j, o = j * (w + 1) + i; return (sum[o] * (1 - s) + sum[o + 1] * s) * (1 - t) + (sum[o + w + 1] * (1 - s) + sum[o + w + 2] * s) * t; };
+  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+    const a = flip ? i : nx - i, b = ny - j, x0 = clamp((a - 0.5) / nx) * w, x1 = clamp((a + 0.5) / nx) * w, y0 = clamp((b - 0.5) / ny) * h, y1 = clamp((b + 0.5) / ny) * h;
+    const m = Math.max(0, (read(x1, y1) - read(x0, y1) - read(x1, y0) + read(x0, y0)) / ((x1 - x0) * (y1 - y0))); out[j * (nx + 1) + i] = invert ? Math.max(0, 1 - m) : m;
+  }
+  return out;
+}
+/** Nodes back to a picture as the viewer sees it. */
+function asSeen(nx, ny, v) { const w = nx + 1, h = ny + 1, out = new Float32Array(w * h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) out[(ny - j) * w + nx - i] = v[j * w + i]; return { w, h, v: out }; }
+
+Object.assign(Makyo, {DRAWINGS, drawing, lettering, onGrid, asSeen});
+})();
+// ---- png
+(() => {
+// PNG in and out. Packing and unpacking can be handed in (zlib under Node); without it, writing stores the data unpacked.
+const TABLE = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+const crc = (b) => { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = TABLE[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+const SIGN = [137, 80, 78, 71, 13, 10, 26, 10];
+
+function stored(d) {
+  const blocks = Math.max(1, Math.ceil(d.length / 65535)), out = new Uint8Array(2 + d.length + 5 * blocks + 4); let o = 2, a = 1, b = 0; out[0] = 0x78; out[1] = 1;
+  for (let k = 0; k < blocks; k++) { const part = d.subarray(k * 65535, (k + 1) * 65535), n = part.length; out.set([k === blocks - 1 ? 1 : 0, n & 255, n >> 8, ~n & 255, (~n >> 8) & 255], o); out.set(part, o + 5); o += 5 + n; }
+  for (let i = 0; i < d.length; i++) { a = (a + d[i]) % 65521; b = (b + a) % 65521; }
+  out.set([b >> 8, b & 255, a >> 8, a & 255], o); return out;
+}
+
+/** values: numbers from 0 to 1, rows from the top; channels 1 or 3; bits 8 or 16. */
+function writePng(w, h, values, { channels = 1, bits = 8, pack = stored, perMetre } = {}) {
+  const size = bits / 8, row = w * channels * size, d = new Uint8Array((row + 1) * h), top = bits === 16 ? 65535 : 255;
+  for (let y = 0, i = 0, o = 0; y < h; y++) { d[o++] = 0; for (let x = 0; x < w * channels; x++) { const v = Math.round(Math.max(0, Math.min(1, values[i++])) * top); if (size === 2) d[o++] = v >> 8; d[o++] = v & 255; } }
+  const u32 = (v) => [v >>> 24, (v >>> 16) & 255, (v >>> 8) & 255, v & 255], parts = [Uint8Array.from(SIGN)];
+  const chunk = (name, data) => { const b = new Uint8Array(8 + data.length + 4), body = b.subarray(4, 8 + data.length); b.set(u32(data.length)); b.set([...name].map((c) => c.charCodeAt(0)), 4); b.set(data, 8); b.set(u32(crc(body)), 8 + data.length); parts.push(b); };
+  chunk('IHDR', [...u32(w), ...u32(h), bits, channels === 3 ? 2 : 0, 0, 0, 0]); if (perMetre) chunk('pHYs', [...u32(Math.round(perMetre[0])), ...u32(Math.round(perMetre[1])), 1]);
+  chunk('IDAT', pack(d)); chunk('IEND', []);
+  const out = new Uint8Array(parts.reduce((s, p) => s + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out;
+}
+
+/** Reads any standard PNG. Returns { w, h, v }: brightness of the light it stands for, 0 to 1, clear parts black. */
+function readPng(b, inflate) {
+  if (b.length < 33 || SIGN.some((v, i) => b[i] !== v)) throw new Error('this is not a PNG file');
+  const view = new DataView(b.buffer, b.byteOffset, b.byteLength), data = []; let o = 8, head, pal, clear;
+  while (o + 12 <= b.length) {
+    const n = view.getUint32(o), name = String.fromCharCode(...b.subarray(o + 4, o + 8)), body = b.subarray(o + 8, o + 8 + n); if (body.length < n) throw new Error('the PNG file is cut short');
+    if (view.getUint32(o + 8 + n) !== crc(b.subarray(o + 4, o + 8 + n))) throw new Error(`the PNG file is damaged (${name})`);
+    if (name === 'IHDR') head = { w: view.getUint32(o + 8), h: view.getUint32(o + 12), bits: b[o + 16], type: b[o + 17], lace: b[o + 20] };
+    if (name === 'PLTE') pal = body; if (name === 'tRNS') clear = body; if (name === 'IDAT') data.push(body); if (name === 'IEND') break; o += 12 + n;
+  }
+  const channels = head && { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[head.type]; if (!channels || !data.length || (head.type === 3 && !pal)) throw new Error('the PNG file has no picture in it');
+  const { w, h, bits, type, lace } = head; if (w * h > 6e7) throw new Error(`the picture is ${w} × ${h}: make it smaller than 60 megapixels`);
+  const all = new Uint8Array(data.reduce((s, p) => s + p.length, 0)); let k = 0; for (const p of data) { all.set(p, k); k += p.length; }
+  let raw; try { raw = inflate(all); } catch { throw new Error('the PNG file is damaged or cut short'); }
+  const out = new Float32Array(w * h), full = 2 ** bits - 1, bpp = Math.max(1, bits * channels / 8); let at = 0;
+  const pass = (x0, y0, sx, sy) => {
+    const pw = Math.ceil((w - x0) / sx), ph = Math.ceil((h - y0) / sy); if (pw <= 0 || ph <= 0) return;
+    const row = Math.ceil(pw * channels * bits / 8); let prev = new Uint8Array(row);
+    for (let y = 0; y < ph; y++) {
+      const kind = raw[at++], line = raw.slice(at, at + row); at += row; if (line.length < row || kind > 4) throw new Error('the PNG file is damaged or cut short');
+      for (let i = 0; i < row; i++) { const a = i >= bpp ? line[i - bpp] : 0, u = prev[i], c = i >= bpp ? prev[i - bpp] : 0; if (kind === 1) line[i] += a; else if (kind === 2) line[i] += u; else if (kind === 3) line[i] += (a + u) >> 1; else if (kind === 4) { const p = a + u - c, pa = Math.abs(p - a), pb = Math.abs(p - u), pc = Math.abs(p - c); line[i] += pa <= pb && pa <= pc ? a : pb <= pc ? u : c; } }
+      const get = (i) => (bits === 8 ? line[i] : bits === 16 ? line[2 * i] * 256 + line[2 * i + 1] : (line[i * bits >> 3] >> (8 - bits - (i * bits & 7))) & full);
+      for (let x = 0; x < pw; x++) {
+        let r, g, bl, al = 1; const i = x * channels;
+        if (type === 3) { const c = get(i); r = pal[3 * c] / 255; g = pal[3 * c + 1] / 255; bl = pal[3 * c + 2] / 255; if (clear && c < clear.length) al = clear[c] / 255; } else if (type === 0 || type === 4) { const c = get(i); r = g = bl = c / full; if (type === 4) al = get(i + 1) / full; else if (clear && c === clear[0] * 256 + clear[1]) al = 0; } else { const c = [get(i), get(i + 1), get(i + 2)]; [r, g, bl] = c.map((v) => v / full); if (type === 6) al = get(i + 3) / full; else if (clear && c.every((v, j) => v === clear[2 * j] * 256 + clear[2 * j + 1])) al = 0; }
+        out[(y0 + y * sy) * w + x0 + x * sx] = (0.2126 * light(r) + 0.7152 * light(g) + 0.0722 * light(bl)) * al;
+      }
+      prev = line;
+    }
+  };
+  if (lace) for (const p of [[0, 0, 8, 8], [4, 0, 8, 8], [0, 4, 4, 8], [2, 0, 4, 4], [0, 2, 2, 4], [1, 0, 2, 2], [0, 1, 1, 2]]) pass(...p); else pass(0, 0, 1, 1);
+  return { w, h, v: out };
+}
+/** Between the numbers stored in pictures and amounts of light (sRGB curve). */
+const light = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+const shade = (v) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+
+Object.assign(Makyo, {writePng, readPng, light, shade});
+})();
+// ---- grid
+(() => {
+// Solves div(M grad u) = -b on a grid of nodes with free edges, by conjugate gradients
+// with a multigrid helper. Everything here works in "amount per node", so b must sum to 0.
+
+/** Edge weights from per-cell coefficients. a: along x, c: along y, b: the cross term (may be null). */
+function edges(nx, ny, a, c, ratio) {
+  const sx = nx + 1, wx = new Float64Array(sx * (ny + 1)), wy = new Float64Array(sx * (ny + 1));
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const k = j * nx + i, n = j * sx + i, p = a[k] * ratio / 2, q = c[k] / ratio / 2;
+    wx[n] += p; wx[n + sx] += p; wy[n] += q; wy[n + 1] += q;
+  }
+  const diag = new Float64Array(sx * (ny + 1));
+  for (let j = 0, n = 0; j <= ny; j++) for (let i = 0; i <= nx; i++, n++) diag[n] = (i < nx ? wx[n] : 0) + (i ? wx[n - 1] : 0) + (j < ny ? wy[n] : 0) + (j ? wy[n - sx] : 0);
+  return { nx, ny, sx, wx, wy, diag, inv: diag.map((d) => 1 / d) };
+}
+
+function levels(nx, ny, a, c, ratio) {
+  const out = [edges(nx, ny, a, c, ratio)];
+  while (nx % 2 === 0 && ny % 2 === 0 && Math.min(nx, ny) > 4) {
+    const mx = nx / 2, my = ny / 2, a2 = new Float64Array(mx * my), c2 = new Float64Array(mx * my);
+    for (let j = 0; j < my; j++) for (let i = 0; i < mx; i++) {
+      const k = 2 * j * nx + 2 * i, m = j * mx + i;
+      a2[m] = (a[k] + a[k + 1] + a[k + nx] + a[k + nx + 1]) / 4; c2[m] = (c[k] + c[k + 1] + c[k + nx] + c[k + nx + 1]) / 4;
+    }
+    [nx, ny, a, c] = [mx, my, a2, c2]; out.push(edges(nx, ny, a, c, ratio));
+  }
+  for (const L of out) { L.x = new Float64Array(L.diag.length); L.b = new Float64Array(L.diag.length); L.r = new Float64Array(L.diag.length); }
+  return out;
+}
+
+function sweep({ nx, ny, sx, wx, wy, inv }, x, b, colour) {
+  for (let j = 0; j <= ny; j++) for (let i = (j + colour) & 1, n = j * sx + i; i <= nx; i += 2, n += 2) {
+    let s = b[n];
+    if (i < nx) s += wx[n] * x[n + 1]; if (i) s += wx[n - 1] * x[n - 1];
+    if (j < ny) s += wy[n] * x[n + sx]; if (j) s += wy[n - sx] * x[n - sx];
+    x[n] = s * inv[n];
+  }
+}
+
+function cycle(L, l) {
+  const g = L[l], { nx, ny, sx, wx, wy, diag, x, b, r } = g;
+  x.fill(0);
+  if (l === L.length - 1) { for (let k = 0; k < 30; k++) { sweep(g, x, b, 0); sweep(g, x, b, 1); } for (let k = 0; k < 30; k++) { sweep(g, x, b, 1); sweep(g, x, b, 0); } return; }
+  for (let k = 0; k < 2; k++) { sweep(g, x, b, 0); sweep(g, x, b, 1); }
+  for (let j = 0, n = 0; j <= ny; j++) for (let i = 0; i <= nx; i++, n++) {
+    let s = b[n] - diag[n] * x[n];
+    if (i < nx) s += wx[n] * x[n + 1]; if (i) s += wx[n - 1] * x[n - 1];
+    if (j < ny) s += wy[n] * x[n + sx]; if (j) s += wy[n - sx] * x[n - sx];
+    r[n] = s;
+  }
+  const C = L[l + 1], cs = C.sx; C.b.fill(0);
+  for (let j = 0, n = 0; j <= ny; j++) for (let i = 0; i <= nx; i++, n++) {
+    const m = (j >> 1) * cs + (i >> 1), v = r[n];
+    if (i & 1) { if (j & 1) { const q = v / 4; C.b[m] += q; C.b[m + 1] += q; C.b[m + cs] += q; C.b[m + cs + 1] += q; } else { C.b[m] += v / 2; C.b[m + 1] += v / 2; } } else if (j & 1) { C.b[m] += v / 2; C.b[m + cs] += v / 2; } else C.b[m] += v;
+  }
+  cycle(L, l + 1);
+  const X = C.x;
+  for (let j = 0, n = 0; j <= ny; j++) for (let i = 0; i <= nx; i++, n++) {
+    const m = (j >> 1) * cs + (i >> 1);
+    x[n] += i & 1 ? (j & 1 ? (X[m] + X[m + 1] + X[m + cs] + X[m + cs + 1]) / 4 : (X[m] + X[m + 1]) / 2) : j & 1 ? (X[m] + X[m + cs]) / 2 : X[m];
+  }
+  for (let k = 0; k < 2; k++) { sweep(g, x, b, 1); sweep(g, x, b, 0); }
+}
+
+const centre = (v) => { let s = 0; for (let i = 0; i < v.length; i++) s += v[i]; s /= v.length; for (let i = 0; i < v.length; i++) v[i] -= s; };
+const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
+
+/**
+ * nx, ny cells; ratio = dy/dx; a, c, cross: per-cell coefficients (cross may be null).
+ * Returns { solve(b, tol, maxIterations) }, usable for several right-hand sides.
+ */
+function solver(nx, ny, ratio, a, c, cross) {
+  const L = levels(nx, ny, a, c, ratio), F = L[0], { sx, wx, wy, diag } = F, n = diag.length;
+  const apply = (p, q) => {
+    for (let j = 0, k = 0; j <= ny; j++) for (let i = 0; i <= nx; i++, k++) {
+      let s = diag[k] * p[k];
+      if (i < nx) s -= wx[k] * p[k + 1]; if (i) s -= wx[k - 1] * p[k - 1];
+      if (j < ny) s -= wy[k] * p[k + sx]; if (j) s -= wy[k - sx] * p[k - sx];
+      q[k] = s;
+    }
+    // the cross term acts as springs along the two diagonals of each cell, one of them negative
+    if (cross) for (let j = 0, m = 0; j < ny; j++) for (let i = 0; i < nx; i++, m++) {
+      const k = j * sx + i, w = cross[m] / 2, u = w * (p[k + sx + 1] - p[k]), v = w * (p[k + 1] - p[k + sx]);
+      q[k + sx + 1] += u; q[k] -= u; q[k + 1] -= v; q[k + sx] += v;
+    }
+  };
+  return {
+    solve(b, tol = 1e-6, most = 60) {
+      const x = new Float64Array(n), r = Float64Array.from(b), q = new Float64Array(n), z = F.x; centre(r);
+      const stop = tol * tol * dot(r, r); if (!(stop > 0)) return x;
+      F.b.set(r); cycle(L, 0); centre(z);
+      const p = Float64Array.from(z); let rz = dot(r, z);
+      for (let it = 0; it < most; it++) {
+        apply(p, q); const al = rz / dot(p, q);
+        for (let i = 0; i < n; i++) { x[i] += al * p[i]; r[i] -= al * q[i]; }
+        if (dot(r, r) < stop) break;
+        F.b.set(r); cycle(L, 0); centre(z);
+        const next = dot(r, z), be = next / rz; rz = next; for (let i = 0; i < n; i++) p[i] = z[i] + be * p[i];
+      }
+      centre(x); return x;
+    },
+  };
+}
+
+/** The surface whose slopes are closest to (p, q), by least squares. Spacing dx, dy. */
+function integrate(nx, ny, dx, dy, p, q, ready) {
+  const sx = nx + 1, b = new Float64Array(sx * (ny + 1)), ratio = dy / dx;
+  for (let j = 0, n = 0; j <= ny; j++) for (let i = 0; i <= nx; i++, n++) {
+    if (i < nx) { const f = (j && j < ny ? 1 : 0.5) * ratio * dx * (p[n] + p[n + 1]) / 2; b[n] -= f; b[n + 1] += f; }
+    if (j < ny) { const f = (i && i < nx ? 1 : 0.5) / ratio * dy * (q[n] + q[n + sx]) / 2; b[n] -= f; b[n + sx] += f; }
+  }
+  const one = ready || new Float64Array(nx * ny).fill(1);
+  return solver(nx, ny, ratio, one, one, null).solve(b, 1e-8, 40);
+}
+
+Object.assign(Makyo, {solver, integrate});
+})();
+// ---- transport
+(() => {
+const { solver } = Makyo;
+
+// Optimal transport between two rectangles, the picture on the wall and the face of the piece.
+// It finds which spot of the piece should light each spot of the wall, as the gradient of a
+// convex function on the picture,
+//   Phi(x) = (Kx x^2 + Ky y^2) / 2 + u(x),   K = size of piece / size of picture,
+// by solving det(D^2 Phi) g(grad Phi) = f with Newton steps, coarse grid first. Here f is the
+// brightness wanted and g the light falling on the piece. Working from the wall back to the
+// piece keeps the sharp edges of the picture on the grid, where they do no harm.
+// Edges go to edges, so u has zero slope across every edge.
+
+const nodes = (nx, ny) => (nx + 1) * (ny + 1);
+
+/** Halves a grid of nodes, keeping the total. */
+function coarser(nx, ny, v) {
+  const mx = nx / 2, my = ny / 2, sx = nx + 1, out = new Float64Array(nodes(mx, my));
+  const at = (i, j) => v[Math.abs(j > ny ? 2 * ny - j : j) * sx + Math.abs(i > nx ? 2 * nx - i : i)];
+  for (let j = 0, n = 0; j <= my; j++) for (let i = 0; i <= mx; i++, n++) {
+    let s = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) s += at(2 * i + a, 2 * j + b) * (a ? 1 : 2) * (b ? 1 : 2);
+    out[n] = s / 16;
+  }
+  return out;
+}
+/** Doubles a grid with cubic interpolation, which keeps second differences sensible. */
+function finer(mx, my, v) {
+  const nx = 2 * mx, ny = 2 * my, t = new Float64Array((nx + 1) * (my + 1)), out = new Float64Array(nodes(nx, ny)), m = (i, n) => (i < 0 ? -i : i > n ? 2 * n - i : i);
+  const mid = (a, b, c, d) => (9 * (b + c) - a - d) / 16;
+  for (let j = 0; j <= my; j++) for (let i = 0; i <= nx; i++) { const r = j * (mx + 1), h = i >> 1; t[j * (nx + 1) + i] = i & 1 ? mid(v[r + m(h - 1, mx)], v[r + h], v[r + h + 1], v[r + m(h + 2, mx)]) : v[r + h]; }
+  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const h = j >> 1, s = nx + 1; out[j * s + i] = j & 1 ? mid(t[m(h - 1, my) * s + i], t[h * s + i], t[(h + 1) * s + i], t[m(h + 2, my) * s + i]) : t[h * s + i]; }
+  return out;
+}
+
+/** One size of grid. Everything about the current u is worked out by look(). */
+function stage(nx, ny, hx, hy, Kx, Ky, f, g) {
+  const sx = nx + 1, N = nodes(nx, ny), A = new Float64Array(N), B = new Float64Array(N), C = new Float64Array(N), G = new Float64Array(N), det = new Float64Array(N);
+  const weight = (i, j) => (i && i < nx ? 1 : 0.5) * (j && j < ny ? 1 : 0.5);
+  let fs = 0; for (let j = 0, n = 0; j <= ny; j++) for (let i = 0; i <= nx; i++, n++) fs += f[n] * weight(i, j);
+  /** Fills A, B, C (second derivatives), G and returns the size of the error and the smallest det. */
+  function look(u) {
+    let low = Infinity, sum = 0;
+    for (let j = 0, n = 0; j <= ny; j++) {
+      const up = j < ny ? sx : -sx, dn = j ? -sx : sx;
+      for (let i = 0; i <= nx; i++, n++) {
+        const r = i < nx ? 1 : -1, l = i ? -1 : 1, c = u[n];
+        A[n] = Kx + (u[n + r] - 2 * c + u[n + l]) / (hx * hx); C[n] = Ky + (u[n + up] - 2 * c + u[n + dn]) / (hy * hy);
+        B[n] = (u[n + r + up] - u[n + l + up] - u[n + r + dn] + u[n + l + dn]) / (4 * hx * hy);
+        det[n] = A[n] * C[n] - B[n] * B[n]; if (det[n] < low || A[n] <= 0) low = A[n] <= 0 ? -1 : det[n];
+        // where this node's light lands, as a position in the target grid
+        let s = i + (u[n + r] - u[n + l]) / (2 * hx * hx * Kx), t = j + (u[n + up] - u[n + dn]) / (2 * hy * hy * Ky);
+        s = s < 0 ? 0 : s > nx ? nx : s; t = t < 0 ? 0 : t > ny ? ny : t;
+        const a = Math.min(nx - 1, s | 0), b = Math.min(ny - 1, t | 0), k = b * sx + a; s -= a; t -= b;
+        G[n] = (g[k] * (1 - s) + g[k + 1] * s) * (1 - t) + (g[k + sx] * (1 - s) + g[k + sx + 1] * s) * t;
+        sum += det[n] * G[n] * weight(i, j);
+      }
+    }
+    const c = sum / fs; let e = 0;
+    for (let j = 0, n = 0; j <= ny; j++) for (let i = 0; i <= nx; i++, n++) { const r = det[n] * G[n] / (c * f[n]) - 1; e += r * r * f[n] * weight(i, j); }
+    return { low, c, err: Math.sqrt(e / fs) };
+  }
+  function direction(c) {
+    const m = nx * ny, a = new Float64Array(m), b = new Float64Array(m), d = new Float64Array(m), rhs = new Float64Array(N), a0 = new Float64Array(N), b0 = new Float64Array(N), d0 = new Float64Array(N);
+    for (let j = 0, n = 0; j <= ny; j++) for (let i = 0; i <= nx; i++, n++) {
+      rhs[n] = (det[n] * G[n] - c * f[n]) * weight(i, j) * hx * hy;
+      let p = A[n], q = C[n], s = B[n]; const lo = 0.02 * Math.min(Kx, Ky); p = Math.max(p, lo); q = Math.max(q, lo);
+      const most = 0.95 * Math.sqrt(p * q); s = Math.max(-most, Math.min(most, s));
+      a0[n] = G[n] * q; b0[n] = -G[n] * s; d0[n] = G[n] * p;
+    }
+    const avg = (v, k) => (v[k] + v[k + 1] + v[k + sx] + v[k + sx + 1]) / 4;
+    for (let j = 0, k = 0; j < ny; j++) for (let i = 0; i < nx; i++, k++) { const n = j * sx + i; a[k] = avg(a0, n); b[k] = avg(b0, n); d[k] = avg(d0, n); }
+    return solver(nx, ny, hy / hx, a, d, b).solve(rhs, 0.02, 30);
+  }
+  return { look, direction, N };
+}
+
+/**
+ * nx, ny: cells. lx, ly: picture size; tx, ty: piece size. f, g: values at the nodes of
+ * picture and piece. start: an earlier u on the same grid (skips the coarse grids).
+ * Returns { u, err, steps }: err is the rms relative error in brightness.
+ */
+function transport(job) {
+  const { f, tol = 0.01 } = job, good = Math.max(0.03, 2 * tol);
+  let out = once(job), steps = out.steps; if (out.err < good) return { ...out, lift: 0 };
+  // Very dark areas make the problem stiff: solve it with the darks lifted, then lower them step by step.
+  let low = Infinity, sum = 0; for (const v of f) { low = Math.min(low, v); sum += v; }
+  const mean = sum / f.length, lifted = (t) => f.map((v) => v + t * mean); let t = 0.06;
+  do { t *= 2; out = once({ ...job, f: lifted(t), start: null }); steps += out.steps; } while (out.err > good && t < 4);
+  let shrink = 0.5;
+  for (let k = 0; t && k < 40; k++) {
+    const next = t * shrink < 0.1 * low / mean ? 0 : t * shrink, r = once({ ...job, f: next ? lifted(next) : f, start: out.u });
+    steps += r.steps;
+    if (r.err < good) { out = r; t = next; shrink = Math.max(0.3, shrink - 0.1); } else { shrink = (shrink + 1) / 2; if (shrink > 0.97) break; }
+  }
+  return { ...out, steps, lift: t };
+}
+function once({ nx, ny, lx, ly, tx, ty, f, g, start, tol = 0.01, most = 40, report }) {
+  const Kx = tx / lx, Ky = ty / ly, pyramid = [[nx, ny, f, g]];
+  if (!start) while (pyramid[0][0] % 2 === 0 && pyramid[0][1] % 2 === 0 && Math.min(pyramid[0][0], pyramid[0][1]) > 8) { const [a, b, p, q] = pyramid[0]; pyramid.unshift([a / 2, b / 2, coarser(a, b, p), coarser(a, b, q)]); }
+  let u = start ? Float64Array.from(start) : null, err = 0, steps = 0;
+  pyramid.forEach(([mx, my, p, q], l) => {
+    const S = stage(mx, my, lx / mx, ly / my, Kx, Ky, p, q);
+    u = u ? (l ? finer(mx / 2, my / 2, u) : u) : new Float64Array(S.N);
+    let now = S.look(u), slow = 0;
+    for (let k = 0; k < most && now.err > tol && slow < 3; k++) {
+      const d = S.direction(now.c); let step = 1, next, v;
+      for (;;) {
+        v = u.map((x, i) => x + step * d[i]); next = S.look(v);
+        if ((next.low > 0 || next.low > now.low) && next.err < now.err * (1 - 0.1 * step)) break;
+        step /= 2; if (step < 1e-3) break;
+      }
+      if (step < 1e-3) { S.look(u); break; }
+      slow = next.err > 0.9 * now.err ? slow + 1 : 0; u = v; now = next; steps++;
+      if (report) report({ level: l, levels: pyramid.length, mx, err: now.err, step, low: now.low });
+    }
+    err = now.err;
+  });
+  return { u, err, steps };
+}
+
+/**
+ * Turns the map round: where on the picture each node of the piece must send its light.
+ * Returns positions U, V in cells of the picture, from 0 to nx and ny. lit: the share of
+ * the piece's height, from the bottom, that the map covers; the rest copies its edge.
+ */
+function invert(nx, ny, lx, ly, tx, ty, u, lit = 1) {
+  const sx = nx + 1, N = nodes(nx, ny), hx = lx / nx, hy = ly / ny, X = new Float64Array(N), Y = new Float64Array(N), U = new Float64Array(N).fill(-1), V = new Float64Array(N);
+  for (let j = 0, n = 0; j <= ny; j++) for (let i = 0; i <= nx; i++, n++) {
+    X[n] = i && i < nx ? i + (u[n + 1] - u[n - 1]) / (2 * hx) * nx / tx : i;
+    Y[n] = j && j < ny ? j + (u[n + sx] - u[n - sx]) / (2 * hy) * ny / ty : j; Y[n] *= lit;
+  }
+  const tri = (a, b, c, ua, va, ub, vb, uc, vc) => {
+    const x0 = X[a], y0 = Y[a], ex = X[b] - x0, ey = Y[b] - y0, fx = X[c] - x0, fy = Y[c] - y0, D = ex * fy - ey * fx; if (Math.abs(D) < 1e-12) return;
+    const i0 = Math.max(0, Math.ceil(Math.min(x0, X[b], X[c]) - 1e-7)), i1 = Math.min(nx, Math.floor(Math.max(x0, X[b], X[c]) + 1e-7)), j0 = Math.max(0, Math.ceil(Math.min(y0, Y[b], Y[c]) - 1e-7)), j1 = Math.min(ny, Math.floor(Math.max(y0, Y[b], Y[c]) + 1e-7));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const s = ((i - x0) * fy - (j - y0) * fx) / D, t = ((j - y0) * ex - (i - x0) * ey) / D; if (s < -1e-6 || t < -1e-6 || s + t > 1 + 1e-6) continue;
+      const n = j * sx + i; U[n] = ua + s * (ub - ua) + t * (uc - ua); V[n] = va + s * (vb - va) + t * (vc - va);
+    }
+  };
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const n = j * sx + i; if ((i + j) & 1) { tri(n, n + 1, n + sx, i, j, i + 1, j, i, j + 1); tri(n + sx + 1, n + sx, n + 1, i + 1, j + 1, i, j + 1, i + 1, j); } else { tri(n, n + 1, n + sx + 1, i, j, i + 1, j, i + 1, j + 1); tri(n, n + sx + 1, n + sx, i, j, i + 1, j + 1, i, j + 1); } }
+  for (let j = Math.floor(lit * ny) + 1; j <= ny; j++) for (let i = 0; i <= nx; i++) { const n = j * sx + i; U[n] = U[n - sx]; V[n] = ny; }
+  // a node missed by rounding takes its neighbours' average
+  for (let j = 0, n = 0; j <= ny; j++) for (let i = 0; i <= nx; i++, n++) if (U[n] < 0) { let a = 0, b = 0, c = 0; for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = n + di + dj * sx; if (i + di >= 0 && i + di <= nx && j + dj >= 0 && j + dj <= ny && U[k] >= 0) { a += U[k] - di; b += V[k] - dj; c++; } } if (c) { U[n] = Math.max(0, Math.min(nx, a / c)); V[n] = Math.max(0, Math.min(ny, b / c)); } }
+  return [U, V];
+}
+
+Object.assign(Makyo, {finer, transport, invert});
+})();
+// ---- optics
+(() => {
+// Exact light paths, in millimetres, in the frame of the workpiece:
+//   the carved (or polished) surface faces +z, x and y run across it, y is up.
+//   A block lies on z = 0 and light enters there, going up. A mirror is lit from above.
+//   The wall is on the +z side. Someone looking at it looks along +z, so their right is -x.
+const RAD = Math.PI / 180;
+const SUN = 0.533;                                     // degrees across
+const N = { acrylic: 1.49, glass: 1.52, polycarbonate: 1.585, resin: 1.51, water: 1.333 };
+
+/**
+ * s: { kind: 'block' | 'mirror', width, height, base (least thickness), index,
+ *      light: 'sun' | 'lamp', lampSize, lampDistance, slant (deg, light from above),
+ *      lean (deg, 0 = wall parallel to the piece, 90 = floor), distance, picture: [w, h] optional }
+ */
+function scene(s) {
+  const mirror = s.kind === 'mirror', th = s.slant * RAD, ph = s.lean * RAD, n = mirror ? 1 : s.index, lamp = s.light === 'lamp';
+  const axis = [0, -Math.sin(th), mirror ? -Math.cos(th) : Math.cos(th)];      // where the light is going
+  const e2 = [0, Math.cos(th), mirror ? -Math.sin(th) : Math.sin(th)];          // across the light, upwards
+  const mid = [0, -Math.sin(th), Math.cos(th)], wall = [0, -Math.sin(ph), Math.cos(ph)], up = [0, Math.cos(ph), Math.sin(ph)];
+  const O = [0, mid[1] * s.distance, s.base + mid[2] * s.distance];
+  const spread = lamp ? s.lampSize / 2 : Math.tan((s.sunSize ?? SUN) / 2 * RAD);
+  const src = lamp ? [-axis[0] * s.lampDistance, -axis[1] * s.lampDistance, (mirror ? s.base : 0) - axis[2] * s.lampDistance] : null;
+  const a = [0, 0, 0], o = { X: 0, Y: 0, power: 0, hit: false };
+
+  /** Direction of the light arriving at (x, y, z) just before the working surface, for a point (u, v) of the light's disc. Returns the share that got in. */
+  function arrive(x, y, z, u, v) {
+    let dx, dy, dz, k = 1;
+    if (!lamp) { dx = u * spread; dy = axis[1] + v * spread * e2[1]; dz = axis[2] + v * spread * e2[2]; } else {
+      const sx = u * spread, sy = src[1] + v * spread * e2[1], sz = src[2] + v * spread * e2[2];
+      dx = x - sx; dy = y - sy;
+      if (mirror) dz = z - sz; else {
+        // find where on the flat back the ray must enter to reach (x, y, z)
+        const r = Math.sqrt(dx * dx + dy * dy), H = -sz; let q = r * H / (H + z / n);
+        for (let i = 0; i < 4; i++) { const A = Math.sqrt(q * q + H * H), B = Math.sqrt((r - q) * (r - q) + z * z), F = q / A - n * (r - q) / B, D = H * H / (A * A * A) + n * z * z / (B * B * B); q -= F / D; }
+        const t = r > 0 ? q / r : 0; dx *= t; dy *= t; dz = H;
+      }
+      k = s.lampDistance * s.lampDistance / (dx * dx + dy * dy + dz * dz);
+    }
+    const l = Math.sqrt(dx * dx + dy * dy + dz * dz); dx /= l; dy /= l; dz /= l; k *= Math.abs(dz);
+    if (!mirror) { const c = dz, g = Math.sqrt(1 - (1 - c * c) / (n * n)); k *= 1 - fresnel(c, g, n); dx /= n; dy /= n; dz = g;
+      // light that would have to come in through the side does not count: the sides are covered
+      if (Math.abs(x - z * dx / dz) > s.width / 2 + 1e-6 || Math.abs(y - z * dy / dz) > s.height / 2 + 1e-6) k = 0;
+    }
+    a[0] = dx; a[1] = dy; a[2] = dz; return k;
+  }
+  const fresnel = (ci, ct, r) => { const p = (ci - r * ct) / (ci + r * ct), q = (r * ci - ct) / (r * ci + ct); return (p * p + q * q) / 2; };   // r = n2 / n1
+
+  /** Follows light from (x, y, z), where the surface has slopes p, q, to the wall. Result in the shared object o. */
+  function land(x, y, z, p, q, u = 0, v = 0) {
+    let k = arrive(x, y, z, u, v); o.hit = false; o.power = 0;
+    const l = Math.sqrt(p * p + q * q + 1), nx = -p / l, ny = -q / l, nz = 1 / l, c = a[0] * nx + a[1] * ny + a[2] * nz; let bx, by, bz;
+    if (mirror) { if (c >= 0) return o; bx = a[0] - 2 * c * nx; by = a[1] - 2 * c * ny; bz = a[2] - 2 * c * nz; } else {
+      const t2 = 1 - n * n * (1 - c * c); if (c <= 0 || t2 <= 0) return o;
+      const t = Math.sqrt(t2), m = t - n * c; bx = n * a[0] + m * nx; by = n * a[1] + m * ny; bz = n * a[2] + m * nz; k *= 1 - fresnel(c, t, 1 / n);
+    }
+    const f = by * wall[1] + bz * wall[2]; if (f <= 1e-6) return o;
+    const w = ((O[1] - y) * wall[1] + (O[2] - z) * wall[2]) / f; if (w <= 0) return o;
+    o.X = x + w * bx; o.Y = (y + w * by - O[1]) * up[1] + (z + w * bz - O[2]) * up[2]; o.power = k; o.hit = true; return o;
+  }
+  const slope = [0, 0];
+  /** Slopes the surface must have at (x, y, z) to send light to (X, Y) on the wall. */
+  function aim(x, y, z, X, Y) {
+    arrive(x, y, z, 0, 0);
+    let bx = X - x, by = O[1] + Y * up[1] - y, bz = O[2] + Y * up[2] - z; const l = Math.sqrt(bx * bx + by * by + bz * bz); bx /= l; by /= l; bz /= l;
+    const sgn = mirror ? -1 : 1, nx = sgn * (n * a[0] - bx), ny = sgn * (n * a[1] - by), nz = sgn * (n * a[2] - bz);
+    slope[0] = -nx / nz; slope[1] = -ny / nz; return slope;
+  }
+  const at = (...v) => { const r = land(...v); return [r.X, r.Y]; };
+  const E = 1e-3, W = s.width / 2, H = s.height / 2, b = s.base;
+  // how the wall position answers to moving across the piece and to slope
+  const bend = [(at(0, 0, b, E, 0)[0] - at(0, 0, b, -E, 0)[0]) / (2 * E), (at(0, 0, b, 0, E)[1] - at(0, 0, b, 0, -E)[1]) / (2 * E)];
+  const L = at(-W, 0, b, 0, 0), R = at(W, 0, b, 0, 0), B = at(0, -H, b, 0, 0), T = at(0, H, b, 0, 0), zero = at(0, 0, b, 0, 0);
+  const plain = [R[0] - L[0], T[1] - B[1]];                      // size of the patch of light a flat piece would throw
+  const blur = [Math.abs(at(0, 0, b, 0, 0, 1, 0)[0] - zero[0]), Math.abs(at(0, 0, b, 0, 0, 0, 1)[1] - zero[1])];      // half-widths of the light's own image
+  return { ...s, land, aim, arrive, a, bend, plain, blur, zero, axis, wall, up, O, mid, spread, src, picture: s.picture || plain };
+}
+
+const DEFAULTS = { kind: 'block', width: 100, height: 100, base: 5, index: N.acrylic, light: 'sun', lampSize: 3, lampDistance: 1500, slant: 0, lean: 0, distance: 300 };
+
+/** Turns loose settings into a scene, or explains what is wrong with them. */
+function check(given) {
+  const s = { ...DEFAULTS, ...Object.fromEntries(Object.entries(given).filter(([, v]) => v !== undefined)) };
+  if (given.slant === undefined) s.slant = s.kind === 'mirror' ? 25 : 0;
+  const need = (k, lo, hi, what) => { if (!(typeof s[k] === 'number' && s[k] >= lo && s[k] <= hi)) throw new Error(`${what} should be between ${lo} and ${hi}, not ${s[k]}`); };
+  if (!['block', 'mirror'].includes(s.kind)) throw new Error(`a piece is a block or a mirror, not "${s.kind}"`);
+  if (!['sun', 'lamp'].includes(s.light)) throw new Error(`light is sun or lamp, not "${s.light}"`);
+  need('width', 10, 1000, 'width (mm)'); need('height', 10, 1000, 'height (mm)'); need('base', 0.5, 100, 'least thickness (mm)'); need('index', 1.2, 2.5, 'refractive index');
+  need('distance', 20, 20000, 'distance to the wall (mm)'); need('slant', 0, 75, 'slant of the light (degrees)'); need('lean', 0, 90, 'lean of the wall (degrees)');
+  if (s.light === 'lamp') { need('lampSize', 0.05, 200, 'lamp size (mm)'); need('lampDistance', 100, 1e6, 'distance to the lamp (mm)'); }
+  if (Math.abs(s.slant - s.lean) > 70) throw new Error(`the light would only graze the wall: with the wall leaning ${s.lean}°, use a slant of ${Math.max(0, s.lean - 70)}° to ${Math.min(75, s.lean + 70)}°`);
+  // the near edge of the piece must be clear of the wall
+  const th = s.slant * RAD, ph = s.lean * RAD, c = Math.cos(th - ph) * s.distance, reach = s.height / 2 * Math.sin(ph); if (c - reach < 10) throw new Error(`the piece would touch the wall: use a distance of at least ${Math.ceil((10 + reach) / Math.cos(th - ph))} mm`);
+  const S = scene(s);
+  if (S.picture.some((v) => !(v > 0))) throw new Error('the picture size should be positive');
+  S.picture.forEach((v, i) => { const r = v / S.plain[i]; if (r < 0.2 || r > 5) throw new Error(`a picture ${v.toFixed(0)} mm ${i ? 'high' : 'wide'} is too ${r > 1 ? 'large' : 'small'}: this set-up can make ${Math.ceil(S.plain[i] * 0.2)} to ${Math.floor(S.plain[i] * 5)} mm`); });
+  return S;
+}
+
+Object.assign(Makyo, {SUN, N, scene, DEFAULTS, check});
+})();
+// ---- design
+(() => {
+const { integrate, solver } = Makyo;
+const { invert, transport } = Makyo;
+
+/** Number of cells along each side: about `cells` along the longer one, both multiples of 16. */
+function gridFor(w, h, cells) {
+  const long = Math.max(16, Math.round(cells / 16) * 16), other = (r) => Math.max(16, Math.round(long * r / 16) * 16);
+  return w >= h ? [long, other(h / w)] : [other(w / h), long];
+}
+
+/** Slopes of a height field at its nodes. */
+function slopes(nx, ny, dx, dy, h) {
+  const sx = nx + 1, p = new Float64Array(h.length), q = new Float64Array(h.length);
+  for (let j = 0, n = 0; j <= ny; j++) for (let i = 0; i <= nx; i++, n++) {
+    p[n] = i && i < nx ? (h[n + 1] - h[n - 1]) / (2 * dx) : i ? (3 * h[n] - 4 * h[n - 1] + h[n - 2]) / (2 * dx) : (4 * h[n + 1] - 3 * h[n] - h[n + 2]) / (2 * dx);
+    q[n] = j && j < ny ? (h[n + sx] - h[n - sx]) / (2 * dy) : j ? (3 * h[n] - 4 * h[n - sx] + h[n - 2 * sx]) / (2 * dy) : (4 * h[n + sx] - 3 * h[n] - h[n + 2 * sx]) / (2 * dy);
+  }
+  return [p, q];
+}
+
+/**
+ * Light on the wall from a surface, before the blur of the light source, and then with it.
+ * The screen has the same cells as the picture plus `pad` cells all round.
+ * 1 means the brightness of the average of the picture if every ray hit it.
+ */
+function shine(S, nx, ny, h, view = {}) {
+  const sx = nx + 1, dx = S.width / nx, dy = S.height / ny, [p, q] = view.slopes || slopes(nx, ny, dx, dy, h), N = h.length, X = new Float64Array(N), Y = new Float64Array(N), P = new Float64Array(N);
+  const [pw, ph] = view.picture || S.picture, cx = pw / nx, cy = ph / ny, rx = S.blur[0] / cx, ry = S.blur[1] / cy;
+  const pad = view.pad ?? Math.min(48, Math.ceil(Math.max(rx, ry)) + 2), W = nx + 1 + 2 * pad, H = ny + 1 + 2 * pad, raw = new Float64Array(W * H);
+  let total = 0, inside = 0;
+  for (let j = 0, n = 0; j <= ny; j++) for (let i = 0; i <= nx; i++, n++) { const r = S.land((i - nx / 2) * dx, (j - ny / 2) * dy, S.base + h[n], p[n], q[n]); X[n] = r.hit ? r.X / cx + nx / 2 + pad : NaN; Y[n] = r.Y / cy + ny / 2 + pad; P[n] = r.power; }
+  // each cell sends a small bundle of rays, spread evenly between its corners, more where they fan out
+  const held = new Float64Array(sx * (ny + 1)), clip = (v, hi) => (v < 0 ? 0 : v > hi ? hi : v), far = (a, b) => Math.max(Math.abs(X[a] - X[b]), Math.abs(Y[a] - Y[b]));
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const n = j * sx + i, e = n + 1, f = n + sx, g = f + 1, mass = (P[n] + P[e] + P[f] + P[g]) / 4, K = Math.max(2, Math.min(12, Math.ceil(1.6 * Math.max(far(n, e), far(f, g), far(n, f), far(e, g))) || 2)), m = mass / (K * K); total += mass;
+    for (let b = 0; b < K; b++) for (let a = 0; a < K; a++) {
+      const s = (a + 0.5) / K, t = (b + 0.5) / K, c0 = (1 - s) * (1 - t), c1 = s * (1 - t), c2 = (1 - s) * t, c3 = s * t, x = X[n] * c0 + X[e] * c1 + X[f] * c2 + X[g] * c3, y = Y[n] * c0 + Y[e] * c1 + Y[f] * c2 + Y[g] * c3; if (!(x === x)) continue;
+      if (x > pad - 0.5 && y > pad - 0.5 && x < pad + nx + 0.5 && y < pad + ny + 0.5) inside += m;
+      drop(held, sx, clip(x - pad, nx - 1e-9), clip(y - pad, ny - 1e-9), m);
+      if (x >= 0 && y >= 0 && x < W - 1 && y < H - 1) drop(raw, W, x, y, m);
+    }
+  }
+  const scale = nx * ny / total; for (let i = 0; i < raw.length; i++) raw[i] *= scale; for (let i = 0; i < held.length; i++) held[i] *= scale;
+  const seen = disc(raw, W, H, rx, ry);
+  // nodes on the rim stand for half a cell, so a sharp picture would look dim there: show what is just inside
+  const row = (a, b) => { seen[a] = Math.max(seen[a], seen[b]); };
+  if (rx < 1.5) for (let j = 0; j <= ny; j++) { const a = (j + pad) * W + pad; row(a, a + 1); row(a + nx, a + nx - 1); }
+  if (ry < 1.5) for (let i = 0; i <= nx; i++) { const a = pad * W + pad + i; row(a, a + W); row(a + ny * W, a + (ny - 1) * W); }
+  return { W, H, pad, raw, held, X, Y, seen, rx, ry, kept: inside / total };
+}
+
+const drop = (v, W, x, y, m) => { const a = x | 0, b = y | 0, s = x - a, t = y - b, o = b * W + a; v[o] += m * (1 - s) * (1 - t); v[o + 1] += m * s * (1 - t); v[o + W] += m * (1 - s) * t; v[o + W + 1] += m * s * t; };
+
+/** Blur by an evenly bright ellipse with half-widths rx, ry in cells. Light is conserved except over the rim. */
+function disc(v, W, H, rx, ry) {
+  if (rx < 0.3 && ry < 0.3) return Float64Array.from(v);
+  rx = Math.max(rx, 0.3); ry = Math.max(ry, 0.3);
+  const out = new Float64Array(v.length), sum = new Float64Array((W + 1) * H), R = Math.ceil(ry + 0.5), rows = []; let area = 0;
+  for (let y = 0; y < H; y++) for (let x = 0, k = y * (W + 1); x < W; x++, k++) sum[k + 1] = sum[k] + v[y * W + x];
+  // half-width of the ellipse in each row, averaged over the height of the row
+  for (let d = -R; d <= R; d++) { let s = 0; for (let k = 0; k < 8; k++) { const t = (d + (k + 0.5) / 8 - 0.5) / ry; if (t * t < 1) s += rx * Math.sqrt(1 - t * t) / 8; } if (s > 0) { rows.push([d, s]); area += 2 * s; } }
+  for (const [d, r] of rows) for (let y = Math.max(0, -d); y < Math.min(H, H - d); y++) {
+    const base = (y + d) * (W + 1), o = y * W;
+    // part sums read between cells, so the width need not be whole
+    for (let x = 0; x < W; x++) {
+      let a = x + 0.5 - r, b = x + 0.5 + r; a = a < 0 ? 0 : a; b = b > W ? W : b; const i = a | 0, j = b | 0;
+      out[o + x] += (j < W ? sum[base + j] + (b - j) * (sum[base + j + 1] - sum[base + j]) : sum[base + W]) - sum[base + i] - (a - i) * (sum[base + i + 1] - sum[base + i]);
+    }
+  }
+  for (let i = 0; i < out.length; i++) out[i] /= area; return out;
+}
+
+/** How alike two pictures are: correlation, and rms difference as a share of the average brightness. */
+function compare(a, b) {
+  let sa = 0, sb = 0, aa = 0, bb = 0, ab = 0; const n = a.length; for (let i = 0; i < n; i++) { sa += a[i]; sb += b[i]; } sa /= n; sb /= n;
+  for (let i = 0; i < n; i++) { const x = a[i] / sa - 1, y = b[i] / sb - 1; aa += x * x; bb += y * y; ab += x * y; }
+  return { match: aa * bb > 0 ? ab / Math.sqrt(aa * bb) : aa + bb < 1e-9 ? 1 : 0, off: Math.sqrt(Math.max(0, aa + bb - 2 * ab) / n) };
+}
+function crop({ W, pad }, v, nx, ny) { const out = new Float64Array((nx + 1) * (ny + 1)); for (let j = 0, n = 0; j <= ny; j++) for (let i = 0; i <= nx; i++, n++) out[n] = v[(j + pad) * W + i + pad]; return out; }
+
+/**
+ * The picture to ask for so that, after the blur of the light source, it comes closest to
+ * the goal (Richardson-Lucy). Light spilling over the frame is allowed for.
+ */
+function sharpened(goal, nx, ny, rx, ry, floor, turns = 12) {
+  const pad = Math.ceil(Math.max(rx, ry)) + 2, W = nx + 1 + 2 * pad, H = ny + 1 + 2 * pad, sx = nx + 1, N = goal.length, box = { W, pad }, g = Float64Array.from(goal);
+  if (Math.max(rx, ry) < 0.5) return g;
+  const blur = (v) => { const a = new Float64Array(W * H); for (let j = 0, n = 0; j <= ny; j++) for (let i = 0; i <= nx; i++, n++) a[(j + pad) * W + i + pad] = v[n]; return crop(box, disc(a, W, H, rx, ry), nx, ny); };
+  const edge = blur(new Float64Array(N).fill(1)), ratio = new Float64Array(N);
+  for (let k = 0; k < turns; k++) {
+    const seen = blur(g); for (let i = 0; i < N; i++) ratio[i] = goal[i] / seen[i]; const b = blur(ratio); let m = 0;
+    for (let i = 0; i < N; i++) { g[i] = Math.max(floor, g[i] * b[i] / edge[i]); m += g[i]; } for (let i = 0; i < N; i++) g[i] *= N / m;
+  }
+  return g;
+}
+
+/** Slanted light enters a block through its flat face, so it never reaches a strip along the top of the carved one. This is the share it does reach. */
+function litShare(S) {
+  if (S.kind === 'mirror' || !S.slant) return 1; S.arrive(0, 0, S.base, 0, 0);
+  const guess = Math.min(0.15 * S.height, 0.03 * S.width * S.height / Math.abs(S.bend[1])), strip = (S.base + guess) * Math.abs(S.a[1] / S.a[2]), lit = 1 - strip / S.height;
+  if (lit < 0.3) throw new Error('the block is too thick for its height to be lit at this slant: make it larger or thinner'); return lit;
+}
+
+/**
+ * S: a scene. want: brightness wanted at the (nx+1)(ny+1) nodes of the picture, in the
+ * frame of the piece (see picture.js). Returns the surface and how well it does.
+ */
+function design(S, nx, ny, want, { rounds = 8, dark = 0.06, sharpen = true, report } = {}) {
+  const sx = nx + 1, N = sx * (ny + 1), dx = S.width / nx, dy = S.height / ny, [pw, ph] = S.picture;
+  let top = 0, mean = 0; for (const v of want) { if (!(v >= 0)) throw new Error('the picture has values that are not brightnesses'); top = Math.max(top, v); } if (!(top > 0)) throw new Error('the picture is completely black, so there is nowhere to send the light');
+  let least = Infinity; for (const v of want) least = Math.min(least, v); if (top - least < 0.02 * top) throw new Error('the picture is one even brightness, which is what a flat window gives');
+  const goal = want.map((v) => dark + (1 - dark) * v / top); for (const v of goal) mean += v; mean /= N; for (let i = 0; i < N; i++) goal[i] /= mean;
+  const ask = sharpen ? sharpened(goal, nx, ny, S.blur[0] * nx / pw, S.blur[1] * ny / ph, 0.5 * dark / mean) : goal;
+  // work in stretched coordinates in which the needed slope is exactly the gradient of the transport potential
+  const s = S.bend.map((b) => Math.sqrt(Math.abs(b))), f = new Float64Array(N), lit = litShare(S);
+  for (let j = 0, n = 0; j <= ny; j++) for (let i = 0; i <= nx; i++, n++) f[n] = Math.max(1e-3, S.land((i - nx / 2) * dx, (j * lit - ny / 2) * dy, S.base, 0, 0).power);
+  const lx = pw / s[0], ly = ph / s[1], hx = lx / nx, hy = ly / ny, flat = new Float64Array(nx * ny).fill(1);
+  const plan = transport({ nx, ny, lx, ly, tx: S.width / s[0], ty: lit * S.height / s[1], f: ask, g: f }), [U, V] = invert(nx, ny, lx, ly, S.width / s[0], lit * S.height / s[1], plan.u, lit);
+  const p = new Float64Array(N), q = new Float64Array(N); let h = new Float64Array(N), best = null, flow = null;
+  const settle = () => {
+    for (let j = 0, n = 0; j <= ny; j++) for (let i = 0; i <= nx; i++, n++) { const a = S.aim((i - nx / 2) * dx, (j - ny / 2) * dy, S.base + h[n], (U[n] / nx - 0.5) * pw, (V[n] / ny - 0.5) * ph); p[n] = a[0]; q[n] = a[1]; }
+    h = integrate(nx, ny, dx, dy, p, q, flat); let low = Infinity; for (const v of h) if (v < low) low = v; for (let i = 0; i < N; i++) h[i] -= low;
+  };
+  for (let k = 0; k < 4; k++) settle();
+  for (let r = 0; r < Math.max(1, rounds); r++) {
+    const lit = shine(S, nx, ny, h), seen = crop(lit, lit.seen, nx, ny), score = compare(seen, goal);
+    if (!best || score.off < best.off) best = { h: Float64Array.from(h), ...score, seen, kept: lit.kept, round: r };
+    if (report) report({ round: r, rounds, ...score, h, seen });
+    if (r === rounds - 1 || r - best.round > 2) break;
+    // No surface can follow the plan exactly once rays are steep or slanted. So look at where the light
+    // really went, and work out the smallest flow along the wall that would even out the difference.
+    const b = new Float64Array(N), cell = new Float64Array(nx * ny); let m = 0, k = 0;
+    for (let j = 0, n = 0; j <= ny; j++) for (let i = 0; i <= nx; i++, n++) { b[n] = ask[n] * (i && i < nx ? 1 : 0.5) * (j && j < ny ? 1 : 0.5); m += b[n]; k += lit.held[n]; }
+    for (let n = 0; n < N; n++) b[n] = (b[n] - lit.held[n] * m / k) * hx * hy;
+    for (let j = 0, c = 0; j < ny; j++) for (let i = 0; i < nx; i++, c++) { const n = j * sx + i; cell[c] = (ask[n] + ask[n + 1] + ask[n + sx] + ask[n + sx + 1]) / 4; }
+    flow = solver(nx, ny, hy / hx, cell, cell, null).solve(b, 1e-3, 30);
+    for (let n = 0; n < N; n++) {
+      const x = Math.max(0, Math.min(nx - 1e-9, lit.X[n] - lit.pad)), y = Math.max(0, Math.min(ny - 1e-9, lit.Y[n] - lit.pad)); if (!(x === x)) continue;
+      const i = x | 0, j = y | 0, c = j * sx + i, a = x - i, d = y - j, gx = ((flow[c + 1] - flow[c]) * (1 - d) + (flow[c + sx + 1] - flow[c + sx]) * d) / (hx * hx), gy = ((flow[c + sx] - flow[c]) * (1 - a) + (flow[c + sx + 1] - flow[c + 1]) * a) / (hy * hy);
+      const lim = (v) => Math.max(-8, Math.min(8, v)); U[n] = x + lim(gx); V[n] = y + lim(gy);
+    }
+    settle();
+  }
+  const [P, Q] = slopes(nx, ny, dx, dy, best.h); let relief = 0, steep = 0, tight = Infinity;
+  for (let j = 0, n = 0; j <= ny; j++) for (let i = 0; i <= nx; i++, n++) {
+    relief = Math.max(relief, best.h[n]); steep = Math.max(steep, Math.hypot(P[n], Q[n]));
+    if (i && j && i < nx && j < ny) { const a = (best.h[n + 1] + best.h[n - 1] - 2 * best.h[n]) / (dx * dx), c = (best.h[n + sx] + best.h[n - sx] - 2 * best.h[n]) / (dy * dy), b = (best.h[n + sx + 1] - best.h[n + sx - 1] - best.h[n - sx + 1] + best.h[n - sx - 1]) / (4 * dx * dy), k = (a + c) / 2 + Math.hypot((a - c) / 2, b); if (k > 1 / tight) tight = 1 / k; }
+  }
+  if (best.kept < 0.9 || relief > 0.4 * S.distance || relief > Math.max(S.width, S.height)) throw new Error('no surface can bend the light that sharply: move the wall further away, or make the picture smaller');
+  return { ...best, S, nx, ny, goal, lift: plan.lift, steps: plan.steps, relief, steep: Math.atan(steep) * 180 / Math.PI, tight };
+}
+
+/** The same, in a blank of a given thickness: the thinnest part is whatever the relief leaves. */
+function designIn(blank, S, scene, ...rest) {
+  let D = design(S, ...rest);
+  for (let k = 0; k < 2; k++) { const base = blank - D.relief; if (base < 0.5) throw new Error(`the surface is ${D.relief.toFixed(1)} mm deep, so a ${blank} mm blank is too thin: use one of at least ${Math.ceil(D.relief + 1)} mm, or move the wall further away`); D = design(scene(base), ...rest); }
+  D.S = scene(blank - D.relief); return D;
+}
+
+Object.assign(Makyo, {gridFor, slopes, shine, disc, compare, crop, sharpened, design, designIn});
+})();
+// ---- make
+(() => {
+const { writePng } = Makyo;
+const { asSeen } = Makyo;
+
+const RAD = Math.PI / 180;
+
+/** Closed solid as a binary STL: carved face up, flat face on z = 0, centred on x = y = 0. */
+function toStl({ h, nx, ny, S }, title = 'Makyo') {
+  const sx = nx + 1, rim = 2 * (nx + ny), count = 2 * nx * ny + 3 * rim, out = new ArrayBuffer(84 + 50 * count), d = new DataView(out); let o = 84;
+  for (let i = 0; i < 80; i++) d.setUint8(i, i < title.length ? title.charCodeAt(i) & 127 : 32); d.setUint32(80, count, true);
+  const X = (i) => Math.fround((i - nx / 2) * S.width / nx), Y = (j) => Math.fround((j - ny / 2) * S.height / ny), top = (i, j) => [X(i), Y(j), S.base + h[j * sx + i]], foot = (i, j) => [X(i), Y(j), 0];
+  const tri = (a, b, c) => {
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1;
+    for (const p of [[n[0] / l, n[1] / l, n[2] / l], a, b, c]) for (const q of p) { d.setFloat32(o, q, true); o += 4; } o += 2;
+  };
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const a = top(i, j), b = top(i + 1, j), c = top(i + 1, j + 1), e = top(i, j + 1);
+    if ((i + j) & 1) { tri(a, b, e); tri(c, e, b); } else { tri(a, b, c); tri(a, c, e); }
+  }
+  const ring = []; for (let i = 0; i < nx; i++) ring.push([i, 0]); for (let j = 0; j < ny; j++) ring.push([nx, j]); for (let i = nx; i > 0; i--) ring.push([i, ny]); for (let j = ny; j > 0; j--) ring.push([0, j]);
+  ring.forEach((p, k) => { const q = ring[(k + 1) % ring.length]; tri(foot(...p), foot(...q), top(...q)); tri(foot(...p), top(...q), top(...p)); tri([0, 0, 0], foot(...q), foot(...p)); });
+  return new Uint8Array(out);
+}
+
+/** 16-bit grey height map, looking down on the carved face: black is the lowest point, white the highest. */
+function toHeightMap({ h, nx, ny, S, relief }, pack) {
+  const w = nx + 1, v = new Float32Array(h.length); for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) v[(ny - j) * w + i] = h[j * w + i] / (relief || 1);
+  return writePng(w, ny + 1, v, { bits: 16, pack, perMetre: [nx / S.width * 1000, ny / S.height * 1000] });
+}
+
+/** Smooth reading of a height field and its slopes between the nodes (Catmull-Rom), straight on beyond the edges. */
+function smooth(nx, ny, dx, dy, h) {
+  const sx = nx + 1, at = (i, j) => { const a = i < 0 ? 0 : i > nx ? nx : i, b = j < 0 ? 0 : j > ny ? ny : j; let v = h[b * sx + a]; if (a !== i) v += (i - a) * (a ? h[b * sx + nx] - h[b * sx + nx - 1] : h[b * sx + 1] - h[b * sx]); if (b !== j) v += (j - b) * (b ? h[ny * sx + a] - h[(ny - 1) * sx + a] : h[sx + a] - h[a]); return v; };
+  const o = [0, 0, 0], r = [0, 0, 0, 0], q = [0, 0, 0, 0];
+  const cub = (a, b, c, d, t) => b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a))), der = (a, b, c, d, t) => 0.5 * (c - a + t * (2 * (2 * a - 5 * b + 4 * c - d) + 3 * t * (3 * (b - c) + d - a)));
+  return (x, y) => {
+    const u = x / dx + nx / 2, v = y / dy + ny / 2, i = Math.floor(u), j = Math.floor(v), s = u - i, t = v - j, inner = i > 0 && j > 0 && i < nx - 1 && j < ny - 1;
+    for (let k = 0; k < 4; k++) { let a, b, c, d; if (inner) { const n = (j + k - 1) * sx + i; a = h[n - 1]; b = h[n]; c = h[n + 1]; d = h[n + 2]; } else { a = at(i - 1, j + k - 1); b = at(i, j + k - 1); c = at(i + 1, j + k - 1); d = at(i + 2, j + k - 1); } r[k] = cub(a, b, c, d, s); q[k] = der(a, b, c, d, s); }
+    o[0] = cub(r[0], r[1], r[2], r[3], t); o[1] = cub(q[0], q[1], q[2], q[3], t) / dx; o[2] = der(r[0], r[1], r[2], r[3], t) / dy; return o;
+  };
+}
+
+/** The widest gap between passes whose ridges scatter light no more than half as far as the light source itself blurs it. */
+const passGap = (S, ball) => Math.max(0.01, Math.min(ball / 10, ball / 2 * Math.min(...S.blur.map((b, i) => b / Math.abs(S.bend[i])))));
+
+/**
+ * G-code for a ball-nose cutter. X0 Y0 is the centre of the piece and Z0 the top of the
+ * blank, which must be base + relief thick. Z is the tip of the ball.
+ */
+function toGcode(D, { ball = 6, gap, feed = 1500, rough = 2500, plunge = 400, spindle = 18000, allowance = 0.3, title = 'Makyo' } = {}) {
+  const { h, nx, ny, S, relief, steep } = D, R = ball / 2, dx = S.width / nx, dy = S.height / ny, read = smooth(nx, ny, dx, dy, h);
+  for (const [k, v] of Object.entries({ ball, feed, rough, plunge, spindle })) if (!(v > 0)) throw new Error(`${k} should be a positive number`);
+  gap = gap || passGap(S, ball); if (gap > ball / 2) throw new Error('the passes are further apart than half the cutter'); if (S.height / gap > 40000) throw new Error('more than 40000 passes: use a larger cutter or a wider gap');
+  const stepX = Math.min(0.4, Math.max(0.1, dx)); if ((S.height / gap) * (S.width / stepX) > 5e6) throw new Error(`passes ${gap.toFixed(3)} mm apart would make a file of ${Math.round(S.height / gap * S.width / stepX / 6e4)} MB: use a larger ball or a wider gap`);
+  const reach = Math.min(0.95 * R, R * Math.sin(steep * RAD) + Math.max(dx, dy)), over = R * Math.sin(steep * RAD) + 0.5, ri = Math.ceil(reach / dx), rj = Math.ceil(reach / dy);
+  /** Height of the ball's tip when it just touches the surface at (x, y), judged over the whole area under the ball. */
+  const tip = (x, y) => {
+    let best = -Infinity, bx = x, by = y; const ci = Math.round(x / dx + nx / 2), cj = Math.round(y / dy + ny / 2);
+    for (let j = Math.max(0, cj - rj); j <= Math.min(ny, cj + rj); j++) for (let i = Math.max(0, ci - ri); i <= Math.min(nx, ci + ri); i++) { const px = (i - nx / 2) * dx - x, py = (j - ny / 2) * dy - y, e = R * R - px * px - py * py; if (e > 0) { const v = h[j * (nx + 1) + i] + Math.sqrt(e); if (v > best) { best = v; bx = x + px; by = y + py; } } }
+    for (let k = 0; k < 5; k++) { const c = read(bx, by), px = bx - x, py = by - y, e = R * R - px * px - py * py; if (e <= 0) break; const g = Math.sqrt(e); if (c[0] + g > best) best = c[0] + g; bx = x + c[1] * g; by = y + c[2] * g; }
+    return best - R - relief;
+  };
+  const x0 = -S.width / 2 - over, x1 = -x0, y0 = -S.height / 2 - over, y1 = -y0, out = [], safe = 5, n = (v, d) => String(+v.toFixed(d)); let length = 0, roughLength = 0;
+  out.push(`(${title.replace(/[()\n]/g, ' ')})`, `(blank ${n(S.width, 2)} x ${n(S.height, 2)} x ${n(S.base + relief, 3)} mm, X0 Y0 at its centre, Z0 on its top face)`, `(tool: ball nose, diameter ${n(ball, 3)} mm)`, `(passes ${n(gap, 4)} mm apart)`, 'G21 G90 G17 G94', `S${n(spindle, 0)} M3`, `G0 Z${safe}`);
+  const raster = (gapY, stepX, z, speed) => {
+    const rows = Math.ceil((y1 - y0) / gapY), cols = Math.ceil((x1 - x0) / stepX); let first = true, len = 0;
+    for (let r = 0; r <= rows; r++) {
+      const y = y0 + (y1 - y0) * r / rows; let pz = null;
+      for (let c = 0; c <= cols; c++) {
+        const x = (r & 1 ? x1 - (x1 - x0) * c / cols : x0 + (x1 - x0) * c / cols), v = z(x, y);
+        if (first) { out.push(`G0 X${n(x, 3)} Y${n(y, 4)}`, `G1 Z${n(v, 4)} F${n(plunge, 0)}`, `G1 F${n(speed, 0)}`); first = false; } else out.push(c ? `X${n(x, 3)} Z${n(v, 4)}` : `Y${n(y, 4)} Z${n(v, 4)}`);
+        len += c ? (x1 - x0) / cols : gapY; pz = v;
+      }
+    }
+    out.push(`G0 Z${safe}`); return len;
+  };
+  const down = Math.min(R, 2); for (let z = -down, k = 1; z > -relief - 1e-9 - down && relief > down; z -= down, k++) { out.push(`(rough cut ${k})`); roughLength += raster(ball * 0.4, 1, (x, y) => Math.max(z, tip(x, y) + allowance), rough); }
+  out.push('(finish)'); length = raster(gap, stepX, tip, feed); out.push('M5', 'M30', '');
+  return { code: out.join('\n'), gap, ball, minutes: length / feed + roughLength / rough, finish: length / feed, ridge: gap * gap / (8 * R), tooTight: D.tight < R };
+}
+
+const time = (m) => (m < 90 ? `${Math.round(m)} minutes` : `${(m / 60).toFixed(1)} hours`), mm = (v) => (v < 10 ? v.toFixed(1) : v.toFixed(0));
+/** How to set the piece up, in words. */
+function howTo(D, name, cut) {
+  const { S } = D, mirror = S.kind === 'mirror', sun = S.light === 'sun', detail = 2 * Math.max(...S.blur), lines = [];
+  lines.push(`${name}: a ${mirror ? 'mirror' : 'clear block'} that throws a picture`, '', `Piece      ${mm(S.width)} x ${mm(S.height)} mm, ${mm(S.base)} mm thick at its thinnest, ${mm(S.base + D.relief)} mm at its thickest`, `Material   ${mirror ? 'anything that takes a mirror polish' : `clear, refractive index ${S.index}`}`, `Light      ${sun ? 'the Sun' : `a lamp ${mm(S.lampSize)} mm across, ${mm(S.lampDistance)} mm away`}${S.slant ? `, coming from above at ${S.slant} degrees to the piece's face-on direction` : ', square on to the piece'}`,
+    `Picture    ${mm(S.picture[0])} x ${mm(S.picture[1])} mm on a ${S.lean === 90 ? 'floor or table' : S.lean ? `wall leaning ${S.lean} degrees` : 'wall parallel to the piece'}, ${mm(S.distance)} mm away along the light`, `Finest     details smaller than about ${mm(detail)} mm blur away, because the ${sun ? 'Sun' : 'lamp'} is not a point`, '');
+  lines.push(mirror ? 'The worked face is the mirror. Light strikes it and the picture appears on the same side.' : 'The flat face goes towards the light, the carved face towards the wall.', 'The top of the picture is at +Y. In the files you look at the worked face, so the piece looks left-right reversed there. That is right: do not mirror it.', mirror ? 'Polish to a mirror without rounding the surface.' : 'Polish the carved face until it is clear, without rounding the surface. Both faces must be clear.');
+  if (cut) lines.push('', `Cutting    ${cut.ball} mm ball nose, passes ${cut.gap.toFixed(3)} mm apart, about ${time(cut.minutes)}`, ...(cut.gap < 0.08 && cut.ball >= 3 ? [`           Passes this close show the picture even before polishing. If you will polish anyway, 0.1 mm is enough: about ${time(cut.finish * cut.gap / 0.1 + cut.minutes - cut.finish)}.`] : []), ...(cut.tooTight ? [`Warning: hollows as tight as ${D.tight.toFixed(1)} mm radius are too tight for this cutter and will be left shallow.`] : []));
+  return lines.join('\n') + '\n';
+}
+const wanted = (D) => asSeen(D.nx, D.ny, D.goal), expected = (D) => asSeen(D.nx, D.ny, D.seen);
+
+Object.assign(Makyo, {toStl, toHeightMap, smooth, passGap, toGcode, howTo, wanted, expected});
+})();
+// ---- prove
+(() => {
+// Independent check. Rebuilds the piece from an exported STL or G-code file, then sends
+// random photons through it with its own ray code: nothing here is shared with the designer.
+const RAD = Math.PI / 180, unit = (v) => { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+function dice(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+/** Snell's law with the share that passes (Fresnel). n: unit normal against d. r = n1 / n2. */
+function bend(d, n, r) {
+  const ci = -dot(d, n), k = 1 - r * r * (1 - ci * ci); if (k <= 0) return null; const ct = Math.sqrt(k), f = r * ci - ct;
+  const rs = (r * ci - ct) / (r * ci + ct), rp = (ci - r * ct) / (ci + r * ct); return { d: [r * d[0] + f * n[0], r * d[1] + f * n[1], r * d[2] + f * n[2]], pass: 1 - (rs * rs + rp * rp) / 2 };
+}
+
+/** Reads a binary STL and checks it is a sound solid. Returns the piece as a surface to shoot at. */
+function fromStl(bytes) {
+  if (bytes.length < 84) throw new Error('this is not a binary STL file'); const d = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), n = d.getUint32(80, true); if (bytes.length !== 84 + 50 * n || !n) throw new Error('the STL file is cut short or is not binary');
+  const T = new Float64Array(9 * n); for (let t = 0; t < n; t++) for (let k = 0; k < 9; k++) T[9 * t + k] = d.getFloat32(84 + 50 * t + 12 + 4 * k, true);
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], ids = new Map(), id = new Uint32Array(3 * n); let volume = 0;
+  for (let v = 0; v < 3 * n; v++) { const x = T[3 * v], y = T[3 * v + 1], z = T[3 * v + 2]; if (!Number.isFinite(x + y + z)) throw new Error('the STL file has broken numbers'); [x, y, z].forEach((q, k) => { lo[k] = Math.min(lo[k], q); hi[k] = Math.max(hi[k], q); }); const key = `${x},${y},${z}`; let i = ids.get(key); if (i === undefined) ids.set(key, i = ids.size); id[v] = i; }
+  // every edge must be used once in each direction
+  const seen = new Map(), M = ids.size; for (let t = 0; t < n; t++) for (let k = 0; k < 3; k++) { const a = id[3 * t + k], b = id[3 * t + (k + 1) % 3], key = a * M + b; if (seen.has(key)) throw new Error('the STL is not a sound solid: two triangles share an edge the same way round'); seen.set(key, 1); }
+  for (const key of seen.keys()) { const b = key % M, a = (key - b) / M; if (!seen.has(b * M + a)) throw new Error('the STL is not a sound solid: it has a hole'); }
+  const plane = new Float64Array(3 * n), up = [];
+  for (let t = 0; t < n; t++) {
+    const [ax, ay, az, bx, by, bz, cx, cy, cz] = T.subarray(9 * t, 9 * t + 9); volume += (ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx)) / 6;
+    const ux = bx - ax, uy = by - ay, uz = bz - az, vx = cx - ax, vy = cy - ay, vz = cz - az, nz = ux * vy - uy * vx; if (nz > 1e-12) { const p = -(uy * vz - uz * vy) / nz, q = -(uz * vx - ux * vz) / nz; plane[3 * t] = p; plane[3 * t + 1] = q; plane[3 * t + 2] = az - p * ax - q * ay; up.push(t); }
+  }
+  if (volume <= 0) throw new Error('the STL is inside out');
+  const G = Math.max(8, Math.min(600, Math.round(Math.sqrt(up.length / 2)))), cw = (hi[0] - lo[0]) / G, ch = (hi[1] - lo[1]) / G, bins = Array.from({ length: G * G }, () => []), cell = (v, k, s) => Math.max(0, Math.min(G - 1, Math.floor((v - lo[k]) / s)));
+  for (const t of up) { const p = T.subarray(9 * t, 9 * t + 9), i0 = cell(Math.min(p[0], p[3], p[6]), 0, cw), i1 = cell(Math.max(p[0], p[3], p[6]), 0, cw), j0 = cell(Math.min(p[1], p[4], p[7]), 1, ch), j1 = cell(Math.max(p[1], p[4], p[7]), 1, ch); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) bins[j * G + i].push(t); }
+  /** Height and slopes of the worked face above (x, y). */
+  const face = (x, y, o) => {
+    for (const t of bins[cell(y, 1, ch) * G + cell(x, 0, cw)]) { const k = 9 * t, s = (a, b) => (T[b] - T[a]) * (y - T[a + 1]) - (T[b + 1] - T[a + 1]) * (x - T[a]); if (s(k, k + 3) >= -1e-9 && s(k + 3, k + 6) >= -1e-9 && s(k + 6, k) >= -1e-9) { o[1] = plane[3 * t]; o[2] = plane[3 * t + 1]; o[0] = o[1] * x + o[2] * y + plane[3 * t + 2]; return true; } }
+    return false;
+  };
+  return { face, width: hi[0] - lo[0], height: hi[1] - lo[1], thickest: hi[2] - lo[2], foot: lo[2], triangles: n, volume };
+}
+
+/** Reads G-code for a ball-nose cutter and works out the surface it leaves, ridges included. thick: thickness of the blank. */
+function fromGcode(text, { width, height, thick, polished = false }) {
+  const tool = /ball nose, diameter ([\d.]+) mm/.exec(text); if (!tool) throw new Error('the G-code does not say which ball-nose cutter it is for'); if (!/\bG21\b/.test(text)) throw new Error('the G-code is not in millimetres');
+  const R = +tool[1] / 2, rows = new Map(); let x = 0, y = 0, z = 0, mode = 0, moves = 0, seconds = 0, feed = 1000;
+  for (let line of text.split('\n')) {
+    line = line.replace(/\([^)]*\)|;.*/g, '').trim(); if (!line) continue; let nx = x, ny = y, nz = z;
+    for (const [, c, v] of line.matchAll(/([A-Z])\s*(-?[\d.]+)/g)) { if (c === 'G' && (v === '0' || v === '1')) mode = +v; else if (c === 'G' && (v === '2' || v === '3')) throw new Error('arcs are not supported'); else if (c === 'X') nx = +v; else if (c === 'Y') ny = +v; else if (c === 'Z') nz = +v; else if (c === 'F') feed = +v; }
+    if (nx === x && ny === y && nz === z) continue; moves++; if (!mode && Math.min(z, nz) < 0 && (nx !== x || ny !== y)) throw new Error('the cutter is moved fast through the material'); if (mode) seconds += Math.hypot(nx - x, ny - y, nz - z) / feed * 60;
+    if (mode && ny === y && nx !== x) { let r = rows.get(y); if (!r) rows.set(y, r = []); let last = r.at(-1); if (!last || last.end !== x || last.z !== z) r.push(last = { pts: [[x, z]], end: x, z }); last.pts.push([nx, nz]); last.end = nx; last.z = nz; }
+    x = nx; y = ny; z = nz;
+  }
+  // passes along x, each as heights at evenly rising x; the deepest pass wins where several lie on one line
+  const lines = []; for (const [at, runs] of rows) for (const r of runs) { const p = r.pts; if (p[0][0] > p.at(-1)[0]) p.reverse(); lines.push({ y: at, x: Float64Array.from(p, (a) => a[0]), z: Float64Array.from(p, (a) => a[1]) }); }
+  if (!lines.length) throw new Error('the G-code never cuts anything'); lines.sort((a, b) => a.y - b.y);
+  const spot = (l, v) => { const X = l.x; let a = 0, b = X.length - 2, g = Math.floor((v - X[0]) / (X[X.length - 1] - X[0]) * (X.length - 1)); if (g >= 0 && g <= b && X[g] <= v && v <= X[g + 1]) return g; while (a < b) { const m = (a + b + 1) >> 1; if (X[m] <= v) a = m; else b = m - 1; } return a; };
+  /** Lowest point of a pass's swept ball above (px, py); c receives the centre of the ball that does it. */
+  const sweep = (l, px, py, c) => {
+    const dy = l.y - py, r2 = R * R - dy * dy; if (r2 <= 0) return Infinity; const r = Math.sqrt(r2); let t = px, k = spot(l, px), best = Infinity;
+    for (let i = 0; i < 4; i++) {
+      const m = (l.z[k + 1] - l.z[k]) / (l.x[k + 1] - l.x[k]), w = Math.max(l.x[k], Math.min(l.x[k + 1], px - m * r / Math.sqrt(1 + m * m))), e = r2 - (w - px) ** 2; if (e > 0) { const cz = l.z[k] + m * (w - l.x[k]) + R, v = cz - Math.sqrt(e); if (v < best) { best = v; c[0] = w; c[1] = l.y; c[2] = cz; } }
+      t = px - m * r / Math.sqrt(1 + m * m); const q = spot(l, t); if (q === k) break; k = q;
+    }
+    return best;
+  };
+  const near = (py) => { let a = 0, b = lines.length - 1; while (a < b) { const m = (a + b) >> 1; if (lines[m].y < py) a = m + 1; else b = m; } return a; }, a = [0, 0, 0], b = [0, 0, 0];
+  const finish = lines.length > 2 ? lines.slice(-2)[1].y - lines.slice(-2)[0].y : 1;
+  /** full: look at every pass under the ball. Otherwise walk downhill from the nearest pass. */
+  const face = (px, py, o, full = false) => {
+    if (Math.abs(px) > width / 2 || Math.abs(py) > height / 2) return false; let best = Infinity; const take = (i) => { if (i < 0 || i >= lines.length) return Infinity; const v = sweep(lines[i], px, py, b); if (v < best) { best = v; a[0] = b[0]; a[1] = b[1]; a[2] = b[2]; } return v; }, k = near(py);
+    if (full) { for (let i = k; i >= 0 && py - lines[i].y < R; i--) take(i); for (let i = k + 1; i < lines.length && lines[i].y - py < R; i++) take(i); } else { take(k); for (const s of [1, -1]) { let miss = 0; for (let i = k + s; miss < 6 && i >= 0 && i < lines.length; i += s) { const was = best; take(i); miss = best < was ? 0 : miss + 1; } } }
+    if (!(best < 1e9)) return false; const cz = a[2] - best; o[0] = best + thick; o[1] = (a[0] - px) / -cz; o[2] = (a[1] - py) / -cz; return true;
+  };
+  const piece = { face, width, height, thickest: thick, foot: 0, moves, minutes: seconds / 60, ball: 2 * R, passes: lines.length, gap: finish };
+  // the quick walk must agree with the full search
+  const p = [0, 0, 0], q = [0, 0, 0], roll = dice(5); for (let i = 0; i < 300; i++) { const u = (roll() - 0.5) * width, v = (roll() - 0.5) * height; if (face(u, v, p) !== face(u, v, q, true) || Math.abs(p[0] - q[0]) > 1e-6) piece.quick = false; }
+  if (piece.quick === false) piece.face = (u, v, o) => face(u, v, o, true);
+  return polished ? polish(piece) : piece;
+}
+/** The same piece with the ridges rubbed away: heights at the bottom of the grooves, joined smoothly. */
+function polish(piece) {
+  const n = 400, { width: w, height: h } = piece, z = new Float64Array((n + 1) * (n + 1)), o = [0, 0, 0], e = 1e-6, K = 9;
+  for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { let s = 0; for (let k = 0; k < K; k++) { piece.face(Math.max(-w / 2 + e, Math.min(w / 2 - e, (i / n - 0.5) * w)), Math.max(-h / 2 + e, Math.min(h / 2 - e, (j / n - 0.5) * h + ((k + 0.5) / K - 0.5) * Math.max(piece.gap, h / n))), o); s += o[0]; } z[j * (n + 1) + i] = s / K; }
+  return { ...piece, polished: true, face: (x, y, r) => { const u = (x / w + 0.5) * n, v = (y / h + 0.5) * n; if (!(u >= 0 && v >= 0 && u <= n && v <= n)) return false; const i = Math.min(n - 1, u | 0), j = Math.min(n - 1, v | 0), s = u - i, t = v - j, k = j * (n + 1) + i, a = z[k], b = z[k + 1], c = z[k + n + 1], d = z[k + n + 2]; r[0] = (a * (1 - s) + b * s) * (1 - t) + (c * (1 - s) + d * s) * t; r[1] = ((b - a) * (1 - t) + (d - c) * t) * n / w; r[2] = ((c - a) * (1 - s) + (d - b) * s) * n / h; return true; } };
+}
+
+/**
+ * Sends photons at a piece. setup: the numbers written in setup.json.
+ * Returns the picture as a person facing the wall sees it, plus where the light went.
+ */
+function shoot(piece, setup, { photons = 2e6, across = 128, seed = 1 } = {}) {
+  const { kind, index, light, lampSize, lampDistance, slant, lean, distance, base, picture } = setup, mirror = kind === 'mirror', th = slant * RAD, ph = lean * RAD, roll = dice(seed);
+  const [pw, phh] = picture, w = across, h = Math.max(8, Math.round(across * phh / pw)), v = new Float64Array(w * h), W = piece.width, H = piece.height;
+  const going = unit([0, -Math.sin(th), mirror ? -Math.cos(th) : Math.cos(th)]), side = [1, 0, 0], rise = [0, going[2], -going[1]], leaves = [0, -Math.sin(th), Math.cos(th)];
+  const wall = [0, -Math.sin(ph), Math.cos(ph)], spot = leaves.map((c, k) => c * distance + (k === 2 ? base : 0)), up = [0, Math.cos(ph), Math.sin(ph)], right = [-1, 0, 0];     // the viewer looks along +z
+  const sun = Math.tan(0.533 / 2 * RAD), lamp = light === 'lamp', zs = mirror ? piece.thickest : 0, source = going.map((c, k) => -c * lampDistance + (k === 2 ? (mirror ? base : 0) : 0)), o = [0, 0, 0];
+  const m = Math.ceil(Math.sqrt(photons)); // slanted light reaches the rim of a mirror from beside it, so start a little wider
+  const wide = mirror ? piece.thickest * Math.tan(th) + (lamp ? piece.thickest * H / lampDistance : 0) + 0.5 : 0; let sent = 0, through = 0, inside = 0, lost = 0;
+  for (let b = 0; b < m; b++) for (let a = 0; a < m; a++) {
+    // aim at an evenly spread, jittered point of the entry plane, from a random point of the light's disc
+    const x = ((a + roll()) / m - 0.5) * (W + 2 * wide), y = ((b + roll()) / m - 0.5) * (H + 2 * wide), r = Math.sqrt(roll()), f = 2 * Math.PI * roll(), u = r * Math.cos(f), q = r * Math.sin(f); let d, k;
+    if (lamp) { const s = source.map((c, i) => c + lampSize / 2 * (u * side[i] + q * rise[i])), D = [x - s[0], y - s[1], zs - s[2]], l = Math.hypot(...D); d = D.map((c) => c / l); k = Math.abs(d[2]) * lampDistance * lampDistance / (l * l); } else { d = unit(going.map((c, i) => c + sun * (u * side[i] + q * rise[i]))); k = Math.abs(d[2]); }
+    sent += k; let px = x, py = y, z = zs;
+    if (!mirror) { const e = bend(d, [0, 0, -1], 1 / index); d = e.d; k *= e.pass; }
+    // walk to where the ray meets the worked face
+    let ok = true; const e9 = 1e-9, into = (v, h) => Math.max(-h, Math.min(h, v)); for (let i = 0; i < 12; i++) { if (!(mirror ? piece.face(into(px, W / 2 - e9), into(py, H / 2 - e9), o) : piece.face(px, py, o))) { ok = false; break; } const g = o[0] - piece.foot - z, den = d[2] - o[1] * d[0] - o[2] * d[1], t = g / den; px += t * d[0]; py += t * d[1]; z += t * d[2]; if (Math.abs(t) < 1e-7) break; }
+    if (mirror && (Math.abs(px) > W / 2 || Math.abs(py) > H / 2)) ok = false;
+    if (!ok) { if (mirror) sent -= k; else lost += k; continue; } const n = unit([-o[1], -o[2], 1]);
+    if (mirror) { const c = dot(d, n); if (c >= 0) { lost += k; continue; } d = d.map((e, i) => e - 2 * c * n[i]); } else { const e = bend(d, n.map((c) => -c), index); if (!e) { lost += k; continue; } d = e.d; k *= e.pass; }
+    const toward = dot(d, wall), P = [px, py, z], gap = [spot[0] - P[0], spot[1] - P[1], spot[2] - P[2]], t = dot(gap, wall) / toward; if (!(t > 0)) { lost += k; continue; } through += k;
+    const q2 = [P[0] + t * d[0] - spot[0], P[1] + t * d[1] - spot[1], P[2] + t * d[2] - spot[2]], i = Math.floor((dot(q2, right) / pw + 0.5) * w), j = Math.floor((0.5 - dot(q2, up) / phh) * h);
+    if (i >= 0 && j >= 0 && i < w && j < h) { v[j * w + i] += k; inside += k; }
+  }
+  const mean = inside / (w * h) || 1; for (let i = 0; i < v.length; i++) v[i] /= mean;
+  return { w, h, v, photons: m * m, passed: through / sent, inFrame: inside / through, lost: lost / sent };
+}
+
+/** How well two pictures agree: -1 to 1. The second is averaged down to the size of the first. */
+function agreement(a, pic) {
+  const b = new Float64Array(a.w * a.h), c = new Float64Array(a.w * a.h); for (let y = 0; y < pic.h; y++) for (let x = 0; x < pic.w; x++) { const K = 4; for (let s = 0; s < K; s++) for (let t = 0; t < K; t++) { const k = Math.min(a.h - 1, Math.floor((y + (t + 0.5) / K) / pic.h * a.h)) * a.w + Math.min(a.w - 1, Math.floor((x + (s + 0.5) / K) / pic.w * a.w)); b[k] += pic.v[y * pic.w + x]; c[k]++; } }
+  const n = b.length; let sa = 0, sb = 0; for (let i = 0; i < n; i++) { b[i] = c[i] ? b[i] / c[i] : 0; sa += a.v[i]; sb += b[i]; } sa /= n; sb /= n; let aa = 0, bb = 0, ab = 0; for (let i = 0; i < n; i++) { const p = a.v[i] - sa, q = b[i] - sb; aa += p * p; bb += q * q; ab += p * q; } return aa * bb > 0 ? ab / Math.sqrt(aa * bb) : 0;
+}
+
+Object.assign(Makyo, {fromStl, fromGcode, shoot, agreement});
+})();
+// The slow jobs. Runs inside a worker, or in the page where workers are not allowed.
+Makyo.zip = (files) => {
+  const enc = new TextEncoder(), table = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; }), parts = [], list = []; let at = 0;
+  const num = (...v) => { const b = []; for (const [n, s] of v) for (let i = 0; i < s; i++) b.push((n >>> (8 * i)) & 255); return Uint8Array.from(b); }, add = (b) => { parts.push(b); at += b.length; };
+  for (const [name, data] of Object.entries(files)) { const n = enc.encode(name), d = typeof data === 'string' ? enc.encode(data) : data; let c = 0xffffffff; for (let i = 0; i < d.length; i++) c = table[(c ^ d[i]) & 255] ^ (c >>> 8); c = (c ^ 0xffffffff) >>> 0; const head = [[20, 2], [0x800, 2], [0, 2], [0, 2], [0x5a21, 2], [c, 4], [d.length, 4], [d.length, 4], [n.length, 2], [0, 2]]; list.push(num([0x02014b50, 4], [20, 2], ...head, [0, 2], [0, 2], [0, 2], [0, 4], [at, 4]), n); add(num([0x04034b50, 4], ...head)); add(n); add(d); }
+  const start = at; for (const b of list) add(b); add(num([0x06054b50, 4], [0, 2], [0, 2], [list.length / 2, 2], [list.length / 2, 2], [at - start, 4], [start, 4], [0, 2]));
+  const out = new Uint8Array(at); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out;
+};
+Makyo.jobs = {
+  design({ set, blank, pic, cells, dark, invert, size }, tell) {
+    const shape = pic.h / pic.w, height = set.width * shape; if (height < 10 || height > 1000) throw new Error('the picture is too long and thin for this width');
+    let S = Makyo.check({ ...set, height }); const w = size || Math.min(S.plain[0], S.plain[1] / shape), at = (base) => Makyo.check({ ...set, height, picture: [w, w * shape], ...(base ? { base } : {}) }); S = at();
+    const [nx, ny] = Makyo.gridFor(S.width, S.height, cells), job = [nx, ny, Makyo.onGrid(pic, nx, ny, { invert }), { dark, report: (r) => tell({ h: r.h, nx, ny, match: r.match }) }], D = blank ? Makyo.designIn(blank, S, at, ...job) : Makyo.design(S, ...job);
+    const keep = ['kind', 'width', 'height', 'base', 'index', 'light', 'lampSize', 'lampDistance', 'slant', 'lean', 'distance', 'picture'];
+    Makyo.last = D; return { h: D.h, goal: D.goal, seen: D.seen, nx, ny, set: Object.fromEntries(keep.map((k) => [k, D.S[k]])), match: D.match, relief: D.relief, tight: D.tight, lift: D.lift, blur: D.S.blur };
+  },
+  files({ name, ball, gap, cut, only }) {
+    const D = Makyo.last, S = D.S, title = name; if (only === 'stl') return { stl: Makyo.toStl(D, `Makyo ${title}`) };
+    const C = cut ? Makyo.toGcode(D, { ball, gap, title }) : null, img = (p, top) => Makyo.writePng(p.w, p.h, Float32Array.from(p.v, (v) => Makyo.shade(Math.min(1, v / top)))), w = Makyo.wanted(D), top = Float64Array.from(w.v).sort()[Math.floor(w.v.length * 0.998)];
+    const set = Object.fromEntries(['kind', 'width', 'height', 'base', 'index', 'light', 'lampSize', 'lampDistance', 'slant', 'lean', 'distance', 'picture'].map((k) => [k, S[k]]));
+    return { zip: Makyo.zip({ 'how-to.txt': Makyo.howTo(D, title, C), 'piece.stl': Makyo.toStl(D, `Makyo ${title}`), ...(C ? { 'piece.nc': C.code } : {}), 'height.png': Makyo.toHeightMap(D), 'wanted.png': img(w, top), 'expected.png': img(Makyo.expected(D), top), 'setup.json': JSON.stringify({ ...set, relief: D.relief, match: +D.match.toFixed(4) }, null, 2) }) };
+  },
+  prove() { const D = Makyo.last, r = Makyo.shoot(Makyo.fromStl(Makyo.toStl(D)), D.S, { photons: 2e6, across: 160 }); return { ...r, match: Makyo.agreement(r, Makyo.wanted(D)) }; },
+};
+if (typeof document === 'undefined') onmessage = ({ data: { id, job, args } }) => { try { postMessage({ id, done: Makyo.jobs[job](args, (m) => postMessage({ id, part: m })) }); } catch (e) { postMessage({ id, error: e.message }); } };
+</script>
+<script>// The room: a wall, the piece, and the light between them, in WebGL 2.
+const V = { sub: (a, b) => a.map((v, i) => v - b[i]), dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit: (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); } };
+function makeStage(canvas) {
+  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false }); if (!gl) return null;
+  const HEAD = '#version 300 es\nprecision highp float;\n', LIGHT = 'vec3 show(vec3 c){c=max(c,0.);c=c/(1.+.18*c);return mix(12.92*c,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));}\n';
+  const program = (vs, fs) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const o = gl.createShader(t); gl.shaderSource(o, HEAD + s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); gl.attachShader(p, o); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; u[n] = gl.getUniformLocation(p, n); } return { p, u }; };
+  const wall = program('in vec2 q;uniform mat4 m;uniform vec3 O,ex,ey;uniform float size;out vec2 w;void main(){w=q*size;gl_Position=m*vec4(O+ex*w.x+ey*w.y,1.);}',
+    LIGHT + `in vec2 w;uniform sampler2D lit;uniform vec2 at,half_;uniform vec3 sun;uniform float size,mm;out vec4 o;
+    float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+    float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+    void main(){vec2 p=w/mm;float g=.9+.1*n(p*3.)+.06*n(p*17.)+.03*n(p*60.);vec2 t=(w-at)/half_*.5+.5;float v=0.;if(t.x>0.&&t.y>0.&&t.x<1.&&t.y<1.){v=texture(lit,t).r;v*=v;}
+    float far=length(w)/size;vec3 room=vec3(.013,.015,.024)*(1.-.75*smoothstep(.05,1.,far));o=vec4(show(g*(room+sun*v*1.9)),1.);}`);
+  const piece = program('in vec3 a;in vec3 n;uniform mat4 m;out vec3 P,N;void main(){P=a;N=n;gl_Position=m*vec4(a,1.);}',
+    LIGHT + `in vec3 P,N;uniform vec3 eye,sun,dir;uniform float metal;out vec4 o;
+    vec3 sky(vec3 d){float b=smoothstep(.55,.62,d.x*.5+d.y*.8)*smoothstep(.95,.85,d.x*.5+d.y*.8);return mix(vec3(.035,.04,.055),vec3(.20,.24,.32),smoothstep(-.6,1.,d.y))+b*vec3(.55,.6,.7);}
+    void main(){vec3 n=normalize(vec3(N.xy*(N.z>.5?2.5:1.),N.z)),v=normalize(eye-P);if(dot(n,v)<0.)n=-n;float c=dot(n,v),f=.04+.96*pow(1.-c,5.);vec3 r=reflect(-v,n);vec3 s=sky(vec3(-r.x,r.y,r.z));float hot=pow(max(0.,dot(r,-dir)),120.);
+    if(metal>.5){o=vec4(show(s*vec3(1.,.88,.68)*1.5+hot*sun*2.),1.);}else{vec3 t=refract(-v,n,.67);vec3 body=sky(vec3(-t.x,t.y*1.4+.25,t.z))*.8+vec3(.01,.03,.035);o=vec4(show(body*(1.-f)+s*f*2.+hot*sun),.34+.6*f+.5*min(1.,hot));}}`);
+  const rays = program('in vec4 a;uniform mat4 m;out float k;void main(){k=a.w;gl_Position=m*vec4(a.xyz,1.);}', 'in float k;uniform vec3 sun;out vec4 o;void main(){o=vec4(sun*k,1.);}');
+  const buf = (d, t = gl.ARRAY_BUFFER) => { const b = gl.createBuffer(); gl.bindBuffer(t, b); gl.bufferData(t, d, gl.DYNAMIC_DRAW); return b; };
+  const quad = buf(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1])), body = buf(new Float32Array(6)), index = buf(new Uint32Array(3), gl.ELEMENT_ARRAY_BUFFER), lines = buf(new Float32Array(8)), tex = gl.createTexture(); let count = 0, lineCount = 0, scene = null, look = { az: 0.86, el: 0.26, zoom: 1 }, sun = [1, 0.78, 0.47], half = [1, 1], wallAt = null, size = 1;
+  gl.bindTexture(gl.TEXTURE_2D, tex); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  const attr = (p, n, size, stride, off) => { const l = gl.getAttribLocation(p.p, n); if (l < 0) return; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, stride, off); };
+
+  /** The solid, from heights on a grid. */
+  function setPiece(h, nx, ny, S) {
+    const k = Math.max(1, Math.round(Math.max(nx, ny) / 128)), mx = nx / k | 0, my = ny / k | 0, v = [], ix = [], sx = nx + 1, X = (i) => (i / nx - 0.5) * S.width, Y = (j) => (j / ny - 0.5) * S.height, z = (i, j) => S.base + h[j * sx + i];
+    for (let b = 0; b <= my; b++) for (let a = 0; a <= mx; a++) { const i = Math.min(nx, a * k), j = Math.min(ny, b * k), i0 = Math.max(0, i - k), i1 = Math.min(nx, i + k), j0 = Math.max(0, j - k), j1 = Math.min(ny, j + k), p = (z(i1, j) - z(i0, j)) / (X(i1) - X(i0)), q = (z(i, j1) - z(i, j0)) / (Y(j1) - Y(j0)), l = Math.hypot(p, q, 1); v.push(X(i), Y(j), z(i, j), -p / l, -q / l, 1 / l); }
+    for (let b = 0; b < my; b++) for (let a = 0; a < mx; a++) { const n = b * (mx + 1) + a; ix.push(n, n + 1, n + mx + 2, n, n + mx + 2, n + mx + 1); }
+    const side = (pts, n) => { for (let i = 1; i < pts.length; i++) { const o = v.length / 6, [p, q] = [pts[i - 1], pts[i]]; v.push(p[0], p[1], 0, ...n, q[0], q[1], 0, ...n, q[0], q[1], q[2], ...n, p[0], p[1], p[2], ...n); ix.push(o, o + 1, o + 2, o, o + 2, o + 3); } }, row = (n, f) => Array.from({ length: n + 1 }, (_, a) => f(a));
+    side(row(mx, (a) => { const i = Math.min(nx, a * k); return [X(i), Y(0), z(i, 0)]; }), [0, -1, 0]); side(row(mx, (a) => { const i = Math.min(nx, a * k); return [X(i), Y(ny), z(i, ny)]; }), [0, 1, 0]); side(row(my, (a) => { const j = Math.min(ny, a * k); return [X(0), Y(j), z(0, j)]; }), [-1, 0, 0]); side(row(my, (a) => { const j = Math.min(ny, a * k); return [X(nx), Y(j), z(nx, j)]; }), [1, 0, 0]);
+    const o = v.length / 6, w = S.width / 2, e = S.height / 2; v.push(-w, -e, 0, 0, 0, -1, w, -e, 0, 0, 0, -1, w, e, 0, 0, 0, -1, -w, e, 0, 0, 0, -1); ix.push(o, o + 2, o + 1, o, o + 3, o + 2);
+    gl.bindBuffer(gl.ARRAY_BUFFER, body); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.DYNAMIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(ix), gl.DYNAMIC_DRAW); count = ix.length;
+  }
+  /** Light on the wall (from shine), the scene it belongs to, and sample rays [x, y, z, X, Y]. */
+  function setLight(S, lit, top, sample, fixedWall) {
+    scene = S; wallAt = fixedWall; const d = new Uint8Array(lit.W * lit.H); for (let i = 0; i < d.length; i++) d[i] = Math.min(255, 255 * Math.sqrt(lit.seen[i] / top / 1.3));
+    gl.bindTexture(gl.TEXTURE_2D, tex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, lit.W, lit.H, 0, gl.RED, gl.UNSIGNED_BYTE, d); half = [lit.W / (lit.W - 1 - 2 * lit.pad) * S.picture[0] / 2, lit.H / (lit.H - 1 - 2 * lit.pad) * S.picture[1] / 2];
+    const f = [], on = (X, Y) => [S.O[0] + X, S.O[1] + Y * S.up[1], S.O[2] + Y * S.up[2]], back = S.width * 0.9; for (const [x, y, z, X, Y] of sample) { const w = on(X, Y); f.push(x, y, z, 0.05, ...w, 0.018); const e = S.kind === 'mirror' ? [x, y, z] : [x, y, 0]; f.push(...e, 0.045, e[0] - S.axis[0] * back, e[1] - S.axis[1] * back, e[2] - S.axis[2] * back, 0); }
+    lineCount = f.length / 4; gl.bindBuffer(gl.ARRAY_BUFFER, lines); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(f), gl.DYNAMIC_DRAW);
+  }
+  function draw() {
+    const r = Math.min(2, devicePixelRatio || 1), W = Math.round(canvas.clientWidth * r), H = Math.round(canvas.clientHeight * r); if (!W || !H) return; if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+    gl.viewport(0, 0, W, H); gl.clearColor(0.035, 0.04, 0.055, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); if (!scene || !count) return;
+    const S = scene, O = wallAt || S.O, span = Math.hypot(O[0], O[1], O[2]), big = Math.max(...S.picture, S.width, S.height), aspect = W / H, mid = [O[0] * 0.5, O[1] * 0.5, O[2] * 0.5], ball = Math.hypot(span * 0.5, big * 0.6), dist = ball / Math.sin(0.36) * Math.max(1.06, 1.4 / aspect) * look.zoom, c = Math.cos(look.el);
+    const eye = [mid[0] + dist * Math.sin(look.az) * c, mid[1] + dist * Math.sin(look.el), mid[2] - dist * Math.cos(look.az) * c], f = V.unit(V.sub(mid, eye)), s = V.unit(V.cross(f, [0, 1, 0])), u = V.cross(s, f), t = 1 / Math.tan(0.36), near = dist * 0.05, far = dist * 30;
+    const A = [s[0], u[0], -f[0], 0, s[1], u[1], -f[1], 0, s[2], u[2], -f[2], 0, -V.dot(s, eye), -V.dot(u, eye), V.dot(f, eye), 1], Q = [t / aspect, 0, 0, 0, 0, t, 0, 0, aspect > 1 ? 0.2 : 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0], m = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) for (let k = 0; k < 4; k++) m[4 * i + j] += Q[4 * k + j] * A[4 * i + k];
+    size = 6 * big + 2 * span; gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+    gl.useProgram(wall.p); gl.uniformMatrix4fv(wall.u.m, false, m); gl.uniform3fv(wall.u.O, O); gl.uniform3fv(wall.u.ex, [1, 0, 0]); gl.uniform3fv(wall.u.ey, S.up); gl.uniform1f(wall.u.size, size); gl.uniform1f(wall.u.mm, big / 6); gl.uniform2fv(wall.u.at, [0, V.dot(V.sub(S.O, O), S.up)]); gl.uniform2fv(wall.u.half_, half); gl.uniform3fv(wall.u.sun, sun); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.bindBuffer(gl.ARRAY_BUFFER, quad); attr(wall, 'q', 2, 0, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.enable(gl.BLEND); gl.depthMask(false); gl.blendFunc(gl.ONE, gl.ONE); gl.useProgram(rays.p); gl.uniformMatrix4fv(rays.u.m, false, m); gl.uniform3fv(rays.u.sun, sun); gl.bindBuffer(gl.ARRAY_BUFFER, lines); attr(rays, 'a', 4, 0, 0); gl.drawArrays(gl.LINES, 0, lineCount); gl.depthMask(true);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(piece.p); gl.uniformMatrix4fv(piece.u.m, false, m); gl.uniform3fv(piece.u.eye, eye); gl.uniform3fv(piece.u.sun, sun); gl.uniform3fv(piece.u.dir, S.axis); gl.uniform1f(piece.u.metal, S.kind === 'mirror' ? 1 : 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, body); attr(piece, 'a', 3, 24, 0); attr(piece, 'n', 3, 24, 12); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index); gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0);
+  }
+  return { setPiece, setLight, draw, look };
+}
+// The page: settings on the right, the room on the left.
+const $ = (id) => document.getElementById(id), M = Makyo, stage = (() => { try { return makeStage($('view')); } catch (e) { console.warn(e); return null; } })();
+const S = { name: 'cat', pic: null, invert: false, dark: 0.06, kind: 'block', width: 100, blank: '', index: 1.49, light: 'sun', lampSize: 3, lampDistance: 1500, distance: 300, slant: 0, lean: 0 };
+const view = { distance: 1, slant: 0, size: 0 }; let D = null, job = 0, busy = false, stale = null, timer = 0, sweep = 0, shown = null, drawn = false;
+const mm = (v) => (v < 10 ? v.toFixed(1) : v.toFixed(0)), say = (t) => { $('status').textContent = t; }, wrong = (t) => { $('error').textContent = t && t[0].toUpperCase() + t.slice(1).replace(/([^.])$/, '$1.'); };
+
+// ---- slow jobs, in a worker if the browser lets a local file have one
+const waiting = new Map(); let worker = null, ids = 0;
+try { worker = new Worker(URL.createObjectURL(new Blob([$('engine').textContent], { type: 'text/javascript' }))); worker.onmessage = ({ data }) => { const w = waiting.get(data.id); if (!w) return; if (data.part) return w.tell(data.part); waiting.delete(data.id); if (data.error) w.no(new Error(data.error)); else w.yes(data.done); }; worker.onerror = () => { worker = null; for (const w of waiting.values()) w.no(new Error('the background worker stopped. Reload the page')); waiting.clear(); }; } catch { worker = null; }
+const run = (name, args, tell = () => {}) => (worker ? new Promise((yes, no) => { const id = ++ids; waiting.set(id, { yes, no, tell }); worker.postMessage({ id, job: name, args }); }) : new Promise((yes) => setTimeout(yes, 20)).then(() => M.jobs[name](args, tell)));
+
+// ---- designing
+function plan() { clearTimeout(timer); timer = setTimeout(design, 220); }
+async function design() {
+  if (busy) { stale = true; return; } busy = true; stale = false; const me = ++job; wrong(''); say('Working out where the light must go'); enable(false); $('proof-fig').hidden = true;
+  try {
+    for (const [k, t] of [['width', 'the width'], ['distance', 'the distance to the wall'], ['slant', 'the angle of the light'], ...(S.light === 'lamp' ? [['lampSize', 'the size of the lamp'], ['lampDistance', 'the distance to the lamp']] : [])]) if (!Number.isFinite(S[k])) throw new Error(`${t} is needed`);
+    const set = { kind: S.kind, width: S.width, index: S.index, light: S.light, lampSize: S.lampSize, lampDistance: S.lampDistance, distance: S.distance, slant: S.slant, lean: S.lean };
+    const fine = S.light === 'lamp' ? 384 : 256, d = await run('design', { set, blank: S.blank || 0, pic: S.pic, cells: fine, dark: S.dark, invert: S.invert }, (p) => { if (D && D.nx === p.nx && D.ny === p.ny && !stale) say(`Correcting: ${Math.round(100 * p.match)}% match`); });
+    D = d; D.scene = M.check(D.set); D.top = Float64Array.from(D.goal).sort()[Math.floor(D.goal.length * 0.995)]; if (stage) stage.setPiece(D.h, D.nx, D.ny, D.scene); D.small = thin(D); putBack(); describe(); enable(true);
+  } catch (e) { say(D ? 'Showing the last design that worked' : ''); wrong(e.message); }
+  busy = false; if (stale) design();
+}
+/** A coarser copy for moving pictures. */
+function thin({ h, nx, ny }) { const k = Math.max(1, Math.round(Math.max(nx, ny) / 192)); if (k === 1) return { h, nx, ny }; const mx = nx / k, my = ny / k, o = new Float64Array((mx + 1) * (my + 1)); for (let j = 0; j <= my; j++) for (let i = 0; i <= mx; i++) o[j * (mx + 1) + i] = h[j * k * (nx + 1) + i * k]; return { h: o, nx: mx, ny: my }; }
+const enable = (on) => { for (const id of ['zip', 'stl', 'check']) $(id).disabled = !on; };
+function describe() {
+  const s = D.scene, f = 2 * Math.max(...s.blur), bad = D.match < 0.9, [w, h] = s.picture;
+  say(`${Math.round(100 * D.match)}% match with your picture`); const facts = [`${mm(s.width)} × ${mm(s.height)} mm, ${mm(s.base)} to ${mm(s.base + D.relief)} mm thick. It throws a picture ${mm(w)} × ${mm(h)} mm. Details under ${mm(f)} mm blur, because the ${s.light === 'sun' ? 'Sun' : 'lamp'} is not a point.`];
+  if (bad) facts.push(f > w / 40 ? 'This picture has finer detail than the light can show. Bring the wall closer, use a small lamp, or make the piece wider.' : 'This one is hard for a single surface. Try a simpler picture or more light in the dark parts.');
+  if (s.kind === 'mirror' && !s.lean && 2 * s.distance * Math.tan(s.slant * Math.PI / 180) < s.height) facts.push('The wall stands in the way of the light. Let it come down at a larger angle.'); if (D.tight < (+$('ball').value || 6) / 2) facts.push(`Hollows as tight as ${D.tight.toFixed(1)} mm radius need a smaller cutter.`); $('facts').textContent = facts.join(' ');
+}
+
+// ---- playing with the light
+const asSet = () => view.distance === 1 && !view.slant && !view.size;
+/** The design's own piece under the set-up of the sliders. The wall stays put when the light moves. */
+function viewScene() {
+  const d = D.scene, slant = d.slant + view.slant, k = 2 ** view.size, far = Math.max(0.03, view.distance) * d.distance, a = M.scene({ ...d, distance: far }), t = slant * Math.PI / 180, mid = [0, -Math.sin(t), Math.cos(t)], along = (a.O[1] * a.wall[1] + (a.O[2] - d.base) * a.wall[2]) / (mid[1] * a.wall[1] + mid[2] * a.wall[2]);
+  return { s: M.scene({ ...d, slant, distance: along, sunSize: 0.533 * k, lampSize: d.lampSize * k }), at: a.O, far };
+}
+function light() {
+  if (!D) return; const { s, at, far } = viewScene(), { h, nx, ny } = asSet() ? D : D.small, lit = M.shine(s, nx, ny, h, { pad: Math.round(0.45 * Math.max(nx, ny)) }), rays = [], dx = s.width / nx, dy = s.height / ny, [p, q] = M.slopes(nx, ny, dx, dy, h);
+  const e = Math.max(nx, ny) / 22; for (let j = e / 2; j < ny; j += e) for (let i = e / 2; i < nx; i += e) { const a = Math.round(i), b = Math.round(j), n = b * (nx + 1) + a, x = (a - nx / 2) * dx, y = (b - ny / 2) * dy, r = s.land(x, y, s.base + h[n], p[n], q[n]); if (r.hit && r.power) rays.push([x, y, s.base + h[n], r.X, r.Y]); }
+  if (stage) { stage.setLight(s, lit, D.top, rays, at); stage.draw(); }
+  const seen = M.crop(lit, lit.seen, nx, ny); shown = M.asSeen(nx, ny, seen); paint($('wall'), shown, D.top); drawn = true;
+  $('wall-cap').textContent = asSet() ? 'On the wall' : 'On the wall, out of place'; $('reset').hidden = asSet();
+  $('v-distance-out').textContent = `${far.toFixed(0)} mm`; $('v-slant-out').textContent = `${(D.scene.slant + view.slant).toFixed(1)}°`; $('v-size-out').textContent = D.scene.light === 'sun' ? `${(0.533 * 2 ** view.size).toFixed(2)}°` : `${(D.scene.lampSize * 2 ** view.size).toFixed(1)} mm`;
+}
+function paint(c, p, top) { c.width = p.w; c.height = p.h; const g = c.getContext('2d'), m = g.createImageData(p.w, p.h); for (let i = 0; i < p.v.length; i++) { const v = p.v[i] / top; m.data[4 * i] = 255 * M.shade(Math.min(1, v * 1.02)); m.data[4 * i + 1] = 255 * M.shade(Math.min(1, v * 0.9)); m.data[4 * i + 2] = 255 * M.shade(Math.min(1, v * 0.68)); m.data[4 * i + 3] = 255; } g.putImageData(m, 0, 0); }
+let asked = false; const relight = () => { if (!asked) { asked = true; requestAnimationFrame(() => { asked = false; light(); }); } };
+// the wall slider runs from the piece to four times the designed distance, with the design at the middle
+const toFar = (v) => 4 ** (2 * v - 1), fromFar = (d) => (Math.log(d) / Math.log(4) + 1) / 2;
+function sliders() { $('v-distance').value = fromFar(Math.max(0.25, view.distance)); $('v-slant').value = view.slant; $('v-size').value = view.size; }
+function putBack() { stop(); Object.assign(view, { distance: 1, slant: 0, size: 0 }); sliders(); relight(); }
+function stop() { cancelAnimationFrame(sweep); sweep = 0; $('sweep').innerHTML = '&#9654;'; $('sweep').setAttribute('aria-label', 'Sweep the wall in and out'); }
+$('v-distance').oninput = (e) => { stop(); const d = toFar(+e.target.value); view.distance = Math.abs(d - 1) < 0.02 ? 1 : d; relight(); }; $('v-slant').oninput = (e) => { stop(); view.slant = clampSlant(+e.target.value); relight(); }; $('v-size').oninput = (e) => { stop(); view.size = Math.abs(+e.target.value) < 0.08 ? 0 : +e.target.value; relight(); };
+function clampSlant(v) { if (!D) return 0; const d = D.scene, lo = d.lean ? d.lean - 80 - d.slant : -89, hi = 80 - d.slant; return Math.max(lo, Math.min(hi, v)); }
+$('reset').onclick = putBack;
+$('sweep').onclick = () => { if (sweep) return stop(); if (!D) return; const t0 = performance.now(), from = Math.acos(Math.max(-1, Math.min(1, (0.62 - view.distance) / 0.56))) || 0; $('sweep').innerHTML = '&#10073;&#10073;'; $('sweep').setAttribute('aria-label', 'Stop the wall'); const go = (t) => { view.distance = 0.62 - 0.56 * Math.cos(from + (t - t0) / 1900); sliders(); light(); sweep = requestAnimationFrame(go); }; sweep = requestAnimationFrame(go); };
+
+// ---- looking around
+const c = $('view'); let hold = null; const turn = (dx, dy) => { if (!stage) return; stage.look.az = Math.max(-1.45, Math.min(1.45, stage.look.az + dx)); stage.look.el = Math.max(-0.2, Math.min(1.4, stage.look.el + dy)); stage.draw(); };
+c.onpointerdown = (e) => { hold = [e.clientX, e.clientY]; c.setPointerCapture(e.pointerId); }; c.onpointermove = (e) => { if (hold) { turn((hold[0] - e.clientX) * 0.006, (e.clientY - hold[1]) * 0.006); hold = [e.clientX, e.clientY]; } }; c.onpointerup = c.onpointercancel = () => { hold = null; };
+c.addEventListener('wheel', (e) => { e.preventDefault(); if (stage) { stage.look.zoom = Math.max(0.35, Math.min(3, stage.look.zoom * Math.exp(e.deltaY * 0.001))); stage.draw(); } }, { passive: false });
+c.onkeydown = (e) => { const k = { ArrowLeft: [-0.08, 0], ArrowRight: [0.08, 0], ArrowUp: [0, 0.08], ArrowDown: [0, -0.08] }[e.key]; if (k) { e.preventDefault(); turn(...k); } };
+addEventListener('resize', () => stage && stage.draw()); c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); say('The graphics were lost. Reload the page'); });
+
+// ---- pictures
+function use(name, pic) { S.name = name; S.pic = pic; for (const b of $('thumbs').children) b.setAttribute('aria-pressed', b.dataset.name === name); plan(); }
+for (const name of Object.keys(M.DRAWINGS)) { const b = document.createElement('button'), k = document.createElement('canvas'), p = M.drawing(name, 64); b.type = 'button'; b.dataset.name = name; b.setAttribute('aria-label', name); k.width = k.height = 64; const g = k.getContext('2d'), m = g.createImageData(64, 64); p.v.forEach((v, i) => m.data.set([255 * M.shade(v), 240 * M.shade(v), 205 * M.shade(v), 255], 4 * i)); g.putImageData(m, 0, 0); b.append(k); b.onclick = () => { $('words').value = ''; $('pad').hidden = true; use(name, M.drawing(name)); }; $('thumbs').append(b); }
+$('words').oninput = (e) => { const t = e.target.value; if (!t.replace(/[|\s]/g, '')) return; try { use(t.replace(/\|/g, ' ').trim(), M.lettering(t)); } catch (x) { wrong(x.message); } };
+const fromCanvas = (k) => { const { width: w, height: h } = k, d = k.getContext('2d').getImageData(0, 0, w, h).data, v = new Float32Array(w * h); for (let i = 0; i < v.length; i++) v[i] = 0.2126 * M.light(d[4 * i] / 255) + 0.7152 * M.light(d[4 * i + 1] / 255) + 0.0722 * M.light(d[4 * i + 2] / 255); return { w, h, v }; };
+async function openFile(f) { if (!f) return; let b; try { b = await createImageBitmap(f); } catch { return wrong('this file is not a picture the browser can read'); } const k = document.createElement('canvas'), r = Math.min(1, 900 / Math.max(b.width, b.height)); k.width = Math.max(1, Math.round(b.width * r)); k.height = Math.max(1, Math.round(b.height * r)); const g = k.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, k.width, k.height); g.drawImage(b, 0, 0, k.width, k.height); $('words').value = ''; $('pad').hidden = true; use((f.name || 'photo').replace(/\.\w+$/, ''), fromCanvas(k)); }
+$('open').onclick = () => $('file').click(); $('file').onchange = (e) => { openFile(e.target.files[0]); e.target.value = ''; };
+addEventListener('dragover', (e) => { e.preventDefault(); document.body.classList.add('drop'); }); addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('drop'); }); addEventListener('drop', (e) => { e.preventDefault(); document.body.classList.remove('drop'); openFile(e.dataTransfer.files[0]); }); addEventListener('paste', (e) => { const f = [...e.clipboardData.files][0]; if (f) openFile(f); });
+const ink = $('ink').getContext('2d'); let pen = null, thick = true, rub = false; const wipe = () => { ink.fillStyle = '#000'; ink.fillRect(0, 0, 320, 320); }, where = (e) => { const r = $('ink').getBoundingClientRect(); return [(e.clientX - r.left) * 320 / r.width, (e.clientY - r.top) * 320 / r.height]; }; wipe();
+const stroke = (a, b) => { ink.strokeStyle = rub ? '#000' : '#fff'; ink.lineWidth = (thick ? 24 : 9) * (rub ? 1.5 : 1); ink.lineCap = 'round'; ink.beginPath(); ink.moveTo(...a); ink.lineTo(b[0] + 0.01, b[1]); ink.stroke(); };
+$('draw').onclick = () => { $('pad').hidden = !$('pad').hidden; }; $('ink').onpointerdown = (e) => { $('ink').setPointerCapture(e.pointerId); pen = where(e); stroke(pen, pen); }; $('ink').onpointermove = (e) => { if (pen) { const p = where(e); stroke(pen, p); pen = p; } }; $('ink').onpointerup = $('ink').onpointercancel = () => { if (!pen) return; pen = null; $('words').value = ''; use('drawing', fromCanvas($('ink'))); };
+$('pen-size').onclick = () => { thick = !thick; $('pen-size').textContent = thick ? 'Thick pen' : 'Thin pen'; }; $('rub').onclick = () => { rub = !rub; $('rub').textContent = rub ? 'Pen' : 'Rubber'; }; $('wipe').onclick = wipe;
+
+// ---- settings
+const number = ['width', 'blank', 'lampSize', 'lampDistance', 'distance', 'slant'];
+function fill() { for (const k of number) $(k).value = S[k]; $('index').value = S.index; $('lean').value = S.lean; $('invert').checked = S.invert; $('dark').value = S.dark; for (const k of ['kind', 'light']) for (const r of document.getElementsByName(k)) r.checked = r.value === S[k]; tidy(); }
+function tidy() { $('dark-out').textContent = `${Math.round(S.dark * 100)}%`; $('index-row').hidden = S.kind === 'mirror'; for (const e of document.querySelectorAll('[data-for=lamp]')) e.hidden = S.light !== 'lamp'; }
+for (const k of number) $(k).oninput = (e) => { S[k] = e.target.value === '' ? (k === 'blank' ? '' : NaN) : +e.target.value; plan(); };
+$('index').onchange = (e) => { S.index = +e.target.value; plan(); }; $('lean').onchange = (e) => { S.lean = +e.target.value; if (S.lean === 90 && S.slant < 20) S.slant = 45; else if (!S.lean && S.slant === 45) S.slant = S.kind === 'mirror' ? 25 : 0; fill(); plan(); }; $('invert').onchange = (e) => { S.invert = e.target.checked; plan(); }; $('dark').oninput = (e) => { S.dark = +e.target.value; tidy(); plan(); };
+for (const r of document.getElementsByName('kind')) r.onchange = () => { S.kind = r.value; if (S.kind === 'mirror' && S.slant < 10) S.slant = 25; else if (S.kind === 'block' && S.slant === 25) S.slant = 0; fill(); plan(); }; for (const r of document.getElementsByName('light')) r.onchange = () => { S.light = r.value; tidy(); plan(); };
+$('form').onsubmit = (e) => e.preventDefault(); $('ball').oninput = () => D && describe();
+
+// ---- files and proof
+const give = (data, name, type) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); }, slug = () => `makyo-${S.name.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'picture'}`;
+async function during(id, words, f) { const b = $(id), was = b.textContent; b.textContent = words; enable(false); wrong(''); try { await f(); } catch (e) { wrong(e.message); } b.textContent = was; if (!busy) enable(true); }
+$('stl').onclick = () => during('stl', 'Writing', async () => give((await run('files', { name: S.name, only: 'stl' })).stl, `${slug()}.stl`, 'model/stl'));
+$('zip').onclick = () => during('zip', 'Writing files', async () => { const ball = +$('ball').value, gap = $('gap').value === '' ? undefined : +$('gap').value; if (!(ball > 0) || (gap !== undefined && !(gap > 0))) throw new Error('the cutter and the gap between passes should be positive numbers'); give((await run('files', { name: S.name, cut: true, ball, gap })).zip, `${slug()}.zip`, 'application/zip'); });
+$('check').onclick = () => during('check', 'Sending photons', async () => { const mine = job, r = await run('prove'); if (mine !== job) return; paint($('proof'), r, Float64Array.from(r.v).sort()[Math.floor(r.v.length * 0.995)]); $('proof-cap').textContent = `2 million photons through the STL: ${Math.round(100 * r.match)}% match`; $('proof-fig').hidden = false; });
+globalThis.studio = { S, view, get D() { return D; }, get busy() { return busy || !!stale; }, get shown() { return shown; }, get drawn() { return drawn; }, light, relight, fill, plan, stage };
+fill(); use('cat', M.drawing('cat'));
+</script>
+</body>
+</html>

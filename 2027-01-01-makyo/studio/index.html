@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Makyo: surfaces that throw a picture</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<main>
+  <section class="room" aria-label="Preview">
+    <canvas id="view" tabindex="0" aria-label="The piece, the light and the wall. Drag to look around, scroll to zoom."></canvas>
+    <p id="status" role="status"></p>
+    <div class="face"><figure><canvas id="wall"></canvas><figcaption id="wall-cap">On the wall</figcaption></figure><figure id="proof-fig" hidden><canvas id="proof"></canvas><figcaption id="proof-cap"></figcaption></figure></div>
+    <div class="play">
+      <button id="sweep" aria-label="Sweep the wall in and out">&#9654;</button>
+      <label><span>Wall</span><input id="v-distance" type="range" min="0" max="1" step="0.001"><output id="v-distance-out"></output></label>
+      <label><span>Light angle</span><input id="v-slant" type="range" min="-20" max="20" step="0.5"><output id="v-slant-out"></output></label>
+      <label><span>Light width</span><input id="v-size" type="range" min="-2" max="3" step="0.05"><output id="v-size-out"></output></label>
+      <button id="reset" hidden>Put back</button>
+    </div>
+  </section>
+  <aside>
+    <header><h1>Makyo</h1><p>Clear blocks and mirrors that throw a picture when light hits them.</p></header>
+    <form id="form" autocomplete="off">
+      <fieldset><legend>Picture</legend>
+        <div class="thumbs wide" id="thumbs"></div>
+        <label class="wide">Words<input id="words" maxlength="80" placeholder="HAPPY|BIRTHDAY"></label>
+        <div class="row wide"><button type="button" id="open">Open a photo</button><button type="button" id="draw">Draw one</button><input id="file" type="file" accept="image/*" hidden></div>
+        <div class="wide" id="pad" hidden><canvas id="ink" width="320" height="320" aria-label="Draw here"></canvas><div class="row"><button type="button" id="pen-size">Thick pen</button><button type="button" id="rub">Rubber</button><button type="button" id="wipe">Clear</button></div></div>
+        <label class="tick"><input id="invert" type="checkbox">Swap bright and dark</label>
+        <label class="wide">Light left in the dark parts <output id="dark-out"></output><input id="dark" type="range" min="0.02" max="0.4" step="0.01"></label>
+      </fieldset>
+      <fieldset><legend>Piece</legend>
+        <div class="seg wide" role="radiogroup" aria-label="Kind of piece"><label><input type="radio" name="kind" value="block">Clear block</label><label><input type="radio" name="kind" value="mirror">Mirror</label></div>
+        <label>Width, mm<input id="width" type="number" min="10" max="1000"></label>
+        <label>Sheet thickness, mm<input id="blank" type="number" min="1" max="500" step="0.5" placeholder="any"></label>
+        <label class="wide" id="index-row">Material<select id="index"><option value="1.49">Acrylic</option><option value="1.52">Glass</option><option value="1.585">Polycarbonate</option><option value="1.51">Clear resin</option></select></label>
+      </fieldset>
+      <fieldset><legend>Light and wall</legend>
+        <div class="seg wide" role="radiogroup" aria-label="Light"><label><input type="radio" name="light" value="sun">Sun</label><label><input type="radio" name="light" value="lamp">Lamp</label></div>
+        <label data-for="lamp">Lamp is, mm across<input id="lampSize" type="number" min="0.05" max="200" step="0.5"></label>
+        <label data-for="lamp">Lamp to piece, mm<input id="lampDistance" type="number" min="100" max="1000000"></label>
+        <label>Piece to wall, mm<input id="distance" type="number" min="20" max="20000"></label>
+        <label>Light comes down at, °<input id="slant" type="number" min="0" max="75"></label>
+        <label class="wide">Picture falls on<select id="lean"><option value="0">a wall</option><option value="90">the floor or a table</option></select></label>
+      </fieldset>
+    </form>
+    <p id="facts"></p>
+    <p id="error" role="alert"></p>
+    <section class="take"><h2>Make it</h2>
+      <div class="pair"><label>Ball cutter, mm<input id="ball" type="number" min="0.5" max="50" step="0.5" value="6"></label><label>Between passes, mm<input id="gap" type="number" min="0.005" max="10" step="0.01" placeholder="chosen"></label></div>
+      <button id="zip" class="main">Download all files</button><div class="row"><button id="stl">STL only</button><button id="check">Check with photons</button></div>
+    </section>
+  </aside>
+</main>
+<script id="engine">/*ENGINE*/</script>
+<script>/*APP*/</script>
+</body>
+</html>

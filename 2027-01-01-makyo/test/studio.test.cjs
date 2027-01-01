@@ -1,0 +1,33 @@
+// Drives the single-file studio in a real browser. Needs Playwright: node test/studio.test.cjs
+const { chromium } = require('playwright'), path = require('path'), assert = require('assert'), fs = require('fs'), os = require('os'), { execFileSync } = require('child_process');
+(async () => {
+  const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 1360, height: 820 }, acceptDownloads: true }), errors = [], tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'makyo-'));
+  page.on('pageerror', (e) => errors.push(e.message)); page.on('request', (r) => { if (!/^(file|blob|data):/.test(r.url())) errors.push('network: ' + r.url()); });
+  let n = 0; const ok = (name, v) => { assert.ok(v, name); console.log('ok', ++n, name); }, text = (id) => page.textContent('#' + id), idle = async () => { await page.waitForTimeout(300); await page.waitForFunction(() => !studio.busy, null, { timeout: 30000 }); await page.waitForTimeout(120); }, match = () => page.evaluate(() => studio.D.match);
+  const slide = (id, v) => page.evaluate(([i, x]) => { const e = document.getElementById(i); e.value = x; e.dispatchEvent(new Event('input')); }, [id, v]).then(() => page.waitForTimeout(200));
+  // how well the picture now on the wall matches the wish, as the viewer sees it
+  const now = () => page.evaluate(() => { const D = studio.D, a = studio.shown, k = D.nx / (a.w - 1), g = Makyo.asSeen(D.nx, D.ny, D.goal), b = []; for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) b.push(g.v[y * k * g.w + x * k]); return Makyo.compare(a.v, b).match; });
+  await page.goto('file://' + path.join(__dirname, '../makyo.html')); await idle();
+  ok('opens with a design that matches', await match() > 0.97 && /99% match/.test(await text('status'))); ok('the wall shows it', await now() > 0.97);
+  const pix = () => page.evaluate(() => { const c = document.getElementById('view'), k = document.createElement('canvas'); studio.stage.draw(); k.width = c.width; k.height = c.height; const g = k.getContext('2d'); g.drawImage(c, 0, 0); const d = g.getImageData(0, 0, k.width, k.height).data; let warm = 0, sum = 0; for (let i = 0; i < d.length; i += 4) { if (d[i] > 180 && d[i] > d[i + 2] + 25) warm++; sum += d[i] * (i % 977); } return { warm, sum }; });
+  const a = await pix(); ok('the room shows warm light on the wall', a.warm > 2000);
+  await page.mouse.move(300, 450); await page.mouse.down(); await page.mouse.move(420, 500, { steps: 4 }); await page.mouse.up(); ok('dragging turns the view', (await pix()).sum !== a.sum);
+  await slide('v-distance', 0.3); ok('the picture falls apart with the wall in the wrong place', await now() < 0.9 && /out of place/.test(await text('wall-cap'))); await page.click('#reset'); await page.waitForTimeout(200); ok('and comes back', await now() > 0.97);
+  await slide('v-size', 3); ok('a wide light blurs it', await now() < 0.93); await page.click('#reset'); await slide('v-slant', 12); ok('light from the wrong angle spoils it', await now() < 0.97); await page.click('#reset');
+  await page.click('#sweep'); await page.waitForTimeout(500); const d1 = await text('v-distance-out'); await page.waitForTimeout(400); ok('sweep moves the wall', await text('v-distance-out') !== d1); await page.click('#sweep'); await page.click('#reset');
+  await page.click('.seg >> text=Mirror'); await idle(); ok('mirror', await page.evaluate(() => studio.D.set.kind) === 'mirror' && await match() > 0.97 && !(await page.isVisible('#index')));
+  await page.click('#check'); await page.waitForSelector('#proof-fig:not([hidden])', { timeout: 30000 }); ok('photons agree', +/(\d+)% match/.exec(await text('proof-cap'))[1] >= 96);
+  await page.click('.seg >> text=Clear block'); await page.selectOption('#lean', '90'); await page.fill('#words', 'HAPPY|NEW YEAR'); await page.click('.seg >> text=Lamp'); await idle(); ok('words on the floor by lamp light', await match() > 0.9 && await page.inputValue('#slant') === '45');
+  await page.fill('#slant', '5'); await idle(); ok('impossible light is explained', /graze/.test(await text('error')) && await page.isDisabled('#zip')); await page.fill('#slant', ''); await idle(); ok('an empty box is explained', /needed/.test(await text('error'))); await page.selectOption('#lean', '0'); await page.fill('#slant', '0'); await idle(); ok('and recovers', await text('error') === '' && !(await page.isDisabled('#zip')));
+  await page.fill('#blank', '15'); await idle(); ok('uses the sheet thickness given', Math.abs(await page.evaluate(() => studio.D.set.base + studio.D.relief) - 15) < 1e-6);
+  await page.setInputFiles('#file', path.join(__dirname, '../docs/studio.jpg')); await idle(); ok('opens a JPEG photo', await page.evaluate(() => studio.S.name) === 'studio' && await match() > 0.7);
+  await page.setInputFiles('#file', { name: 'x.png', mimeType: 'image/png', buffer: Buffer.from('nonsense') }); await page.waitForTimeout(200); ok('a file that is no picture is explained', /not a picture/.test(await text('error')));
+  await page.click('#draw'); await page.locator('#ink').scrollIntoViewIfNeeded(); const r = await page.locator('#ink').boundingBox(); await page.mouse.move(r.x + 60, r.y + 60); await page.mouse.down(); await page.mouse.move(r.x + 200, r.y + 90, { steps: 5 }); await page.mouse.move(r.x + 90, r.y + 230, { steps: 5 }); await page.mouse.up(); await idle(); ok('a hand drawing works', await page.evaluate(() => studio.S.name) === 'drawing' && await match() > 0.9);
+  await page.click('#thumbs [data-name=star]'); await page.click('.seg >> text=Sun'); await page.fill('#width', '60'); await idle(); await page.fill('#gap', '0.1');
+  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click('#zip')]); ok('zip has a sensible name', dl.suggestedFilename() === 'makyo-star.zip'); execFileSync('python3', ['-I', '-m', 'zipfile', '-e', await dl.path(), tmp]);
+  const out = execFileSync(process.execPath, [path.join(__dirname, '../cli.js'), 'prove', tmp, '--photons', '400000']).toString(); ok('the downloaded files pass the command-line proof', /PASS/.test(out) && /polished/.test(out));
+  const [st] = await Promise.all([page.waitForEvent('download'), page.click('#stl')]); ok('STL downloads', fs.statSync(await st.path()).size > 1e5);
+  await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(300); ok('no sideways scroll on a phone', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  ok('no script errors and no network use', errors.length === 0 || (console.log(errors), false));
+  fs.rmSync(tmp, { recursive: true }); await browser.close();
+})().catch((e) => { console.error(e.message); process.exit(1); });
