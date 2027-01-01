@@ -46,3 +46,10 @@ Stretch
 5. **Magic mirror**: the same for a polished reflecting plate.
 6. **Studio**: the lit wall in 3-D; move the wall, tilt the block, change the light and
    watch the picture form and fall apart; drop in a photo or draw; downloads.
+
+## Outcome
+
+All six features shipped. Two things changed on the way: the map is worked out from the
+picture to the piece, not the other way round, because sharp edges broke the first version;
+and the correction step moves light along the wall instead of rescaling the picture,
+because rescaling ran away under slanted light.
