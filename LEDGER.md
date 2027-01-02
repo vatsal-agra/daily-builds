@@ -1324,3 +1324,17 @@
     - magic mirrors;
     - studio: a 3-D room where you move the wall and watch the picture form, photos and freehand drawing, downloads.
 - **Verdict:** Shipped. 4/4 required + 2/2 stretch. Simple pictures come out with a 97 to 99% match in simulation, designed in about a second; on more than 200 random set-ups, photons through the exported STL never fell more than 5 points short of the claim. The review found 13 issues, all fixed; the worst was the top of the picture going missing in slanted light. 25 tests, 24 studio checks and `demo.sh` green. Limits: nobody has made one yet; the surface must be true to about 0.01 mm, so ordinary 3-D prints will struggle; sunlight is too wide for fine detail beyond about 300 mm.
+
+## 2027-01-02 — Tonewood
+- **What:** A from-scratch **marimba designer and tuning bench**, and the repo's first instrument-making build. Say which notes you want and what wood you have; it shapes the hollow under every bar so that the overtones are in tune, writes the files to build it, then listens to a recording of a tap and says where to sand.
+- **Stack:** Plain JavaScript modules with no dependencies, one engine shared by a Node command line and a single-file offline browser studio; Playwright for the studio test only.
+- **Features shipped:**
+  - All 4 required:
+    - bars in tune: up to three partials per bar, ten woods and metals, whole instruments with cord holes, posts and resonator tubes;
+    - tap test: partials and ring times from a WAV file, and a plank's stiffness from its tap;
+    - tuning bench: where to sand and how much, plus rehearsals on simulated uneven wood with a clumsy carver;
+    - workshop files and proof: full-size PDF templates, STL, tables, frame plan; `prove` works out the notes from the STL alone in three dimensions.
+  - Both stretch:
+    - listen: mallets, strike point, tubes, tunes;
+    - studio: play the instrument, carve a bar by dragging, practise tuning, microphone, downloads.
+- **Verdict:** Shipped. 4/4 required + 2/2 stretch. In simulation, 47 random bars rebuilt from their STL files were within 1.7 cents, and 86 of 88 rehearsals ended fully in tune, after about three sandings. The review and later testing found 20 issues, all fixed; the worst were a bench that could sand a bar away to nothing and a proof that shared the designer's error of up to 17 cents. 19 tests, 25 studio checks and `demo.sh` green. Limits: nobody has made a bar yet and no real recording has been tried; knots and cracks are not modelled; twisting notes are reported but not tuned.

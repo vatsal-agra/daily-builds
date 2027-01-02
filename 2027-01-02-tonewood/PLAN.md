@@ -57,3 +57,9 @@ Stretch
    hardness, strike point and resonators.
 6. **Studio.** Play the instrument in the browser, drag the shape of a bar and hear it
    change, tap bench with microphone, downloads.
+
+## Outcome
+
+All six features shipped. What changed on the way: the design loop now checks itself against
+the 3-D model, because the beam alone was up to a semitone off on short wooden bars; the
+bench keeps track of what it has already taken; and practising starts with the plank.
