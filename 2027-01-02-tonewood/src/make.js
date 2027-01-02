@@ -123,3 +123,13 @@ export function plan(inst) {
 export function allFiles(inst, mat) {
   return [['instrument.json', JSON.stringify(inst, (k, v) => (typeof v === 'number' ? Number(v.toPrecision(10)) : v), 1)], ['templates.pdf', templates(inst, mat)], ['bars.csv', barTable(inst)], ['thickness.csv', depthTable(inst)], ['posts.csv', postTable(inst)], ['plan.svg', plan(inst)], ...inst.bars.map((b) => [`stl/${b.name.replace('#', 's')}.stl`, stl(barMesh(b), `Tonewood ${b.name}`)])];
 }
+
+/** ZIP without compression. files: [name, bytes or text]. */
+export function zip(files) {
+  const T = new Uint32Array(256).map((_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n; }), crc = (u) => { let c = ~0; for (const b of u) c = T[(c ^ b) & 255] ^ (c >>> 8); return ~c >>> 0; };
+  const enc = new TextEncoder(), parts = [], dir = []; let at = 0;
+  const rec = (sig, f, off) => { const c = sig === 0x02014b50, u = new Uint8Array((c ? 46 : 30) + f.n.length), v = new DataView(u.buffer); let p = 0; const w = (x) => { v.setUint16(p, x, true); p += 2; }, d = (x) => { v.setUint32(p, x, true); p += 4; }; d(sig); if (c) w(20); w(20); w(0x800); w(0); w(0); w(0x5a21); d(f.c); d(f.u.length); d(f.u.length); w(f.n.length); w(0); if (c) { w(0); w(0); w(0); d(0); d(off); } u.set(f.n, p); return u; };
+  for (const [name, data] of files) { const u = typeof data === 'string' ? enc.encode(data) : data, f = { n: enc.encode(name), u, c: crc(u) }, h = rec(0x04034b50, f); parts.push(h, u); dir.push(rec(0x02014b50, f, at)); at += h.length + u.length; }
+  const size = dir.reduce((s, d) => s + d.length, 0), end = new Uint8Array(22), v = new DataView(end.buffer); v.setUint32(0, 0x06054b50, true); v.setUint16(8, files.length, true); v.setUint16(10, files.length, true); v.setUint32(12, size, true); v.setUint32(16, at, true);
+  const all = [...parts, ...dir, end], out = new Uint8Array(all.reduce((s, p) => s + p.length, 0)); let p = 0; for (const a of all) { out.set(a, p); p += a.length; } return out;
+}

@@ -129,7 +129,8 @@ export function listen(samples, rate, { low = 50, high = 14000 } = {}) {
  */
 export function pick(partials, expect, { span = 0.35, decoys = [] } = {}) {
   let best = null;
-  const score = (p, want) => { const d = Math.log(p.f / want) / 0.05; return Math.exp(-d * d / 2) * (1 + 0.15 * Math.max(0, 1 + p.level / 40)); };
+  // a tap in the middle hardly twists the bar, so of two peaks close together the louder one is bending
+  const score = (p, want) => { const d = Math.log(p.f / want) / 0.05; return Math.exp(-d * d / 2) * (1 + 0.6 * Math.max(0, 1 + p.level / 40)); };
   for (let s = -span; s <= span; s += 0.004) {
     const k = Math.exp(s); let sum = -0.3 * (s / span) ** 2, got = [];
     const taken = new Set();

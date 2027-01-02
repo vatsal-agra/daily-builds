@@ -19,6 +19,7 @@ const lag = (t) => [t * (t - 1) / 2, 1 - t * t, t * (t + 1) / 2], dlag = (t) => 
  * shape: { b, lines: [x positions of element borders], top(x), bottom(x), solidAt?(x,y,z) }
  * nz is the number of elements through the thickness: two are not enough for a short bar
  * with a deep hollow (17 cents out), four are within about 2 cents.
+ * ny across the width: one is enough for bending, twisting needs two (4% high otherwise).
  * Returns modes [{ f, kind: 'bend' | 'twist' | 'side', uz: along the middle of the top }], lowest first.
  */
 export function solidModes(shape, mat, { ny = 1, nz = 4, steps = 44 } = {}) {

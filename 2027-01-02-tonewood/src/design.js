@@ -26,7 +26,7 @@ export function thicknessAt(shape, L, x) {
 }
 export const profile = (shape, L, n = ELEMENTS) => Array.from({ length: n }, (_, i) => thicknessAt(shape, L, (i + 0.5) * L / n));
 
-const solveDense = (A, b) => {
+export const solveDense = (A, b) => {
   const n = b.length, M = A.map((r, i) => [...r, b[i]]);
   for (let i = 0; i < n; i++) {
     let p = i; for (let r = i + 1; r < n; r++) if (Math.abs(M[r][i]) > Math.abs(M[p][i])) p = r;
@@ -35,7 +35,6 @@ const solveDense = (A, b) => {
   }
   const x = new Array(n); for (let i = n - 1; i >= 0; i--) { let s = M[i][n]; for (let c = i + 1; c < n; c++) s -= M[i][c] * x[c]; x[i] = s / (M[i][i] || 1e-300); } return x;
 };
-export { solveDense };
 
 /** Minimise x'Qx/2 - c'x with lo <= x <= hi, by pinning and freeing bounds. */
 export function boxQP(Q, c, lo, hi) {
@@ -109,10 +108,10 @@ export function solidShape({ L, b, H, holes = [], hollow }, bottom, n = 36, soli
   return { b, lines, top: () => H, bottom, holeNear: (x0, x1) => holes.some((o) => near(o, x0, x1)), solidAt: holes.length ? solidAt || ((x, y, z) => !inHole(x, y, z)) : null };
 }
 /** Partials of a bar by the slow model. extra(x) is thickness still to come off underneath. */
-export function solveSolid(bar, mat, { n = 36, extra, L = bar.L } = {}) {
+export function solveSolid(bar, mat, { n = 36, extra, L = bar.L, ny, nz } = {}) {
   const off = (bar.L - L) / 2, holes = bar.holes.map((o) => ({ ...o, x: o.x - off }));
   const bottom = (x) => bar.H - thicknessAt(bar.shape, bar.L, x + off) - (extra ? extra(x + off) : 0);
-  const modes = solidModes(solidShape({ L, b: bar.b, H: bar.H, holes, hollow: bar.shape.reach * bar.L }, bottom, n), mat, { steps: 32 });
+  const modes = solidModes(solidShape({ L, b: bar.b, H: bar.H, holes, hollow: bar.shape.reach * bar.L }, bottom, n), mat, { steps: 32, ny, nz });
   // the k-th partial crosses zero k + 1 times; other modes of a wide bar can lie in between
   const turns = (m) => { const big = Math.max(...m.uz.map(Math.abs)) * 0.02, u = m.uz.filter((v) => Math.abs(v) > big); return u.reduce((c, v, i) => c + (i > 0 && v * u[i - 1] < 0), 0); };
   const bends = modes.filter((m) => m.kind === 'bend').map((m) => ({ f: m.f, t: turns(m) })), bend = [];
@@ -162,7 +161,7 @@ export function settings(o = {}) {
   return s;
 }
 /** Overtones too high to matter to the ear are left alone. */
-const howMany = (f, s) => Math.min(s.partials, s.ratios.length, f < 480 ? 3 : f < 1350 ? 2 : 1);
+const howMany = (f, s) => Math.min(s.partials, s.ratios.length, f < 480 ? 3 : f < 1700 ? 2 : 1);
 
 /** One bar by the quick model. Cord holes go to the still points, so go round a few times. */
 export function makeBar(note, s, mat, { near, b, slopes = [0, 0], fix, start, count } = {}) {
@@ -193,7 +192,7 @@ export function refineBar(bar, s, mat) {
   let cur = bar, best = null;
   for (let pass = 0; pass < 7; pass++) {
     const r = solveSolid(cur, mat), q = bendingModes(beamOf(cur, mat), 3).f, fix = q.map((f, i) => Math.log((r.bend[i] || f) / f));
-    cur = { ...cur, partials: r.bend.slice(0, 4), twist: r.twist.slice(0, 2), miss: cur.targets.map((t, i) => cents(r.bend[i], t)), fix };
+    cur = { ...cur, partials: r.bend.slice(0, 4), miss: cur.targets.map((t, i) => cents(r.bend[i], t)), fix };
     const size = Math.max(...cur.miss.map(Math.abs)); if (!best || cur.tuned < best.tuned || size < best.size) best = { ...cur, size };
     if (size < 0.5) break;
     const next = makeBar(cur.note, s, mat, { near: cur.near, b: cur.b, slopes: cur.holes.map((o) => o.slope), fix, start: cur, count: cur.tuned });
@@ -205,7 +204,8 @@ export function refineBar(bar, s, mat) {
     const less = makeBar(bar.note, s, mat, { near: bar.near, b: bar.b, slopes: bar.holes.map((o) => o.slope), count: best.tuned - 1 });
     if (less.ok) return refineBar({ ...bar, ...less }, s, mat);
   }
-  return { ...out, ok: size < 3 };
+  // twisting needs more elements across the width and fewer through the thickness
+  return { ...out, twist: solveSolid(out, mat, { n: 24, ny: 2, nz: 2 }).twist.slice(0, 2), ok: size < 3 };
 }
 
 /** Least-squares polynomial. */
@@ -225,9 +225,11 @@ export function designInstrument(notes, options = {}, planks = {}) {
   // bar ends should follow a smooth curve, unless each bar has its own wood
   const good = first.filter((b) => b.ok), own = Object.keys(planks).length > 0;
   let bars = first;
-  if (good.length > 5 && !own) {
-    const curve = fitPoly(good.map((b) => u(b.note)), good.map((b) => Math.log(b.L)), 3);
-    bars = first.map((b, i) => { if (!b.ok) return b; const r = makeBar(b.note, s, mats[i], { b: b.b, near: Math.exp(curve(u(b.note))), start: { ...b, knobs: b.shape.knobs }, count: b.tuned }); return r.ok ? r : b; });
+  const sung = good.filter((b) => b.tuned > 1), base = sung.length > 5 ? sung : good;
+  if (base.length > 5 && !own) {
+    // above the last bar with a tuned overtone only the natural shortening is left to follow
+    const curve = fitPoly(base.map((b) => u(b.note)), base.map((b) => Math.log(b.L)), 3), last = base[base.length - 1].note, want = (n) => (n <= last ? Math.exp(curve(u(n))) : Math.exp(curve(u(last))) * 2 ** ((last - n) / 24));
+    bars = first.map((b, i) => { if (!b.ok) return b; const r = makeBar(b.note, s, mats[i], { b: b.b, near: want(b.note), start: b, count: b.tuned }); return r.ok ? r : b; });
   }
   place(bars, s);
   const c = 331.3 * Math.sqrt(1 + s.temperature / 273.15);

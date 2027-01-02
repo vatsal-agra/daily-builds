@@ -22,7 +22,7 @@ export function calibrate({ L, b, h, mass }, heard, key) {
   for (let it = 0; it < 12; it++) {
     const m = model(p), d = 1e-4, mE = model([p[0] + d, p[1]]), mG = model([p[0], p[1] + d]), A = [[0, 0], [0, 1 / 0.25 ** 2]], r = [0, (p0 - p[1]) / 0.25 ** 2];
     heard.forEach((x, i) => { if (!x) return; const w = 1 / 0.004 ** 2, a = Math.log(mE[i] / m[i]) / d, g = Math.log(mG[i] / m[i]) / d, e = Math.log(x / m[i]); A[0][0] += w * a * a; A[0][1] += w * a * g; A[1][0] += w * a * g; A[1][1] += w * g * g; r[0] += w * a * e; r[1] += w * g * e; });
-    const s = solveDense(A, r); p = [p[0] + s[0], p[1] + Math.max(-0.5, Math.min(0.5, s[1]))]; if (Math.abs(s[0]) + Math.abs(s[1]) < 1e-9) break;
+    const s = solveDense(A, r); const far = Math.log(base.E); p = [Math.min(far + 1.5, Math.max(far - 1.5, p[0] + s[0])), p[1] + Math.max(-0.5, Math.min(0.5, s[1]))]; if (Math.abs(s[0]) + Math.abs(s[1]) < 1e-9) break;
   }
   const E = Math.exp(p[0]), G = Math.exp(p[0] + p[1]), m = model(p); if (!(E > base.E * 0.3 && E < base.E * 3)) throw new Error(`these partials fit no ${base.name} plank of this size: check the size, the weight and that it was tapped loose, resting on foam at about a fifth from each end`); material(key, { rho, E, G });
   return { E, G, rho, off: heard.map((x, i) => (x ? cents(x, m[i]) : null)) };
@@ -99,30 +99,42 @@ export function dice(seed) { let s = (seed * 2654435761) >>> 0 || 1; const u = (
 /** A smooth random wobble along the bar, about one in size. */
 const wobble = (d, L, waves) => { const a = Array.from({ length: waves }, (_, k) => [d.n(), d.u() * 6.283, (k + 1) * Math.PI / L]), g = 1 / Math.sqrt(waves / 2); return (x) => g * a.reduce((s, [q, p, w]) => s + q * Math.cos(w * x + p), 0); };
 
+const record = ({ bend, twist }, mat, d) => { const r = (f) => mat.q / (Math.PI * f * (1 + f / 9000)), P = [...bend.slice(0, 4).map((f, i) => ({ f, amp: [1, 0.5, 0.25, 0.12][i], ring: r(f) })), ...twist.slice(0, 2).map((f, i) => ({ f, amp: [0.12, 0.06][i], ring: r(f) }))]; return tapRecording(P, { random: d.u, noise: 0.002, hum: 0.003 }); };
+/** Wood nobody has measured: off from the book, and uneven along the bar. */
+export function strangeWood(key, d) {
+  const book = material(key), w = book.wood ? 1 : 0.1, grain = wobble(d, 0.5, 4);
+  return { ...material(key, { E: book.E * Math.exp(0.1 * w * d.n()), rho: book.rho * Math.exp(0.06 * w * d.n()), G: book.wood ? book.G * Math.exp(0.12 * d.n()) : undefined }), vary: (x) => Math.exp(0.04 * w * grain(x)) };
+}
+/** A sawn bar of wood `truth` in clumsy hands. tap() records it, sand(advice) works on it. */
+export function practice(bar, mat, truth, d, { clumsy = 1, leave = Math.min(0.0008, bar.thin * 0.08) + 0.0003 * clumsy } = {}) {
+  const slip = wobble(d, bar.L, 6), pads = extraShape(bar, 1), done = []; let ends = 0;
+  const left = (x) => pads(x) * (leave + 0.0002 * clumsy * slip(x)) - done.reduce((q, f) => q + f(x), 0);
+  return {
+    leave,
+    tap() { const now = solveSolid(bar, truth, { n: 30, extra: left, L: bar.L - 2 * ends }); return { samples: record(now, truth, d), real: bar.targets.map((t, i) => cents(now.bend[i], t)) }; },
+    sand(a) { const gain = 1 + 0.15 * clumsy * d.n(), shift = 0.002 * clumsy * d.n(), take = a.take; done.push((x) => Math.max(0, take(x + shift) * gain)); ends += a.trim; },
+  };
+}
+
 /**
  * The whole job on simulated wood that the bench knows nothing about: tap the plank, design
  * for it, carve clumsily and leave wood on, then tap and sand until in tune. The true bar is
  * always the solid model with uneven wood; the bench hears it only through a noisy recording.
  */
 export function rehearse(note, options = {}, seed = 1, { rounds = 25, log = () => {}, tolerance = TOLERANCE, clumsy = 1, leave: spare } = {}) {
-  const s = settings(options), d = dice(seed), book = material(s.material), wood = book.wood ? 1 : 0.1;
-  const truth = { ...material(s.material, { E: book.E * Math.exp(0.1 * wood * d.n()), rho: book.rho * Math.exp(0.06 * wood * d.n()), G: book.wood ? book.G * Math.exp(0.12 * d.n()) : undefined }) }, grain = wobble(d, 0.5, 4);
-  truth.vary = (x) => Math.exp(0.04 * wood * grain(x));
+  const s = settings(options), d = dice(seed), book = material(s.material), truth = strangeWood(s.material, d);
   const b = s.wide, guess = makeBar(note, s, book, { b }), plank = { L: guess.L * 1.12, b, h: s.H }; plank.mass = plank.L * b * s.H * truth.rho * (1 + 0.003 * d.n());
-  const record = (bend, twist) => { const r = (f) => truth.q / (Math.PI * f * (1 + f / 9000)), P = [...bend.slice(0, 4).map((f, i) => ({ f, amp: [1, 0.5, 0.25, 0.12][i], ring: r(f) })), ...twist.slice(0, 2).map((f, i) => ({ f, amp: [0.12, 0.06][i], ring: r(f) }))]; return readWav(writeWav(tapRecording(P, { random: d.u, noise: 0.002, hum: 0.003 }))); };
   // the plank, true to its own unevenness
   const flat = { ...guess, L: plank.L, holes: [], shape: { ...guess.shape, knobs: guess.shape.knobs.map(() => 0) } }, P = solveSolid(flat, truth, { n: 20 });
-  const hp = hearPlank(record(P.bend, P.twist), plank, s.material), cal = calibrate(plank, hp.picked.map((p) => p && p.f), s.material);
+  const hp = hearPlank(readWav(writeWav(record(P, truth, d))), plank, s.material), cal = calibrate(plank, hp.picked.map((p) => p && p.f), s.material);
   log({ kind: 'plank', E: cal.E, trueE: truth.E, G: cal.G, trueG: truth.G, rho: cal.rho });
   const mat = material(s.material, cal), bar = refineBar(makeBar(note, s, mat, { b }), s, mat); if (!bar.ok) throw new Error(`no good shape for ${bar.name} from this blank`);
-  const slip = wobble(d, bar.L, 6), cutErr = (x) => 0.0002 * clumsy * slip(x), leave = spare ?? Math.min(0.0008, bar.thin * 0.08) + 0.0003 * clumsy, done = [];
-  let removedEnds = 0; const pads = extraShape(bar, 1), left = (x) => pads(x) * (leave + cutErr(x)) - done.reduce((q, f) => q + f(x), 0);
-  const history = [];
+  const job = practice(bar, mat, truth, d, { clumsy, leave: spare }), history = [];
   for (let k = 0; k <= rounds; k++) {
-    const now = solveSolid(bar, truth, { n: 30, extra: left, L: bar.L - 2 * removedEnds }), rec = record(now.bend, now.twist), h = hearBar(rec, bar, mat, k ? 0 : Math.max(0, leave)), a = advise(bar, mat, h.picked.map((p) => p && p.f), { tolerance });
-    const real = bar.targets.map((t, i) => cents(now.bend[i], t)); history.push({ off: a.off, real, advice: say(a), then: a.then }); log({ kind: 'tap', ...history[k] });
+    const t = job.tap(), h = hearBar(readWav(writeWav(t.samples)), bar, mat, k ? 0 : Math.max(0, job.leave)), a = advise(bar, mat, h.picked.map((p) => p && p.f), { tolerance });
+    history.push({ off: a.off, real: t.real, advice: say(a), then: a.then }); log({ kind: 'tap', ...history[k] });
     if (a.done || (!a.spots.length && !a.trim) || k === rounds) break;
-    const gain = 1 + 0.15 * clumsy * d.n(), shift = 0.002 * clumsy * d.n(), take = a.take; done.push((x) => Math.max(0, take(x + shift) * gain)); removedEnds += a.trim;
+    job.sand(a);
   }
   const last = history[history.length - 1];
   return { name: bar.name, bar, cal, truth: { E: truth.E, G: truth.G, rho: truth.rho }, history, sandings: history.length - 1, final: last.real, ok: last.real.every((c, i) => Math.abs(c) <= tolerance[i] + 0.5), f: noteFreq(note, s.a4), voice: voice(bar, mat) };

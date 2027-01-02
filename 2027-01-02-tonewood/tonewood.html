@@ -1,0 +1,1463 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tonewood</title>
+<style>:root { --ink: #1d2730; --soft: #5b6873; --line: #c5ced4; --bench: #dfe5e8; --paper: #f4f7f8; --wood: #7a2e22; --sand: #d8431f; --p1: #1f6f8b; --p2: #8a5a00; --p3: #7a3b8f; color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bench); color: var(--ink); font: 15px/1.45 "Avenir Next", Avenir, "Segoe UI", "Noto Sans", sans-serif; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 14px 24px; }
+h1 { font-size: 24px; margin: 0; font-weight: 650; letter-spacing: -0.02em; }
+header p { margin: 0; color: var(--soft); }
+.grow { flex: 1; }
+h2 { font-size: 17px; margin: 0; font-weight: 650; }
+button, select, input, .file { font: inherit; color: inherit; }
+button, .file { border: 1px solid #9fabb4; background: var(--paper); border-radius: 6px; padding: 7px 13px; cursor: pointer; display: inline-block; }
+button:hover:not(:disabled), .file:hover { border-color: var(--ink); background: #fff; }
+button:disabled { opacity: 0.45; cursor: default; }
+button.main { background: var(--wood); border-color: var(--wood); color: #fff; }
+button.main:hover:not(:disabled) { background: #5f2219; }
+:focus-visible, .file:focus-within { outline: 3px solid #2b87a8; outline-offset: 2px; }
+select, input[type=number] { border: 1px solid #9fabb4; border-radius: 6px; background: #fff; padding: 6px 8px; width: 100%; min-width: 0; }
+header select { width: auto; }
+.tick { display: flex; align-items: center; gap: 6px; }
+input[type=range] { width: 100%; accent-color: var(--wood); }
+input[type=checkbox] { accent-color: var(--wood); width: 17px; height: 17px; margin: 0; }
+.file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+#stage { position: relative; }
+#top { display: block; width: 100%; height: 46vh; min-height: 260px; max-height: 480px; cursor: pointer; touch-action: pan-x pan-y; }
+#state { position: absolute; right: 24px; bottom: 2px; margin: 0; font-size: 13px; color: var(--soft); }
+#state.bad { color: #a3230a; }
+main { display: grid; grid-template-columns: 250px minmax(0, 1fr) 320px; gap: 1px; background: var(--line); border-top: 1px solid var(--line); min-height: 46vh; }
+.panel { background: var(--paper); padding: 18px 22px 24px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.panel label:not(.file) { display: block; font-size: 13.5px; color: var(--soft); }
+.panel label > * { color: var(--ink); font-size: 15px; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
+#bench .row:not(.four) { display: flex; flex-wrap: wrap; }
+.four { grid-template-columns: repeat(4, 1fr); }
+.unit { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+.title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; min-height: 36px; }
+.title h2 { font-size: 26px; letter-spacing: -0.02em; }
+.title p { margin: 0; color: var(--soft); flex: 1; }
+#side { width: 100%; height: 212px; touch-action: none; }
+.hint { margin: 0; font-size: 13px; color: var(--soft); }
+.partial { display: grid; grid-template-columns: 96px 84px minmax(60px, 1fr) 92px; white-space: nowrap; align-items: center; gap: 12px; padding: 5px 0; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.partial button { padding: 4px 10px; text-align: left; border-left-width: 5px; }
+.gauge { position: relative; height: 14px; background: linear-gradient(90deg, transparent calc(50% - 1px), var(--ink) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)), #dde4e8; border-radius: 3px; }
+.gauge i { position: absolute; top: -3px; bottom: -3px; width: 6px; margin-left: -3px; border-radius: 3px; }
+.off { text-align: right; }
+.tabs { display: flex; border-bottom: 1px solid var(--line); gap: 18px; }
+.tabs button { border: 0; background: none; border-radius: 0; padding: 4px 0 7px; color: var(--soft); border-bottom: 3px solid transparent; }
+.tabs button[aria-selected=true] { color: var(--ink); border-bottom-color: var(--wood); }
+#bench p { margin: 0 0 10px; }
+#spectrum { width: 100%; height: 120px; }
+#advice ol { margin: 6px 0; padding-left: 20px; }
+#advice li { margin: 4px 0; }
+#advice .good { color: #11694a; font-weight: 650; }
+#advice .bad { color: #a3230a; }
+#advice .log { color: var(--soft); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+[hidden] { display: none !important; }
+@media (max-width: 1080px) { main { grid-template-columns: 240px minmax(0, 1fr); } #bench { grid-column: 1 / -1; } }
+@media (max-width: 720px) { header { padding: 12px 16px; } header p { display: none; } .grow { display: none; } main { grid-template-columns: minmax(0, 1fr); } #bar { order: -1; } .panel { padding: 16px; } #top { height: 38vh; } .partial { grid-template-columns: 70px 76px minmax(40px, 1fr) 84px; gap: 8px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Tonewood</h1>
+  <p>Design a marimba, hear it, and tune it bar by bar.</p>
+  <div class="grow"></div>
+  <label>Mallet <select id="mallet"><option value="soft">Soft yarn</option><option value="medium" selected>Medium</option><option value="hard">Hard rubber</option></select></label>
+  <label class="tick"><input type="checkbox" id="tubes" checked> Tubes</label>
+  <button id="tune">Play a tune</button>
+  <button id="save" class="main">Download workshop files</button>
+</header>
+
+<section id="stage" aria-label="The instrument">
+  <canvas id="top" tabindex="0" aria-label="Bars of the instrument. Click a bar to strike it; arrow keys choose a bar, Enter strikes it."></canvas>
+  <p id="state" role="status"></p>
+</section>
+
+<main>
+  <form id="plan" class="panel">
+    <h2>Instrument</h2>
+    <div class="row"><label>From <select id="from"></select></label><label>To <select id="to"></select></label></div>
+    <label>Wood or metal <select id="material"></select></label>
+    <label>Overtones <select id="tuning">
+      <option value="marimba">Marimba, 1 : 4 : 10</option><option value="xylophone">Xylophone, 1 : 3 : 6</option>
+      <option value="vibraphone">Vibraphone, 1 : 4 : 9.5</option><option value="major">Major third, 1 : 5 : 12</option></select></label>
+    <label>Blank thickness <output id="thickOut"></output><input type="range" id="thick" min="8" max="30" step="0.5" value="21"></label>
+    <div class="row"><label>Widest <span class="unit"><input type="number" id="wide" min="15" max="150" value="58"> mm</span></label><label>Narrowest <span class="unit"><input type="number" id="narrow" min="15" max="150" value="40"> mm</span></label></div>
+    <div class="row"><label>Cord hole <span class="unit"><input type="number" id="hole" min="0" max="15" step="0.5" value="6"> mm</span></label><label>A4 <span class="unit"><input type="number" id="a4" min="380" max="480" value="442"> Hz</span></label></div>
+  </form>
+
+  <section class="panel" id="bar">
+    <div class="title"><h2 id="barName">Bar</h2><p id="barFacts"></p><button id="retune" type="button" hidden>Put back in tune</button></div>
+    <canvas id="side" aria-label="Side view of the chosen bar. Drag the round handles to change the hollow."></canvas>
+    <p class="hint" id="sideHint">Side view, thickness drawn larger than life. Drag a handle to carve, and hear what it does.</p>
+    <div id="partials"></div>
+  </section>
+
+  <section class="panel" id="bench">
+    <h2>Tuning bench</h2>
+    <div class="tabs" role="tablist"><button role="tab" id="tabPractice" aria-selected="true" aria-controls="practice">Practise</button><button role="tab" id="tabReal" aria-selected="false" aria-controls="real">My bar</button><button role="tab" id="tabPlank" aria-selected="false" aria-controls="plank">My plank</button></div>
+    <div id="practice" role="tabpanel"><p>Saw this bar from a simulated plank nobody has measured. It comes out too high, as it should: wood can come off but not go back on.</p>
+      <div class="row"><button id="saw" type="button">Saw a bar</button><button id="sand" type="button" disabled>Sand as advised</button></div></div>
+    <div id="real" role="tabpanel" hidden><p>Rest the bar on foam at its cord holes, hold the microphone close to the middle, and tap it there three times.</p>
+      <div class="row"><button id="micBar" type="button">Record 4 seconds</button><label class="file">Open a recording<input type="file" id="fileBar" accept="audio/*,.wav"></label></div></div>
+    <div id="plank" role="tabpanel" hidden><p>Weigh and measure the plank, rest it on foam a fifth from each end, and tap the middle three times. The bar is then designed for that very piece.</p>
+      <div class="row four"><label>Length <input type="number" id="pL" placeholder="450"></label><label>Width <input type="number" id="pB" placeholder="60"></label><label>Thick <input type="number" id="pH" placeholder="22"></label><label>Grams <input type="number" id="pM" placeholder="600"></label></div>
+      <div class="row"><button id="micPlank" type="button">Record 4 seconds</button><label class="file">Open a recording<input type="file" id="filePlank" accept="audio/*,.wav"></label></div></div>
+    <canvas id="spectrum" hidden aria-label="What was heard in the recording"></canvas>
+    <div id="advice" aria-live="polite"></div>
+  </section>
+</main>
+<script>'use strict';
+globalThis.Tonewood = {};
+// ---- materials
+(() => {
+// Woods and metals. Density in kg/m3, stiffness in GPa; book averages for dry wood.
+// Real planks differ from these by 10 or 20 percent, which is why there is a tap test.
+
+// ratios of the weaker directions to the grain direction, typical for hardwoods, face flat-sawn
+const wood = (name, rho, E, q) => ({ name, rho, E: E * 1e9, q, wood: true, sound: [0.9, 0.45, 0.25] });
+const metal = (name, rho, E, nu, q) => ({ name, rho, E: E * 1e9, nu, q, wood: false });
+
+const MATERIALS = {
+  rosewood: wood('Honduran rosewood', 1025, 22.0, 190),
+  padauk: wood('African padauk', 745, 11.7, 170),
+  bubinga: wood('Bubinga', 890, 18.4, 150),
+  purpleheart: wood('Purpleheart', 905, 20.3, 150),
+  jatoba: wood('Jatoba', 910, 18.9, 130),
+  maple: wood('Hard maple', 705, 12.6, 100),
+  oak: wood('White oak', 755, 12.2, 90),
+  aluminium: metal('Aluminium 6061', 2700, 68.9, 0.33, 1600),
+  brass: metal('Brass', 8500, 103, 0.34, 1200),
+  steel: metal('Steel', 7850, 205, 0.29, 2000),
+};
+
+/** All the constants both models need. `over` may replace E, G or rho with measured ones. */
+function material(key, over = {}) {
+  const m = MATERIALS[key];
+  if (!m) throw new Error(`unknown material "${key}"; choose from ${Object.keys(MATERIALS).join(', ')}`);
+  const rho = over.rho || m.rho, E = over.E || m.E;
+  if (!(E > 1e8 && E < 1e12 && rho > 50 && rho < 30000)) throw new Error('stiffness or density is out of any sensible range');
+  if (!m.wood) { const G = E / (2 * (1 + m.nu)); return { ...m, key, rho, E, G, Gt: G, Gyz: G, Ey: E, Ez: E, nxy: m.nu, nxz: m.nu, nyz: m.nu }; }
+  const G = over.G || E * 0.09;
+  return { ...m, key, rho, E, G, Gt: G * 0.85, Gyz: G * 0.25, Ey: E * 0.08, Ez: E * 0.12, nxy: 0.4, nxz: 0.36, nyz: 0.35 };
+}
+
+Object.assign(Tonewood, {MATERIALS, material});
+})();
+// ---- beam
+(() => {
+// A bar as a Timoshenko beam of varying thickness, free at both ends: the fast model.
+// Units everywhere in the engine: metres, kilograms, seconds, pascals.
+
+// A bar: { L, b, h: [thickness at the middle of each element], E, G, rho, holes?: [{x, d}] }
+// A hole is a cord hole through the width at height zc (fraction of thickness, default 1/2).
+
+const KAPPA = 5 / 6;
+
+/** Share of an element [x0,x1] taken out by the holes: mean chord and mean cubed chord. */
+function holeChord(holes, x0, x1) {
+  let c = 0, c3 = 0;
+  for (const o of holes || []) {
+    const r = o.d / 2, n = 8;
+    if (x1 < o.x - r || x0 > o.x + r) continue;
+    for (let i = 0; i < n; i++) {
+      const t = x0 + (i + 0.5) * (x1 - x0) / n - o.x;
+      if (Math.abs(t) < r) { const k = 2 * Math.sqrt(r * r - t * t); c += k / n; c3 += k * k * k / n; }
+    }
+  }
+  return [c, c3];
+}
+
+/** Stiffness (10 numbers, upper triangle) and mass of one element. */
+function element(bar, le, h, c, c3, k, m) {
+  const A = bar.b * Math.max(h - c, h * 0.05), I = bar.b * Math.max(h * h * h - c3, h * h * h * 0.05) / 12;
+  const phi = 12 * bar.E * I / (KAPPA * bar.G * A * le * le), q = 1 + phi;
+  const s = bar.E * I / (le * le * le * q);
+  k[0] = 12 * s; k[1] = 6 * le * s; k[2] = -12 * s; k[3] = 6 * le * s;
+  k[4] = (4 + phi) * le * le * s; k[5] = -6 * le * s; k[6] = (2 - phi) * le * le * s;
+  k[7] = 12 * s; k[8] = -6 * le * s; k[9] = (4 + phi) * le * le * s;
+  const a = bar.rho * A * le / (q * q), r = bar.rho * I / (q * q * le), p2 = phi * phi;
+  const m1 = a * (13 / 35 + 0.7 * phi + p2 / 3) + r * 1.2;
+  const m2 = (a * (11 / 210 + 11 * phi / 120 + p2 / 24) + r * (0.1 - phi / 2)) * le;
+  const m3 = a * (9 / 70 + 0.3 * phi + p2 / 6) - r * 1.2;
+  const m4 = (-a * (13 / 420 + 3 * phi / 40 + p2 / 24) + r * (0.1 - phi / 2)) * le;
+  const m5 = (a * (1 / 105 + phi / 60 + p2 / 120) + r * (2 / 15 + phi / 6 + p2 / 3)) * le * le;
+  const m6 = (-a * (1 / 140 + phi / 60 + p2 / 120) + r * (-1 / 30 - phi / 6 + p2 / 6)) * le * le;
+  m[0] = m1; m[1] = m2; m[2] = m3; m[3] = m4; m[4] = m5; m[5] = -m4; m[6] = m6; m[7] = m1; m[8] = -m2; m[9] = m5;
+}
+const PAIR = [[0, 0], [0, 1], [0, 2], [0, 3], [1, 1], [1, 2], [1, 3], [2, 2], [2, 3], [3, 3]];
+
+/** Smallest modes of K v = lambda M v for symmetric banded matrices stored as rows [i][j-i]. */
+function bandModes(K, M, n, bw, count, shift, start) {
+  const w = bw + 1, F = new Float64Array(n * w), D = new Float64Array(n);
+  for (let i = 0; i < n * w; i++) F[i] = K[i] + shift * M[i];
+  for (let i = 0; i < n; i++) {                       // U'DU in place
+    const d = F[i * w]; D[i] = d;
+    if (!(d > 0)) throw new Error('the bar model broke down: check the sizes and the material');
+    for (let a = 1; a < w && i + a < n; a++) {
+      const f = F[i * w + a] / d;
+      if (f) for (let b = a; b < w && i + b < n; b++) F[(i + a) * w + b - a] -= f * F[i * w + b];
+    }
+    for (let a = 1; a < w; a++) F[i * w + a] /= d;
+  }
+  const solve = (v) => {
+    for (let i = 0; i < n; i++) for (let a = 1; a < w && i + a < n; a++) v[i + a] -= F[i * w + a] * v[i];
+    for (let i = n - 1; i >= 0; i--) { let s = v[i] / D[i]; for (let a = 1; a < w && i + a < n; a++) s -= F[i * w + a] * v[i + a]; v[i] = s; }
+  };
+  const mul = (A, v) => {
+    const o = new Float64Array(n);
+    for (let i = 0; i < n; i++) { o[i] += A[i * w] * v[i]; for (let a = 1; a < w && i + a < n; a++) { const x = A[i * w + a]; o[i] += x * v[i + a]; o[i + a] += x * v[i]; } }
+    return o;
+  };
+  const dot = (a, b) => { let s = 0; for (let i = 0; i < n; i++) s += a[i] * b[i]; return s; };
+  let V = start, old = null, lam;
+  for (let it = 0; it < 60; it++) {
+    const X = V.map((v) => { const y = mul(M, v); solve(y); return y; });
+    const MX = X.map((x) => mul(M, x)), KX = X.map((x) => mul(K, x)), q = X.length;
+    const a = X.map((x) => KX.map((y) => dot(x, y))), b = X.map((x) => MX.map((y) => dot(x, y)));
+    const r = smallModes(a, b);
+    lam = r.values;
+    V = r.vectors.map((c) => { const o = new Float64Array(n); for (let j = 0; j < q; j++) for (let i = 0; i < n; i++) o[i] += c[j] * X[j][i]; return o; });
+    if (old && lam.slice(0, count).every((l, i) => Math.abs(l - old[i]) < 1e-10 * (shift + Math.abs(l)))) break;
+    old = lam;
+  }
+  return { values: lam.slice(0, count), vectors: V.slice(0, count) };
+}
+
+/** Dense a c = lambda b c, ascending, vectors scaled so c' b c = 1. */
+function smallModes(a, b) {
+  const n = a.length, s = b.map((r, i) => 1 / Math.sqrt(r[i])), L = b.map((r, i) => r.map((x, j) => x * s[i] * s[j]));
+  for (let j = 0; j < n; j++) {
+    for (let k = 0; k < j; k++) for (let i = j; i < n; i++) L[i][j] -= L[i][k] * L[j][k];
+    const d = Math.sqrt(Math.max(L[j][j], 1e-300));
+    for (let i = j; i < n; i++) L[i][j] /= d;
+  }
+  const C = a.map((r, i) => r.map((x, j) => x * s[i] * s[j]));
+  for (let c = 0; c < n; c++) for (let i = 0; i < n; i++) { for (let k = 0; k < i; k++) C[i][c] -= L[i][k] * C[k][c]; C[i][c] /= L[i][i]; }
+  for (let r = 0; r < n; r++) for (let i = 0; i < n; i++) { for (let k = 0; k < i; k++) C[r][i] -= L[i][k] * C[r][k]; C[r][i] /= L[i][i]; }
+  const { values, vectors } = jacobi(C);
+  return { values, vectors: vectors.map((v) => { const o = v.slice(); for (let i = n - 1; i >= 0; i--) { for (let k = i + 1; k < n; k++) o[i] -= L[k][i] * o[k]; o[i] /= L[i][i]; } return o.map((x, i) => x * s[i]); }) };
+}
+
+function jacobi(A) {
+  const n = A.length, a = A.map((r, i) => r.map((x, j) => (x + A[j][i]) / 2)), V = a.map((_, i) => a.map((_, j) => +(i === j)));
+  for (let sweep = 0; sweep < 60; sweep++) {
+    let off = 0, di = 0;
+    for (let i = 0; i < n; i++) { di += a[i][i] ** 2; for (let j = 0; j < i; j++) off += a[i][j] ** 2; }
+    if (off <= 1e-30 * di) break;
+    for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) {
+      if (!a[p][q]) continue;
+      const th = (a[q][q] - a[p][p]) / (2 * a[p][q]), t = (th < 0 ? -1 : 1) / (Math.abs(th) + Math.hypot(th, 1)), c = 1 / Math.hypot(t, 1), s = t * c;
+      for (let k = 0; k < n; k++) { const x = a[k][p], y = a[k][q]; a[k][p] = c * x - s * y; a[k][q] = s * x + c * y; }
+      for (let k = 0; k < n; k++) { const x = a[p][k], y = a[q][k]; a[p][k] = c * x - s * y; a[q][k] = s * x + c * y; }
+      for (let k = 0; k < n; k++) { const x = V[p][k], y = V[q][k]; V[p][k] = c * x - s * y; V[q][k] = s * x + c * y; }
+    }
+  }
+  const o = a.map((_, i) => i).sort((i, j) => a[i][i] - a[j][j]);
+  return { values: o.map((i) => a[i][i]), vectors: o.map((i) => V[i]) };
+}
+
+/**
+ * Bending modes of a bar: frequencies, shapes at the element joints, still points.
+ * With `sens`, also d ln f / d h for every element (per metre of thickness).
+ */
+function bendingModes(bar, count = 3, sens = false) {
+  const N = bar.h.length, le = bar.L / N, n = 2 * (N + 1), w = 4;
+  const K = new Float64Array(n * w), M = new Float64Array(n * w), k = new Float64Array(10), m = new Float64Array(10), ch = [];
+  const Es = bar.Ex, soft = { ...bar };
+  for (let e = 0; e < N; e++) {
+    const c = holeChord(bar.holes, e * le, (e + 1) * le); ch.push(c);
+    if (Es) { soft.E = bar.E * Es[e]; soft.G = bar.G * Es[e]; }
+    element(soft, le, bar.h[e], c[0], c[1], k, m);
+    for (let p = 0; p < 10; p++) { const i = 2 * e + PAIR[p][0], j = PAIR[p][1] - PAIR[p][0]; K[i * w + j] += k[p]; M[i * w + j] += m[p]; }
+  }
+  // starting guesses: rigid motions and waves
+  const q = count + 5, start = [];
+  for (let j = 0; j < q; j++) {
+    const v = new Float64Array(n);
+    for (let i = 0; i <= N; i++) {
+      const t = i / N;
+      if (j < 2) { v[2 * i] = j ? t - 0.5 : 1; v[2 * i + 1] = j ? 1 / bar.L : 0; }
+      else { const a = Math.PI * (j - 0.5); v[2 * i] = Math.cos(a * (t - 0.5) + (j % 2 ? Math.PI / 2 : 0)); v[2 * i + 1] = -a / bar.L * Math.sin(a * (t - 0.5) + (j % 2 ? Math.PI / 2 : 0)); }
+    }
+    start.push(v);
+  }
+  const hm = bar.h.reduce((a, b) => a + b) / N, guess = (1.03 * hm / (bar.L * bar.L)) ** 2 * bar.E / bar.rho * 40;
+  const r = bandModes(K, M, n, 3, count + 2, guess * 0.3, start);
+  const out = { f: [], shape: [], nodes: [], grad: [], x: Array.from({ length: N + 1 }, (_, i) => i * le) };
+  for (let j = 2; j < count + 2; j++) {
+    const lam = r.values[j], v = r.vectors[j], y = new Float64Array(N + 1), z = [];
+    const sg = v[0] < 0 ? -1 : 1;
+    for (let i = 0; i <= N; i++) y[i] = sg * v[2 * i];
+    for (let i = 0; i < N; i++) if (y[i] * y[i + 1] <= 0 && y[i] !== y[i + 1]) {       // cubic between joints
+      const a = y[i], b = y[i + 1], s0 = sg * v[2 * i + 1] * le, s1 = sg * v[2 * i + 3] * le; let t = a / (a - b);
+      for (let it = 0; it < 4; it++) { const F = (1 + 2 * t) * (1 - t) ** 2 * a + t * (1 - t) ** 2 * s0 + t * t * (3 - 2 * t) * b + t * t * (t - 1) * s1; t = Math.min(1, Math.max(0, t - F / (b - a))); }
+      z.push((i + t) * le);
+    }
+    out.f.push(Math.sqrt(Math.max(lam, 0)) / (2 * Math.PI)); out.shape.push(y); out.nodes.push(z);
+    if (sens) {
+      const g = new Float64Array(N), k2 = new Float64Array(10), m2 = new Float64Array(10);
+      for (let e = 0; e < N; e++) {
+        const d = bar.h[e] * 1e-4;
+        if (Es) { soft.E = bar.E * Es[e]; soft.G = bar.G * Es[e]; }
+        element(soft, le, bar.h[e] + d, ch[e][0], ch[e][1], k, m); element(soft, le, bar.h[e] - d, ch[e][0], ch[e][1], k2, m2);
+        let s = 0;
+        for (let p = 0; p < 10; p++) { const [a, b] = PAIR[p]; s += (a === b ? 1 : 2) * v[2 * e + a] * v[2 * e + b] * (k[p] - k2[p] - lam * (m[p] - m2[p])); }
+        g[e] = s / (2 * d) / (2 * lam);
+      }
+      out.grad.push(g);
+    }
+  }
+  return out;
+}
+
+/** Twisting frequencies. Gt is the stiffness against sliding in the plane of the bar's face. */
+function twistModes(bar, count = 2) {
+  const N = bar.h.length, le = bar.L / N, K = new Float64Array(2 * (N + 1)), M = new Float64Array(2 * (N + 1)), b = bar.b;
+  for (let e = 0; e < N; e++) {
+    const h = bar.h[e], lo = Math.min(b, h), hi = Math.max(b, h), g = (bar.Gt || bar.G) * (bar.Ex ? bar.Ex[e] : 1);
+    let sum = 0; const r = Math.sqrt((bar.Gt || bar.G) / bar.G), q = hi === b ? hi / r : hi * r;      // grain: stretch the section
+    for (let i = 1; i < 12; i += 2) sum += Math.tanh(i * Math.PI * q / (2 * lo)) / i ** 5;
+    const J = hi * lo ** 3 / 3 * (1 - 192 / Math.PI ** 5 * lo / q * sum), k = g * J / le, m = bar.rho * b * h * (b * b + h * h) / 12 * le;
+    K[2 * e] += k; K[2 * e + 1] -= k; K[2 * e + 2] += k; M[2 * e] += m / 3; M[2 * e + 1] += m / 6; M[2 * e + 2] += m / 3;
+  }
+  const start = Array.from({ length: count + 4 }, (_, j) => Float64Array.from({ length: N + 1 }, (_, i) => Math.cos(Math.PI * j * i / N)));
+  const r = bandModes(K, M, N + 1, 1, count + 1, (bar.Gt || bar.G) / bar.rho / bar.L ** 2, start);
+  return r.values.slice(1).map((l) => Math.sqrt(Math.max(l, 0)) / (2 * Math.PI));
+}
+
+Object.assign(Tonewood, {bandModes, smallModes, jacobi, bendingModes, twistModes});
+})();
+// ---- solid
+(() => {
+// The slow model: a bar as a three-dimensional solid with grain, solved with finite elements.
+// Shares nothing with the beam model except the material numbers.
+// Axes: x along the grain and the bar, y across the width, z up.
+
+/** 6x6 stiffness of wood from its nine constants (order xx yy zz yz xz xy). */
+function grainStiffness(m) {
+  const { E, Ey, Ez, G, Gt, Gyz, nxy, nxz, nyz } = m;
+  const S = [[1 / E, -nxy / E, -nxz / E], [-nxy / E, 1 / Ey, -nyz / Ey], [-nxz / E, -nyz / Ey, 1 / Ez]];
+  const [[a, b, c], [d, e, f], [g, h, i]] = S, det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+  const I = [[e * i - f * h, c * h - b * i, b * f - c * e], [f * g - d * i, a * i - c * g, c * d - a * f], [d * h - e * g, b * g - a * h, a * e - b * d]].map((r) => r.map((x) => x / det));
+  if (!(det > 0 && I[0][0] > 0 && I[1][1] > 0 && I[2][2] > 0)) throw new Error('these material numbers are not physically possible');
+  return [...I.map((r) => [...r, 0, 0, 0]), [0, 0, 0, Gyz, 0, 0], [0, 0, 0, 0, G, 0], [0, 0, 0, 0, 0, Gt]];
+}
+
+const GP = [-Math.sqrt(0.6), 0, Math.sqrt(0.6)], GW = [5 / 9, 8 / 9, 5 / 9];
+const lag = (t) => [t * (t - 1) / 2, 1 - t * t, t * (t + 1) / 2], dlag = (t) => [t - 0.5, -2 * t, t + 0.5];
+
+/**
+ * shape: { b, lines: [x positions of element borders], top(x), bottom(x), solidAt?(x,y,z) }
+ * nz is the number of elements through the thickness: two are not enough for a short bar
+ * with a deep hollow (17 cents out), four are within about 2 cents.
+ * ny across the width: one is enough for bending, twisting needs two (4% high otherwise).
+ * Returns modes [{ f, kind: 'bend' | 'twist' | 'side', uz: along the middle of the top }], lowest first.
+ */
+function solidModes(shape, mat, { ny = 1, nz = 4, steps = 44 } = {}) {
+  const { b, lines, top, bottom, solidAt } = shape, nx = lines.length - 1, C = grainStiffness(mat);
+  const sy = 2 * ny + 1, sz = 2 * nz + 1, per = sy * sz * 3, sx = 2 * nx + 1, n = sx * per, bw = 3 * per - 1, w = bw + 1;
+  const X = new Float64Array(n);
+  for (let i = 0; i < sx; i++) {
+    const e = i >> 1, x = i % 2 ? (lines[e] + lines[e + 1]) / 2 : lines[e], z0 = bottom(x), z1 = top(x);
+    for (let j = 0; j < sy; j++) for (let k = 0; k < sz; k++) { const q = (i * sy * sz + j * sz + k) * 3; X[q] = x; X[q + 1] = b * (j / (sy - 1) - 0.5); X[q + 2] = z0 + (z1 - z0) * k / (sz - 1); }
+  }
+  const K = new Float64Array(n * w), M = new Float64Array(n * sy * sz * 3);          // upper bands; M couples equal directions
+  const ke = new Float64Array(81 * 81), me = new Float64Array(27 * 27), id = new Int32Array(27);
+  const N = new Float64Array(27), dN = new Float64Array(81), g = new Float64Array(81), CB = new Float64Array(6);
+  for (let ex = 0; ex < nx; ex++) for (let ey = 0; ey < ny; ey++) for (let ez = 0; ez < nz; ez++) {
+    let p = 0;
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) id[p++] = ((2 * ex + i) * sy + 2 * ey + j) * sz + 2 * ez + k;
+    ke.fill(0); me.fill(0);
+    // where a cord hole passes, sample finely and leave the hole out
+    const cut = solidAt && shape.holeNear(lines[ex], lines[ex + 1]), sub = cut ? 3 : 1, suby = 1, subz = cut ? Math.max(1, Math.round(10 / nz)) : 1;
+    for (let sa = 0; sa < sub; sa++) for (let sb = 0; sb < suby; sb++) for (let sc = 0; sc < subz; sc++)
+      for (let ga = 0; ga < 3; ga++) for (let gb = 0; gb < 3; gb++) for (let gc = 0; gc < 3; gc++) {
+        const r = -1 + (2 * sa + 1 + GP[ga]) / sub, s = -1 + (2 * sb + 1 + GP[gb]) / suby, t = -1 + (2 * sc + 1 + GP[gc]) / subz;
+        const a = lag(r), bb = lag(s), c = lag(t), da = dlag(r), db = dlag(s), dc = dlag(t), J = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+        let px = 0, py = 0, pz = 0;
+        for (let i = 0, q = 0; i < 3; i++) for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++, q++) {
+          N[q] = a[i] * bb[j] * c[k]; dN[3 * q] = da[i] * bb[j] * c[k]; dN[3 * q + 1] = a[i] * db[j] * c[k]; dN[3 * q + 2] = a[i] * bb[j] * dc[k];
+          const o = id[q] * 3; px += N[q] * X[o]; py += N[q] * X[o + 1]; pz += N[q] * X[o + 2];
+          for (let u = 0; u < 3; u++) for (let v = 0; v < 3; v++) J[3 * u + v] += dN[3 * q + u] * X[o + v];
+        }
+        if (cut && !solidAt(px, py, pz)) continue;
+        const [A, B, CC, D, E, F, G, H, I] = J, det = A * (E * I - F * H) - B * (D * I - F * G) + CC * (D * H - E * G);
+        const wm = GW[ga] * GW[gb] * GW[gc] * det / (sub * suby * subz), wt = wm * (mat.vary ? mat.vary(px) : 1);
+        const iv = [E * I - F * H, CC * H - B * I, B * F - CC * E, F * G - D * I, A * I - CC * G, CC * D - A * F, D * H - E * G, B * G - A * H, A * E - B * D];
+        for (let q = 0; q < 27; q++) for (let u = 0; u < 3; u++) g[3 * q + u] = (iv[3 * u] * dN[3 * q] + iv[3 * u + 1] * dN[3 * q + 1] + iv[3 * u + 2] * dN[3 * q + 2]) / det;
+        for (let i = 0; i < 27; i++) for (let u = 0; u < 3; u++) {
+          const gx = g[3 * i], gy = g[3 * i + 1], gz = g[3 * i + 2];
+          if (u === 0) { for (let q = 0; q < 3; q++) CB[q] = gx * C[0][q]; CB[3] = 0; CB[4] = gz * C[4][4]; CB[5] = gy * C[5][5]; }
+          else if (u === 1) { for (let q = 0; q < 3; q++) CB[q] = gy * C[1][q]; CB[3] = gz * C[3][3]; CB[4] = 0; CB[5] = gx * C[5][5]; }
+          else { for (let q = 0; q < 3; q++) CB[q] = gz * C[2][q]; CB[3] = gy * C[3][3]; CB[4] = gx * C[4][4]; CB[5] = 0; }
+          const row = (3 * i + u) * 81;
+          for (let j = i; j < 27; j++) {
+            const hx = g[3 * j], hy = g[3 * j + 1], hz = g[3 * j + 2];
+            ke[row + 3 * j] += wt * (CB[0] * hx + CB[4] * hz + CB[5] * hy);
+            ke[row + 3 * j + 1] += wt * (CB[1] * hy + CB[3] * hz + CB[5] * hx);
+            ke[row + 3 * j + 2] += wt * (CB[2] * hz + CB[3] * hy + CB[4] * hx);
+          }
+        }
+        for (let i = 0; i < 27; i++) for (let j = i; j < 27; j++) me[27 * i + j] += wm * mat.rho * N[i] * N[j];
+      }
+    for (let i = 0; i < 81; i++) for (let j = 0; j < i; j++) ke[i * 81 + j] = ke[j * 81 + i];
+    for (let i = 0; i < 27; i++) for (let j = 0; j < i; j++) me[i * 27 + j] = me[j * 27 + i];
+    const mw = sy * sz * 3;
+    for (let i = 0; i < 27; i++) for (let j = 0; j < 27; j++) {
+      if (id[j] >= id[i]) M[id[i] * mw + id[j] - id[i]] += me[27 * i + j];
+      for (let u = 0; u < 3; u++) for (let v = 0; v < 3; v++) { const I = 3 * id[i] + u, Q = 3 * id[j] + v; if (Q >= I) K[I * w + Q - I] += ke[(3 * i + u) * 81 + 3 * j + v]; }
+    }
+  }
+  const mw = sy * sz * 3, np = n / 3;
+  const mulM = (v) => {
+    const o = new Float64Array(n);
+    for (let i = 0; i < np; i++) for (let a = 0; a < mw && i + a < np; a++) {
+      const m = M[i * mw + a]; if (!m) continue;
+      const q = i + a; for (let u = 0; u < 3; u++) { o[3 * i + u] += m * v[3 * q + u]; if (a) o[3 * q + u] += m * v[3 * i + u]; }
+    }
+    return o;
+  };
+  const L = lines[nx] - lines[0], hm = (top(0) - bottom(0) || b), shift = mat.E / mat.rho * (hm / (L * L)) ** 2;
+  for (let i = 0; i < np; i++) for (let a = 0; a < mw && i + a < np; a++) { const m = M[i * mw + a]; if (m) for (let u = 0; u < 3; u++) K[(3 * i + u) * w + 3 * a] += shift * m; }
+  // banded U'U, then Lanczos on (K + shift M)^-1 M with the six rigid motions taken out
+  for (let i = 0; i < n; i++) {
+    const ri = i * w, end = Math.min(w, n - i), d = K[ri];
+    if (!(d > 0)) throw new Error('the solid model broke down: the shape has a part with no thickness');
+    const s = 1 / Math.sqrt(d); for (let a = 0; a < end; a++) K[ri + a] *= s;
+    for (let a = 1; a < end; a++) { const f = K[ri + a]; if (f) { const rj = (i + a) * w - a; for (let c = a; c < end; c++) K[rj + c] -= f * K[ri + c]; } }
+  }
+  const solve = (v) => {
+    for (let i = 0; i < n; i++) { const ri = i * w, end = Math.min(w, n - i), x = v[i] /= K[ri]; for (let a = 1; a < end; a++) v[i + a] -= K[ri + a] * x; }
+    for (let i = n - 1; i >= 0; i--) { const ri = i * w, end = Math.min(w, n - i); let s = v[i]; for (let a = 1; a < end; a++) s -= K[ri + a] * v[i + a]; v[i] = s / K[ri]; }
+  };
+  const dot = (a, c) => { let s = 0; for (let i = 0; i < n; i++) s += a[i] * c[i]; return s; };
+  const basis = [], Mb = [];
+  const clean = (v) => { for (let pass = 0; pass < 2; pass++) for (let j = 0; j < basis.length; j++) { const c = dot(v, Mb[j]); for (let i = 0; i < n; i++) v[i] -= c * basis[j][i]; } };
+  const push = (v) => { const m = mulM(v), s = 1 / Math.sqrt(dot(v, m)); for (let i = 0; i < n; i++) { v[i] *= s; m[i] *= s; } basis.push(v); Mb.push(m); return 1 / s; };
+  for (let r = 0; r < 6; r++) {
+    const v = new Float64Array(n);
+    for (let i = 0; i < np; i++) { const x = X[3 * i] - lines[0] - L / 2, y = X[3 * i + 1], z = X[3 * i + 2]; if (r < 3) v[3 * i + r] = 1; else if (r === 3) { v[3 * i + 1] = -z; v[3 * i + 2] = y; } else if (r === 4) { v[3 * i] = z; v[3 * i + 2] = -x; } else { v[3 * i] = -y; v[3 * i + 1] = x; } }
+    clean(v); push(v);
+  }
+  let v = new Float64Array(n), seed = 12345;
+  for (let i = 0; i < n; i++) { seed = (seed * 1103515245 + 12345) % 2147483648; const t = (X[3 * ((i / 3) | 0)] - lines[0]) / L; v[i] = (seed / 2147483648 - 0.5) * 0.3 + (i % 3 === 2 ? Math.cos(7 * t) + (X[i - 1] / b) * Math.cos(3 * t + 0.4) : 0); }
+  clean(v); push(v);
+  const al = [], be = [];
+  for (let s = 0; s < steps; s++) {
+    const y = mulM(basis[basis.length - 1]); solve(y);
+    al.push(dot(y, Mb[Mb.length - 1])); clean(y); be.push(push(y));
+  }
+  // eigenvalues of the small tridiagonal matrix by bisection, vectors by recurrence on the inverse
+  const m = al.length, count = (x) => { let c = 0, d = 1; for (let i = 0; i < m; i++) { d = al[i] - x - (i ? be[i - 1] ** 2 / (d || 1e-300) : 0); if (d > 0) c++; } return c; };
+  const modes = [];
+  for (let k = 0; k < 14; k++) {
+    let lo = 0, hi = 1 / shift; for (let it = 0; it < 100; it++) { const mid = (lo + hi) / 2; if (count(mid) > k) lo = mid; else hi = mid; }
+    const th = (lo + hi) / 2, c = tri(al, be, th * (1 + 1e-13)), u = new Float64Array(n);
+    if (Math.abs(c[m - 1] * be[m - 1]) > 1e-6 * th) continue;                        // not settled yet
+    for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) u[i] += c[j] * basis[6 + j][i];
+    const lam = 1 / th - shift, mid = (sy >> 1) * sz + sz - 1; let side = 0, all = 0, odd = 0, up = 0, along = 0;
+    for (let i = 0; i < np; i++) {
+      const jj = Math.floor(i / sz) % sy, mir = i + (sy - 1 - 2 * jj) * sz, z = u[3 * i + 2], o = u[3 * mir + 2];
+      all += u[3 * i] ** 2 + u[3 * i + 1] ** 2 + z * z; side += u[3 * i + 1] ** 2; along += u[3 * i] ** 2; up += ((z + o) / 2) ** 2; odd += ((z - o) / 2) ** 2;
+    }
+    const kind = up > odd && up > side && up > along ? 'bend' : odd > side && odd > along ? 'twist' : 'side';
+    modes.push({ f: Math.sqrt(Math.max(lam, 0)) / (2 * Math.PI), kind, uz: Array.from({ length: sx }, (_, i) => u[(i * sy * sz + mid) * 3 + 2]), x: Array.from({ length: sx }, (_, i) => X[(i * sy * sz) * 3]) });
+  }
+  return modes;
+}
+
+/** Eigenvector of a symmetric tridiagonal matrix by inverse iteration with pivoting. */
+function tri(al, be, th) {
+  const n = al.length; let x = Array.from({ length: n }, (_, i) => 1 + (i * 0.37) % 0.5);
+  for (let it = 0; it < 3; it++) {
+    const a = al.map((v) => v - th), b = be.slice(0, n - 1), c = new Array(n).fill(0), lo = be.slice(0, n - 1), r = x.slice();
+    for (let i = 0; i < n - 1; i++) {
+      if (Math.abs(lo[i]) > Math.abs(a[i])) { [a[i], lo[i]] = [lo[i], a[i]]; [b[i], a[i + 1]] = [a[i + 1], b[i]]; if (i < n - 2) { c[i] = b[i + 1]; b[i + 1] = 0; } [r[i], r[i + 1]] = [r[i + 1], r[i]]; }
+      const f = lo[i] / (a[i] || 1e-300); a[i + 1] -= f * b[i]; if (i < n - 2) b[i + 1] -= f * c[i]; r[i + 1] -= f * r[i];
+    }
+    for (let i = n - 1; i >= 0; i--) r[i] = (r[i] - (i < n - 1 ? b[i] * r[i + 1] : 0) - (i < n - 2 ? c[i] * r[i + 2] : 0)) / (a[i] || 1e-300);
+    const s = 1 / Math.sqrt(r.reduce((p, q) => p + q * q, 0)); x = r.map((v) => v * s);
+  }
+  return x;
+}
+
+Object.assign(Tonewood, {grainStiffness, solidModes});
+})();
+// ---- design
+(() => {
+// From the notes wanted to the shape of the hollow.
+const { bendingModes } = Tonewood;
+const { solidModes } = Tonewood;
+const { material } = Tonewood;
+
+const cents = (f, ref) => 1200 * Math.log2(f / ref);
+const ELEMENTS = 120;
+
+/** Ways to tune the overtones: how many times the note each one should be. */
+const TUNINGS = {
+  marimba: [1, 4, 10], xylophone: [1, 3, 6], vibraphone: [1, 4, 9.5], major: [1, 5, 12],
+};
+
+// The hollow is mirror-symmetric. Its depth along a half bar is a sum of KNOBS smooth bumps
+// (cubic B-splines) from the middle (s = 0) to where the hollow ends (s = 1).
+const KNOBS = 9;
+const bspline = (t) => { t = Math.abs(t); return t >= 2 ? 0 : t >= 1 ? (2 - t) ** 3 / 6 : 2 / 3 - t * t + t ** 3 / 2; };
+/** Value of bump k at s. Bumps are mirrored about the middle and the last one dies out smoothly at s = 1. */
+function bump(k, s) { const p = s * (KNOBS + 1); return bspline(p - k) + (k ? bspline(p + k) : 0); }
+
+/** Thickness at x for a shape { H, reach, knobs } on a bar of length L. */
+function thicknessAt(shape, L, x) {
+  const s = Math.abs(x - L / 2) / (shape.reach * L / 2); let d = 0;
+  if (s < 1) for (let k = 0; k < KNOBS; k++) d += shape.knobs[k] * bump(k, s);
+  return shape.H - d;
+}
+const profile = (shape, L, n = ELEMENTS) => Array.from({ length: n }, (_, i) => thicknessAt(shape, L, (i + 0.5) * L / n));
+
+const solveDense = (A, b) => {
+  const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+  for (let i = 0; i < n; i++) {
+    let p = i; for (let r = i + 1; r < n; r++) if (Math.abs(M[r][i]) > Math.abs(M[p][i])) p = r;
+    [M[i], M[p]] = [M[p], M[i]]; const d = M[i][i] || 1e-300;
+    for (let r = i + 1; r < n; r++) { const f = M[r][i] / d; if (f) for (let c = i; c <= n; c++) M[r][c] -= f * M[i][c]; }
+  }
+  const x = new Array(n); for (let i = n - 1; i >= 0; i--) { let s = M[i][n]; for (let c = i + 1; c < n; c++) s -= M[i][c] * x[c]; x[i] = s / (M[i][i] || 1e-300); } return x;
+};
+
+/** Minimise x'Qx/2 - c'x with lo <= x <= hi, by pinning and freeing bounds. */
+function boxQP(Q, c, lo, hi) {
+  const n = c.length, pin = new Array(n).fill(0); let x = lo.map((l, i) => Math.min(hi[i], Math.max(l, 0)));
+  for (let it = 0; it < 60; it++) {
+    const free = pin.map((p, i) => (p ? -1 : i)).filter((i) => i >= 0);
+    const y = x.slice(); for (let i = 0; i < n; i++) if (pin[i]) y[i] = pin[i] < 0 ? lo[i] : hi[i];
+    if (free.length) { const r = solveDense(free.map((i) => free.map((j) => Q[i][j])), free.map((i) => c[i] - pin.reduce((s, p, j) => s + (p ? Q[i][j] * y[j] : 0), 0))); free.forEach((i, k) => { y[i] = r[k]; }); }
+    let step = 1, hit = -1; for (const i of free) { const d = y[i] - x[i]; if (d < 0 && y[i] < lo[i]) { const t = (lo[i] - x[i]) / d; if (t < step) { step = Math.max(0, t); hit = i; } } if (d > 0 && y[i] > hi[i]) { const t = (hi[i] - x[i]) / d; if (t < step) { step = Math.max(0, t); hit = i; } } }
+    x = x.map((v, i) => v + step * (y[i] - v));
+    if (hit >= 0) { pin[hit] = y[hit] < lo[hit] ? -1 : 1; x[hit] = pin[hit] < 0 ? lo[hit] : hi[hit]; continue; }
+    let worst = 1e-12, w = -1;
+    for (let i = 0; i < n; i++) if (pin[i]) { const g = Q[i].reduce((s, q, j) => s + q * x[j], 0) - c[i], bad = pin[i] < 0 ? -g : g; if (bad > worst) { worst = bad; w = i; } }
+    if (w < 0) break; pin[w] = 0;
+  }
+  return x;
+}
+
+// how strongly the shape resists bending back and forth: integral of (second derivative)^2
+const SMOOTH = (() => {
+  const n = 240, R = Array.from({ length: KNOBS }, () => new Array(KNOBS).fill(0)), h = 1e-3;
+  for (let i = 0; i < n; i++) { const s = (i + 0.5) / n, d = Array.from({ length: KNOBS }, (_, k) => (bump(k, s + h) - 2 * bump(k, s) + bump(k, s - h)) / (h * h)); for (let a = 0; a < KNOBS; a++) for (let b = 0; b < KNOBS; b++) R[a][b] += d[a] * d[b] / n; }
+  return R;
+})();
+
+/**
+ * Find knobs so that the first targets.length partials of the bar are at `targets`.
+ * L may be free: it then settles where the hollow is smoothest, pulled gently towards `near`. `fix` holds ln(real/beam)
+ * for each partial, how far the quick model is known to be off.
+ */
+function shapeBar({ b, H, mat, targets, reach = 0.6, hmin = H * 0.3, L, holes = [], fix, start, near }) {
+  const nt = targets.length, freeL = !L; fix = fix || targets.map(() => 0);
+  let len = L || near || start?.L || Math.sqrt(1.03 * 0.55 * H * Math.sqrt(mat.E / mat.rho) / targets[0]);
+  const from = start && (start.knobs || start.shape.knobs); let knobs = from ? from.slice() : Array.from({ length: KNOBS }, (_, k) => H * 0.5 * (1 - (k / KNOBS) ** 2));
+  const nv = KNOBS + 1, basis = []; let err = [], iter = 0, best = null;
+  const run = (kn, l, sens) => bendingModes({ L: l, b, h: profile({ H, reach, knobs: kn }, l), ...mat, holes: holesFor(holes, l) }, nt, sens);
+  for (let e = 0; e < ELEMENTS; e++) { const s = Math.abs((e + 0.5) / ELEMENTS - 0.5) * 2 / reach; basis.push(Array.from({ length: KNOBS }, (_, k) => (s < 1 ? bump(k, s) : 0))); }
+  for (; iter < 60; iter++) {
+    const m = run(knobs, len, true), e = targets.map((t, i) => Math.log(t / m.f[i]) - fix[i]); err = e;
+    const size = Math.max(...e.map(Math.abs)); if (!best || size < best.size) best = { size, knobs: knobs.slice(), len };
+    const J = e.map((_, i) => { const r = new Array(nv).fill(0); for (let q = 0; q < ELEMENTS; q++) for (let k = 0; k < KNOBS; k++) r[k] -= m.grad[i][q] * basis[q][k] * H; return r; });      // knobs in units of H
+    if (freeL) { const d = 1e-4, m2 = run(knobs, len * (1 + d)); e.forEach((_, i) => { J[i][KNOBS] = Math.log(m2.f[i] / m.f[i]) / d; }); }
+    // next knobs p minimise roughness with J (p - p0) = e: a stiff penalty stands for the equality
+    const W = 1e7, lim = iter < 12 ? 0.25 : 0.1, damp = iter < 25 ? 1e-3 : 30, t = Math.min(1, 0.2 / (size || 1));
+    const Q = J[0].map((_, a) => J[0].map((__, c) => J.reduce((s, r) => s + W * r[a] * r[c], 0) + (a < KNOBS && c < KNOBS ? SMOOTH[a][c] * 1e-2 : 0) + (a === c ? damp : 0)));
+    const p0 = [...knobs.map((k) => k / H), 0], pull = near ? 200 : 0; Q[KNOBS][KNOBS] += pull;
+    const rhs = p0.map((_, a) => J.reduce((s, r, i) => s + W * r[a] * (t * e[i] + r.reduce((q, x, c) => q + x * p0[c], 0)), 0) + damp * p0[a] + (a === KNOBS ? pull * Math.log((near || len) / len) : 0));
+    const cap = (H - hmin) / H, p = boxQP(Q, rhs, p0.map((v, a) => (a < KNOBS ? Math.max(0, v - lim) : freeL ? -0.15 : 0)), p0.map((v, a) => (a < KNOBS ? Math.min(cap, v + lim) : freeL ? 0.15 : 0)));
+    const move = Math.max(...p.map((v, a) => Math.abs(v - p0[a])));
+    knobs = p.slice(0, KNOBS).map((v) => v * H); len *= Math.exp(p[KNOBS]);
+    if (size < 1e-6 && move < 1e-4) break;
+  }
+  if (err.some((e) => Math.abs(e) > best.size + 1e-7)) { knobs = best.knobs; len = best.len; }
+  const shape = { H, reach, knobs }, rough = Math.sqrt(knobs.reduce((s, x, a) => s + x * knobs.reduce((q, y, c) => q + y * SMOOTH[a][c], 0), 0)) / H;
+  return { L: len, b, shape, err: err.map((e) => e * 1200 / Math.LN2), ok: best.size < 3e-5, rough, thin: Math.min(...profile(shape, len)), iter };
+}
+const holesFor = (holes, L) => holes.map((o) => ({ ...o, x: o.x ?? o.at * L }));
+
+// ---- the same bar for the slow model
+
+/** What solid.js needs, for a bar { L, b, H, holes: [{x, d, slope}] } with underside height bottom(x). */
+function solidShape({ L, b, H, holes = [], hollow }, bottom, n = 36, solidAt) {
+  const near = (o, x0, x1) => { const r = o.d / 2 + Math.abs(o.slope || 0) * b / 2; return x1 > o.x - r && x0 < o.x + r; }, lines = [0];
+  // four elements for each straight end, the rest where the hollow curves
+  const reach = Math.min(0.9, (hollow || L) / L), at = (i) => (!hollow ? i / n : i <= 4 ? i / 4 * (1 - reach) / 2 : i >= n - 4 ? 1 - (n - i) / 4 * (1 - reach) / 2 : (1 - reach) / 2 + reach * (i - 4) / (n - 8)) * L;
+  for (let i = 0; i < n; i++) {
+    const x0 = at(i), x1 = at(i + 1), cut = holes.some((o) => near(o, x0, x1)) ? Math.max(1, Math.ceil((x1 - x0) / (Math.min(...holes.map((o) => o.d)) * 0.7))) : 1;
+    for (let k = 1; k <= cut; k++) lines.push(x0 + (x1 - x0) * k / cut);
+  }
+  const inHole = (x, y, z) => holes.some((o) => (x - o.x - (o.slope || 0) * y) ** 2 + (z - H / 2) ** 2 < o.d * o.d / 4);
+  return { b, lines, top: () => H, bottom, holeNear: (x0, x1) => holes.some((o) => near(o, x0, x1)), solidAt: holes.length ? solidAt || ((x, y, z) => !inHole(x, y, z)) : null };
+}
+/** Partials of a bar by the slow model. extra(x) is thickness still to come off underneath. */
+function solveSolid(bar, mat, { n = 36, extra, L = bar.L, ny, nz } = {}) {
+  const off = (bar.L - L) / 2, holes = bar.holes.map((o) => ({ ...o, x: o.x - off }));
+  const bottom = (x) => bar.H - thicknessAt(bar.shape, bar.L, x + off) - (extra ? extra(x + off) : 0);
+  const modes = solidModes(solidShape({ L, b: bar.b, H: bar.H, holes, hollow: bar.shape.reach * bar.L }, bottom, n), mat, { steps: 32, ny, nz });
+  // the k-th partial crosses zero k + 1 times; other modes of a wide bar can lie in between
+  const turns = (m) => { const big = Math.max(...m.uz.map(Math.abs)) * 0.02, u = m.uz.filter((v) => Math.abs(v) > big); return u.reduce((c, v, i) => c + (i > 0 && v * u[i - 1] < 0), 0); };
+  const bends = modes.filter((m) => m.kind === 'bend').map((m) => ({ f: m.f, t: turns(m) })), bend = [];
+  for (let k = 2; k < 6; k++) { const m = bends.find((q) => q.t === k); if (!m) break; bend.push(m.f); }
+  return { bend, twist: modes.filter((m) => m.kind === 'twist').map((m) => m.f), modes };
+}
+
+// ---- notes
+
+const STEP = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }, NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+function noteNumber(name) {
+  const m = /^([A-Ga-g])([#b]?)(-?\d)$/.exec(String(name).trim());
+  if (!m) throw new Error(`"${name}" is not a note; write it like C4, F#3 or Bb5`);
+  return STEP[m[1].toUpperCase()] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12 * (Number(m[3]) + 1);
+}
+const noteName = (n) => NAMES[((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1);
+const noteFreq = (n, a4 = 442) => a4 * 2 ** ((n - 69) / 12);
+const isSharp = (n) => NAMES[((n % 12) + 12) % 12].length > 1;
+/** "C4-C6", "C4-C6 white", "C4,E4,G4" -> sorted note numbers. */
+function parseNotes(text) {
+  const t = String(text).trim(), white = /\bwhite\b/i.test(t), out = new Set();
+  for (const part of t.replace(/\bwhite\b/i, '').split(/[\s,]+/).filter(Boolean)) {
+    const r = /^([A-Ga-g][#b]?-?\d)-([A-Ga-g][#b]?-?\d)$/.exec(part);
+    if (r) { const a = noteNumber(r[1]), b = noteNumber(r[2]); if (b < a) throw new Error(`the range ${part} runs downwards`); for (let n = a; n <= b; n++) out.add(n); } else out.add(noteNumber(part));
+  }
+  const notes = [...out].filter((n) => !white || !isSharp(n)).sort((a, b) => a - b);
+  if (!notes.length) throw new Error('no notes given');
+  if (notes[0] < 33 || notes[notes.length - 1] > 108) throw new Error('notes must lie between A1 and C8');
+  return notes;
+}
+
+// ---- whole instruments
+
+const DEFAULTS = { material: 'rosewood', tuning: 'marimba', H: 0.021, wide: 0.058, narrow: 0.04, hole: 0.006, gap: 0.007, a4: 442, temperature: 22, reach: 0.56, partials: 3 };
+const check = (ok, what) => { if (!ok) throw new Error(what); };
+
+function settings(o = {}) {
+  const s = { ...DEFAULTS, ...Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) };
+  const t = typeof s.tuning === 'string' ? TUNINGS[s.tuning] : s.tuning;
+  check(t, `unknown tuning "${s.tuning}"; choose from ${Object.keys(TUNINGS).join(', ')} or give ratios like 1:4:10`);
+  check(Array.isArray(t) && t.length >= 1 && t.length <= 3 && t[0] === 1 && t.every((x, i) => Number.isFinite(x) && (!i || x > t[i - 1] * 1.2)), 'ratios must start at 1 and rise, at most three, for example 1:4:10');
+  for (const [k, lo, hi, what] of [['H', 0.004, 0.06, 'blank thickness'], ['wide', 0.015, 0.15, 'bar width'], ['narrow', 0.015, 0.15, 'bar width'], ['hole', 0, 0.015, 'cord hole'], ['gap', 0.001, 0.05, 'gap between bars'], ['a4', 380, 480, 'pitch of A4'], ['temperature', -20, 50, 'temperature'], ['partials', 1, 3, 'number of tuned partials']])
+    check(Number.isFinite(s[k]) && s[k] >= lo && s[k] <= hi, `${what} must be between ${k === 'a4' || k === 'temperature' || k === 'partials' ? `${lo} and ${hi}` : `${lo * 1000} and ${hi * 1000} mm`}`);
+  s.hole = Math.min(s.hole, s.H * 0.35); s.ratios = t;
+  s.hmin = s.hmin || Math.max(s.H * 0.3, 0.003);
+  check(s.hmin < s.H * 0.9, 'the blank is too thin to hollow');
+  return s;
+}
+/** Overtones too high to matter to the ear are left alone. */
+const howMany = (f, s) => Math.min(s.partials, s.ratios.length, f < 480 ? 3 : f < 1700 ? 2 : 1);
+
+/** One bar by the quick model. Cord holes go to the still points, so go round a few times. */
+function makeBar(note, s, mat, { near, b, slopes = [0, 0], fix, start, count } = {}) {
+  const f = noteFreq(note, s.a4); let nt = count || howMany(f, s), r, at = start?.at || 0.215;
+  for (let fresh = !start; nt >= 1; fresh ? nt-- : (fresh = true)) {                 // a bad start may be at fault: try afresh before asking for less
+    for (let k = 0; k < 4; k++) {
+      const holes = s.hole ? [at, 1 - at].map((a) => ({ at: a, d: s.hole })) : [];
+      r = shapeBar({ b, H: s.H, mat, targets: s.ratios.slice(0, nt).map((q) => q * f), reach: s.reach, hmin: s.hmin, near, holes, fix: fix?.slice(0, nt), start: r || (fresh ? undefined : start) });
+      const m = bendingModes({ L: r.L, b, h: profile(r.shape, r.L), ...mat, holes: holesFor(holes, r.L) }, 1), a = m.nodes[0][0] / r.L, d = Math.abs(a - at); at = a;
+      if (d < 2e-4) break;
+    }
+    if (r.ok) break; if (nt > 1 || !fresh) r = null;
+  }
+  const bar = { note, name: noteName(note), f, L: r.L, b, H: s.H, shape: r.shape, ok: r.ok, tuned: Math.max(nt, 1), at, rough: r.rough, thin: r.thin, near, fix: fix || [0, 0, 0] };
+  bar.asked = howMany(f, s);
+  bar.targets = s.ratios.slice(0, bar.tuned).map((q) => q * f);
+  bar.holes = s.hole ? [{ x: at * r.L, d: s.hole, slope: slopes[0] }, { x: (1 - at) * r.L, d: s.hole, slope: slopes[1] }] : [];
+  return bar;
+}
+/** Quick-model view of a finished bar, optionally with thickness added or the ends trimmed. */
+function beamOf(bar, mat, { extra, L = bar.L, n = ELEMENTS } = {}) {
+  const off = (bar.L - L) / 2;
+  return { L, b: bar.b, ...mat, holes: bar.holes.map((o) => ({ ...o, x: o.x - off })), h: Array.from({ length: n }, (_, i) => { const x = off + (i + 0.5) * L / n; return thicknessAt(bar.shape, bar.L, x) + (extra ? extra(x) : 0); }) };
+}
+
+/** Close the gap between the quick and the slow model: solve, note the difference, reshape. */
+function refineBar(bar, s, mat) {
+  let cur = bar, best = null;
+  for (let pass = 0; pass < 7; pass++) {
+    const r = solveSolid(cur, mat), q = bendingModes(beamOf(cur, mat), 3).f, fix = q.map((f, i) => Math.log((r.bend[i] || f) / f));
+    cur = { ...cur, partials: r.bend.slice(0, 4), miss: cur.targets.map((t, i) => cents(r.bend[i], t)), fix };
+    const size = Math.max(...cur.miss.map(Math.abs)); if (!best || cur.tuned < best.tuned || size < best.size) best = { ...cur, size };
+    if (size < 0.5) break;
+    const next = makeBar(cur.note, s, mat, { near: cur.near, b: cur.b, slopes: cur.holes.map((o) => o.slope), fix, start: cur, count: cur.tuned });
+    if (!next.ok) break;
+    cur = { ...cur, ...next };
+  }
+  const { size, ...out } = best;
+  if (size >= 3 && best.tuned > 1) {                                                   // ask for one partial less, from a fresh start
+    const less = makeBar(bar.note, s, mat, { near: bar.near, b: bar.b, slopes: bar.holes.map((o) => o.slope), count: best.tuned - 1 });
+    if (less.ok) return refineBar({ ...bar, ...less }, s, mat);
+  }
+  // twisting needs more elements across the width and fewer through the thickness
+  return { ...out, twist: solveSolid(out, mat, { n: 24, ny: 2, nz: 2 }).twist.slice(0, 2), ok: size < 3 };
+}
+
+/** Least-squares polynomial. */
+function fitPoly(x, y, deg) {
+  const A = Array.from({ length: deg + 1 }, (_, i) => Array.from({ length: deg + 1 }, (_, j) => x.reduce((s, v) => s + v ** (i + j), 0))), c = solveDense(A, A.map((_, i) => x.reduce((s, v, k) => s + y[k] * v ** i, 0)));
+  return (v) => c.reduce((s, k, i) => s + k * v ** i, 0);
+}
+
+/**
+ * Lay out and shape every bar with the quick model. planks: { noteNumber: {E, G, rho} } for
+ * bars whose own piece of wood has been tapped. Call refineBar on each bar afterwards.
+ */
+function designInstrument(notes, options = {}, planks = {}) {
+  const s = settings(options), lo = notes[0], hi = notes[notes.length - 1], mats = notes.map((n) => material(s.material, planks[n]));
+  const u = (n) => (hi > lo ? (n - lo) / (hi - lo) : 0), width = (n) => s.wide + (s.narrow - s.wide) * u(n);
+  let start; const first = notes.map((n, i) => { const b = makeBar(n, s, mats[i], { b: width(n), start }); start = b.ok ? { L: b.L * 2 ** (-((notes[i + 1] ?? n) - n) / 24), knobs: b.shape.knobs, at: b.at } : undefined; return b; });
+  // bar ends should follow a smooth curve, unless each bar has its own wood
+  const good = first.filter((b) => b.ok), own = Object.keys(planks).length > 0;
+  let bars = first;
+  const sung = good.filter((b) => b.tuned > 1), base = sung.length > 5 ? sung : good;
+  if (base.length > 5 && !own) {
+    // above the last bar with a tuned overtone only the natural shortening is left to follow
+    const curve = fitPoly(base.map((b) => u(b.note)), base.map((b) => Math.log(b.L)), 3), last = base[base.length - 1].note, want = (n) => (n <= last ? Math.exp(curve(u(n))) : Math.exp(curve(u(last))) * 2 ** ((last - n) / 24));
+    bars = first.map((b, i) => { if (!b.ok) return b; const r = makeBar(b.note, s, mats[i], { b: b.b, near: want(b.note), start: b, count: b.tuned }); return r.ok ? r : b; });
+  }
+  place(bars, s);
+  const c = 331.3 * Math.sqrt(1 + s.temperature / 273.15);
+  for (const b of bars) { const d = Math.min(b.b * 0.9, 0.075); b.tube = { d, L: c / (4 * b.f) - 0.3 * d }; }
+  return { settings: s, bars, planks };
+}
+
+/** Piano layout: naturals in front, sharps behind, bars meeting along a straight line between the rows. */
+function place(bars, s) {
+  const naturals = bars.filter((b) => !isSharp(b.note)), sharps = bars.filter((b) => isSharp(b.note)), g = s.gap;
+  let x = 0; naturals.forEach((b) => { b.row = 0; b.cx = x + b.b / 2; x += b.b + g; });
+  const natAt = new Map(naturals.map((b) => [b.note, b]));
+  let edge = -Infinity;
+  for (const b of sharps) {
+    b.row = 1; const l = natAt.get(b.note - 1), r = natAt.get(b.note + 1);
+    const want = l ? l.cx + l.b / 2 + g / 2 : r ? r.cx - r.b / 2 - g / 2 : edge === -Infinity ? b.b / 2 : edge + g + b.b / 2;
+    b.cx = Math.max(want, edge + g + b.b / 2); edge = b.cx + b.b / 2;
+  }
+  for (const b of bars) b.y0 = b.row ? 0.006 : -0.006 - b.L;                            // y of the end nearer the player
+  for (const row of [naturals, sharps]) row.forEach((b, i) => {
+    const p = row[Math.max(0, i - 1)], q = row[Math.min(row.length - 1, i + 1)];
+    b.holes.forEach((o, k) => { o.slope = p === q || !p.holes[k] || !q.holes[k] ? 0 : Math.max(-0.5, Math.min(0.5, (q.y0 + q.holes[k].x - p.y0 - p.holes[k].x) / (q.cx - p.cx))); });
+  });
+  return bars;
+}
+/** Cord posts: one between each pair of neighbours and one past each end, on both cords of both rows. */
+function posts(bars, s) {
+  const out = [];
+  for (const r of [0, 1]) {
+    const row = bars.filter((b) => b.row === r && b.holes.length); if (!row.length) continue;
+    for (const k of [0, 1]) for (let i = 0; i <= row.length; i++) {
+      const a = row[i - 1], b = row[i], Y = (c) => c.y0 + c.holes[k].x;
+      if (a && b) { const xa = a.cx + a.b / 2, xb = b.cx - b.b / 2; if (xb - xa > 0.03) { out.push({ row: r, cord: k, x: xa + s.gap / 2, y: Y(a) + a.holes[k].slope * (a.b + s.gap) / 2 }, { row: r, cord: k, x: xb - s.gap / 2, y: Y(b) - b.holes[k].slope * (b.b + s.gap) / 2 }); } else { const t = (xa + xb) / 2; out.push({ row: r, cord: k, x: t, y: Y(a) + (Y(b) - Y(a)) * (t - a.cx) / (b.cx - a.cx) }); } }
+      else { const c = a || b, d = (c.b + s.gap) / 2 * (a ? 1 : -1); out.push({ row: r, cord: k, x: c.cx + d, y: Y(c) + c.holes[k].slope * d }); }
+    }
+  }
+  return out;
+}
+
+Object.assign(Tonewood, {cents, ELEMENTS, TUNINGS, KNOBS, thicknessAt, profile, solveDense, boxQP, shapeBar, holesFor, solidShape, solveSolid, noteNumber, noteName, noteFreq, isSharp, parseNotes, DEFAULTS, settings, makeBar, beamOf, refineBar, designInstrument, place, posts});
+})();
+// ---- tap
+(() => {
+// From a recording of a tap to the partials in it. WAV files, Fourier transform, peaks, ring times.
+
+/** Mono samples in -1..1 from a WAV file (8, 16, 24, 32 bit or float). */
+function readWav(bytes) {
+  const u = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), v = new DataView(u.buffer, u.byteOffset, u.byteLength);
+  const tag = (p) => String.fromCharCode(...u.subarray(p, p + 4));
+  if (u.length < 44 || tag(0) !== 'RIFF' || tag(8) !== 'WAVE') throw new Error('this is not a WAV file');
+  let fmt, rate, ch, bits, align;
+  for (let p = 12; p + 8 <= u.length;) {
+    const id = tag(p), size = v.getUint32(p + 4, true), at = p + 8;
+    if (id === 'fmt ') { fmt = v.getUint16(at, true); ch = v.getUint16(at + 2, true); rate = v.getUint32(at + 4, true); align = v.getUint16(at + 12, true); bits = v.getUint16(at + 14, true); if (fmt === 0xfffe) fmt = v.getUint16(at + 24, true); }
+    if (id === 'data') {
+      if (!rate || !ch) throw new Error('this WAV file is damaged: no format before the sound');
+      const get = fmt === 3 && bits === 32 ? (q) => v.getFloat32(q, true) : fmt === 3 && bits === 64 ? (q) => v.getFloat64(q, true) : fmt !== 1 ? null : bits === 16 ? (q) => v.getInt16(q, true) / 32768 : bits === 24 ? (q) => ((v.getInt8(q + 2) << 16) | v.getUint16(q, true)) / 8388608 : bits === 32 ? (q) => v.getInt32(q, true) / 2147483648 : bits === 8 ? (q) => (u[q] - 128) / 128 : null;
+      if (!get) throw new Error(`this kind of WAV (${bits} bit, type ${fmt}) is not supported; save it as 16-bit PCM`);
+      const n = Math.floor(Math.min(size, u.length - at) / align), out = new Float64Array(n);
+      for (let i = 0; i < n; i++) { let s = 0; for (let c = 0; c < ch; c++) s += get(at + i * align + c * bits / 8); out[i] = Number.isFinite(s) ? s / ch : 0; }
+      if (!n) throw new Error('this WAV file has no sound in it');
+      return { rate, samples: out };
+    }
+    p = at + size + (size & 1);
+  }
+  throw new Error('this WAV file has no sound in it');
+}
+/** 16-bit mono WAV, scaled down only if it would clip. */
+function writeWav(samples, rate = 44100) {
+  let top = 0; for (const s of samples) top = Math.max(top, Math.abs(s));
+  const g = top > 0.98 ? 0.98 / top : 1, u = new Uint8Array(44 + samples.length * 2), v = new DataView(u.buffer), put = (p, s) => { for (let i = 0; i < 4; i++) u[p + i] = s.charCodeAt(i); };
+  put(0, 'RIFF'); v.setUint32(4, u.length - 8, true); put(8, 'WAVE'); put(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); put(36, 'data'); v.setUint32(40, samples.length * 2, true);
+  for (let i = 0; i < samples.length; i++) v.setInt16(44 + 2 * i, Math.round(samples[i] * g * 32767), true);
+  return u;
+}
+
+/** In-place Fourier transform; length a power of two. */
+function fft(re, im) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+  const H = n >> 1, cs = new Float64Array(H), sn = new Float64Array(H); for (let k = 0; k < H; k++) { cs[k] = Math.cos(-2 * Math.PI * k / n); sn[k] = Math.sin(-2 * Math.PI * k / n); }
+  for (let s = 2; s <= n; s <<= 1) {
+    const h = s >> 1, st = n / s;
+    for (let i = 0; i < n; i += s) for (let k = 0; k < h; k++) { const p = i + k, q = p + h, c = cs[k * st], d = sn[k * st], x = re[q] * c - im[q] * d, y = re[q] * d + im[q] * c; re[q] = re[p] - x; im[q] = im[p] - y; re[p] += x; im[p] += y; }
+  }
+}
+
+/** Where taps start: sudden rises well above what came just before. */
+function findTaps(x, rate) {
+  const hop = Math.max(1, Math.round(rate * 0.004)), n = Math.floor(x.length / hop), e = new Float64Array(n);
+  let mean = 0; for (const v of x) mean += v / x.length;
+  for (let i = 0; i < n; i++) { let p = 0; for (let k = 0; k < hop; k++) p = Math.max(p, Math.abs(x[i * hop + k] - mean)); e[i] = p; }
+  const top = Math.max(...e), floor = [...e].sort((a, b) => a - b)[Math.floor(n * 0.01)] || 0, out = [];
+  if (!(top > 1e-4)) return out;
+  const fades = n > 20 && Math.max(...e.subarray(0, 10)) > 1.6 * Math.max(...e.subarray(n - 10));   // cut in right at the tap
+  for (let i = 0; i < n; i++) {
+    const before = i ? Math.max(...e.subarray(Math.max(0, i - 6), i)) : 0;
+    if (e[i] > top * 0.15 && e[i] > before * 1.7 && (e[i] > floor * 2.2 || (i < 10 && fades)) && (!out.length || i * hop - out[out.length - 1] > rate * 0.12)) {
+      let k = i; while (k + 1 < n && k < i + 3 && e[k + 1] > e[k]) k++;                    // the loudest moment right after
+      out.push(k * hop);
+    }
+  }
+  return out;
+}
+
+/** Peaks of one ringing stretch. Long looks are exact, short looks catch partials that die fast. */
+function peaksOf(x, from, to, rate, lo, hi) {
+  const found = [];
+  for (const T of [0.9, 0.35, 0.14, 0.055, 0.025]) {
+    const len = Math.min(Math.floor(T * rate), to - from); if (len < 256 || len < T * rate * 0.5) continue;
+    let size = 1024; while (size < len * 2) size *= 2; const re = new Float64Array(size), im = new Float64Array(size);
+    let mean = 0; for (let i = 0; i < len; i++) mean += x[from + i] / len;
+    for (let i = 0; i < len; i++) re[i] = (x[from + i] - mean) * (0.5 - 0.5 * Math.cos(2 * Math.PI * (i + 0.5) / len));
+    fft(re, im);
+    const mag = new Float64Array(size / 2); for (let i = 0; i < size / 2; i++) mag[i] = Math.hypot(re[i], im[i]) / len * 4;
+    const df = rate / size, a = Math.max(2, Math.ceil(lo / df)), b = Math.min(size / 2 - 2, Math.floor(hi / df)), wide = Math.ceil(4 / (len / rate) / df);
+    let peak = 0; for (let i = a; i < b; i++) peak = Math.max(peak, mag[i]);
+    for (let i = a; i < b; i++) {
+      if (mag[i] < peak * 8e-4) continue;
+      if (!(mag[i] > mag[i - 1] && mag[i] >= mag[i + 1])) continue;
+      let under = 0; for (const k of [-5, -4, -3, -2, 2, 3, 4, 5]) { const v = mag[i + k * wide]; if (!(v * 4 > mag[i])) under++; } if (under < 3) continue;           // quick look first
+      let higher = false; for (let k = Math.max(0, i - wide); k <= Math.min(size / 2 - 1, i + wide); k++) if (mag[k] > mag[i] * 1.0001) { higher = k !== i && mag[k] > mag[i] * 3; if (higher) break; }
+      if (higher) continue;
+      // noise nearby: median of the surroundings beyond the peak itself
+      const near = []; for (let k = Math.max(a, i - 12 * wide); k < Math.min(b, i + 12 * wide); k += Math.max(1, wide >> 2)) if (Math.abs(k - i) > wide) near.push(mag[k]);
+      near.sort((p, q) => p - q); const noise = near[near.length >> 1] || 1e-12, snr = mag[i] / Math.max(noise, 1e-9);
+      if (snr < 6) continue;
+      const p = Math.log(mag[i - 1]), q = Math.log(mag[i]), r = Math.log(mag[i + 1]), d = (p - r) / (2 * (p - 2 * q + r));
+      found.push({ f: (i + d) * df, amp: Math.exp(q - (p - r) * d / 4), snr, T: len / rate });
+    }
+  }
+  // the same partial seen through several looks: keep the clearest. Sharper looks count for more.
+  found.sort((p, q) => q.snr * Math.sqrt(q.T) - p.snr * Math.sqrt(p.T)); const out = [];
+  for (const p of found) if (!out.some((q) => Math.abs(q.f - p.f) < Math.max(2.2 / q.T, 2.2 / p.T, 0.004 * p.f))) out.push(p);
+  return out;
+}
+/** Time for a partial to fall to 1/e, from its envelope. */
+function ringTime(x, from, to, rate, f) {
+  const win = Math.max(Math.round(rate * 0.012), Math.round(3 * rate / f)), pts = [];
+  for (let s = from; s + win < to && pts.length < 120; s += win >> 1) {
+    let c = 0, d = 0; for (let i = 0; i < win; i++) { const w = 1 - Math.cos(2 * Math.PI * (i + 0.5) / win), a = 2 * Math.PI * f * (s + i) / rate; c += w * x[s + i] * Math.cos(a); d += w * x[s + i] * Math.sin(a); }
+    pts.push([(s - from) / rate, Math.log(Math.hypot(c, d) / win + 1e-12)]);
+  }
+  if (pts.length < 3) return NaN;
+  const top = Math.max(...pts.slice(0, 4).map((p) => p[1])), tail = Math.min(...pts.map((p) => p[1])); let use = [];
+  for (const p of pts) { if (p[1] < Math.max(top - 3, tail + 1)) break; use.push(p); } if (use.length < 3) use = pts.slice(0, 3);
+  const mx = use.reduce((s, p) => s + p[0], 0) / use.length, my = use.reduce((s, p) => s + p[1], 0) / use.length;
+  const k = use.reduce((s, p) => s + (p[0] - mx) * (p[1] - my), 0) / use.reduce((s, p) => s + (p[0] - mx) ** 2, 0);
+  return k < 0 ? -1 / k : NaN;
+}
+
+/** Everything heard in a recording of one or more taps on the same bar: [{ f, level (dB), ring (s), seen }]. */
+function listen(samples, rate, { low = 50, high = 14000 } = {}) {
+  const taps = findTaps(samples, rate); if (!taps.length) throw new Error('no tap found in the recording: is it silent, or one steady sound?');
+  const each = taps.map((t, i) => { const from = t + Math.round(rate * 0.003), to = Math.min(samples.length, (taps[i + 1] || samples.length) - Math.round(rate * 0.01)); return to - from > rate * 0.03 ? { from, to, peaks: peaksOf(samples, from, to, rate, low, Math.min(high, rate * 0.45)) } : null; }).filter(Boolean);
+  if (!each.length) throw new Error('the recording stops right after the tap');
+  const groups = [];
+  each.forEach((e, t) => e.peaks.forEach((p) => { const g = groups.find((q) => Math.abs(q.list[0].f - p.f) < Math.max(0.006 * p.f, 1.5 / p.T) && !q.list.some((o) => o.t === t)); if (g) g.list.push({ ...p, t }); else groups.push({ list: [{ ...p, t }] }); }));
+  const mid = (a) => { const s = a.filter(Number.isFinite).sort((p, q) => p - q); return s.length ? (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2 : NaN; };
+  const out = groups.filter((g) => g.list.length >= Math.max(1, each.length / 2)).map((g) => {
+    const f = mid(g.list.map((p) => p.f)), fs = g.list.map((p) => p.f);
+    return { f, amp: mid(g.list.map((p) => p.amp)), snr: mid(g.list.map((p) => p.snr)), ring: mid(g.list.map((p) => ringTime(samples, each[p.t].from, each[p.t].to, rate, f))), spread: fs.length > 1 ? 1200 * Math.log2(Math.max(...fs) / Math.min(...fs)) : NaN, seen: g.list.length };
+  });
+  const top = Math.max(1e-12, ...out.map((p) => p.amp));
+  return { taps: each.length, partials: out.map((p) => ({ ...p, level: 20 * Math.log10(p.amp / top) })).filter((p) => p.level > -60).sort((a, b) => a.f - b.f) };
+}
+
+/**
+ * Which of the peaks are the partials expected at `expect` (bending) given that the whole
+ * pattern may be off by `span`, and that twisting peaks near `decoys` are to be passed over.
+ */
+function pick(partials, expect, { span = 0.35, decoys = [] } = {}) {
+  let best = null;
+  // a tap in the middle hardly twists the bar, so of two peaks close together the louder one is bending
+  const score = (p, want) => { const d = Math.log(p.f / want) / 0.05; return Math.exp(-d * d / 2) * (1 + 0.6 * Math.max(0, 1 + p.level / 40)); };
+  for (let s = -span; s <= span; s += 0.004) {
+    const k = Math.exp(s); let sum = -0.3 * (s / span) ** 2, got = [];
+    const taken = new Set();
+    expect.forEach((e, i) => { let b = null; partials.forEach((p, j) => { if (taken.has(j)) return; const v = score(p, e * k); if (v > 0.02 && (!b || v > b.v)) b = { v, j }; }); if (b) { taken.add(b.j); sum += b.v * (i ? 1 : 1.6); got[i] = partials[b.j]; } });
+    for (const d of decoys) { let b = 0; partials.forEach((p, j) => { if (!taken.has(j)) b = Math.max(b, score(p, d * k)); }); sum += 0.25 * b; }
+    if (!best || sum > best.sum) best = { sum, got, scale: k };
+  }
+  if (!best || !best.got[0]) throw new Error('the recording does not fit this bar: no peak near where its note should be');
+  return expect.map((_, i) => best.got[i] || null);
+}
+
+Object.assign(Tonewood, {readWav, writeWav, fft, findTaps, listen, pick});
+})();
+// ---- sound
+(() => {
+// What a bar sounds like when struck: a sum of fading partials.
+const { bendingModes } = Tonewood;
+const { beamOf, noteNumber } = Tonewood;
+
+const MALLETS = { soft: 0.0036, medium: 0.0018, hard: 0.0007 };       // seconds of contact
+/** How much of a knock lasting t reaches frequency f. */
+const knock = (f, t) => { const q = 2 * f * t; return Math.abs(Math.abs(q - 1) < 1e-4 ? Math.PI / 4 : Math.cos(Math.PI * q / 2) / (1 - q * q)); };
+
+/** The partials of a bar as heard: [{ f, amp, ring }]. strike: 0 at an end, 0.5 in the middle. */
+function voice(bar, mat, { mallet = 'medium', strike = 0.5, tube = true, beam } = {}) {
+  const B = beam || beamOf(bar, mat), m = bendingModes(B, 5), t = typeof mallet === 'number' ? mallet : MALLETS[mallet], out = [];
+  if (!(t > 0)) throw new Error(`unknown mallet; choose from ${Object.keys(MALLETS).join(', ')}`);
+  for (let i = 0; i < 5; i++) {
+    const f = !beam && bar.partials && bar.partials[i] && i < 3 ? bar.partials[i] : m.f[i] * Math.exp((bar.fix || [])[i] || 0); if (!(f < 18000)) break;
+    const y = m.shape[i], at = strike * (y.length - 1), k = Math.min(y.length - 2, Math.floor(at)), a = y[k] + (y[k + 1] - y[k]) * (at - k), size = Math.sqrt(y.reduce((s, v) => s + v * v, 0) / y.length);
+    const loss = (1 + f / 9000) / mat.q; let amp = Math.abs(a / size) * knock(f, t) * (f / (f + 350)), ring = 1 / (Math.PI * f * loss);
+    if (i === 0 && tube && bar.tube) { amp *= 2.2; ring *= 0.7; }                       // the tube makes the note louder and shorter
+    out.push({ f, amp, ring });
+  }
+  return out;
+}
+/** Add one struck note to a buffer. */
+function strikeInto(buf, rate, t0, partials, loud = 1) {
+  const s0 = Math.round(t0 * rate);
+  for (const p of partials) {
+    const n = Math.min(buf.length - s0, Math.round(p.ring * 7 * rate)), w = 2 * Math.PI * p.f / rate, c = 2 * Math.cos(w), d = Math.exp(-1 / (p.ring * rate)); let y1 = -Math.sin(w), y2 = -Math.sin(2 * w), e = loud * p.amp;
+    for (let i = 0; i < n; i++) { const y = c * y1 - y2; y2 = y1; y1 = y; buf[s0 + i] += y * e * Math.min(1, i / (rate * 0.0008)); e *= d; }
+  }
+}
+/** Recording of several taps, for practice and for tests: partials plus room noise and a click. */
+function tapRecording(partials, { rate = 44100, taps = 3, noise = 0.002, hum = 0, random = Math.random, gap = 0.9 } = {}) {
+  const x = new Float64Array(Math.round(rate * (0.25 + taps * gap)));
+  for (let t = 0; t < taps; t++) {
+    const at = 0.2 + t * gap + random() * 0.03; strikeInto(x, rate, at, partials.map((p) => ({ ...p, amp: p.amp * (0.7 + 0.6 * random()) })), 0.2 * (0.8 + 0.4 * random()));
+    const s = Math.round(at * rate); for (let i = 0; i < rate * 0.004; i++) x[s + i] += (random() - 0.5) * 0.1 * Math.exp(-i / (rate * 0.001));
+  }
+  for (let i = 0; i < x.length; i++) x[i] += noise * (random() + random() + random() - 1.5) * 2 + hum * Math.sin(2 * Math.PI * 50 * i / rate);
+  return x;
+}
+
+const TUNES = {
+  ode: { bpm: 126, text: 'E4 E4 F4 G4 | G4 F4 E4 D4 | C4 C4 D4 E4 | E4:1.5 D4:.5 D4:2 | E4 E4 F4 G4 | G4 F4 E4 D4 | C4 C4 D4 E4 | D4:1.5 C4:.5 C4+E4+G4:2' },
+  scale: { bpm: 200, text: 'C4 D4 E4 F4 G4 A4 B4 C5 B4 A4 G4 F4 E4 D4 C4:2' },
+  twinkle: { bpm: 132, text: 'C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4+E4:2' },
+};
+/** "C4 E4:2 C4+G4 -" -> [{ t, notes }] in beats; ":" sets the length, "+" stacks, "-" rests. */
+function parseTune(text) {
+  const out = []; let t = 0;
+  for (const w of String(text).replace(/\|/g, ' ').trim().split(/\s+/).filter(Boolean)) {
+    const [what, len] = w.split(':'), d = len === undefined ? 1 : Number(len); if (!(d > 0 && d <= 64)) throw new Error(`"${w}": the length after the colon must be a positive number`);
+    if (what !== '-') out.push({ t, notes: what.split('+').map(noteNumber) }); t += d;
+  }
+  if (!out.length) throw new Error('the tune has no notes'); return { events: out, beats: t };
+}
+/** Play a tune on a designed instrument; notes it lacks are moved by octaves. */
+function perform(inst, mats, text, { bpm = 120, rate = 44100, ...how } = {}) {
+  const { events, beats } = parseTune(text), have = new Map(inst.bars.map((b, i) => [b.note, i])), voices = new Map(); let moved = 0;
+  if (!(bpm >= 10 && bpm <= 1000)) throw new Error('speed must be between 10 and 1000 beats a minute');
+  const find = (n) => { if (have.has(n)) return n; for (const d of [12, -12, 24, -24, 36, -36]) if (have.has(n + d)) { moved++; return n + d; } throw new Error(`this instrument has no bar for one of the notes in any octave`); };
+  const buf = new Float64Array(Math.round(rate * (beats * 60 / bpm + 2.5)));
+  for (const e of events) for (const n of e.notes) { const i = have.get(find(n)); if (!voices.has(i)) voices.set(i, voice(inst.bars[i], mats[i], how)); strikeInto(buf, rate, e.t * 60 / bpm + 0.05, voices.get(i), 0.2); }
+  return { samples: buf, moved };
+}
+
+Object.assign(Tonewood, {MALLETS, voice, strikeInto, tapRecording, TUNES, parseTune, perform});
+})();
+// ---- tune
+(() => {
+// The bench: what a plank is made of, where to sand a bar, and a rehearsal of the whole job.
+const { bendingModes, twistModes } = Tonewood;
+const { material } = Tonewood;
+const { beamOf, boxQP, cents, makeBar, refineBar, settings, solveDense, solveSolid, noteFreq } = Tonewood;
+const { listen, pick, readWav, writeWav } = Tonewood;
+const { tapRecording, voice } = Tonewood;
+
+/** Partials to expect from a plain plank. */
+function plankModes({ L, b, h }, mat) { const B = { L, b, h: new Array(60).fill(h), ...mat }; return { bend: bendingModes(B, 3).f, twist: twistModes(B, 2) }; }
+
+/**
+ * Stiffness of a plank from its size, its weight and its tap. Returns numbers for material().
+ * G is only weakly heard, so without upper partials the book value carries most of the weight.
+ */
+function calibrate({ L, b, h, mass }, heard, key) {
+  if (!(L > 0.05 && L < 3 && b > 0.01 && b < 0.3 && h > 0.003 && h < 0.1)) throw new Error('plank size should be length x width x thickness in mm, for example 450x50x22');
+  if (!(mass > 0)) throw new Error('the plank must be weighed: give its mass in grams');
+  const rho = mass / (L * b * h), base = material(key);
+  if (rho < base.rho * 0.5 || rho > base.rho * 1.8) throw new Error(`these sizes and this weight mean ${rho.toFixed(0)} kg/m3, which is not ${base.name} (about ${base.rho}): check both`);
+  const f = heard.filter(Boolean); if (!f.length) throw new Error('no partial of the plank was recognised');
+  let p = [Math.log(base.E), Math.log(base.G / base.E)]; const p0 = p[1], model = (q) => plankModes({ L, b, h }, material(key, { rho, E: Math.exp(q[0]), G: Math.exp(q[0] + q[1]) })).bend;
+  for (let it = 0; it < 12; it++) {
+    const m = model(p), d = 1e-4, mE = model([p[0] + d, p[1]]), mG = model([p[0], p[1] + d]), A = [[0, 0], [0, 1 / 0.25 ** 2]], r = [0, (p0 - p[1]) / 0.25 ** 2];
+    heard.forEach((x, i) => { if (!x) return; const w = 1 / 0.004 ** 2, a = Math.log(mE[i] / m[i]) / d, g = Math.log(mG[i] / m[i]) / d, e = Math.log(x / m[i]); A[0][0] += w * a * a; A[0][1] += w * a * g; A[1][0] += w * a * g; A[1][1] += w * g * g; r[0] += w * a * e; r[1] += w * g * e; });
+    const s = solveDense(A, r); const far = Math.log(base.E); p = [Math.min(far + 1.5, Math.max(far - 1.5, p[0] + s[0])), p[1] + Math.max(-0.5, Math.min(0.5, s[1]))]; if (Math.abs(s[0]) + Math.abs(s[1]) < 1e-9) break;
+  }
+  const E = Math.exp(p[0]), G = Math.exp(p[0] + p[1]), m = model(p); if (!(E > base.E * 0.3 && E < base.E * 3)) throw new Error(`these partials fit no ${base.name} plank of this size: check the size, the weight and that it was tapped loose, resting on foam at about a fifth from each end`); material(key, { rho, E, G });
+  return { E, G, rho, off: heard.map((x, i) => (x ? cents(x, m[i]) : null)) };
+}
+/** Recording of a plank -> its first bending partials. */
+function hearPlank(wav, size, key) {
+  const { samples, rate } = wav, rho = size.mass / (size.L * size.b * size.h), m = plankModes(size, material(key, { rho })), l = listen(samples, rate, { low: m.bend[0] * 0.55 });
+  return { ...l, picked: pick(l.partials, m.bend, { decoys: m.twist }) };
+}
+
+/** Guess how much wood is still on: the even extra thickness that explains the lowest partial. */
+function extraLeft(bar, mat, f1) {
+  let lo = -0.25 * bar.thin, hi = 0.008; const at = (d) => bendingModes(beamOf(bar, mat, { extra: extraShape(bar, d) }), 1).f[0] * Math.exp(bar.fix[0]);
+  for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (at(m) < f1) lo = m; else hi = m; } return (lo + hi) / 2;
+}
+/** Extra wood sits in the hollow only; the ends keep the thickness of the blank. */
+const extraShape = (bar, d) => (x) => { const s = Math.abs(x - bar.L / 2) / (bar.shape.reach * bar.L / 2); return s >= 1 ? 0 : d * Math.min(1, (1 - s) / 0.15); };
+
+/** Recording of a part-carved bar -> its partials, told apart with the help of the design. */
+function hearBar(wav, bar, mat, extra = 0) {
+  const B = beamOf(bar, mat, { extra: extraShape(bar, extra) }), m = bendingModes(B, 3), l = listen(wav.samples, wav.rate, { low: bar.f * 0.6 }), twist = bar.twist?.length ? bar.twist : twistModes(B, 2);
+  return { ...l, picked: pick(l.partials, m.f.slice(0, bar.tuned).map((f, i) => f * Math.exp(bar.fix[i])), { decoys: twist }) };
+}
+
+const TOLERANCE = [3, 12, 25];                                         // cents, for each partial
+/**
+ * Where to sand. heard: frequencies of the first partials now (null where not heard).
+ * Spots are pairs, mirrored about the middle, on the underside. Only removal is possible:
+ * near the middle it lowers the pitch, near the ends it raises it.
+ */
+function advise(bar, mat, heard, { boldness = 0.75, tolerance = TOLERANCE, aims = bar.targets } = {}) {
+  if (!(heard[0] > 0)) throw new Error('the lowest partial is needed');
+  const off = aims.map((t, i) => (heard[i] ? cents(heard[i], t) : null));
+  if (Math.abs(off[0]) > 700) throw new Error(`${heard[0].toFixed(0)} Hz is nowhere near ${bar.name} (${bar.f.toFixed(0)} Hz): is this the right bar?`);
+  const done = off.every((c, i) => c === null || Math.abs(c) <= tolerance[i]);
+  const extra = extraLeft(bar, mat, heard[0]), B = beamOf(bar, mat, { extra: extraShape(bar, extra) }), m = bendingModes(B, aims.length, true), N = B.h.length, half = bar.L / 2;
+  const width = Math.max(0.018, bar.L * 0.09), nSpot = Math.max(4, Math.min(8, Math.round(half / (width * 0.8)))), spots = [];
+  for (let j = 0; j < nSpot; j++) spots.push({ from: j / nSpot * half, to: (j + 1) / nSpot * half });               // distance from the middle
+  const soft = (x, s) => { const d = Math.abs(x - half), c = (s.from + s.to) / 2, w = (s.to - s.from); const t = Math.abs(d - c) / w; return t < 1 ? 0.5 + 0.5 * Math.cos(Math.PI * t) : 0; };
+  const S = aims.map((_, i) => spots.map((s) => { let v = 0; for (let e = 0; e < N; e++) v -= m.grad[i][e] * soft((e + 0.5) * bar.L / N, s); return v; }));           // d ln f per metre removed
+  const e = off.map((c) => (c === null ? 0 : -c * Math.LN2 / 1200)), big = Math.max(...e.map(Math.abs)), goal = e.map((v) => v * (big > 0.012 ? boldness : 0.95));
+  const sig = tolerance.map((t) => t * Math.LN2 / 1200 / 3), use = off.map((c) => c !== null);
+  const limit = spots.map((s) => { let t = Infinity; for (let q = 0; q < N; q++) { const x = (q + 0.5) * bar.L / N; if (soft(x, s) > 0.4) t = Math.min(t, B.h[q]); } return Math.max(0, Math.min(t * 0.12, 0.0025)); });
+  const u = 1e-4, Q = spots.map((_, a) => spots.map((__, b) => S.reduce((q, r, i) => q + (use[i] ? r[a] * r[b] * u * u / sig[i] ** 2 : 0), 0) + (a === b ? 0.004 : 0)));
+  const c = spots.map((_, a) => S.reduce((q, r, i) => q + (use[i] ? r[a] * u * goal[i] / sig[i] ** 2 : 0), 0) - 0.01);
+  let r = done ? spots.map(() => 0) : boxQP(Q, c, spots.map(() => 0), limit.map((v) => v / u)).map((v) => v * u);
+  r = r.map((v) => (v < 4e-6 ? 0 : v));
+  const take = (x) => spots.reduce((q, t, j) => q + r[j] * soft(x, t), 0), cut = (L, sand) => { const o = (bar.L - L) / 2, C = beamOf(bar, mat, { extra: extraShape(bar, extra), L }); return bendingModes({ ...C, h: C.h.map((h, q) => h - (sand ? take(o + (q + 0.5) * L / N) : 0)) }, aims.length).f; };
+  const expect = (f) => heard.slice(0, aims.length).map((v, i) => (v ? cents(v * f[i] / m.f[i], aims[i]) : null)); let then = expect(cut(bar.L, true)), trim = 0;
+  // too low for the ends to give it back: shorten first, a little past the aim, and sand down again later
+  if (!done && off[0] < -tolerance[0] && then[0] < -tolerance[0] * 1.5) {
+    const want = (6 - off[0]) * Math.LN2 / 1200, d = bar.L * 0.002; trim = Math.min(bar.L * 0.03, want / (Math.log(cut(bar.L - 2 * d, false)[0] / m.f[0]) / d));
+    r = r.map(() => 0); then = expect(cut(bar.L - 2 * trim, false));
+  }
+  const spotList = spots.map((t, j) => ({ ...t, depth: r[j] })).filter((t) => t.depth > 0);
+  return { off, done, missing: off.map((c, i) => (c === null ? i + 1 : 0)).filter(Boolean), spots: spotList, then, trim, extra, take };
+}
+
+const mm = (v, d = 0) => (v * 1000).toFixed(d);
+/** The advice in words. */
+const amount = (d) => (d < 3e-5 ? 'a few light strokes (about 0.01 to 0.03 mm)' : `${mm(d, 2)} mm`);
+function say(a) {
+  if (a.done) return [a.missing.length ? `what was heard is in tune, but partial ${a.missing.join(' and ')} was not heard: tap again with a harder mallet, near the middle, close to the microphone` : 'In tune. Stop here.'];
+  const out = [...a.spots].sort((p, q) => q.depth - p.depth).map((s) => (s.from === 0 ? `take ${amount(s.depth)} off underneath in the middle, ${mm(s.to)} mm to each side of the centre line` : `take ${amount(s.depth)} off underneath between ${mm(s.from)} and ${mm(s.to)} mm from the centre line, on both halves`));
+  if (a.trim) out.push(`too low to put right by sanding: shorten the bar by ${mm(a.trim, 1)} mm at each end, then tap again`);
+  if (a.spots.length > 1) out.push('blend each patch into the next, with no steps');
+  if (!out.length) out.push('sanding cannot bring these partials closer: this is as good as this bar gets');
+  return out;
+}
+
+// ---- rehearsal
+
+function dice(seed) { let s = (seed * 2654435761) >>> 0 || 1; const u = () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; return { u, n: () => Math.sqrt(-2 * Math.log(1 - u())) * Math.cos(2 * Math.PI * u()) }; }
+/** A smooth random wobble along the bar, about one in size. */
+const wobble = (d, L, waves) => { const a = Array.from({ length: waves }, (_, k) => [d.n(), d.u() * 6.283, (k + 1) * Math.PI / L]), g = 1 / Math.sqrt(waves / 2); return (x) => g * a.reduce((s, [q, p, w]) => s + q * Math.cos(w * x + p), 0); };
+
+const record = ({ bend, twist }, mat, d) => { const r = (f) => mat.q / (Math.PI * f * (1 + f / 9000)), P = [...bend.slice(0, 4).map((f, i) => ({ f, amp: [1, 0.5, 0.25, 0.12][i], ring: r(f) })), ...twist.slice(0, 2).map((f, i) => ({ f, amp: [0.12, 0.06][i], ring: r(f) }))]; return tapRecording(P, { random: d.u, noise: 0.002, hum: 0.003 }); };
+/** Wood nobody has measured: off from the book, and uneven along the bar. */
+function strangeWood(key, d) {
+  const book = material(key), w = book.wood ? 1 : 0.1, grain = wobble(d, 0.5, 4);
+  return { ...material(key, { E: book.E * Math.exp(0.1 * w * d.n()), rho: book.rho * Math.exp(0.06 * w * d.n()), G: book.wood ? book.G * Math.exp(0.12 * d.n()) : undefined }), vary: (x) => Math.exp(0.04 * w * grain(x)) };
+}
+/** A sawn bar of wood `truth` in clumsy hands. tap() records it, sand(advice) works on it. */
+function practice(bar, mat, truth, d, { clumsy = 1, leave = Math.min(0.0008, bar.thin * 0.08) + 0.0003 * clumsy } = {}) {
+  const slip = wobble(d, bar.L, 6), pads = extraShape(bar, 1), done = []; let ends = 0;
+  const left = (x) => pads(x) * (leave + 0.0002 * clumsy * slip(x)) - done.reduce((q, f) => q + f(x), 0);
+  return {
+    leave,
+    tap() { const now = solveSolid(bar, truth, { n: 30, extra: left, L: bar.L - 2 * ends }); return { samples: record(now, truth, d), real: bar.targets.map((t, i) => cents(now.bend[i], t)) }; },
+    sand(a) { const gain = 1 + 0.15 * clumsy * d.n(), shift = 0.002 * clumsy * d.n(), take = a.take; done.push((x) => Math.max(0, take(x + shift) * gain)); ends += a.trim; },
+  };
+}
+
+/**
+ * The whole job on simulated wood that the bench knows nothing about: tap the plank, design
+ * for it, carve clumsily and leave wood on, then tap and sand until in tune. The true bar is
+ * always the solid model with uneven wood; the bench hears it only through a noisy recording.
+ */
+function rehearse(note, options = {}, seed = 1, { rounds = 25, log = () => {}, tolerance = TOLERANCE, clumsy = 1, leave: spare } = {}) {
+  const s = settings(options), d = dice(seed), book = material(s.material), truth = strangeWood(s.material, d);
+  const b = s.wide, guess = makeBar(note, s, book, { b }), plank = { L: guess.L * 1.12, b, h: s.H }; plank.mass = plank.L * b * s.H * truth.rho * (1 + 0.003 * d.n());
+  // the plank, true to its own unevenness
+  const flat = { ...guess, L: plank.L, holes: [], shape: { ...guess.shape, knobs: guess.shape.knobs.map(() => 0) } }, P = solveSolid(flat, truth, { n: 20 });
+  const hp = hearPlank(readWav(writeWav(record(P, truth, d))), plank, s.material), cal = calibrate(plank, hp.picked.map((p) => p && p.f), s.material);
+  log({ kind: 'plank', E: cal.E, trueE: truth.E, G: cal.G, trueG: truth.G, rho: cal.rho });
+  const mat = material(s.material, cal), bar = refineBar(makeBar(note, s, mat, { b }), s, mat); if (!bar.ok) throw new Error(`no good shape for ${bar.name} from this blank`);
+  const job = practice(bar, mat, truth, d, { clumsy, leave: spare }), history = [];
+  for (let k = 0; k <= rounds; k++) {
+    const t = job.tap(), h = hearBar(readWav(writeWav(t.samples)), bar, mat, k ? 0 : Math.max(0, job.leave)), a = advise(bar, mat, h.picked.map((p) => p && p.f), { tolerance });
+    history.push({ off: a.off, real: t.real, advice: say(a), then: a.then }); log({ kind: 'tap', ...history[k] });
+    if (a.done || (!a.spots.length && !a.trim) || k === rounds) break;
+    job.sand(a);
+  }
+  const last = history[history.length - 1];
+  return { name: bar.name, bar, cal, truth: { E: truth.E, G: truth.G, rho: truth.rho }, history, sandings: history.length - 1, final: last.real, ok: last.real.every((c, i) => Math.abs(c) <= tolerance[i] + 0.5), f: noteFreq(note, s.a4), voice: voice(bar, mat) };
+}
+
+Object.assign(Tonewood, {plankModes, calibrate, hearPlank, extraShape, hearBar, TOLERANCE, advise, say, dice, strangeWood, practice, rehearse});
+})();
+// ---- make
+(() => {
+// Files for the workshop: solid models, full-size templates, tables, a plan of the frame.
+const { posts, profile, thicknessAt } = Tonewood;
+
+const mm = (v, d = 1) => (v * 1000).toFixed(d);
+
+/** Triangles of a bar, cord holes included, as a flat Float64Array in metres. x along, y across, z up. */
+function barMesh(bar, step = 0.001) {
+  const { L, b, H, holes } = bar, tri = [], RING = 32, y = [-b / 2, b / 2];
+  const low = (x) => H - thicknessAt(bar.shape, L, x);
+  // columns; a hole owns the stretch between two of them
+  const box = holes.map((o) => { const r = o.d / 2 + Math.abs(o.slope) * b / 2 + 0.001; return [o.x - r, o.x + r]; });
+  if (box.length === 2 && box[0][1] >= box[1][0] || box.some(([p, q]) => p <= 0 || q >= L)) throw new Error('the cord holes do not fit in this bar');
+  if (holes.some((o) => low(o.x - o.d) > H / 2 - o.d / 2 - 0.001 || low(o.x + o.d) > H / 2 - o.d / 2 - 0.001)) throw new Error(`the cord holes of ${bar.name} break into the hollow: use thinner cord or thicker wood`);
+  const marks = [0, L, ...box.flat()].sort((p, q) => p - q), xs = [];
+  for (let i = 0; i + 1 < marks.length; i++) { const n = Math.max(1, Math.ceil((marks[i + 1] - marks[i]) / step)); for (let k = 0; k < n; k++) xs.push(marks[i] + (marks[i + 1] - marks[i]) * k / n); } xs.push(L);
+  const put = (...p) => { for (const q of p) tri.push(q[0], q[1], q[2]); }, quad = (a, c, d, e) => { put(a, c, d); put(a, d, e); };
+  const P = (x, s, z) => [x, y[s], z];
+  for (let i = 0; i + 1 < xs.length; i++) {
+    const p = xs[i], q = xs[i + 1], zp = low(p), zq = low(q);
+    quad(P(p, 0, H), P(q, 0, H), P(q, 1, H), P(p, 1, H)); quad(P(p, 0, zp), P(p, 1, zp), P(q, 1, zq), P(q, 0, zq));
+    if (box.some(([u, v]) => p >= u - 1e-12 && q <= v + 1e-12)) continue;
+    quad(P(p, 0, zp), P(q, 0, zq), P(q, 0, H), P(p, 0, H)); quad(P(p, 1, zp), P(p, 1, H), P(q, 1, H), P(q, 1, zq));
+  }
+  quad(P(0, 0, low(0)), P(0, 0, H), P(0, 1, H), P(0, 1, low(0))); quad(P(L, 0, low(L)), P(L, 1, low(L)), P(L, 1, H), P(L, 0, H));
+  holes.forEach((o, h) => {
+    const inX = xs.filter((x) => x >= box[h][0] - 1e-12 && x <= box[h][1] + 1e-12), ring = [0, 1].map((s) => Array.from({ length: RING }, (_, k) => { const a = 2 * Math.PI * k / RING; return P(o.x + o.slope * y[s] + o.d / 2 * Math.cos(a), s, H / 2 + o.d / 2 * Math.sin(a)); }));
+    for (const s of [0, 1]) {
+      const cx = o.x + o.slope * y[s], outer = [...inX.map((x) => P(x, s, low(x))), ...inX.slice().reverse().map((x) => P(x, s, H))], ang = (q) => Math.atan2(q[2] - H / 2, q[0] - cx);
+      let k0 = 0; outer.forEach((q, i) => { if (ang(q) < ang(outer[k0])) k0 = i; }); const O = outer.slice(k0).concat(outer.slice(0, k0)), I = ring[s];
+      const aO = O.map(ang), sI = I.findIndex((q) => Math.abs(ang(q)) > 3.14159) , R = I.slice(sI).concat(I.slice(0, sI)), aI = R.map((_, k) => -Math.PI + 2 * Math.PI * k / RING);
+      const f = (a, c, d) => (s ? put(a, d, c) : put(a, c, d)); let i = 0, j = 0;
+      while (i < O.length || j < RING) {
+        const nextO = i < O.length ? (i + 1 < O.length ? aO[i + 1] : aO[0] + 2 * Math.PI) : Infinity, nextI = j < RING ? (j + 1 < RING ? aI[j + 1] : aI[0] + 2 * Math.PI) : Infinity;
+        if (nextO <= nextI) { f(O[i % O.length], O[(i + 1) % O.length], R[j % RING]); i++; } else { f(O[i % O.length], R[(j + 1) % RING], R[j % RING]); j++; }
+      }
+    }
+    for (let k = 0; k < RING; k++) { const q = (k + 1) % RING; quad(ring[0][k], ring[0][q], ring[1][q], ring[1][k]); }
+  });
+  return Float64Array.from(tri);
+}
+/** Binary STL in millimetres. */
+function stl(tri, title) {
+  const n = tri.length / 9, u = new Uint8Array(84 + 50 * n), v = new DataView(u.buffer); for (let i = 0; i < Math.min(79, title.length); i++) u[i] = title.charCodeAt(i) & 127;
+  v.setUint32(80, n, true);
+  for (let t = 0; t < n; t++) {
+    const p = tri.subarray(9 * t, 9 * t + 9), a = [p[3] - p[0], p[4] - p[1], p[5] - p[2]], b = [p[6] - p[0], p[7] - p[1], p[8] - p[2]], m = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], l = Math.hypot(...m) || 1, q = 84 + 50 * t;
+    for (let k = 0; k < 3; k++) v.setFloat32(q + 4 * k, m[k] / l, true); for (let k = 0; k < 9; k++) v.setFloat32(q + 12 + 4 * k, p[k] * 1000, true);
+  }
+  return u;
+}
+
+// ---- PDF
+
+const MM = 72 / 25.4;
+/** A small PDF writer: pages of lines, dots and standard fonts, in millimetres from the top left. */
+function pdf(pages, w = 297, h = 210) {
+  const objs = [], X = (x) => (x * MM).toFixed(3), Y = (y) => ((h - y) * MM).toFixed(3), esc = (t) => String(t).replace(/[^\x20-\x7e]/g, '?').replace(/[\\()]/g, '\\$&');
+  objs.push('<< /Type /Catalog /Pages 2 0 R >>', `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${6 + 2 * i} 0 R`).join(' ')}] >>`);
+  for (const f of ['Helvetica', 'Helvetica-Bold', 'Courier']) objs.push(`<< /Type /Font /Subtype /Type1 /BaseFont /${f} >>`);
+  for (const [i, p] of pages.entries()) {
+    const s = ['0 G 0 g 1 j'];
+    for (const o of p) {
+      if (o.text !== undefined) s.push(`BT /F${o.font ?? 0} ${o.size ?? 9} Tf ${o.grey ?? 0} g ${X(o.x)} ${Y(o.y)} Td (${esc(o.text)}) Tj ET`);
+      else if (o.path) s.push(`${((o.width ?? 0.2) * MM).toFixed(3)} w [${(o.dash || []).map((d) => (d * MM).toFixed(2)).join(' ')}] 0 d ${o.grey ?? 0} G`, o.path.map(([x, y], k) => `${X(x)} ${Y(y)} ${k ? 'l' : 'm'}`).join(' ') + (o.close ? ' s' : ' S'));
+    }
+    const body = s.join('\n'); objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${(w * MM).toFixed(2)} ${(h * MM).toFixed(2)}] /Resources << /Font << /F0 3 0 R /F1 4 0 R /F2 5 0 R >> >> /Contents ${7 + 2 * i} 0 R >>`, `<< /Length ${body.length} >>\nstream\n${body}\nendstream`);
+  }
+  let out = '%PDF-1.4\n'; const at = []; objs.forEach((o, i) => { at.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const x = out.length; out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${at.map((a) => `${String(a).padStart(10, '0')} 00000 n \n`).join('')}trailer << /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF\n`;
+  return Uint8Array.from(out, (c) => c.charCodeAt(0));
+}
+const ring = (x, y, r) => Array.from({ length: 24 }, (_, k) => [x + r * Math.cos(k * Math.PI / 12), y + r * Math.sin(k * Math.PI / 12)]);
+
+/** Half-bar templates at full size, cut list and frame plan. `spare` is the wood left on for tuning. */
+function templates(inst, mat, spare = 0.0008) {
+  const pages = [], M = 12, W = 297 - 2 * M, bars = inst.bars, s = inst.settings;
+
+  const head = (t, sub) => [{ text: t, x: M, y: 16, size: 15, font: 1 }, { text: sub, x: M, y: 22, size: 8.5, grey: 0.35 }];
+  const cols = ['bar', 'pitch Hz', 'length', 'width', 'blank', 'thinnest', 'hole from end', 'hole slant F/B', 'tube length', 'tube bore', 'tuned to (Hz)'], wid = [4, 9, 8, 7, 7, 9, 14, 15, 12, 10, 22];
+  const row = (c) => c.map((t, i) => String(t).padStart(wid[i])).join(' ');
+  for (let i = 0; i < bars.length; i += 30) {
+    const p = head(`${mat.name}, ${bars[0].name} to ${bars[bars.length - 1].name}`, `Cut list. Millimetres. A4 = ${s.a4} Hz. Hole slant: mm the hole shifts along the bar per 10 mm of width, front and back hole.`); let y = 32;
+    p.push({ text: row(cols), x: M, y, font: 2, size: 8 }); y += 1.8; p.push({ path: [[M, y], [M + W - 48, y]], width: 0.15 }); y += 4;
+    for (const b of bars.slice(i, i + 30)) { p.push({ text: row([b.name, b.f.toFixed(1), mm(b.L), mm(b.b), mm(b.H), mm(b.thin), b.holes.length ? mm(b.holes[0].x) : '-', b.holes.length ? b.holes.map((o) => (o.slope * 10).toFixed(1)).join('/') : '-', mm(b.tube.L), mm(b.tube.d), b.targets.map((t) => t.toFixed(0)).join(' ')]), x: M, y, font: 2, size: 8 }); y += 5; }
+    p.push({ text: 'Tubes: closed at the bottom with a plug you can slide. The length is a start; slide the plug until the note is loudest.', x: M, y: 200, size: 8, grey: 0.35 }); pages.push(p);
+  }
+  // strips: one half of each bar, longer halves in pieces that overlap by 10 mm
+  const ROOM = 262, strips = [];
+  for (const b of bars) { const half = b.L / 2 * 1000, n = Math.ceil(Math.max(1, (half - 10) / (ROOM - 10))); for (let k = 0; k < n; k++) strips.push({ b, half, k, n, from: k * (ROOM - 10), to: Math.min(half, k * (ROOM - 10) + ROOM) }); }
+  const tall = Math.max(...bars.map((b) => b.H)) * 1000 + 19, per = Math.max(1, Math.floor(160 / tall));
+  for (let i = 0; i < strips.length; i += per) {
+    const p = head('Side templates, full size', 'Print at 100%. Cut out, stick on the edge of the bar with the centre line on its middle; turn over for the other half. Solid: finished. Dashed: saw here, then tap and sand.');
+    p.push({ path: [[M, 203], [M + 100, 203]], width: 0.25 }, { path: [[M, 201], [M, 205]], width: 0.25 }, { path: [[M + 100, 201], [M + 100, 205]], width: 0.25 }, { text: 'this line must measure exactly 100 mm', x: M + 103, y: 204, size: 8 });
+    strips.slice(i, i + per).forEach((t, r) => {
+      const { b } = t, y0 = 31 + r * tall, H = b.H * 1000, T = (d) => thicknessAt(b.shape, b.L, b.L / 2 + d / 1000) * 1000, X = (d) => M + d - t.from, pts = (add) => { const q = []; for (let d = t.from; d < t.to; d += 1) q.push([X(d), y0 + Math.min(H, T(d) + add)]); q.push([X(t.to), y0 + Math.min(H, T(t.to) + add)]); return q; };
+      p.push({ path: [[X(t.from), y0], [X(t.to), y0]], width: 0.25 }, { path: pts(0), width: 0.25, mark: `${b.name}/${t.k}` }, { path: pts(spare * 1000), width: 0.15, dash: [2, 1.2] });
+      if (t.k === 0) p.push({ path: [[X(0), y0 - 3], [X(0), y0 + H + 4]], width: 0.15, dash: [4, 1, 1, 1] }, { text: 'centre', x: X(0) + 1, y: y0 + H + 4, size: 6 }); else p.push({ path: [[X(t.from + 10), y0], [X(t.from + 10), y0 + H]], width: 0.1, dash: [0.6, 0.8], grey: 0.5 });
+      if (t.k === t.n - 1) p.push({ path: [[X(t.half), y0], [X(t.half), y0 + H]], width: 0.25 }); else p.push({ path: [[X(t.to - 10), y0], [X(t.to - 10), y0 + H]], width: 0.1, dash: [0.6, 0.8], grey: 0.5 }, { text: 'join', x: X(t.to) + 1, y: y0 + H / 2, size: 6 });
+      for (const o of b.holes) { const d = (o.x - b.L / 2) * 1000; if (d > 0 && d > t.from && d < t.to) p.push({ path: ring(X(d), y0 + H / 2, o.d * 500), close: true, width: 0.15 }, { path: [[X(d) - 5, y0 + H / 2], [X(d) + 5, y0 + H / 2]], width: 0.1 }, { path: [[X(d), y0 + 1], [X(d), y0 + H - 1]], width: 0.1 }); }
+      for (let d = Math.ceil(t.from / 20) * 20; d < t.to - 4; d += 20) p.push({ path: [[X(d), y0 + T(d)], [X(d), y0 + T(d) + 1.5]], width: 0.1 }, { text: T(d).toFixed(1), x: X(d) + (d === 0 ? 1.2 : 0.5), y: y0 + Math.min(H, T(d)) + (d === 0 ? 3.4 : 7.4), size: 5.5, grey: 0.3 });
+      p.push({ text: `${b.name}${t.n > 1 ? `  part ${t.k + 1} of ${t.n}` : ''}`, x: M, y: y0 - 1.2, size: 9, font: 1 }, { text: `whole bar ${mm(b.L)} x ${mm(b.b)} x ${mm(b.H)}`, x: M + 34, y: y0 - 1.2, size: 7, grey: 0.35 });
+    }); pages.push(p);
+  }
+  const P = posts(bars, s), all = [...bars.flatMap((b) => [[b.cx - b.b / 2, b.y0], [b.cx + b.b / 2, b.y0 + b.L]]), ...P.map((q) => [q.x, q.y])], x0 = Math.min(...all.map((q) => q[0])), x1 = Math.max(...all.map((q) => q[0])), ya = Math.min(...all.map((q) => q[1])), yb = Math.max(...all.map((q) => q[1]));
+  const k = Math.min(W / (x1 - x0), 160 / (yb - ya)), FX = (x) => M + (x - x0) * k, FY = (y) => 32 + (yb - y) * k, f = head('Frame plan, seen from above', `Scale 1 : ${(1000 / k).toFixed(1)}. Low notes left, player at the bottom. Dots are cord posts; exact places in posts.csv, full size in plan.svg.`);
+  for (const b of bars) { f.push({ path: [[FX(b.cx - b.b / 2), FY(b.y0)], [FX(b.cx + b.b / 2), FY(b.y0)], [FX(b.cx + b.b / 2), FY(b.y0 + b.L)], [FX(b.cx - b.b / 2), FY(b.y0 + b.L)]], close: true, width: 0.15 }, { text: b.name, x: FX(b.cx) - 1.6, y: FY(b.y0 + b.L / 2), size: Math.min(7, b.b * k * 1.1) }); for (const o of b.holes) f.push({ path: [-1, 1].map((e) => [FX(b.cx + e * b.b / 2), FY(b.y0 + o.x + e * o.slope * b.b / 2)]), width: 0.1, dash: [0.8, 0.6] }); }
+  for (const q of P) f.push({ path: ring(FX(q.x), FY(q.y), 0.5), close: true, width: 0.3 }); pages.push(f);
+  return pdf(pages);
+}
+
+const csv = (rows) => rows.map((r) => r.map((c) => (/[",\n]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : c)).join(',')).join('\r\n') + '\r\n';
+/** Thickness every 10 mm from the centre, one column per bar. */
+function depthTable(inst) { const far = Math.max(...inst.bars.map((b) => b.L / 2)) * 1000, rows = [['mm from centre', ...inst.bars.map((b) => b.name)]]; for (let d = 0; d <= far; d += 10) rows.push([d, ...inst.bars.map((b) => (d <= b.L * 500 ? mm(thicknessAt(b.shape, b.L, b.L / 2 + d / 1000), 2) : ''))]); return csv(rows); }
+function barTable(inst) { return csv([['bar', 'pitch_hz', 'length_mm', 'width_mm', 'blank_mm', 'thinnest_mm', 'hole1_mm', 'hole2_mm', 'hole_bore_mm', 'slant1', 'slant2', 'tube_mm', 'tube_bore_mm', 'partial1_hz', 'partial2_hz', 'partial3_hz'], ...inst.bars.map((b) => [b.name, b.f.toFixed(2), mm(b.L, 2), mm(b.b, 2), mm(b.H, 2), mm(Math.min(...profile(b.shape, b.L)), 2), ...[0, 1].map((k) => (b.holes[k] ? mm(b.holes[k].x, 2) : '')), b.holes[0] ? mm(b.holes[0].d, 1) : '', ...[0, 1].map((k) => (b.holes[k] ? b.holes[k].slope.toFixed(3) : '')), mm(b.tube.L), mm(b.tube.d), ...[0, 1, 2].map((k) => (b.targets[k] ? b.targets[k].toFixed(1) : ''))])]); }
+const postTable = (inst) => csv([['row', 'cord', 'x_mm', 'y_mm'], ...posts(inst.bars, inst.settings).map((p) => [p.row ? 'sharps' : 'naturals', p.cord ? 'far' : 'near', mm(p.x, 2), mm(p.y, 2)])]);
+/** Full-size drawing of bars, cords and posts. */
+function plan(inst) {
+  const P = posts(inst.bars, inst.settings), xs = [...inst.bars.flatMap((b) => [b.cx - b.b / 2, b.cx + b.b / 2]), ...P.map((p) => p.x)], ys = [...inst.bars.flatMap((b) => [b.y0, b.y0 + b.L]), ...P.map((p) => p.y)], x0 = Math.min(...xs) * 1000 - 10, y1 = Math.max(...ys) * 1000 + 10, w = Math.max(...xs) * 1000 + 10 - x0, h = y1 - Math.min(...ys) * 1000 + 10, X = (x) => (x * 1000 - x0).toFixed(2), Y = (y) => (y1 - y * 1000).toFixed(2);
+  const cords = [0, 1].flatMap((r) => [0, 1].map((c) => P.filter((p) => p.row === r && p.cord === c))).filter((c) => c.length);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w.toFixed(2)}mm" height="${h.toFixed(2)}mm" viewBox="0 0 ${w.toFixed(2)} ${h.toFixed(2)}" fill="none" stroke="#000" stroke-width="0.3" font-family="sans-serif" font-size="8">\n${inst.bars.map((b) => `<rect x="${X(b.cx - b.b / 2)}" y="${Y(b.y0 + b.L)}" width="${mm(b.b, 2)}" height="${mm(b.L, 2)}"/><text x="${X(b.cx)}" y="${Y(b.y0 + b.L / 2)}" text-anchor="middle" fill="#000" stroke="none">${b.name}</text>`).join('\n')}\n${cords.map((c) => `<polyline stroke="#b33" points="${c.map((p) => `${X(p.x)},${Y(p.y)}`).join(' ')}"/>`).join('\n')}\n${P.map((p) => `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="2"/>`).join('\n')}\n</svg>\n`;
+}
+/** Every file of a design: [name, bytes or text]. */
+function allFiles(inst, mat) {
+  return [['instrument.json', JSON.stringify(inst, (k, v) => (typeof v === 'number' ? Number(v.toPrecision(10)) : v), 1)], ['templates.pdf', templates(inst, mat)], ['bars.csv', barTable(inst)], ['thickness.csv', depthTable(inst)], ['posts.csv', postTable(inst)], ['plan.svg', plan(inst)], ...inst.bars.map((b) => [`stl/${b.name.replace('#', 's')}.stl`, stl(barMesh(b), `Tonewood ${b.name}`)])];
+}
+
+/** ZIP without compression. files: [name, bytes or text]. */
+function zip(files) {
+  const T = new Uint32Array(256).map((_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n; }), crc = (u) => { let c = ~0; for (const b of u) c = T[(c ^ b) & 255] ^ (c >>> 8); return ~c >>> 0; };
+  const enc = new TextEncoder(), parts = [], dir = []; let at = 0;
+  const rec = (sig, f, off) => { const c = sig === 0x02014b50, u = new Uint8Array((c ? 46 : 30) + f.n.length), v = new DataView(u.buffer); let p = 0; const w = (x) => { v.setUint16(p, x, true); p += 2; }, d = (x) => { v.setUint32(p, x, true); p += 4; }; d(sig); if (c) w(20); w(20); w(0x800); w(0); w(0); w(0x5a21); d(f.c); d(f.u.length); d(f.u.length); w(f.n.length); w(0); if (c) { w(0); w(0); w(0); d(0); d(off); } u.set(f.n, p); return u; };
+  for (const [name, data] of files) { const u = typeof data === 'string' ? enc.encode(data) : data, f = { n: enc.encode(name), u, c: crc(u) }, h = rec(0x04034b50, f); parts.push(h, u); dir.push(rec(0x02014b50, f, at)); at += h.length + u.length; }
+  const size = dir.reduce((s, d) => s + d.length, 0), end = new Uint8Array(22), v = new DataView(end.buffer); v.setUint32(0, 0x06054b50, true); v.setUint16(8, files.length, true); v.setUint16(10, files.length, true); v.setUint32(12, size, true); v.setUint32(16, at, true);
+  const all = [...parts, ...dir, end], out = new Uint8Array(all.reduce((s, p) => s + p.length, 0)); let p = 0; for (const a of all) { out.set(a, p); p += a.length; } return out;
+}
+
+Object.assign(Tonewood, {barMesh, stl, pdf, templates, depthTable, barTable, postTable, plan, allFiles, zip});
+})();
+// Runs inside each worker: one request, one answer.
+if (typeof document === 'undefined') {
+  const T = Tonewood; let job = null, last = null;
+  const plain = ({ take, ...a }) => ({ ...a, words: T.say(a) });
+  const ops = {
+    design: (notes, o, planks) => T.designInstrument(notes, o, planks),
+    refine: (b, s, mat) => T.refineBar(b, s, mat),
+    hearPlank: (wav, size, key) => { const h = T.hearPlank(wav, size, key); return { heard: h, cal: T.calibrate(size, h.picked.map((p) => p && p.f), key) }; },
+    hearBar: (wav, bar, mat) => { const h = T.hearBar(wav, bar, mat, 0.0005); return { heard: h, advice: plain(T.advise(bar, mat, h.picked.map((p) => p && p.f))) }; },
+    practice: (bar, mat, key, seed) => { const d = T.dice(seed); job = { bar, mat, first: true, p: T.practice(bar, mat, T.strangeWood(key, d), d) }; return true; },
+    tap: () => { const { bar, mat, p } = job, t = p.tap(), h = T.hearBar({ samples: t.samples, rate: 44100 }, bar, mat, job.first ? Math.max(0, p.leave) : 0); job.first = false; last = T.advise(bar, mat, h.picked.map((q) => q && q.f)); return { samples: Float32Array.from(t.samples), heard: h, advice: plain(last) }; },
+    sand: () => { job.p.sand(last); return true; },
+    files: (inst, mat) => T.zip(T.allFiles(inst, mat)),
+    perform: (inst, mats, text, how) => { const r = T.perform(inst, mats, text, how); return { samples: Float32Array.from(r.samples), moved: r.moved }; },
+  };
+  onmessage = ({ data: { id, op, args } }) => { try { const value = ops[op](...args); postMessage({ id, value }, value && value.samples ? [value.samples.buffer] : []); } catch (e) { postMessage({ id, error: e.message }); } };
+}
+</script>
+<script>Tonewood.READY = {"settings":{"material":"rosewood","tuning":"marimba","H":0.021,"wide":0.058,"narrow":0.04,"hole":0.006,"gap":0.007,"a4":442,"temperature":22,"reach":0.56,"partials":3,"ratios":[1,4,10],"hmin":0.0063},"bars":[{"note":60,"name":"C4","f":262.8147724,"L":0.3706520584,"b":0.058,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01257729729,0.01269928465,0.01293132231,0.01290764365,0.01217844816,0.01047907251,0.007923414777,0.004922515771,0.002126783042]},"ok":true,"tuned":3,"at":0.2012669292,"rough":3.741639128,"thin":0.00809494072,"near":0.3696898453,"fix":[-0.02218459705,-0.03577764078,-0.03166374506],"asked":3,"targets":[262.8147724,1051.25909,2628.147724],"holes":[{"x":0.0746000016,"d":0.006,"slope":0.243369468},{"x":0.2960520568,"d":0.006,"slope":0.05394274456}],"row":0,"cx":0.029,"y0":-0.377577254,"tube":{"d":0.0522,"L":0.3119313783},"partials":[262.8322662,1051.336685,2628.449504,4185.640015],"miss":[0.1152325094,0.1277803913,0.1987793342],"twist":[477.1888575,2172.187563]},{"note":61,"name":"C#4","f":278.442552,"L":0.3607161076,"b":0.0575,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01245443585,0.01262186616,0.0129472974,0.01295836198,0.01212907599,0.01025540795,0.007584801661,0.004605489068,0.001943836656]},"ok":true,"tuned":3,"at":0.2018180951,"rough":3.683374714,"thin":0.008073112419,"near":0.3602924723,"fix":[-0.02447650777,-0.03835265874,-0.03279204475],"asked":3,"targets":[278.442552,1113.770208,2784.42552],"holes":[{"x":0.0727990377,"d":0.006,"slope":-0.05070402012},{"x":0.2879170699,"d":0.006,"slope":-0.2348621752}],"row":1,"cx":0.0615,"y0":0.006,"tube":{"d":0.05175,"L":0.2936800871},"partials":[278.4554447,1113.837397,2784.846589,4395.342858],"miss":[0.08015929619,0.1044344455,0.2617825801],"twist":[500.2783892,2269.005077]},{"note":62,"name":"D4","f":294.9996078,"L":0.3512449786,"b":0.057,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01230675918,0.01252594355,0.0129597195,0.0130108402,0.01205942043,0.009978691872,0.007175175686,0.004224403226,0.001723796777]},"ok":true,"tuned":3,"at":0.2024923976,"rough":3.673335761,"thin":0.00804467253,"near":0.3514934974,"fix":[-0.02728499722,-0.04138971814,-0.03406395165],"asked":3,"targets":[294.9996078,1179.998431,2949.996078],"holes":[{"x":0.07112443788,"d":0.006,"slope":0.2359468972},{"x":0.2801205407,"d":0.006,"slope":0.05108964289}],"row":0,"cx":0.0935,"y0":-0.3584006163,"tube":{"d":0.0513,"L":0.276460739},"partials":[294.9934563,1180.001209,2950.532334,4610.621902],"miss":[-0.03610074337,0.004075930407,0.3146784099],"twist":[525.1458565,2369.491438]},{"note":63,"name":"D#4","f":312.5411973,"L":0.3421326306,"b":0.0565,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01213973788,0.01241508333,0.01296901906,0.01306390752,0.01196788782,0.009649454681,0.006697525251,0.003782440663,0.001468192242]},"ok":true,"tuned":3,"at":0.2032782059,"rough":3.741939444,"thin":0.008018178004,"near":0.3432135506,"fix":[-0.03073041136,-0.04497352988,-0.03547650465],"asked":3,"targets":[312.5411973,1250.164789,3125.411973],"holes":[{"x":0.06954810733,"d":0.006,"slope":-0.03991423799},{"x":0.2725845233,"d":0.006,"slope":-0.1899030553}],"row":1,"cx":0.1255,"y0":0.006,"tube":{"d":0.05085,"L":0.2602154157},"partials":[312.5019316,1250.048322,3126.042543,4833.288459],"miss":[-0.2175151097,-0.161292008,0.3492515894],"twist":[551.879481,2473.62239]},{"note":64,"name":"E4","f":331.125864,"L":0.3332988057,"b":0.056,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01195934835,0.01229273923,0.01297365658,0.01311204145,0.01184729129,0.009263157575,0.006151071665,0.003280597462,0.001177692945]},"ok":true,"tuned":3,"at":0.2041776562,"rough":3.911376024,"thin":0.007997203409,"near":0.3353800047,"fix":[-0.03486935098,-0.04922410397,-0.03737413409],"asked":3,"targets":[331.125864,1324.503456,3311.25864],"holes":[{"x":0.06805216896,"d":0.006,"slope":0.1700599869},{"x":0.2652466368,"d":0.006,"slope":0.03558236454}],"row":0,"cx":0.157,"y0":-0.3408365768,"tube":{"d":0.0504,"L":0.2448894493},"partials":[331.1561821,1324.645645,3311.375472,5063.837108],"miss":[0.1585059695,0.185842942,0.06108278117],"twist":[580.6986297,2581.602346]},{"note":65,"name":"F4","f":350.8156325,"L":0.3245768799,"b":0.0555,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01176568087,0.01216124745,0.01298294398,0.01316976598,0.01170490237,0.00881419821,0.005520939378,0.002702407422,0.0008413650814]},"ok":true,"tuned":3,"at":0.2051887694,"rough":4.220019488,"thin":0.007970015097,"near":0.3279261882,"fix":[-0.04001177687,-0.05451005275,-0.04007263746],"asked":3,"targets":[350.8156325,1403.26253,3508.156325],"holes":[{"x":0.06659953055,"d":0.006,"slope":0.1650593687},{"x":0.2579773494,"d":0.006,"slope":0.03373144518}],"row":0,"cx":0.21975,"y0":-0.3324382694,"tube":{"d":0.04995,"L":0.2304312402},"partials":[350.8532847,1403.447159,3508.320451,5304.530842],"miss":[0.1857992344,0.2277661213,0.08099238726],"twist":[611.489554,2694.8179]},{"note":66,"name":"F#4","f":371.6762155,"L":0.3158965243,"b":0.055,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01157063776,0.01202808037,0.0129954556,0.01323025008,0.01153622987,0.008307908595,0.004820668766,0.002062254155,0.0004676483146]},"ok":true,"tuned":3,"at":0.2062903184,"rough":4.667300531,"thin":0.007940649847,"near":0.320790733,"fix":[-0.04615503278,-0.06076848994,-0.0435535861],"asked":3,"targets":[371.6762155,1486.704862,3716.762155],"holes":[{"x":0.06516639457,"d":0.006,"slope":-0.03783484048},{"x":0.2507301297,"d":0.006,"slope":-0.184269373}],"row":1,"cx":0.251,"y0":0.006,"tube":{"d":0.0495,"L":0.2167920851},"partials":[371.7165401,1486.912627,3716.934866,5558.043528],"miss":[0.1878179809,0.2419201747,0.08044493092],"twist":[644.2179602,2813.516853]},{"note":67,"name":"G4","f":393.7772334,"L":0.3071022334,"b":0.0545,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01138022916,0.01189868532,0.01301721887,0.01330005831,0.01134250814,0.007740285801,0.004043638472,0.001353763015,0.00005231937201]},"ok":true,"tuned":3,"at":0.2074777313,"rough":5.25959137,"thin":0.007902941797,"near":0.31391704,"fix":[-0.05350234249,-0.06832965878,-0.04861344806],"asked":3,"targets":[393.7772334,1575.108934,3937.772334],"holes":[{"x":0.06371687465,"d":0.006,"slope":0.219977104},{"x":0.2433853587,"d":0.006,"slope":0.04504088596}],"row":0,"cx":0.28175,"y0":-0.3160374228,"tube":{"d":0.04905,"L":0.2039260138},"partials":[393.8076507,1575.285801,3937.801132,5827.539468],"miss":[0.1337236484,0.1943875259,0.01266089248],"twist":[678.9542981,2938.880067]},{"note":68,"name":"G#4","f":417.1924462,"L":0.2976338542,"b":0.054,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01121515798,0.01179164307,0.01307013537,0.01341117061,0.01116617418,0.00720317544,0.003393238058,0.0008912091955,0]},"ok":true,"tuned":3,"at":0.2083375091,"rough":5.772810964,"thin":0.007829523749,"near":0.3072528468,"fix":[-0.06171105748,-0.07609118321,-0.05379221998],"asked":3,"targets":[417.1924462,1668.769785,4171.924462],"holes":[{"x":0.0620082958,"d":0.006,"slope":-0.04689817625},{"x":0.2356255584,"d":0.006,"slope":-0.2228047675}],"row":1,"cx":0.3125,"y0":0.006,"tube":{"d":0.0486,"L":0.1917896367},"partials":[417.2197017,1669.016214,4172.254302,6126.030892],"miss":[0.1130989742,0.255634644,0.1368692459],"twist":[714.4406011,3069.210222]},{"note":69,"name":"A4","f":442,"L":0.2879558015,"b":0.0535,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01108000463,0.0117037659,0.01313155019,0.01353169884,0.01098453692,0.006657199719,0.002748653591,0.0004546933959,0]},"ok":true,"tuned":3,"at":0.2091425282,"rough":6.364938393,"thin":0.007747307984,"near":0.3007498874,"fix":[-0.07084318925,-0.08477096523,-0.06032908111],"asked":3,"targets":[442,1768,4420],"holes":[{"x":0.06022380435,"d":0.006,"slope":0.1447213658},{"x":0.2277319972,"d":0.006,"slope":0.03263001288}],"row":0,"cx":0.34275,"y0":-0.2998410566,"tube":{"d":0.04815,"L":0.180341999},"partials":[442.0646244,1768.395677,4420.265216,6451.304368],"miss":[0.253103673,0.3874057186,0.1038770029],"twist":[751.4439069,3207.191994]},{"note":70,"name":"A#4","f":468.2826877,"L":0.2781130349,"b":0.053,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01097661182,0.01163650882,0.01320245471,0.01366365348,0.01079761724,0.006095025925,0.002087227612,0.000005988671368,0]},"ok":true,"tuned":3,"at":0.209927448,"rough":7.050068474,"thin":0.007654812091,"near":0.2943636294,"fix":[-0.08099766609,-0.09456644721,-0.06881740548],"asked":3,"targets":[468.2826877,1873.130751,4682.826877],"holes":[{"x":0.05838355968,"d":0.006,"slope":-0.02655692567},{"x":0.2197294752,"d":0.006,"slope":-0.1186903702}],"row":1,"cx":0.373,"y0":0.006,"tube":{"d":0.0477,"L":0.1695444448},"partials":[468.2942,1873.327537,4682.33592,6804.199951],"miss":[0.0425601878,0.18186976,-0.1815155023],"twist":[789.9771302,3354.894693]},{"note":71,"name":"B4","f":496.1282254,"L":0.2884849125,"b":0.0525,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01243827027,0.01231742612,0.01189418478,0.01103636334,0.009652298894,0.007775978019,0.005582131749,0.003333837699,0.001395866829]},"ok":true,"tuned":2,"at":0.2080346458,"rough":2.506967738,"thin":0.008604720464,"near":0.2880530826,"fix":[-0.03660381185,-0.03964080511,-0.04586985552],"asked":2,"targets":[496.1282254,1984.512901],"holes":[{"x":0.06001485661,"d":0.006,"slope":0.07809752643},{"x":0.2284700559,"d":0.006,"slope":0.01904540938}],"row":0,"cx":0.40275,"y0":-0.294577906,"tube":{"d":0.04725,"L":0.1593604877},"partials":[496.0735666,1984.538906,4310.267692,6564.098513],"miss":[-0.1907416198,0.02268541644],"twist":[806.5526406,3167.114863]},{"note":72,"name":"C5","f":525.6295448,"L":0.2821536382,"b":0.052,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01242747557,0.01226926205,0.01175090274,0.01078386996,0.009324753063,0.007436135561,0.005293341378,0.003140043164,0.001307297758]},"ok":true,"tuned":2,"at":0.208862895,"rough":2.395346846,"thin":0.008628789802,"near":0.2817806669,"fix":[-0.03918915354,-0.03937368995,-0.04801340723],"asked":2,"targets":[525.6295448,2102.518179],"holes":[{"x":0.0589314257,"d":0.006,"slope":0.1334048204},{"x":0.2232222125,"d":0.006,"slope":0.02797837934}],"row":0,"cx":0.462,"y0":-0.2882567615,"tube":{"d":0.0468,"L":0.1497556892},"partials":[525.5487745,2102.5146,4494.863171,6818.27518],"miss":[-0.2660488746,-0.002947113993],"twist":[847.8331761,3268.147278]},{"note":73,"name":"C#5","f":556.8851041,"L":0.2758200106,"b":0.0515,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01241868877,0.01222169003,0.01160557071,0.01052780504,0.008993357383,0.007092467005,0.005000881836,0.002943275477,0.001217059026]},"ok":true,"tuned":2,"at":0.2096852152,"rough":2.299067699,"thin":0.008651353673,"near":0.2755121336,"fix":[-0.04218898459,-0.03905752425,-0.05034390206],"asked":2,"targets":[556.8851041,2227.540416],"holes":[{"x":0.05783537829,"d":0.006,"slope":-0.02289045946},{"x":0.2179846323,"d":0.006,"slope":-0.1024865279}],"row":1,"cx":0.4915,"y0":0.006,"tube":{"d":0.04635,"L":0.1406975435},"partials":[556.7765065,2227.493684,4688.013468,7084.9158],"miss":[-0.3376389599,-0.03632044959],"twist":[891.1997267,3373.105203]},{"note":74,"name":"D5","f":589.9992155,"L":0.269452704,"b":0.051,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01241514051,0.01217763864,0.01146040568,0.01026952649,0.00865866405,0.006744960477,0.004704462522,0.002743203168,0.001124938408]},"ok":true,"tuned":2,"at":0.2104994609,"rough":2.22141958,"thin":0.008669288685,"near":0.2692165313,"fix":[-0.04564644058,-0.03887692572,-0.05343680626],"asked":2,"targets":[589.9992155,2359.996862],"holes":[{"x":0.05671964893,"d":0.006,"slope":0.181690177},{"x":0.2127330551,"d":0.006,"slope":0.03899232856}],"row":0,"cx":0.5205,"y0":-0.2755750342,"tube":{"d":0.0459,"L":0.1321553695},"partials":[589.8371617,2359.873249,4888.689871,7361.664258],"miss":[-0.4755798317,-0.09068180731],"twist":[936.7596811,3483.127369]},{"note":75,"name":"D#5","f":625.0823946,"L":0.2630259717,"b":0.0505,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01241090581,0.01213261716,0.01131463401,0.01001266453,0.008327713116,0.006402119749,0.004411942966,0.002545392169,0.001033578073]},"ok":true,"tuned":2,"at":0.2112918866,"rough":2.16624495,"thin":0.008688010306,"near":0.2628662079,"fix":[-0.04958667327,-0.0387176473,-0.0566394924],"asked":2,"targets":[625.0823946,2500.329578],"holes":[{"x":0.05557525377,"d":0.006,"slope":-0.03449072691},{"x":0.2074507179,"d":0.006,"slope":-0.155588272}],"row":1,"cx":0.5495,"y0":0.006,"tube":{"d":0.04545,"L":0.1241002078},"partials":[625.1005292,2500.381609,5100.818441,7655.064644],"miss":[0.05022522453,0.03602582656],"twist":[984.6329263,3597.998528]},{"note":76,"name":"E5","f":662.251728,"L":0.2565150916,"b":0.05,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01241580497,0.01209582255,0.01117582647,0.009762632386,0.008003784744,0.006065573855,0.004123915402,0.002349922195,0.0009429081518]},"ok":true,"tuned":2,"at":0.2120534523,"rough":2.135831309,"thin":0.008697919676,"near":0.2564368433,"fix":[-0.05408229514,-0.03873822926,-0.06049953786],"asked":2,"targets":[662.251728,2649.006912],"holes":[{"x":0.05439491072,"d":0.006,"slope":0.1399176},{"x":0.2021201808,"d":0.006,"slope":0.03094109177}],"row":0,"cx":0.578,"y0":-0.2626575909,"tube":{"d":0.045,"L":0.1165047246},"partials":[662.2744304,2649.090246,5323.476818,7962.349105],"miss":[0.05934692774,0.05446127183],"twist":[1034.690773,3718.756819]},{"note":77,"name":"F5","f":701.631265,"L":0.2499014374,"b":0.0495,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01242756273,0.01206598858,0.01104525309,0.009523557176,0.00769309292,0.005742296457,0.003846678318,0.002161244914,0.0008550601272]},"ok":true,"tuned":2,"at":0.2127723193,"rough":2.130408699,"thin":0.008700933646,"near":0.249907503,"fix":[-0.05907507016,-0.03892305167,-0.06506018711],"asked":2,"targets":[701.631265,2806.52506],"holes":[{"x":0.05317210844,"d":0.006,"slope":0.145138345},{"x":0.1967293289,"d":0.006,"slope":0.03378555532}],"row":0,"cx":0.63475,"y0":-0.2560544287,"tube":{"d":0.04455,"L":0.1093431201},"partials":[701.6542104,2806.645315,5557.538174,8284.155074],"miss":[0.05661566403,0.07417927119],"twist":[1086.737254,3847.673341]},{"note":78,"name":"F#5","f":743.3524311,"L":0.2431693487,"b":0.049,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01244725111,0.01204469857,0.01092571759,0.00929947522,0.007400423268,0.005437150316,0.003584453269,0.001982313868,0.0007714555565]},"ok":true,"tuned":2,"at":0.2134391443,"rough":2.148033261,"thin":0.008695798602,"near":0.2432607066,"fix":[-0.06460509632,-0.03939152765,-0.07054755244],"asked":2,"targets":[743.3524311,2973.409724],"holes":[{"x":0.05190185771,"d":0.006,"slope":-0.03766018201},{"x":0.1912674909,"d":0.006,"slope":-0.1615082703}],"row":1,"cx":0.663,"y0":0.006,"tube":{"d":0.0441,"L":0.1025910425},"partials":[743.3723846,2973.579839,5803.688993,8613.27814],"miss":[0.04647016095,0.09904439305],"twist":[1141.128699,3983.868257]},{"note":79,"name":"G5","f":787.5544668,"L":0.236306815,"b":0.0485,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01247653483,0.0120339774,0.01082006891,0.009094002696,0.007129798247,0.005154111499,0.003340675011,0.001815552576,0.0006932811717]},"ok":true,"tuned":2,"at":0.2140468355,"rough":2.185282678,"thin":0.008680721945,"near":0.236482503,"fix":[-0.07069684878,-0.04023567638,-0.07704080873],"asked":2,"targets":[787.5544668,3150.217867],"holes":[{"x":0.05058072596,"d":0.006,"slope":0.2006333598},{"x":0.185726089,"d":0.006,"slope":0.04873495504}],"row":0,"cx":0.69075,"y0":-0.2424839211,"tube":{"d":0.04365,"L":0.09622550692},"partials":[787.5718378,3150.472812,6062.815669],"miss":[0.03818516947,0.1401014684],"twist":[1197.562922,4131.398158]},{"note":80,"name":"G#5","f":834.3848924,"L":0.2293077765,"b":0.048,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01251509179,0.01203518938,0.01073358489,0.008916390339,0.006892999966,0.004905436439,0.003126010971,0.001668398763,0.000624111455]},"ok":true,"tuned":2,"at":0.2145726055,"rough":2.23568673,"thin":0.00865542692,"near":0.2295625435,"fix":[-0.07724425851,-0.04133233219,-0.08434677901],"asked":2,"targets":[834.3848924,3337.53957],"holes":[{"x":0.04920316705,"d":0.006,"slope":-0.05130204136},{"x":0.1801046094,"d":0.006,"slope":-0.2052585003}],"row":1,"cx":0.7185,"y0":0.006,"tube":{"d":0.0432,"L":0.09022481833},"partials":[834.3872618,3337.867814,6337.205246],"miss":[0.004916098134,0.1702569812],"twist":[1256.076896,4288.2731]},{"note":81,"name":"A5","f":884,"L":0.2221713248,"b":0.0475,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01256515285,0.01205090914,0.01066949822,0.008770312828,0.006693795788,0.004694675026,0.002943483702,0.001543012785,0.000565042777]},"ok":true,"tuned":2,"at":0.2150089202,"rough":2.293485549,"thin":0.008617560676,"near":0.222494148,"fix":[-0.08418956955,-0.04274440761,-0.09287459997],"asked":2,"targets":[884,3536],"holes":[{"x":0.04776881665,"d":0.006,"slope":0.2099555143},{"x":0.1744025081,"d":0.006,"slope":0.05398209266}],"row":0,"cx":0.74575,"y0":-0.2283745457,"tube":{"d":0.04275,"L":0.08456849948},"partials":[883.9874967,3536.596184,6626.346824],"miss":[-0.02448678649,0.2918686748],"twist":[1316.383228,4458.783212]},{"note":82,"name":"A#5","f":936.5653754,"L":0.2148943747,"b":0.047,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01262775259,0.01208304948,0.01063159857,0.008661247008,0.006538578008,0.004528216921,0.002798596602,0.001443267922,0.0005179842439]},"ok":true,"tuned":2,"at":0.2153420824,"rough":2.352381612,"thin":0.008565776851,"near":0.2152743528,"fix":[-0.09157910688,-0.04469889264,-0.1028095208],"asked":2,"targets":[936.5653754,3746.261502],"holes":[{"x":0.04627580215,"d":0.006,"slope":-0.04849742245},{"x":0.1686185726,"d":0.006,"slope":-0.1810382871}],"row":1,"cx":0.773,"y0":0.006,"tube":{"d":0.0423,"L":0.07923722238},"partials":[936.4847292,3746.849961,6931.127162],"miss":[-0.1490802984,0.2719190901],"twist":[1378.849301,4641.688539]},{"note":83,"name":"B5","f":992.2564507,"L":0.2074813452,"b":0.0465,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01270462179,0.01213392368,0.01062334315,0.00859351883,0.006431980519,0.004410452341,0.002695018213,0.001371715098,0.0004841964112]},"ok":true,"tuned":2,"at":0.2155611979,"rough":2.407299259,"thin":0.008498137936,"near":0.2079039359,"fix":[-0.09930691635,-0.04704861678,-0.1142370008],"asked":2,"targets":[992.2564507,3969.025803],"holes":[{"x":0.04472492731,"d":0.006,"slope":0.1631510493},{"x":0.1627564179,"d":0.006,"slope":0.0437085662}],"row":0,"cx":0.79975,"y0":-0.213714722,"tube":{"d":0.04185,"L":0.07421274384},"partials":[992.0894987,3969.98682,7252.145189],"miss":[-0.2913131916,0.4191315517],"twist":[1442.938476,4841.687886]},{"note":84,"name":"C6","f":1051.25909,"L":0.1999449038,"b":0.046,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01279145586,0.01220238209,0.01065051678,0.008579538871,0.006390409986,0.004358459221,0.002647466861,0.001338508973,0.0004685265641]},"ok":true,"tuned":2,"at":0.2156294495,"rough":2.448432524,"thin":0.008417828399,"near":0.2003874111,"fix":[-0.1071975253,-0.04998885496,-0.1271899032],"asked":2,"targets":[1051.25909,4205.036359],"holes":[{"x":0.04311400954,"d":0.006,"slope":0.1691789056},{"x":0.1568308943,"d":0.006,"slope":0.04762151832}],"row":0,"cx":0.853,"y0":-0.206188852,"tube":{"d":0.0414,"L":0.06947784458},"partials":[1051.121553,4204.860406,7589.016576],"miss":[-0.2265131307,-0.0724421454],"twist":[1508.550482,5059.921845]},{"note":85,"name":"C#6","f":1113.770208,"L":0.1922854483,"b":0.0455,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01289586182,0.01229318682,0.01071117662,0.008610285731,0.006399976841,0.004356811218,0.002642244289,0.001334107107,0.000466445213]},"ok":true,"tuned":2,"at":0.2155734217,"rough":2.480297789,"thin":0.008318251515,"near":0.1927329846,"fix":[-0.1155047341,-0.05350973882,-0.1422566993],"asked":2,"targets":[1113.770208,4455.080832],"holes":[{"x":0.04145163203,"d":0.006,"slope":-0.05286465701},{"x":0.1508338163,"d":0.006,"slope":-0.1879954012}],"row":1,"cx":0.8795,"y0":0.006,"tube":{"d":0.04095,"L":0.06501627176},"partials":[1113.642417,4454.84209,7942.665541],"miss":[-0.1986494112,-0.09277723232],"twist":[1576.417751,5298.250348]},{"note":86,"name":"D6","f":1179.998431,"L":0.1845180711,"b":0.045,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01301795401,0.01240766157,0.01080915475,0.008691714801,0.006467573943,0.00441206633,0.002684593777,0.001361891621,0.0004794651369]},"ok":true,"tuned":2,"at":0.2153782236,"rough":2.500079458,"thin":0.008198863666,"near":0.1849524689,"fix":[-0.1241484702,-0.057700314,-0.1593460766],"asked":2,"targets":[1179.998431,4719.993724],"holes":[{"x":0.03974117437,"d":0.006,"slope":0.232441695},{"x":0.1447768967,"d":0.006,"slope":0.06744846831}],"row":0,"cx":0.9055,"y0":-0.1907880771,"tube":{"d":0.0405,"L":0.06081268476},"partials":[1179.783869,4719.624474,8312.975327],"miss":[-0.3148228615,-0.1354415205],"twist":[1646.414357,5559.431692]},{"note":87,"name":"D#6","f":1250.164789,"L":0.1766556025,"b":0.0445,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01315636788,0.01254501439,0.01094473886,0.008824870106,0.006594442793,0.004525231181,0.002775102579,0.00142207453,0.0005075956774]},"ok":true,"tuned":2,"at":0.2150392436,"rough":2.507273214,"thin":0.008060826197,"near":0.1770611489,"fix":[-0.1332345857,-0.06272795826,-0.1785961696],"asked":2,"targets":[1250.164789,5000.659157],"holes":[{"x":0.03798788714,"d":0.006,"slope":-0.05909549622},{"x":0.1386677154,"d":0.006,"slope":-0.1988500838}],"row":1,"cx":0.9315,"y0":0.006,"tube":{"d":0.04005,"L":0.05685260392},"partials":[1249.836231,5000.086772,8701.770017],"miss":[-0.4550493247,-0.1981716751],"twist":[1718.177093,5847.659926]},{"note":88,"name":"E6","f":1324.503456,"L":0.1687157496,"b":0.044,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01331196654,0.01270620454,0.01111888022,0.009010289196,0.006780384197,0.004695343802,0.002912344211,0.001513285958,0.00055000122]},"ok":true,"tuned":2,"at":0.2145561858,"rough":2.503787153,"thin":0.007903241991,"near":0.1690775966,"fix":[-0.1427415166,-0.06855239498,0.09007605454],"asked":2,"targets":[1324.503456,5298.013824],"holes":[{"x":0.03619900772,"d":0.006,"slope":0.1792904234},{"x":0.1325167419,"d":0.006,"slope":0.05337280526}],"row":0,"cx":0.957,"y0":-0.175000275,"tube":{"d":0.0396,"L":0.05312236232},"partials":[1323.99842,5297.199817,12175.60708],"miss":[-0.6602492799,-0.266013758],"twist":[1792.201009,6163.944952]},{"note":89,"name":"F6","f":1403.26253,"L":0.1607142169,"b":0.0435,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01348665173,0.01289232814,0.01133070949,0.009244840983,0.007020433152,0.004916522049,0.003090675124,0.001631260702,0.0006044715765]},"ok":true,"tuned":2,"at":0.21393744,"rough":2.494230058,"thin":0.007724495428,"near":0.1610234331,"fix":[-0.1528667233,-0.07534494888,-0.2243499791],"asked":2,"targets":[1403.26253,5613.05012],"holes":[{"x":0.03438278813,"d":0.006,"slope":0.183628415},{"x":0.1263314288,"d":0.006,"slope":0.05584201771}],"row":0,"cx":1.00775,"y0":-0.166998262,"tube":{"d":0.03915,"L":0.04960906006},"partials":[1402.239852,5611.731565,9532.669208],"miss":[-1.26215925,-0.4067297139],"twist":[1868.270057,6516.194088]},{"note":90,"name":"F#6","f":1486.704862,"L":0.1526733039,"b":0.043,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.0136760236,0.01309949371,0.01157731668,0.009526282829,0.007312469272,0.005186462227,0.003307715626,0.001773997697,0.0006698535855]},"ok":true,"tuned":2,"at":0.213185224,"rough":2.481142814,"thin":0.007528805956,"near":0.1529230357,"fix":[-0.1636238277,-0.08306664982,-0.2516501471],"asked":2,"targets":[1486.704862,5946.819449],"holes":[{"x":0.03254769249,"d":0.006,"slope":-0.06165995268},{"x":0.1201256114,"d":0.006,"slope":-0.2041077861}],"row":1,"cx":1.033,"y0":0.006,"tube":{"d":0.0387,"L":0.04630052127},"partials":[1485.313652,5945.414897,9971.296822],"miss":[-1.620791109,-0.4089405474],"twist":[1947.29148,6905.162305]},{"note":91,"name":"G6","f":1575.108934,"L":0.1446119791,"b":0.0425,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01388293607,0.01332809327,0.01185354331,0.009843857924,0.007642037088,0.005489755353,0.003549872663,0.001931931537,0.0007415085535]},"ok":true,"tuned":2,"at":0.2123222955,"rough":2.472420367,"thin":0.007314193784,"near":0.1448031926,"fix":[-0.1755681715,-0.09215005455,0],"asked":2,"targets":[1575.108934,6300.435735],"holes":[{"x":0.03070434736,"d":0.006,"slope":0.2190241566},{"x":0.1139076318,"d":0.006,"slope":0.06475816228}],"row":0,"cx":1.05775,"y0":-0.1508736289,"tube":{"d":0.03825,"L":0.04318525346},"partials":[1572.936156,6298.392637],"miss":[-2.389792265,-0.5614934705],"twist":[2029.074657,7336.49732]},{"note":92,"name":"G#6","f":1668.769785,"L":0.1365593371,"b":0.042,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01410093179,0.01357287014,0.01215669179,0.01019707765,0.008009700404,0.005826976014,0.00381723833,0.002104746418,0.0008190794259]},"ok":true,"tuned":2,"at":0.2113440659,"rough":2.469569069,"thin":0.007086690029,"near":0.1366927076,"fix":[-0.1886548091,-0.1023683749,0],"asked":2,"targets":[1668.769785,6675.079139],"holes":[{"x":0.02886100554,"d":0.006,"slope":-0.05400280523},{"x":0.1076983316,"d":0.006,"slope":-0.1891855212}],"row":1,"cx":1.0825,"y0":0.006,"tube":{"d":0.0378,"L":0.04025240916},"partials":[1666.056179,6672.465095],"miss":[-2.817470842,-0.6781056376],"twist":[2114.513378,7811.87281]},{"note":93,"name":"A6","f":1768,"L":0.1328406004,"b":0.0415,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01381430174,0.01345515787,0.01242464091,0.01084596423,0.008885833072,0.006729723452,0.004572719181,0.002604155423,0.001044283144]},"ok":true,"tuned":1,"at":0.2094089807,"rough":2.375166279,"thin":0.007313340101,"near":0.1328013315,"fix":[-0.1736443036,-0.1078101292,0],"asked":1,"targets":[1768],"holes":[{"x":0.02781801473,"d":0.006,"slope":0.1576749521},{"x":0.1050225857,"d":0.006,"slope":0.04271058789}],"row":0,"cx":1.10675,"y0":-0.1389038124,"tube":{"d":0.03735,"L":0.03749174974},"partials":[1767.784956,6769.801148],"miss":[-0.2105848521],"twist":[2135.86418,8044.7358]},{"note":94,"name":"A#6","f":1873.130751,"L":0.1290591161,"b":0.041,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01373408037,0.01337747816,0.01235398582,0.01078548221,0.008837280188,0.006693649657,0.004548624858,0.002590636663,0.001038933444]},"ok":true,"tuned":1,"at":0.2096057694,"rough":2.36155642,"thin":0.007392658292,"near":0.1290207354,"fix":[-0.1799311323,-0.1093869844,0],"asked":1,"targets":[1873.130751],"holes":[{"x":0.02705153533,"d":0.006,"slope":-0.03174502463},{"x":0.1020075808,"d":0.006,"slope":-0.1267817509}],"row":1,"cx":1.131,"y0":0.006,"tube":{"d":0.0369,"L":0.03489361119},"partials":[1873.197916,7072.938408],"miss":[0.06207597125],"twist":[2222.515114,8301.290968]},{"note":95,"name":"B6","f":1984.512901,"L":0.12538529,"b":0.0405,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01365117373,0.01329718975,0.01228094062,0.01072293904,0.008787063036,0.006656334316,0.004523699076,0.002576650616,0.001033398644]},"ok":true,"tuned":1,"at":0.2098084531,"rough":2.347490054,"thin":0.007474634549,"near":0.1253477655,"fix":[-0.1863274616,-0.1109603277,0],"asked":1,"targets":[1984.512901],"holes":[{"x":0.02630689374,"d":0.006,"slope":0.09261746983},{"x":0.09907839628,"d":0.006,"slope":0.02331866521}],"row":0,"cx":1.15475,"y0":-0.1314362315,"tube":{"d":0.03645,"L":0.03244887192},"partials":[1984.627823,7386.213953],"miss":[0.1002513614],"twist":[2311.650042,8565.065483]},{"note":96,"name":"C7","f":2102.518179,"L":0.1218160543,"b":0.04,"H":0.021,"shape":{"H":0.021,"reach":0.56,"knobs":[0.01356420204,0.01321295471,0.01220428427,0.01065728549,0.008734336685,0.006617148354,0.004497521299,0.00256196142,0.001027585583]},"ok":true,"tuned":1,"at":0.2100180994,"rough":2.332732646,"thin":0.007560633766,"near":0.121779358,"fix":[-0.192810428,-0.1126034248,0],"asked":1,"targets":[2102.518179],"holes":[{"x":0.02558357621,"d":0.006,"slope":0.06045985699},{"x":0.0962324781,"d":0.006,"slope":0.01520862871}],"row":0,"cx":1.202,"y0":-0.1278608956,"tube":{"d":0.036,"L":0.03014892229},"partials":[2102.761516,7709.797695],"miss":[0.2003544844],"twist":[2404.029275,8836.45044]}],"planks":{}};
+(() => {
+const T = Tonewood, $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, INK = ['#1f6f8b', '#8a5a00', '#7a3b8f'], KEYS = 'awsedftgyhujkolp;';
+
+// ---- workers
+const url = URL.createObjectURL(new Blob([document.scripts[0].textContent], { type: 'text/javascript' })), waiting = new Map(); let ids = 0;
+const crew = Array.from({ length: clamp((navigator.hardwareConcurrency || 4) - 1, 1, 4) }, () => { const w = new Worker(url); w.load = 0; w.onmessage = ({ data: { id, value, error } }) => { const q = waiting.get(id); waiting.delete(id); w.load--; error ? q.no(new Error(error)) : q.yes(value); }; return w; });
+const ask = (op, args, pinned) => new Promise((yes, no) => { const w = pinned ? crew[0] : crew.reduce((a, b) => (b.load < a.load ? b : a)), id = ++ids; w.load++; waiting.set(id, { yes, no }); w.postMessage({ id, op, args }); });
+
+// ---- state
+let inst = null, sel = 0, run = 0, planks = {}, settled = false, advice = null, ring = new Map(), drag = null, hover = -1;
+const matOf = (b) => T.material(inst.settings.material, planks[b.note]), bar = () => inst.bars[sel];
+const say = (t, bad) => { $('state').textContent = t; $('state').classList.toggle('bad', !!bad); };
+
+// ---- sound
+let ctx = null, out = null, playing = null;
+function audio() { if (!ctx) { ctx = new AudioContext(); out = ctx.createDynamicsCompressor(); out.threshold.value = -10; out.connect(ctx.destination); } if (ctx.state === 'suspended') ctx.resume(); return ctx; }
+function playSamples(x, rate = 44100, gain = 1) { const c = audio(), b = c.createBuffer(1, x.length, rate), s = c.createBufferSource(), g = c.createGain(); b.copyToChannel(x instanceof Float32Array ? x : Float32Array.from(x), 0); g.gain.value = gain; s.buffer = b; s.connect(g).connect(out); s.start(); return s; }
+function ringing(parts, loud = 0.22) { const n = Math.ceil(44100 * clamp(Math.max(...parts.map((p) => p.ring)) * 5, 0.25, 5)), x = new Float64Array(n); T.strikeInto(x, 44100, 0, parts, loud); for (let i = 0; i < 600; i++) x[n - 1 - i] *= i / 600; return x; }
+function strike(i, where = 0.5) {
+  const b = inst.bars[i]; playSamples(ringing(T.voice(b, matOf(b), { mallet: $('mallet').value, tube: $('tubes').checked, strike: where }))); ring.set(i, performance.now()); animate();
+}
+
+// ---- the instrument from above
+const topC = $('top'); let map = null;
+const fit = (c) => { const r = c.getBoundingClientRect(), d = devicePixelRatio || 1; if (c.width !== Math.round(r.width * d) || c.height !== Math.round(r.height * d)) { c.width = Math.round(r.width * d); c.height = Math.round(r.height * d); } const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, r.width, r.height); return [g, r.width, r.height]; };
+const TINT = { rosewood: [122, 46, 34], padauk: [168, 62, 30], bubinga: [140, 62, 48], purpleheart: [104, 44, 84], jatoba: [146, 70, 42], maple: [214, 176, 128], oak: [184, 142, 92], aluminium: [176, 186, 194], brass: [204, 168, 84], steel: [140, 152, 162] };
+const shade = ([r, g, b], k) => `rgb(${[r, g, b].map((v) => Math.round(clamp(v * k, 0, 255))).join()})`;
+const grainOf = new Map();
+function grain(b, w, h, key) {
+  const id = `${key}/${b.note}/${Math.round(w)}x${Math.round(h)}`; if (grainOf.has(id)) return grainOf.get(id); if (grainOf.size > 400) grainOf.clear();
+  const d = devicePixelRatio || 1, c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * d)); c.height = Math.max(1, Math.round(h * d)); const g = c.getContext('2d'); g.scale(d, d); const rnd = T.dice(b.note * 7 + 1), t = TINT[key], wood = T.MATERIALS[key].wood, tone = wood ? 0.9 + 0.2 * rnd.u() : 1;
+  const base = g.createLinearGradient(0, 0, w, 0); base.addColorStop(0, shade(t, tone * 0.72)); base.addColorStop(0.12, shade(t, tone * 1.16)); base.addColorStop(0.5, shade(t, tone)); base.addColorStop(0.9, shade(t, tone * 0.92)); base.addColorStop(1, shade(t, tone * 0.6)); g.fillStyle = base; g.fillRect(0, 0, w, h);
+  const n = wood ? Math.round(w * 1.1) : Math.round(w * 2); for (let i = 0; i < n; i++) { const x = rnd.u() * w, a = rnd.u() * 6.3, s = wood ? w * 0.05 : 0; g.strokeStyle = rnd.u() < 0.6 ? `rgba(20,4,0,${wood ? 0.06 + 0.2 * rnd.u() : 0.05})` : `rgba(255,225,190,${wood ? 0.1 * rnd.u() : 0.14})`; g.lineWidth = 0.4 + rnd.u() * (wood ? 1.1 : 0.4); g.beginPath(); for (let y = 0; y <= h; y += Math.max(6, h / 12)) g.lineTo(x + s * Math.sin(a + y / h * 3) + s * 0.4 * Math.sin(a * 3 + y / h * 9), y); g.stroke(); }
+  const sheen = g.createLinearGradient(0, 0, 0, h); sheen.addColorStop(0, 'rgba(255,255,255,.16)'); sheen.addColorStop(0.3, 'rgba(255,255,255,0)'); sheen.addColorStop(0.72, 'rgba(255,255,255,.1)'); sheen.addColorStop(1, 'rgba(0,0,0,.18)'); g.fillStyle = sheen; g.fillRect(0, 0, w, h); grainOf.set(id, c); return c;
+}
+function drawTop() {
+  const [g, W, H] = fit(topC); if (!inst) return; const B = inst.bars, x0 = Math.min(...B.map((b) => b.cx - b.b / 2)), x1 = Math.max(...B.map((b) => b.cx + b.b / 2)), y0 = Math.min(...B.map((b) => b.y0)), y1 = Math.max(...B.map((b) => b.y0 + b.L));
+  const k = Math.min((W - 72) / (x1 - x0), (H - 44) / (y1 - y0)), ox = (W - k * (x1 - x0)) / 2, oy = (H - 12 - k * (y1 - y0)) / 2, X = (x) => ox + (x - x0) * k, Y = (y) => oy + (y1 - y) * k; map = { k, X, Y };
+  const key = inst.settings.material, P = T.posts(B, inst.settings), now = performance.now();
+  for (const b of B) { const r = b.tube.d / 2 * k; g.fillStyle = 'rgba(29,39,48,.12)'; g.beginPath(); g.arc(X(b.cx), Y(b.y0 + b.L / 2), r, 0, 7); g.fill(); }
+  B.forEach((b, i) => {
+    const w = b.b * k, h = b.L * k, x = X(b.cx) - w / 2, y = Y(b.y0 + b.L), t = ring.has(i) ? (now - ring.get(i)) / 1000 : 9, dip = t < 0.35 && !calm ? 2.5 * Math.exp(-t * 9) * Math.cos(t * 40) : 0, r = Math.min(4, w * 0.12);
+    g.save(); g.shadowColor = 'rgba(20,30,38,.42)'; g.shadowBlur = 9; g.shadowOffsetY = 6 - dip; g.shadowOffsetX = 2; g.fillStyle = '#333'; g.beginPath(); g.roundRect(x, y + dip, w, h, r); g.fill(); g.restore();
+    g.save(); g.beginPath(); g.roundRect(x, y + dip, w, h, r); g.clip(); g.drawImage(grain(b, w, h, key), x, y + dip, w, h);
+    if (t < 0.7) { g.fillStyle = `rgba(255,236,200,${0.34 * (1 - t / 0.7)})`; g.fillRect(x, y, w, h + 4); } else if (i === hover) { g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(x, y, w, h); } g.restore();
+    if (i === sel) { g.strokeStyle = '#d8431f'; g.lineWidth = 2.5; g.beginPath(); g.roundRect(x - 2.5, y - 2.5 + dip, w + 5, h + 5, r + 2); g.stroke(); }
+    if (!b.ok) { g.fillStyle = '#d8431f'; g.beginPath(); g.arc(x + w / 2, y + 12, 4, 0, 7); g.fill(); }
+    if (w > 15) { const light = TINT[key][0] + TINT[key][1] > 330; g.fillStyle = light ? 'rgba(30,20,10,.8)' : 'rgba(255,240,225,.88)'; g.font = `600 ${clamp(w * 0.34, 9, 15)}px "Avenir Next", "Segoe UI", sans-serif`; g.textAlign = 'center'; g.fillText(b.name, x + w / 2, b.row ? y + Math.min(26, h * 0.14) : y + h - Math.min(14, h * 0.08)); }
+  });
+  for (const r of [0, 1]) for (const c of [0, 1]) { const line = P.filter((p) => p.row === r && p.cord === c); line.forEach((p) => { g.fillStyle = '#b08a35'; g.beginPath(); g.arc(X(p.x), Y(p.y), 2.4, 0, 7); g.fill(); g.fillStyle = '#efd48c'; g.beginPath(); g.arc(X(p.x) - 0.6, Y(p.y) - 0.7, 0.9, 0, 7); g.fill(); }); }
+}
+const barAt = (e) => { if (!map) return null; const r = topC.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; for (let i = 0; i < inst.bars.length; i++) { const b = inst.bars[i], px = (x - map.X(b.cx)) / map.k, py = (map.Y(b.y0) - y) / map.k; if (Math.abs(px) <= b.b / 2 && py >= 0 && py <= b.L) return { i, where: py / b.L }; } return null; };
+topC.addEventListener('pointerdown', (e) => { const h = barAt(e); if (!h) return; choose(h.i); strike(h.i, h.where); });
+topC.addEventListener('pointermove', (e) => { const h = barAt(e), i = h ? h.i : -1; if (i !== hover) { hover = i; drawTop(); } });
+topC.addEventListener('pointerleave', () => { hover = -1; drawTop(); });
+topC.addEventListener('keydown', (e) => { const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (d && inst) { e.preventDefault(); choose(clamp(sel + d, 0, inst.bars.length - 1)); strike(sel); } if ((e.key === 'Enter' || e.key === ' ') && inst) { e.preventDefault(); strike(sel); } });
+addEventListener('keydown', (e) => { if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || !inst || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return; const k = KEYS.indexOf(e.key.toLowerCase()); if (k < 0) return; const base = Math.ceil(inst.bars[0].note / 12) * 12, i = inst.bars.findIndex((b) => b.note === base + k); if (i >= 0) { choose(i); strike(i); } });
+
+// ---- the chosen bar from the side
+const side = $('side'); let sv = null;
+const touched = () => bar().dirty;
+function live() { const b = bar(), m = T.bendingModes(T.beamOf(b, matOf(b)), 3); return { ...m, f: m.f.map((f, i) => f * Math.exp(b.fix[i] || 0)) }; }
+let model = null;
+function drawSide() {
+  const [g, W, H] = fit(side); if (!inst) return; const b = bar(), pad = 30, kx = (W - 2 * pad) / b.L, kz = Math.min(kx * 4, 96 / b.H), y0 = 64, X = (x) => pad + x * kx, Z = (t) => y0 + t * kz; sv = { b, kx, kz, pad, y0 };
+  const key = inst.settings.material, t = ring.has(sel) ? (performance.now() - ring.get(sel)) / 1000 : 9, sway = t < 1.6 && !calm ? 9 * Math.exp(-t * 2.6) : 0, m = model;
+  const bend = (x) => { if (!sway) return 0; const q = x / b.L * (m.x.length - 1), i = Math.min(m.x.length - 2, Math.floor(q)); let s = 0; [1, 0.45, 0.22].forEach((a, k) => { const y = m.shape[k]; s += a * Math.exp(-t * k * 4) * Math.cos(t * 16 * [1, 2.6, 4.2][k]) * (y[i] + (y[i + 1] - y[i]) * (q - i)) / Math.max(...y.map(Math.abs)); }); return s * sway; };
+  const N = 160; g.beginPath(); for (let i = 0; i <= N; i++) g.lineTo(X(i / N * b.L), Z(0) + bend(i / N * b.L)); for (let i = N; i >= 0; i--) { const x = i / N * b.L; g.lineTo(X(x), Z(T.thicknessAt(b.shape, b.L, x)) + bend(x)); } g.closePath();
+  const f = g.createLinearGradient(0, Z(0), 0, Z(b.H)); f.addColorStop(0, shade(TINT[key], 1.15)); f.addColorStop(1, shade(TINT[key], 0.8)); g.fillStyle = f; g.fill();
+  for (const o of b.holes) { g.fillStyle = '#f4f7f8'; g.beginPath(); g.ellipse(X(o.x), Z(b.H / 2) + bend(o.x), Math.max(2, o.d / 2 * kx), o.d / 2 * kz, 0, 0, 7); g.fill(); }
+  // where each partial moves and where it is still
+  m.shape.slice(0, Math.max(b.tuned, 1)).forEach((y, k) => { const s = 17 / Math.max(...y.map(Math.abs)); g.strokeStyle = INK[k]; g.lineWidth = 1.6; g.beginPath(); y.forEach((v, i) => g.lineTo(X(m.x[i]), 30 - v * s)); g.stroke(); });
+  g.strokeStyle = '#9fabb4'; g.lineWidth = 1; g.beginPath(); g.moveTo(X(0), 30); g.lineTo(X(b.L), 30); g.stroke();
+  m.nodes[0].forEach((x) => { g.fillStyle = INK[0]; g.beginPath(); g.arc(X(x), 30, 3, 0, 7); g.fill(); });
+  // handles
+  g.font = '12px "Avenir Next", "Segoe UI", sans-serif'; g.textAlign = 'center';
+  if (!advice) handles().forEach((h, i) => { const on = drag && drag.k === h.k; g.fillStyle = on ? '#d8431f' : '#fff'; g.strokeStyle = '#1d2730'; g.lineWidth = 1.5; g.beginPath(); g.arc(h.x, h.y, 6.5, 0, 7); g.fill(); g.stroke(); if (h.right && (i % 2 === 0 || on)) { g.fillStyle = '#1d2730'; g.fillText((h.t * 1000).toFixed(1), h.x, h.y + 21); } });
+  else {
+    const top = Math.max(1e-5, ...advice.spots.map((s) => s.depth));
+    const tight = W < 560; for (const s of advice.spots) for (const sg of s.from === 0 ? [0] : [-1, 1]) { const a = sg === 0 ? -s.to : sg < 0 ? -s.to : s.from, c = sg === 0 ? s.to : sg < 0 ? -s.from : s.to, xs = Array.from({ length: 13 }, (_, i) => b.L / 2 + a + (c - a) * i / 12), thick = 4 + 12 * s.depth / top; g.fillStyle = '#d8431f'; g.beginPath(); xs.forEach((x) => g.lineTo(X(x), Z(T.thicknessAt(b.shape, b.L, x)) + 2)); xs.slice().reverse().forEach((x) => g.lineTo(X(x), Z(T.thicknessAt(b.shape, b.L, x)) + 2 + thick)); g.fill(); const mid = b.L / 2 + (a + c) / 2; g.fillStyle = '#a3230a'; g.fillText(s.depth < 3e-5 ? 'light' : (s.depth * 1000).toFixed(2), X(mid), Z(T.thicknessAt(b.shape, b.L, mid)) + 18 + thick + (tight && Math.round(s.from / (s.to - s.from)) % 2 ? 13 : 0)); }
+    if (advice.trim) { g.fillStyle = '#d8431f'; const w = Math.max(4, advice.trim * kx); g.fillRect(X(0), Z(0) - 3, w, b.H * kz + 6); g.fillRect(X(b.L) - w, Z(0) - 3, w, b.H * kz + 6); }
+  }
+}
+function handles() { const b = bar(), list = []; for (let k = 0; k < T.KNOBS; k += 1) for (const sg of k ? [1, -1] : [1]) { const s = k / (T.KNOBS + 1), x = b.L / 2 * (1 + sg * s * b.shape.reach), t = T.thicknessAt(b.shape, b.L, x); list.push({ k, right: sg > 0, x: sv.pad + x * sv.kx, y: sv.y0 + t * sv.kz, t }); } return list; }
+side.addEventListener('pointerdown', (e) => { if (!inst || advice || !sv) return; const r = side.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, h = handles().map((q) => ({ ...q, d: Math.hypot(q.x - x, q.y - y) })).sort((a, b) => a.d - b.d)[0]; if (h.d > 26) { strike(sel, clamp((x - sv.pad) / sv.kx / bar().L, 0, 1)); return; } drag = { k: h.k, y, t: h.t }; side.setPointerCapture(e.pointerId); });
+side.addEventListener('pointermove', (e) => {
+  const r = side.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; if (!drag) { if (sv && inst) side.style.cursor = !advice && handles().some((q) => Math.hypot(q.x - x, q.y - y) < 14) ? 'ns-resize' : 'pointer'; return; }
+  const b = bar(), want = clamp(drag.t + (y - drag.y) / sv.kz, b.H * 0.12, b.H), s = drag.k / (T.KNOBS + 1), now = T.thicknessAt(b.shape, b.L, b.L / 2 * (1 + s * b.shape.reach));
+  const knobs = b.shape.knobs.slice(); knobs[drag.k] += (now - want) / (2 / 3); const shape = { ...b.shape, knobs }, all = T.profile(shape, b.L, 60); if (Math.min(...all) < b.H * 0.1 || Math.max(...all) > b.H * 1.0001) { const p = knobs.map((v, i) => (v + b.shape.knobs[i]) / 2), q = T.profile({ ...shape, knobs: p }, b.L, 60); if (Math.min(...q) < b.H * 0.1 || Math.max(...q) > b.H * 1.0001) return; shape.knobs = p; }
+  inst.bars[sel] = { ...b, shape, dirty: true, partials: null, thin: Math.min(...all) }; showBar();
+});
+const drop = () => { if (!drag) return; drag = null; if (touched()) strike(sel); drawSide(); }; side.addEventListener('pointerup', drop); side.addEventListener('pointercancel', drop);
+
+function showPartials(f, heard) {
+  const b = bar(), box = $('partials'), R = b.targets; box.replaceChildren(...R.map((t, i) => {
+    const c = f[i] ? T.cents(f[i], t) : null, row = document.createElement('div'); row.className = 'partial';
+    const p = document.createElement('button'); p.type = 'button'; p.textContent = i ? `× ${+(t / b.f).toFixed(2)}` : b.name; p.style.borderLeftColor = INK[i]; p.title = 'Hear this partial alone'; p.onclick = () => playSamples(ringing([{ f: f[i] || t, amp: 1, ring: 0.5 }]));
+    const hz = document.createElement('span'); hz.textContent = f[i] ? `${f[i].toFixed(1)} Hz` : 'not heard'; const G = document.createElement('div'); G.className = 'gauge'; if (c !== null) { const d = document.createElement('i'); d.style.left = `${50 + 48 * c / (Math.abs(c) + 25)}%`; d.style.background = INK[i]; G.append(d); }
+    const o = document.createElement('span'); o.className = 'off'; o.textContent = c === null ? '' : Math.abs(c) < 0.5 ? 'in tune' : `${c > 0 ? '+' : '−'}${Math.abs(c).toFixed(Math.abs(c) < 10 ? 1 : 0)} cents`; row.append(p, hz, G, o); return row;
+  })); box.dataset.heard = heard ? '1' : '';
+}
+function showBar() {
+  const b = bar(); model = live(); $('barName').textContent = b.name; $('barFacts').textContent = `${(b.L * 1000).toFixed(1)} × ${(b.b * 1000).toFixed(1)} × ${(b.H * 1000).toFixed(1)} mm, ${(b.thin * 1000).toFixed(1)} mm at its thinnest${planks[b.note] ? ', for your own plank' : ''}`;
+  $('retune').hidden = !b.dirty; $('sideHint').textContent = advice ? (advice.done ? 'Nothing left to sand.' : advice.trim ? 'Red: cut off.' : 'Red: sand here, on the underside. Depths in mm.') : 'Side view, thickness drawn larger than life. Drag a handle to carve, and hear what it does.';
+  if (!advice) showPartials(b.partials && !b.dirty ? b.partials : model.f); drawSide(); drawTop();
+}
+let practising = null; const clearBench = () => { advice = null; practising = null; $('advice').replaceChildren(); $('spectrum').hidden = true; $('sand').disabled = true; $('saw').textContent = 'Saw a bar'; };
+function choose(i) { if (i === sel && model) return; sel = i; clearBench(); showBar(); }
+$('retune').onclick = async () => { const b = bar(), i = sel, r = run; $('retune').disabled = true; try { const s = inst.settings, mat = matOf(b), q = T.makeBar(b.note, s, mat, { near: b.near, b: b.b, slopes: b.holes.map((o) => o.slope), fix: b.fix }); const done = await ask('refine', [{ ...b, ...q, dirty: false }, s, mat]); if (r !== run) return; inst.bars[i] = done; if (sel === i) { showBar(); strike(i); } } catch (e) { say(e.message, true); } finally { $('retune').disabled = false; } };
+
+let moving = 0; function animate() { if (moving) return; const step = () => { const now = performance.now(); let busy = false; for (const [i, t] of ring) if (now - t < 1700) busy = true; else ring.delete(i); drawTop(); drawSide(); moving = busy ? requestAnimationFrame(step) : 0; }; moving = requestAnimationFrame(step); }
+
+// ---- designing
+const options = () => ({ material: $('material').value, tuning: $('tuning').value, H: +$('thick').value / 1000, wide: +$('wide').value / 1000, narrow: +$('narrow').value / 1000, hole: +$('hole').value / 1000, a4: +$('a4').value });
+async function design(keep) {
+  const r = ++run; settled = false; $('save').disabled = true; if (!keep) planks = {}; const note = inst ? bar().note : 60, a = +$('from').value, z = +$('to').value;
+  try {
+    const o = options(); T.settings(o); if (z < a) throw new Error('the highest note is below the lowest'); const notes = Array.from({ length: z - a + 1 }, (_, i) => a + i); say('Shaping the bars');
+    const got = await ask('design', [notes, o, planks]); if (r !== run) return; inst = got; sel = Math.max(0, inst.bars.findIndex((b) => b.note === note)); clearBench(); showBar();
+    let n = 0; await Promise.all(inst.bars.map(async (b, i) => { const done = await ask('refine', [b, inst.settings, matOf(b)]); if (r !== run) return; if (!inst.bars[i].dirty) inst.bars[i] = done; say(`Checking in three dimensions, ${++n} of ${inst.bars.length}`); if (i === sel && !advice && !drag) showBar(); }));
+    if (r !== run) return; settled = true; $('save').disabled = false; drawTop(); ready();
+  } catch (e) { if (r === run) { settled = false; say(`${e.message[0].toUpperCase()}${e.message.slice(1)}.`, true); } }
+}
+function ready() {
+  const bad = inst.bars.filter((b) => !b.ok), less = inst.bars.filter((b) => b.ok && b.tuned < b.asked);
+    say(bad.length ? `No shape of this blank puts ${bad.map((b) => b.name).join(', ')} in tune. Try another thickness.` : less.length ? `In tune, but ${less.map((b) => b.name).join(', ')} got fewer overtones than asked.` : `${inst.bars.length} bars in tune. Click them, or use the keys A to K.`, bad.length);
+}
+let soon = 0; const later = () => { $('thickOut').textContent = `${$('thick').value} mm`; clearTimeout(soon); soon = setTimeout(design, 350); };
+$('plan').addEventListener('input', (e) => { if (e.target.id === 'material') { const m = T.MATERIALS[e.target.value]; $('thick').value = m.wood ? 21 : 12.5; $('tuning').value = m.wood ? 'marimba' : 'vibraphone'; } later(); }); $('plan').addEventListener('submit', (e) => e.preventDefault());
+
+$('tune').onclick = async () => {
+  if (playing) { playing.stop(); return; } if (!inst) return; audio(); $('tune').disabled = true;
+  try { const t = T.TUNES.ode, r = await ask('perform', [inst, inst.bars.map(matOf), t.text, { bpm: t.bpm, mallet: $('mallet').value, tube: $('tubes').checked }]); playing = playSamples(r.samples); $('tune').textContent = 'Stop'; const have = new Map(inst.bars.map((b, i) => [b.note, i])), timers = T.parseTune(t.text).events.map((e) => setTimeout(() => { for (const n of e.notes) { const i = [0, 12, -12, 24, -24, 36, -36].map((d) => have.get(n + d)).find((q) => q !== undefined); if (i !== undefined) ring.set(i, performance.now()); } animate(); }, e.t * 60000 / t.bpm + 50)); playing.onended = () => { timers.forEach(clearTimeout); playing = null; $('tune').textContent = 'Play a tune'; }; } catch (e) { say(e.message, true); } finally { $('tune').disabled = false; }
+};
+const give = (data, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data])); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); };
+$('save').onclick = async () => { const changed = inst.bars.filter((b) => b.dirty); if (changed.length) { say(`${changed.map((b) => b.name).join(', ')} changed by hand: put back in tune first.`, true); return; } $('save').disabled = true; say('Writing files'); try { give(await ask('files', [{ ...inst, planks }, T.material(inst.settings.material)]), 'tonewood.zip'); say('Templates, 3-D models, tables and frame plan downloaded.'); } catch (e) { say(e.message, true); } finally { $('save').disabled = !settled; } };
+
+// ---- the bench
+const tabs = { tabPractice: 'practice', tabReal: 'real', tabPlank: 'plank' }; for (const t in tabs) $(t).onclick = () => { for (const q in tabs) { $(q).setAttribute('aria-selected', q === t); $(tabs[q]).hidden = q !== t; } clearBench(); showBar(); };
+let seen = null;
+function drawHeard(h, aims) {
+  seen = [h, aims]; const c = $('spectrum'); c.hidden = false; const [g, W, H] = fit(c), lo = Math.log(50), hi = Math.log(12000), X = (f) => 8 + (Math.log(f) - lo) / (hi - lo) * (W - 16); g.font = '11px "Avenir Next", "Segoe UI", sans-serif'; g.textAlign = 'center'; g.strokeStyle = '#c5ced4'; g.beginPath(); g.moveTo(0, H - 18); g.lineTo(W, H - 18); g.stroke(); g.fillStyle = '#5b6873'; for (const f of [100, 1000, 10000]) g.fillText(f < 1000 ? f : `${f / 1000}k Hz`, clamp(X(f), 12, W - 18), H - 4);
+  (aims || []).forEach((f, i) => { g.strokeStyle = INK[i]; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(X(f), 4); g.lineTo(X(f), H - 18); g.stroke(); g.setLineDash([]); });
+  for (const p of h.partials) { const i = h.picked.findIndex((q) => q && q.f === p.f), y = (1 + clamp(p.level, -60, 0) / 60) * (H - 34); g.fillStyle = i >= 0 ? INK[i] : '#9fabb4'; g.fillRect(X(p.f) - (i >= 0 ? 2 : 1), H - 18 - y, i >= 0 ? 4 : 2, y); }
+}
+const line = (t, cls) => { const p = document.createElement('p'); p.textContent = t; if (cls) p.className = cls; return p; };
+const trouble = (e) => { advice = null; $('spectrum').hidden = true; $('advice').replaceChildren(line(`${e.message[0].toUpperCase()}${e.message.slice(1)}.`.replace('?.', '?'), 'bad')); showBar(); };
+function showAdvice(r, log) {
+  advice = r.advice; drawHeard(r.heard, bar().targets); showPartials(r.heard.picked.map((p) => p && p.f), true); const box = $('advice'), ol = document.createElement('ol'); for (const w of r.advice.words) { const li = document.createElement('li'); li.textContent = w[0].toUpperCase() + w.slice(1); ol.append(li); }
+  box.replaceChildren(...(log || []).map((t) => line(t, 'log')), r.advice.done ? line(r.advice.words[0][0].toUpperCase() + r.advice.words[0].slice(1), r.advice.missing.length ? '' : 'good') : ol); showBar();
+}
+const offs = (a) => a.off.map((c) => (c === null ? '–' : `${c >= 0 ? '+' : '−'}${Math.abs(c).toFixed(0)}`)).join(', ');
+async function tapPractice() { const me = practising, r = await ask('tap', [], true); if (me !== practising) return; playSamples(r.samples.slice(0, 44100), 44100, 1.6); ring.set(sel, performance.now() + 180); me.log.push(`${me.log.length ? `After sanding ${me.log.length}` : 'From the saw'}: ${offs(r.advice)} cents`); showAdvice(r, me.log); animate(); const stuck = !r.advice.done && !r.advice.spots.length && !r.advice.trim; $('sand').disabled = r.advice.done || stuck; $('saw').textContent = r.advice.done ? 'Saw another' : 'Start over'; }
+let seed = Math.floor(Math.random() * 1e6);
+$('saw').onclick = async () => { const b = bar(); if (b.dirty || !b.ok || !b.partials) { trouble(new Error(b.dirty ? 'this bar was changed by hand: put it back in tune first' : 'this bar is not ready yet')); return; } clearBench(); audio(); practising = { log: [] }; $('saw').disabled = true; $('advice').replaceChildren(line('Sawing and tapping')); try { await ask('practice', [b, matOf(b), inst.settings.material, ++seed], true); await tapPractice(); } catch (e) { trouble(e); } finally { $('saw').disabled = false; } };
+$('sand').onclick = async () => { $('sand').disabled = true; try { await ask('sand', [], true); await tapPractice(); } catch (e) { trouble(e); } };
+async function record() { if (!navigator.mediaDevices) throw new Error('this browser gives no microphone here: open a recording instead'); let s; try { s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); } catch { throw new Error('no microphone: allow it in the browser, or open a recording instead'); } const c = audio(), src = c.createMediaStreamSource(s), node = c.createScriptProcessor(4096, 1, 1), got = []; node.onaudioprocess = (e) => got.push(e.inputBuffer.getChannelData(0).slice()); src.connect(node); node.connect(c.destination); await new Promise((ok) => setTimeout(ok, 4000)); src.disconnect(); node.disconnect(); s.getTracks().forEach((t) => t.stop()); const x = new Float32Array(got.length * 4096); got.forEach((g, i) => x.set(g, i * 4096)); return { samples: x, rate: c.sampleRate }; }
+async function open(file) { const bytes = await file.arrayBuffer(); try { return T.readWav(new Uint8Array(bytes)); } catch (e) { try { const b = await audio().decodeAudioData(bytes); return { samples: b.getChannelData(0), rate: b.sampleRate }; } catch { throw e.message.includes('not a WAV') ? new Error('this file is not a recording this browser can read') : e; } } }
+async function bench(get, use, button) { const old = button && button.textContent; clearBench(); if (button) { button.disabled = true; button.textContent = 'Listening: tap now'; } try { const wav = await get(); $('advice').replaceChildren(line('Working it out')); await use(wav); } catch (e) { trouble(e); } finally { if (button) { button.disabled = false; button.textContent = old; } } }
+const useBar = async (wav) => { const i = sel, r = await ask('hearBar', [wav, bar(), matOf(bar())]); if (i === sel) showAdvice(r); };
+const usePlank = async (wav) => { const v = ['pL', 'pB', 'pH', 'pM'].map((i) => +$(i).value / 1000); if (!v.every((x) => x > 0)) throw new Error('fill in the length, width, thickness and weight first'); const size = { L: v[0], b: v[1], h: v[2], mass: v[3] }, note = bar().note, r = await ask('hearPlank', [wav, size, inst.settings.material]), m = T.MATERIALS[inst.settings.material];
+  planks = { ...planks, [note]: { E: r.cal.E, G: r.cal.G, rho: r.cal.rho } }; await design(true); drawHeard(r.heard); const b = bar(); $('advice').replaceChildren(line(`Stiffness ${(r.cal.E / 1e9).toFixed(1)} GPa (book ${(m.E / 1e9).toFixed(1)}), density ${r.cal.rho.toFixed(0)} kg/m³ (book ${m.rho}).`), line(`${b.name} is now ${(b.L * 1000).toFixed(1)} mm long, made for this plank.`, 'good'), ...(size.L < b.L || size.b < b.b - 1e-4 || size.h < b.H - 1e-4 ? [line('The plank is too small for this bar.', 'bad')] : [])); };
+$('micBar').onclick = () => bench(record, useBar, $('micBar')); $('micPlank').onclick = () => bench(record, usePlank, $('micPlank'));
+for (const [id, use] of [['fileBar', useBar], ['filePlank', usePlank]]) $(id).onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) bench(() => open(f), use); };
+
+// ---- start
+for (const id of ['from', 'to']) for (let n = 36; n <= 108; n++) $(id).append(new Option(T.noteName(n), n)); $('from').value = 60; $('to').value = 96;
+for (const [k, m] of Object.entries(T.MATERIALS)) $('material').append(new Option(m.name, k)); $('thickOut').textContent = '21 mm';
+new ResizeObserver(() => { drawTop(); if (model) drawSide(); if (seen && !$('spectrum').hidden) drawHeard(...seen); }).observe(document.body);
+window.studio = { get inst() { return inst; }, get settled() { return settled; }, get sel() { return sel; }, get advice() { return advice; }, get sv() { return sv; }, handles, choose };
+if (T.READY) { inst = T.READY; settled = true; showBar(); ready(); } else design();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tonewood</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header>
+  <h1>Tonewood</h1>
+  <p>Design a marimba, hear it, and tune it bar by bar.</p>
+  <div class="grow"></div>
+  <label>Mallet <select id="mallet"><option value="soft">Soft yarn</option><option value="medium" selected>Medium</option><option value="hard">Hard rubber</option></select></label>
+  <label class="tick"><input type="checkbox" id="tubes" checked> Tubes</label>
+  <button id="tune">Play a tune</button>
+  <button id="save" class="main">Download workshop files</button>
+</header>
+
+<section id="stage" aria-label="The instrument">
+  <canvas id="top" tabindex="0" aria-label="Bars of the instrument. Click a bar to strike it; arrow keys choose a bar, Enter strikes it."></canvas>
+  <p id="state" role="status"></p>
+</section>
+
+<main>
+  <form id="plan" class="panel">
+    <h2>Instrument</h2>
+    <div class="row"><label>From <select id="from"></select></label><label>To <select id="to"></select></label></div>
+    <label>Wood or metal <select id="material"></select></label>
+    <label>Overtones <select id="tuning">
+      <option value="marimba">Marimba, 1 : 4 : 10</option><option value="xylophone">Xylophone, 1 : 3 : 6</option>
+      <option value="vibraphone">Vibraphone, 1 : 4 : 9.5</option><option value="major">Major third, 1 : 5 : 12</option></select></label>
+    <label>Blank thickness <output id="thickOut"></output><input type="range" id="thick" min="8" max="30" step="0.5" value="21"></label>
+    <div class="row"><label>Widest <span class="unit"><input type="number" id="wide" min="15" max="150" value="58"> mm</span></label><label>Narrowest <span class="unit"><input type="number" id="narrow" min="15" max="150" value="40"> mm</span></label></div>
+    <div class="row"><label>Cord hole <span class="unit"><input type="number" id="hole" min="0" max="15" step="0.5" value="6"> mm</span></label><label>A4 <span class="unit"><input type="number" id="a4" min="380" max="480" value="442"> Hz</span></label></div>
+  </form>
+
+  <section class="panel" id="bar">
+    <div class="title"><h2 id="barName">Bar</h2><p id="barFacts"></p><button id="retune" type="button" hidden>Put back in tune</button></div>
+    <canvas id="side" aria-label="Side view of the chosen bar. Drag the round handles to change the hollow."></canvas>
+    <p class="hint" id="sideHint">Side view, thickness drawn larger than life. Drag a handle to carve, and hear what it does.</p>
+    <div id="partials"></div>
+  </section>
+
+  <section class="panel" id="bench">
+    <h2>Tuning bench</h2>
+    <div class="tabs" role="tablist"><button role="tab" id="tabPractice" aria-selected="true" aria-controls="practice">Practise</button><button role="tab" id="tabReal" aria-selected="false" aria-controls="real">My bar</button><button role="tab" id="tabPlank" aria-selected="false" aria-controls="plank">My plank</button></div>
+    <div id="practice" role="tabpanel"><p>Saw this bar from a simulated plank nobody has measured. It comes out too high, as it should: wood can come off but not go back on.</p>
+      <div class="row"><button id="saw" type="button">Saw a bar</button><button id="sand" type="button" disabled>Sand as advised</button></div></div>
+    <div id="real" role="tabpanel" hidden><p>Rest the bar on foam at its cord holes, hold the microphone close to the middle, and tap it there three times.</p>
+      <div class="row"><button id="micBar" type="button">Record 4 seconds</button><label class="file">Open a recording<input type="file" id="fileBar" accept="audio/*,.wav"></label></div></div>
+    <div id="plank" role="tabpanel" hidden><p>Weigh and measure the plank, rest it on foam a fifth from each end, and tap the middle three times. The bar is then designed for that very piece.</p>
+      <div class="row four"><label>Length <input type="number" id="pL" placeholder="450"></label><label>Width <input type="number" id="pB" placeholder="60"></label><label>Thick <input type="number" id="pH" placeholder="22"></label><label>Grams <input type="number" id="pM" placeholder="600"></label></div>
+      <div class="row"><button id="micPlank" type="button">Record 4 seconds</button><label class="file">Open a recording<input type="file" id="filePlank" accept="audio/*,.wav"></label></div></div>
+    <canvas id="spectrum" hidden aria-label="What was heard in the recording"></canvas>
+    <div id="advice" aria-live="polite"></div>
+  </section>
+</main>
+<script>/*ENGINE*/</script>
+<script>/*APP*/</script>
+</body>
+</html>

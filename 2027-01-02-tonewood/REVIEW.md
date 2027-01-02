@@ -21,6 +21,9 @@ the same attacks were run again.
 | 13 | Impossible plank numbers gave "out of any sensible range"; a missing planks file gave a raw system error. | Says what to check. |
 | 14 | A cord hole too large for the bar was made smaller without a word. | Says so. |
 | 15 | Centre thickness on the templates was printed over the centre line. | Moved. |
+| 16 | **The bench said "in tune" with the third overtone 37 cents out.** A weak twisting peak sat next to the real one, and the nearer was believed. Found by a test. | Of two close peaks, the louder is taken: a tap in the middle hardly twists the bar. |
+| 17 | After fix 1 the twisting notes came out 4% high. Found by a test. | Twisting gets its own solve, with more elements across the width. |
+| 18 | The highest bars got longer again instead of shorter, because with one partial to tune the solver drifted to a plain plank. Seen in the studio. | Two partials up to 1700 Hz; above that, bars keep shortening with the square root of the pitch. |
 
 ## Second run
 
