@@ -29,8 +29,8 @@ the same attacks were run again.
 
 ## Second run
 
-- 47 random designs (ten materials, all tunings, 6 to 30 mm thick): every one proved from
-  its STL, worst partial 1.7 cents off.
+- 40 random designs with the finished version (woods and metals, all tunings, 6 to 30 mm thick): every one proved from
+  its STL, worst partial 2.9 cents off.
 - 56 rehearsals with a carver nearly twice as clumsy as normal: 54 fully in tune, 3
   sandings on average. In the other two the note was right, one overtone stayed 21 and 56
   cents low, and the bench said so and stopped.

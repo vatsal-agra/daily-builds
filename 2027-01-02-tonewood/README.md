@@ -65,8 +65,8 @@ an overtone that could not be reached.
 A quick model treats the bar as a beam of changing thickness. It solves a bar in
 milliseconds and also says how each partial answers to sanding at each spot, so the
 program can walk straight to the smoothest hollow with the right notes. A slow model, in three
-dimensions, then measures how far the quick one is off, up to a semitone on short thick
-wooden bars, and the hollow is reshaped until the slow model agrees.
+dimensions, then measures how far the quick one is off, a semitone or more on short
+thick wooden bars, and the hollow is reshaped until the slow model agrees.
 
 The bench uses the same answers backwards: from the notes it hears to the wood that
 should come off.
@@ -74,8 +74,8 @@ should come off.
 ## What was checked
 
 - 19 tests and 25 studio checks. Plain bars match the textbook.
-- 47 random bars, in all ten materials: notes worked out from the STL files were
-  within 1.7 cents. A hundredth of a semitone is one cent; most people notice about five.
+- 40 random bars in woods and metals: notes worked out from the STL files were
+  within 2.9 cents. A hundredth of a semitone is one cent; most people notice about five.
 - 88 rehearsals with uneven wood and noisy recordings, most with an unsteady carver, 32 starting
   too thin: 86 fully in tune. In the other two the note was right, one overtone was not,
   and the bench said so.
