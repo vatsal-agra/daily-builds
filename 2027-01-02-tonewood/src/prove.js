@@ -18,7 +18,7 @@ export function readStl(bytes) {
 }
 
 /** Partials of the body in an STL: a bar lying along x, flat on top, hollowed from below. */
-export function notesOfStl(bytes, mat, { n = 36 } = {}) {
+export function notesOfStl(bytes, mat, { n = 54, nz = 6 } = {}) {
   const { tri, volume } = readStl(bytes), lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (let i = 0; i < tri.length; i++) { lo[i % 3] = Math.min(lo[i % 3], tri[i]); hi[i % 3] = Math.max(hi[i % 3], tri[i]); }
   const L = hi[0] - lo[0], b = hi[1] - lo[1], mid = (lo[1] + hi[1]) / 2, bins = 400, bin = Array.from({ length: bins }, () => []);
@@ -38,7 +38,7 @@ export function notesOfStl(bytes, mat, { n = 36 } = {}) {
   const near = (p, q) => { for (let k = Math.max(0, Math.floor(p / L * bins)); k <= Math.min(bins - 1, Math.ceil(q / L * bins) - 1); k++) if (holed[k]) return true; return false; };
   const lines = [0]; for (let i = 0; i < n; i++) { const p = i * L / n, q = (i + 1) * L / n, c = near(p, q) ? Math.max(1, Math.ceil((q - p) / 0.004)) : 1; for (let k = 1; k <= c; k++) lines.push(p + (q - p) * k / c); }
   const memo = new Map(), solidAt = (x, y, z) => { const key = Math.round(x * 1e8) * 1e4 + Math.round((y + b / 2) * 1e5 / 2); let c = memo.get(key); if (!c) memo.set(key, c = cross(clamp(x), y + mid + 1.7e-8)); let k = 0; for (const h of c) if (h < z) k++; return k % 2 === 1; };
-  const modes = solidModes({ b, lines, top, bottom: under, holeNear: near, solidAt: holed.some(Boolean) ? solidAt : null }, mat, { steps: 34 });
+  const modes = solidModes({ b, lines, top, bottom: under, holeNear: near, solidAt: holed.some(Boolean) ? solidAt : null }, mat, { steps: 34, nz });
   const turns = (m) => { const big = Math.max(...m.uz.map(Math.abs)) * 0.02, u = m.uz.filter((w) => Math.abs(w) > big); return u.reduce((c, w, i) => c + (i > 0 && w * u[i - 1] < 0), 0); };
   const bend = [2, 3, 4].map((k) => modes.find((m) => m.kind === 'bend' && turns(m) === k)?.f);
   return { bend, twist: modes.filter((m) => m.kind === 'twist').map((m) => m.f), mass: volume * mat.rho, L, b, H: hi[2] - lo[2], holes: holed.some(Boolean) };

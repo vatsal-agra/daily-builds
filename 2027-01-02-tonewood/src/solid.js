@@ -17,9 +17,11 @@ const lag = (t) => [t * (t - 1) / 2, 1 - t * t, t * (t + 1) / 2], dlag = (t) => 
 
 /**
  * shape: { b, lines: [x positions of element borders], top(x), bottom(x), solidAt?(x,y,z) }
+ * nz is the number of elements through the thickness: two are not enough for a short bar
+ * with a deep hollow (17 cents out), four are within about 2 cents.
  * Returns modes [{ f, kind: 'bend' | 'twist' | 'side', uz: along the middle of the top }], lowest first.
  */
-export function solidModes(shape, mat, { ny = 2, nz = 2, steps = 44 } = {}) {
+export function solidModes(shape, mat, { ny = 1, nz = 4, steps = 44 } = {}) {
   const { b, lines, top, bottom, solidAt } = shape, nx = lines.length - 1, C = grainStiffness(mat);
   const sy = 2 * ny + 1, sz = 2 * nz + 1, per = sy * sz * 3, sx = 2 * nx + 1, n = sx * per, bw = 3 * per - 1, w = bw + 1;
   const X = new Float64Array(n);
@@ -35,7 +37,7 @@ export function solidModes(shape, mat, { ny = 2, nz = 2, steps = 44 } = {}) {
     for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) id[p++] = ((2 * ex + i) * sy + 2 * ey + j) * sz + 2 * ez + k;
     ke.fill(0); me.fill(0);
     // where a cord hole passes, sample finely and leave the hole out
-    const cut = solidAt && shape.holeNear(lines[ex], lines[ex + 1]), sub = cut ? 3 : 1, suby = 1, subz = cut ? 5 : 1;
+    const cut = solidAt && shape.holeNear(lines[ex], lines[ex + 1]), sub = cut ? 3 : 1, suby = 1, subz = cut ? Math.max(1, Math.round(10 / nz)) : 1;
     for (let sa = 0; sa < sub; sa++) for (let sb = 0; sb < suby; sb++) for (let sc = 0; sc < subz; sc++)
       for (let ga = 0; ga < 3; ga++) for (let gb = 0; gb < 3; gb++) for (let gc = 0; gc < 3; gc++) {
         const r = -1 + (2 * sa + 1 + GP[ga]) / sub, s = -1 + (2 * sb + 1 + GP[gb]) / suby, t = -1 + (2 * sc + 1 + GP[gc]) / subz;

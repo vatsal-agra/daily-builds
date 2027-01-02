@@ -53,7 +53,7 @@ export function findTaps(x, rate) {
   const fades = n > 20 && Math.max(...e.subarray(0, 10)) > 1.6 * Math.max(...e.subarray(n - 10));   // cut in right at the tap
   for (let i = 0; i < n; i++) {
     const before = i ? Math.max(...e.subarray(Math.max(0, i - 6), i)) : 0;
-    if (e[i] > top * 0.15 && e[i] > before * 1.7 && (e[i] > floor * 4 || (i < 10 && fades)) && (!out.length || i * hop - out[out.length - 1] > rate * 0.12)) {
+    if (e[i] > top * 0.15 && e[i] > before * 1.7 && (e[i] > floor * 2.2 || (i < 10 && fades)) && (!out.length || i * hop - out[out.length - 1] > rate * 0.12)) {
       let k = i; while (k + 1 < n && k < i + 3 && e[k + 1] > e[k]) k++;                    // the loudest moment right after
       out.push(k * hop);
     }

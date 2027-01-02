@@ -24,7 +24,7 @@ export function calibrate({ L, b, h, mass }, heard, key) {
     heard.forEach((x, i) => { if (!x) return; const w = 1 / 0.004 ** 2, a = Math.log(mE[i] / m[i]) / d, g = Math.log(mG[i] / m[i]) / d, e = Math.log(x / m[i]); A[0][0] += w * a * a; A[0][1] += w * a * g; A[1][0] += w * a * g; A[1][1] += w * g * g; r[0] += w * a * e; r[1] += w * g * e; });
     const s = solveDense(A, r); p = [p[0] + s[0], p[1] + Math.max(-0.5, Math.min(0.5, s[1]))]; if (Math.abs(s[0]) + Math.abs(s[1]) < 1e-9) break;
   }
-  const E = Math.exp(p[0]), G = Math.exp(p[0] + p[1]), m = model(p); material(key, { rho, E, G });
+  const E = Math.exp(p[0]), G = Math.exp(p[0] + p[1]), m = model(p); if (!(E > base.E * 0.3 && E < base.E * 3)) throw new Error(`these partials fit no ${base.name} plank of this size: check the size, the weight and that it was tapped loose, resting on foam at about a fifth from each end`); material(key, { rho, E, G });
   return { E, G, rho, off: heard.map((x, i) => (x ? cents(x, m[i]) : null)) };
 }
 /** Recording of a plank -> its first bending partials. */
@@ -55,7 +55,9 @@ export const TOLERANCE = [3, 12, 25];                                         //
  */
 export function advise(bar, mat, heard, { boldness = 0.75, tolerance = TOLERANCE, aims = bar.targets } = {}) {
   if (!(heard[0] > 0)) throw new Error('the lowest partial is needed');
-  const off = aims.map((t, i) => (heard[i] ? cents(heard[i], t) : null)), done = off.every((c, i) => c === null || Math.abs(c) <= tolerance[i]);
+  const off = aims.map((t, i) => (heard[i] ? cents(heard[i], t) : null));
+  if (Math.abs(off[0]) > 700) throw new Error(`${heard[0].toFixed(0)} Hz is nowhere near ${bar.name} (${bar.f.toFixed(0)} Hz): is this the right bar?`);
+  const done = off.every((c, i) => c === null || Math.abs(c) <= tolerance[i]);
   const extra = extraLeft(bar, mat, heard[0]), B = beamOf(bar, mat, { extra: extraShape(bar, extra) }), m = bendingModes(B, aims.length, true), N = B.h.length, half = bar.L / 2;
   const width = Math.max(0.018, bar.L * 0.09), nSpot = Math.max(4, Math.min(8, Math.round(half / (width * 0.8)))), spots = [];
   for (let j = 0; j < nSpot; j++) spots.push({ from: j / nSpot * half, to: (j + 1) / nSpot * half });               // distance from the middle
@@ -68,22 +70,25 @@ export function advise(bar, mat, heard, { boldness = 0.75, tolerance = TOLERANCE
   const c = spots.map((_, a) => S.reduce((q, r, i) => q + (use[i] ? r[a] * u * goal[i] / sig[i] ** 2 : 0), 0) - 0.01);
   let r = done ? spots.map(() => 0) : boxQP(Q, c, spots.map(() => 0), limit.map((v) => v / u)).map((v) => v * u);
   r = r.map((v) => (v < 4e-6 ? 0 : v));
-  const take = (x) => spots.reduce((q, s, j) => q + r[j] * soft(x, s), 0);
-  const after = bendingModes({ ...B, h: B.h.map((h, q) => h - take((q + 0.5) * bar.L / N)) }, aims.length).f, then = heard.slice(0, aims.length).map((f, i) => (f ? cents(f * after[i] / m.f[i], aims[i]) : null));
-  const spotList = spots.map((s, j) => ({ ...s, depth: r[j] })).filter((s) => s.depth > 0);
-  // flat beyond what the ends can give back: shortening the bar is the last resort
-  const short = !done && off[0] < -tolerance[0] && then[0] < -tolerance[0] * 1.5; let trim = 0;
-  if (short) { const d = bar.L * 0.002, g = Math.log(bendingModes(beamOf(bar, mat, { extra: extraShape(bar, extra), L: bar.L - 2 * d }), 1).f[0] / m.f[0]) / d; trim = Math.min(bar.L * 0.03, -then[0] * Math.LN2 / 1200 / g); }
-  return { off, done, spots: spotList, then, trim, extra, take };
+  const take = (x) => spots.reduce((q, t, j) => q + r[j] * soft(x, t), 0), cut = (L, sand) => { const o = (bar.L - L) / 2, C = beamOf(bar, mat, { extra: extraShape(bar, extra), L }); return bendingModes({ ...C, h: C.h.map((h, q) => h - (sand ? take(o + (q + 0.5) * L / N) : 0)) }, aims.length).f; };
+  const expect = (f) => heard.slice(0, aims.length).map((v, i) => (v ? cents(v * f[i] / m.f[i], aims[i]) : null)); let then = expect(cut(bar.L, true)), trim = 0;
+  // too low for the ends to give it back: shorten first, a little past the aim, and sand down again later
+  if (!done && off[0] < -tolerance[0] && then[0] < -tolerance[0] * 1.5) {
+    const want = (6 - off[0]) * Math.LN2 / 1200, d = bar.L * 0.002; trim = Math.min(bar.L * 0.03, want / (Math.log(cut(bar.L - 2 * d, false)[0] / m.f[0]) / d));
+    r = r.map(() => 0); then = expect(cut(bar.L - 2 * trim, false));
+  }
+  const spotList = spots.map((t, j) => ({ ...t, depth: r[j] })).filter((t) => t.depth > 0);
+  return { off, done, missing: off.map((c, i) => (c === null ? i + 1 : 0)).filter(Boolean), spots: spotList, then, trim, extra, take };
 }
 
 const mm = (v, d = 0) => (v * 1000).toFixed(d);
 /** The advice in words. */
 const amount = (d) => (d < 3e-5 ? 'a few light strokes (about 0.01 to 0.03 mm)' : `${mm(d, 2)} mm`);
 export function say(a) {
-  if (a.done) return ['In tune. Stop here.'];
+  if (a.done) return [a.missing.length ? `what was heard is in tune, but partial ${a.missing.join(' and ')} was not heard: tap again with a harder mallet, near the middle, close to the microphone` : 'In tune. Stop here.'];
   const out = [...a.spots].sort((p, q) => q.depth - p.depth).map((s) => (s.from === 0 ? `take ${amount(s.depth)} off underneath in the middle, ${mm(s.to)} mm to each side of the centre line` : `take ${amount(s.depth)} off underneath between ${mm(s.from)} and ${mm(s.to)} mm from the centre line, on both halves`));
-  if (a.trim) out.push(`the bar is too low for sanding alone: shorten it by ${mm(a.trim, 1)} mm at each end, then tap again`);
+  if (a.trim) out.push(`too low to put right by sanding: shorten the bar by ${mm(a.trim, 1)} mm at each end, then tap again`);
+  if (a.spots.length > 1) out.push('blend each patch into the next, with no steps');
   if (!out.length) out.push('sanding cannot bring these partials closer: this is as good as this bar gets');
   return out;
 }
@@ -99,7 +104,7 @@ const wobble = (d, L, waves) => { const a = Array.from({ length: waves }, (_, k)
  * for it, carve clumsily and leave wood on, then tap and sand until in tune. The true bar is
  * always the solid model with uneven wood; the bench hears it only through a noisy recording.
  */
-export function rehearse(note, options = {}, seed = 1, { rounds = 25, log = () => {}, tolerance = TOLERANCE, clumsy = 1 } = {}) {
+export function rehearse(note, options = {}, seed = 1, { rounds = 25, log = () => {}, tolerance = TOLERANCE, clumsy = 1, leave: spare } = {}) {
   const s = settings(options), d = dice(seed), book = material(s.material), wood = book.wood ? 1 : 0.1;
   const truth = { ...material(s.material, { E: book.E * Math.exp(0.1 * wood * d.n()), rho: book.rho * Math.exp(0.06 * wood * d.n()), G: book.wood ? book.G * Math.exp(0.12 * d.n()) : undefined }) }, grain = wobble(d, 0.5, 4);
   truth.vary = (x) => Math.exp(0.04 * wood * grain(x));
@@ -110,11 +115,11 @@ export function rehearse(note, options = {}, seed = 1, { rounds = 25, log = () =
   const hp = hearPlank(record(P.bend, P.twist), plank, s.material), cal = calibrate(plank, hp.picked.map((p) => p && p.f), s.material);
   log({ kind: 'plank', E: cal.E, trueE: truth.E, G: cal.G, trueG: truth.G, rho: cal.rho });
   const mat = material(s.material, cal), bar = refineBar(makeBar(note, s, mat, { b }), s, mat); if (!bar.ok) throw new Error(`no good shape for ${bar.name} from this blank`);
-  const slip = wobble(d, bar.L, 6), cutErr = (x) => 0.0002 * clumsy * slip(x), leave = Math.min(0.0008, bar.thin * 0.08) + 0.0003 * clumsy, done = [];
+  const slip = wobble(d, bar.L, 6), cutErr = (x) => 0.0002 * clumsy * slip(x), leave = spare ?? Math.min(0.0008, bar.thin * 0.08) + 0.0003 * clumsy, done = [];
   let removedEnds = 0; const pads = extraShape(bar, 1), left = (x) => pads(x) * (leave + cutErr(x)) - done.reduce((q, f) => q + f(x), 0);
   const history = [];
   for (let k = 0; k <= rounds; k++) {
-    const now = solveSolid(bar, truth, { n: 24, extra: left, L: bar.L - 2 * removedEnds }), rec = record(now.bend, now.twist), h = hearBar(rec, bar, mat, k ? 0 : leave), a = advise(bar, mat, h.picked.map((p) => p && p.f), { tolerance });
+    const now = solveSolid(bar, truth, { n: 30, extra: left, L: bar.L - 2 * removedEnds }), rec = record(now.bend, now.twist), h = hearBar(rec, bar, mat, k ? 0 : Math.max(0, leave)), a = advise(bar, mat, h.picked.map((p) => p && p.f), { tolerance });
     const real = bar.targets.map((t, i) => cents(now.bend[i], t)); history.push({ off: a.off, real, advice: say(a), then: a.then }); log({ kind: 'tap', ...history[k] });
     if (a.done || (!a.spots.length && !a.trim) || k === rounds) break;
     const gain = 1 + 0.15 * clumsy * d.n(), shift = 0.002 * clumsy * d.n(), take = a.take; done.push((x) => Math.max(0, take(x + shift) * gain)); removedEnds += a.trim;

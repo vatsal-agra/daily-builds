@@ -4,7 +4,7 @@ import { posts, profile, thicknessAt } from './design.js';
 const mm = (v, d = 1) => (v * 1000).toFixed(d);
 
 /** Triangles of a bar, cord holes included, as a flat Float64Array in metres. x along, y across, z up. */
-export function barMesh(bar, step = 0.002) {
+export function barMesh(bar, step = 0.001) {
   const { L, b, H, holes } = bar, tri = [], RING = 32, y = [-b / 2, b / 2];
   const low = (x) => H - thicknessAt(bar.shape, L, x);
   // columns; a hole owns the stretch between two of them
@@ -97,7 +97,7 @@ export function templates(inst, mat, spare = 0.0008) {
       if (t.k === 0) p.push({ path: [[X(0), y0 - 3], [X(0), y0 + H + 4]], width: 0.15, dash: [4, 1, 1, 1] }, { text: 'centre', x: X(0) + 1, y: y0 + H + 4, size: 6 }); else p.push({ path: [[X(t.from + 10), y0], [X(t.from + 10), y0 + H]], width: 0.1, dash: [0.6, 0.8], grey: 0.5 });
       if (t.k === t.n - 1) p.push({ path: [[X(t.half), y0], [X(t.half), y0 + H]], width: 0.25 }); else p.push({ path: [[X(t.to - 10), y0], [X(t.to - 10), y0 + H]], width: 0.1, dash: [0.6, 0.8], grey: 0.5 }, { text: 'join', x: X(t.to) + 1, y: y0 + H / 2, size: 6 });
       for (const o of b.holes) { const d = (o.x - b.L / 2) * 1000; if (d > 0 && d > t.from && d < t.to) p.push({ path: ring(X(d), y0 + H / 2, o.d * 500), close: true, width: 0.15 }, { path: [[X(d) - 5, y0 + H / 2], [X(d) + 5, y0 + H / 2]], width: 0.1 }, { path: [[X(d), y0 + 1], [X(d), y0 + H - 1]], width: 0.1 }); }
-      for (let d = Math.ceil(t.from / 20) * 20; d < t.to - 4; d += 20) p.push({ path: [[X(d), y0 + T(d)], [X(d), y0 + T(d) + 1.5]], width: 0.1 }, { text: T(d).toFixed(1), x: X(d) + 0.5, y: y0 + Math.min(H, T(d)) + 7.4, size: 5.5, grey: 0.3 });
+      for (let d = Math.ceil(t.from / 20) * 20; d < t.to - 4; d += 20) p.push({ path: [[X(d), y0 + T(d)], [X(d), y0 + T(d) + 1.5]], width: 0.1 }, { text: T(d).toFixed(1), x: X(d) + (d === 0 ? 1.2 : 0.5), y: y0 + Math.min(H, T(d)) + (d === 0 ? 3.4 : 7.4), size: 5.5, grey: 0.3 });
       p.push({ text: `${b.name}${t.n > 1 ? `  part ${t.k + 1} of ${t.n}` : ''}`, x: M, y: y0 - 1.2, size: 9, font: 1 }, { text: `whole bar ${mm(b.L)} x ${mm(b.b)} x ${mm(b.H)}`, x: M + 34, y: y0 - 1.2, size: 7, grey: 0.35 });
     }); pages.push(p);
   }

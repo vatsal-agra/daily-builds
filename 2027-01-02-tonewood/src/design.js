@@ -97,20 +97,22 @@ export const holesFor = (holes, L) => holes.map((o) => ({ ...o, x: o.x ?? o.at *
 // ---- the same bar for the slow model
 
 /** What solid.js needs, for a bar { L, b, H, holes: [{x, d, slope}] } with underside height bottom(x). */
-export function solidShape({ L, b, H, holes = [] }, bottom, n = 30, solidAt) {
+export function solidShape({ L, b, H, holes = [], hollow }, bottom, n = 36, solidAt) {
   const near = (o, x0, x1) => { const r = o.d / 2 + Math.abs(o.slope || 0) * b / 2; return x1 > o.x - r && x0 < o.x + r; }, lines = [0];
+  // four elements for each straight end, the rest where the hollow curves
+  const reach = Math.min(0.9, (hollow || L) / L), at = (i) => (!hollow ? i / n : i <= 4 ? i / 4 * (1 - reach) / 2 : i >= n - 4 ? 1 - (n - i) / 4 * (1 - reach) / 2 : (1 - reach) / 2 + reach * (i - 4) / (n - 8)) * L;
   for (let i = 0; i < n; i++) {
-    const x0 = i * L / n, x1 = (i + 1) * L / n, cut = holes.some((o) => near(o, x0, x1)) ? Math.max(1, Math.ceil((x1 - x0) / (Math.min(...holes.map((o) => o.d)) * 0.7))) : 1;
+    const x0 = at(i), x1 = at(i + 1), cut = holes.some((o) => near(o, x0, x1)) ? Math.max(1, Math.ceil((x1 - x0) / (Math.min(...holes.map((o) => o.d)) * 0.7))) : 1;
     for (let k = 1; k <= cut; k++) lines.push(x0 + (x1 - x0) * k / cut);
   }
   const inHole = (x, y, z) => holes.some((o) => (x - o.x - (o.slope || 0) * y) ** 2 + (z - H / 2) ** 2 < o.d * o.d / 4);
   return { b, lines, top: () => H, bottom, holeNear: (x0, x1) => holes.some((o) => near(o, x0, x1)), solidAt: holes.length ? solidAt || ((x, y, z) => !inHole(x, y, z)) : null };
 }
 /** Partials of a bar by the slow model. extra(x) is thickness still to come off underneath. */
-export function solveSolid(bar, mat, { n = 30, extra, L = bar.L } = {}) {
+export function solveSolid(bar, mat, { n = 36, extra, L = bar.L } = {}) {
   const off = (bar.L - L) / 2, holes = bar.holes.map((o) => ({ ...o, x: o.x - off }));
   const bottom = (x) => bar.H - thicknessAt(bar.shape, bar.L, x + off) - (extra ? extra(x + off) : 0);
-  const modes = solidModes(solidShape({ L, b: bar.b, H: bar.H, holes }, bottom, n), mat, { steps: 32 });
+  const modes = solidModes(solidShape({ L, b: bar.b, H: bar.H, holes, hollow: bar.shape.reach * bar.L }, bottom, n), mat, { steps: 32 });
   // the k-th partial crosses zero k + 1 times; other modes of a wide bar can lie in between
   const turns = (m) => { const big = Math.max(...m.uz.map(Math.abs)) * 0.02, u = m.uz.filter((v) => Math.abs(v) > big); return u.reduce((c, v, i) => c + (i > 0 && v * u[i - 1] < 0), 0); };
   const bends = modes.filter((m) => m.kind === 'bend').map((m) => ({ f: m.f, t: turns(m) })), bend = [];
@@ -175,6 +177,7 @@ export function makeBar(note, s, mat, { near, b, slopes = [0, 0], fix, start, co
     if (r.ok) break; if (nt > 1 || !fresh) r = null;
   }
   const bar = { note, name: noteName(note), f, L: r.L, b, H: s.H, shape: r.shape, ok: r.ok, tuned: Math.max(nt, 1), at, rough: r.rough, thin: r.thin, near, fix: fix || [0, 0, 0] };
+  bar.asked = howMany(f, s);
   bar.targets = s.ratios.slice(0, bar.tuned).map((q) => q * f);
   bar.holes = s.hole ? [{ x: at * r.L, d: s.hole, slope: slopes[0] }, { x: (1 - at) * r.L, d: s.hole, slope: slopes[1] }] : [];
   return bar;

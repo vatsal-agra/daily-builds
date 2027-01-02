@@ -62,6 +62,7 @@ const progress = (what) => (process.stderr.isTTY ? (d, n) => process.stderr.writ
 const showPeaks = (l) => { console.log(`${l.taps} tap${l.taps === 1 ? '' : 's'} heard`); for (const p of l.partials.filter((q) => q.level > -45).slice(0, 12)) console.log(`  ${p.f.toFixed(1).padStart(8)} Hz  ${p.level.toFixed(0).padStart(4)} dB  ${Number.isFinite(p.ring) ? `rings ${(p.ring * 1000).toFixed(0)} ms` : ''}${l.picked?.includes(p) ? `   <- partial ${l.picked.indexOf(p) + 1}` : ''}`); };
 
 function readPlanks(file, key, notes) {
+  if (!fs.existsSync(file)) throw new Error(`no such file: ${file}`);
   const rows = fs.readFileSync(file, 'utf8').split(/\r?\n/).map((r) => r.trim()).filter((r) => r && !r.startsWith('#')), out = {};
   for (const r of rows) {
     const c = r.split(',').map((x) => x.trim()); if (/^(bar|note)$/i.test(c[0])) continue; if (c.length < 6) throw new Error(`${file}: "${r}" should be note, length, width, thickness (mm), mass (g), then a WAV file or frequencies`);
@@ -81,6 +82,8 @@ const CMD = {
     for (const b of inst.bars) console.log(`${b.name.padStart(4)} ${b.f.toFixed(1).padStart(7)}  ${(b.L * 1000).toFixed(1).padStart(7)} ${(b.b * 1000).toFixed(1).padStart(6)} ${(b.thin * 1000).toFixed(1).padStart(7)} ${(b.holes[0] ? (b.holes[0].x * 1000).toFixed(1) : '-').padStart(9)}   ${[0, 1, 2].map((i) => (i < b.tuned ? signed(b.miss[i]) : '     .')).join(' ')}      x${(b.twist[0] / b.f).toFixed(2)}${b.ok ? '' : '   NOT IN TUNE'}`);
     for (const b of inst.bars) { const p = planks[b.note]; if (p && (p.size.L < b.L || p.size.b < b.b - 1e-4)) console.log(`warning: the plank for ${b.name} is too small; the bar is ${(b.L * 1000).toFixed(0)} x ${(b.b * 1000).toFixed(0)} mm`); }
     const bad = inst.bars.filter((b) => !b.ok); if (bad.length) console.log(`\nNo shape of this blank puts ${bad.map((b) => b.name).join(', ')} in tune. Try another --thick, a gentler --tuning or --partials 2.`);
+    const less = inst.bars.filter((b) => b.ok && b.tuned < b.asked); if (less.length) console.log(`\nNot every overtone could be had: ${less.map((b) => `${b.name} has ${b.tuned} of ${b.asked}`).join(', ')}. The rest fall where they may. Another --thick or --tuning may do better.`);
+    if (opt.hole > s.hole + 1e-6) console.log(`\nCord hole reduced to ${(s.hole * 1000).toFixed(1)} mm: no more than about a third of the thickness.`);
     const clash = inst.bars.filter((b) => b.ok && b.twist.some((t) => b.targets.some((f) => Math.abs(cents(t, f)) < 60))); if (clash.length) console.log(`\nTwisting falls close to a tuned partial on ${clash.map((b) => b.name).join(', ')}: a slightly different --width keeps them apart.`);
     if (o.out) { const out = allFiles({ ...inst, bars: inst.bars }, material(s.material)); fs.mkdirSync(path.join(o.out, 'stl'), { recursive: true }); for (const [n, d] of out) fs.writeFileSync(path.join(o.out, n), d); console.log(`\n${out.length} files written to ${o.out}: templates.pdf, STL, tables, frame plan, instrument.json`); } else console.log('\nAdd --out FOLDER to write the workshop files.');
     if (bad.length) process.exitCode = 2;
@@ -103,7 +106,7 @@ const CMD = {
     if (pos.length !== 1) throw new Error('usage: tonewood prove DESIGN'); const inst = load(pos[0]), dir = fs.statSync(pos[0]).isDirectory() ? pos[0] : path.dirname(pos[0]), jobs = inst.bars.map((b) => { const f = path.join(dir, 'stl', `${b.name.replace('#', 's')}.stl`); if (!fs.existsSync(f)) throw new Error(`missing ${f}`); return [fs.readFileSync(f), matOf(inst, b)]; });
     const got = await pool('./src/prove.js', 'notesOfStl', jobs, progress('solving')), { judge } = await import('./src/prove.js'); let bad = 0; console.log('From the STL files alone, in three dimensions:\n\n bar   partials (Hz)               off by (cents)        weight');
     got.forEach((g, i) => { const b = inst.bars[i], j = judge(b, g); if (!j.ok) bad++; console.log(`${b.name.padStart(4)}  ${[0, 1, 2].map((k) => (g.bend[k] && k < b.tuned ? g.bend[k].toFixed(1) : '.').padStart(8)).join('')}   ${[0, 1, 2].map((k) => (k < b.tuned ? signed(j.off[k]) : '     .')).join(' ')}   ${(g.mass * 1000).toFixed(0).padStart(5)} g${j.ok ? '' : '   FAIL'}`); });
-    console.log(bad ? `\nFAIL: ${bad} of ${got.length} bars are off` : `\nPASS: ${got.length} bars in tune`); if (bad) process.exitCode = 1;
+    console.log(bad ? `\nFAIL: ${bad} of ${got.length} bars are off` : `\nPASS: ${got.length} bar${got.length === 1 ? '' : 's'} in tune`); if (bad) process.exitCode = 1;
   },
   async play({ pos, o }) {
     if (pos.length !== 1) throw new Error('usage: tonewood play DESIGN --tune ode --out ode.wav'); const inst = load(pos[0]), t = TUNES[o.tune || 'ode'] || { text: o.tune, bpm: 120 }, strike = o.strike ? num(o.strike, '--strike') : 0.5; if (strike < 0 || strike > 1) throw new Error('--strike runs from 0 (end) to 0.5 (middle)');
