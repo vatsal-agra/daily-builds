@@ -98,7 +98,7 @@ export function templates(inst, mat, spare = 0.0008) {
       if (t.k === t.n - 1) p.push({ path: [[X(t.half), y0], [X(t.half), y0 + H]], width: 0.25 }); else p.push({ path: [[X(t.to - 10), y0], [X(t.to - 10), y0 + H]], width: 0.1, dash: [0.6, 0.8], grey: 0.5 }, { text: 'join', x: X(t.to) + 1, y: y0 + H / 2, size: 6 });
       for (const o of b.holes) { const d = (o.x - b.L / 2) * 1000; if (d > 0 && d > t.from && d < t.to) p.push({ path: ring(X(d), y0 + H / 2, o.d * 500), close: true, width: 0.15 }, { path: [[X(d) - 5, y0 + H / 2], [X(d) + 5, y0 + H / 2]], width: 0.1 }, { path: [[X(d), y0 + 1], [X(d), y0 + H - 1]], width: 0.1 }); }
       for (let d = Math.ceil(t.from / 20) * 20; d < t.to - 4; d += 20) p.push({ path: [[X(d), y0 + T(d)], [X(d), y0 + T(d) + 1.5]], width: 0.1 }, { text: T(d).toFixed(1), x: X(d) + (d === 0 ? 1.2 : 0.5), y: y0 + Math.min(H, T(d)) + (d === 0 ? 3.4 : 7.4), size: 5.5, grey: 0.3 });
-      p.push({ text: `${b.name}${t.n > 1 ? `  part ${t.k + 1} of ${t.n}` : ''}`, x: M, y: y0 - 1.2, size: 9, font: 1 }, { text: `whole bar ${mm(b.L)} x ${mm(b.b)} x ${mm(b.H)}`, x: M + 34, y: y0 - 1.2, size: 7, grey: 0.35 });
+      p.push({ text: `${b.name}${t.n > 1 ? `  part ${t.k + 1} of ${t.n}` : ''}`, x: M + 1.5, y: y0 - 1.2, size: 9, font: 1 }, { text: `whole bar ${mm(b.L)} x ${mm(b.b)} x ${mm(b.H)}`, x: M + 34, y: y0 - 1.2, size: 7, grey: 0.35 });
     }); pages.push(p);
   }
   const P = posts(bars, s), all = [...bars.flatMap((b) => [[b.cx - b.b / 2, b.y0], [b.cx + b.b / 2, b.y0 + b.L]]), ...P.map((q) => [q.x, q.y])], x0 = Math.min(...all.map((q) => q[0])), x1 = Math.max(...all.map((q) => q[0])), ya = Math.min(...all.map((q) => q[1])), yb = Math.max(...all.map((q) => q[1]));

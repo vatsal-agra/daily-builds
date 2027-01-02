@@ -6,7 +6,7 @@ import { MATERIALS, material } from './src/materials.js';
 import { TUNINGS, cents, designInstrument, noteNumber, parseNotes, makeBar } from './src/design.js';
 import { allFiles } from './src/make.js';
 import { listen, readWav, writeWav } from './src/tap.js';
-import { advise, calibrate, hearBar, hearPlank, say } from './src/tune.js';
+import { advise, calibrate, endsAt, hearBar, hearPlank, say } from './src/tune.js';
 import { MALLETS, TUNES, perform } from './src/sound.js';
 
 const HELP = `Tonewood: design and tune a marimba, xylophone or metallophone
@@ -33,10 +33,11 @@ Play options
   --tune NAME       ${Object.keys(TUNES).join(', ')}, or notes: "C4 E4:2 C4+G4 -"   --bpm N
   --mallet NAME     ${Object.keys(MALLETS).join(', ')}      --strike 0..0.5 (end..middle)      --dry  no tubes
 Tap options
+  --ends MM               tune: thickness at the ends, if they have been sanded
   --heard 262,1040,2590   use these frequencies instead of a recording`;
 
 const die = (m) => { console.error(`tonewood: ${m}`); process.exit(1); };
-const FLAGS = { design: 'material tuning thick hole width gap a4 temperature partials planks out', plank: 'size mass material heard', tune: 'heard', prove: '', play: 'tune bpm mallet strike dry out', rehearse: 'times seed material tuning thick width partials a4', materials: '', help: '' };
+const FLAGS = { design: 'material tuning thick hole width gap a4 temperature partials planks out', plank: 'size mass material heard', tune: 'heard ends', prove: '', play: 'tune bpm mallet strike dry out', rehearse: 'times seed material tuning thick width partials a4', materials: '', help: '' };
 function parse(argv, cmd) {
   const pos = [], o = {}, known = FLAGS[cmd].split(' ').filter(Boolean);
   for (let i = 0; i < argv.length; i++) {
@@ -99,8 +100,9 @@ const CMD = {
   async tune({ pos, o }) {
     if (pos.length !== (o.heard ? 2 : 3)) throw new Error('usage: tonewood tune DESIGN NOTE tap.wav'); const inst = load(pos[0]), n = noteNumber(pos[1]), bar = inst.bars.find((b) => b.note === n); if (!bar) throw new Error(`${pos[1]} is not in this design`);
     const mat = matOf(inst, bar); let heard; if (o.heard) heard = heardList(o.heard).slice(0, bar.tuned); else { const l = hearBar(sound(pos[2]), bar, mat, 0.0005); showPeaks(l); heard = l.picked.map((p) => p && p.f); } while (heard.length < bar.tuned) heard.push(null);
-    const a = advise(bar, mat, heard); console.log(`\n${bar.name}   wanted     heard   cents`); bar.targets.forEach((t, i) => console.log(`     ${t.toFixed(1).padStart(7)}  ${heard[i] ? heard[i].toFixed(1).padStart(8) : 'not heard'}  ${signed(a.off[i])}`));
-    console.log(`\n${say(a).map((x) => `- ${x[0].toUpperCase()}${x.slice(1)}`).join('\n')}`); if (!a.done) console.log(`\nThen expect about ${a.then.map(signed).join(' ')} cents. Keep the strokes even, tap again after.`);
+    const ends = o.ends ? num(o.ends, '--ends') / 1000 : bar.H; if (!(ends > bar.H * 0.3 && ends <= bar.H * 1.02)) throw new Error(`--ends is the thickness of the bar at its ends now, at most ${(bar.H * 1000).toFixed(1)} mm`);
+    const a = advise(bar, mat, heard, { taken: endsAt(bar, ends) }); console.log(`\n${bar.name}   wanted     heard   cents`); bar.targets.forEach((t, i) => console.log(`     ${t.toFixed(1).padStart(7)}  ${heard[i] ? heard[i].toFixed(1).padStart(8) : 'not heard'}  ${signed(a.off[i])}`));
+    console.log(`\n${say(a).map((x) => `- ${x[0].toUpperCase()}${x.slice(1)}`).join('\n')}`); if (!a.done) console.log(`\nThen expect about ${a.then.map(signed).join(' ')} cents. Keep the strokes even, tap again after.`); if (a.spots.some((s) => s.to > bar.L * 0.4)) console.log('You will be thinning the ends: next time add --ends with their thickness in mm, so that they are not thinned too far.');
   },
   async prove({ pos }) {
     if (pos.length !== 1) throw new Error('usage: tonewood prove DESIGN'); const inst = load(pos[0]), dir = fs.statSync(pos[0]).isDirectory() ? pos[0] : path.dirname(pos[0]), jobs = inst.bars.map((b) => { const f = path.join(dir, 'stl', `${b.name.replace('#', 's')}.stl`); if (!fs.existsSync(f)) throw new Error(`missing ${f}`); return [fs.readFileSync(f), matOf(inst, b)]; });

@@ -45,9 +45,10 @@
   <section class="panel" id="bench">
     <h2>Tuning bench</h2>
     <div class="tabs" role="tablist"><button role="tab" id="tabPractice" aria-selected="true" aria-controls="practice">Practise</button><button role="tab" id="tabReal" aria-selected="false" aria-controls="real">My bar</button><button role="tab" id="tabPlank" aria-selected="false" aria-controls="plank">My plank</button></div>
-    <div id="practice" role="tabpanel"><p>Saw this bar from a simulated plank nobody has measured. It comes out too high, as it should: wood can come off but not go back on.</p>
+    <div id="practice" role="tabpanel"><p>Saw this bar from a simulated plank nobody has measured. The plank is tapped first and the bar cut to suit, but the wood is uneven and the saw leaves it thick.</p>
       <div class="row"><button id="saw" type="button">Saw a bar</button><button id="sand" type="button" disabled>Sand as advised</button></div></div>
     <div id="real" role="tabpanel" hidden><p>Rest the bar on foam at its cord holes, hold the microphone close to the middle, and tap it there three times.</p>
+      <label>Thickness at the ends now, if you have sanded there <span class="unit"><input type="number" id="ends" step="0.1" min="0" placeholder="as the blank"> mm</span></label>
       <div class="row"><button id="micBar" type="button">Record 4 seconds</button><label class="file">Open a recording<input type="file" id="fileBar" accept="audio/*,.wav"></label></div></div>
     <div id="plank" role="tabpanel" hidden><p>Weigh and measure the plank, rest it on foam a fifth from each end, and tap the middle three times. The bar is then designed for that very piece.</p>
       <div class="row four"><label>Length <input type="number" id="pL" placeholder="450"></label><label>Width <input type="number" id="pB" placeholder="60"></label><label>Thick <input type="number" id="pH" placeholder="22"></label><label>Grams <input type="number" id="pM" placeholder="600"></label></div>

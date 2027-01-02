@@ -24,14 +24,19 @@ the same attacks were run again.
 | 16 | **The bench said "in tune" with the third overtone 37 cents out.** A weak twisting peak sat next to the real one, and the nearer was believed. Found by a test. | Of two close peaks, the louder is taken: a tap in the middle hardly twists the bar. |
 | 17 | After fix 1 the twisting notes came out 4% high. Found by a test. | Twisting gets its own solve, with more elements across the width. |
 | 18 | The highest bars got longer again instead of shorter, because with one partial to tune the solver drifted to a plain plank. Seen in the studio. | Two partials up to 1700 Hz; above that, bars keep shortening with the square root of the pitch. |
+| 19 | **The bench could sand a bar to nothing.** When an overtone began far too low it asked for 2.5 mm off the ends in every round, not knowing that the ends were already thin. About 1 bar in 12 was ruined when its plank had not been measured. Found by a studio test that failed only for some random planks. | Earlier sanding is remembered (or given with `--ends`), the ends may lose 22% at most, and the bench stops when the note is right and the rest cannot be helped. |
+| 20 | Practice in the studio skipped the plank measurement, so it taught the wrong habit. | It now taps the plank first and cuts the bar to suit. |
 
 ## Second run
 
 - 47 random designs (ten materials, all tunings, 6 to 30 mm thick): every one proved from
   its STL, worst partial 1.7 cents off.
-- 48 rehearsals with a carver nearly twice as clumsy as normal: 48 in tune, 3.3 sandings
-  on average.
-- 24 rehearsals starting half a millimetre *too thin*: 24 rescued.
+- 56 rehearsals with a carver nearly twice as clumsy as normal: 54 fully in tune, 3
+  sandings on average. In the other two the note was right, one overtone stayed 21 and 56
+  cents low, and the bench said so and stopped.
+- 32 rehearsals starting half a millimetre *too thin*: 32 rescued.
+- 70 bars cut from planks nobody had measured: no bar ruined, every note right, but 14
+  were left with an overtone out of reach. Measuring the plank is worth the trouble.
 - Recordings with noise, hum, clipping, offset, low sample rate, a ringing neighbour: the
   first two partials within half a cent. In a simulated echoing room, the first stays within 1 cent,
   the second within about 11, the third within about 6.

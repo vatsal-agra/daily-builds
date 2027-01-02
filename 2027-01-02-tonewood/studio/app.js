@@ -9,7 +9,8 @@ const ask = (op, args, pinned) => new Promise((yes, no) => { const w = pinned ? 
 
 // ---- state
 let inst = null, sel = 0, run = 0, planks = {}, settled = false, advice = null, ring = new Map(), drag = null, hover = -1;
-const matOf = (b) => T.material(inst.settings.material, planks[b.note]), bar = () => inst.bars[sel];
+let practising = null;
+const matOf = (b) => T.material(inst.settings.material, (practising && practising.bar === b ? practising.cal : planks[b.note])), bar = () => (practising && practising.bar) || inst.bars[sel];
 const say = (t, bad) => { $('state').textContent = t; $('state').classList.toggle('bad', !!bad); };
 
 // ---- sound
@@ -18,7 +19,7 @@ function audio() { if (!ctx) { ctx = new AudioContext(); out = ctx.createDynamic
 function playSamples(x, rate = 44100, gain = 1) { const c = audio(), b = c.createBuffer(1, x.length, rate), s = c.createBufferSource(), g = c.createGain(); b.copyToChannel(x instanceof Float32Array ? x : Float32Array.from(x), 0); g.gain.value = gain; s.buffer = b; s.connect(g).connect(out); s.start(); return s; }
 function ringing(parts, loud = 0.22) { const n = Math.ceil(44100 * clamp(Math.max(...parts.map((p) => p.ring)) * 5, 0.25, 5)), x = new Float64Array(n); T.strikeInto(x, 44100, 0, parts, loud); for (let i = 0; i < 600; i++) x[n - 1 - i] *= i / 600; return x; }
 function strike(i, where = 0.5) {
-  const b = inst.bars[i]; playSamples(ringing(T.voice(b, matOf(b), { mallet: $('mallet').value, tube: $('tubes').checked, strike: where }))); ring.set(i, performance.now()); animate();
+  const b = i === sel ? bar() : inst.bars[i]; playSamples(ringing(T.voice(b, matOf(b), { mallet: $('mallet').value, tube: $('tubes').checked, strike: where }))); ring.set(i, performance.now()); animate();
 }
 
 // ---- the instrument from above
@@ -101,11 +102,11 @@ function showPartials(f, heard) {
   })); box.dataset.heard = heard ? '1' : '';
 }
 function showBar() {
-  const b = bar(); model = live(); $('barName').textContent = b.name; $('barFacts').textContent = `${(b.L * 1000).toFixed(1)} × ${(b.b * 1000).toFixed(1)} × ${(b.H * 1000).toFixed(1)} mm, ${(b.thin * 1000).toFixed(1)} mm at its thinnest${planks[b.note] ? ', for your own plank' : ''}`;
+  const b = bar(); model = live(); $('barName').textContent = b.name; $('barFacts').textContent = `${(b.L * 1000).toFixed(1)} × ${(b.b * 1000).toFixed(1)} × ${(b.H * 1000).toFixed(1)} mm, ${(b.thin * 1000).toFixed(1)} mm at its thinnest${practising && practising.bar === b ? ', practice bar' : planks[b.note] ? ', for your own plank' : ''}`;
   $('retune').hidden = !b.dirty; $('sideHint').textContent = advice ? (advice.done ? 'Nothing left to sand.' : advice.trim ? 'Red: cut off.' : 'Red: sand here, on the underside. Depths in mm.') : 'Side view, thickness drawn larger than life. Drag a handle to carve, and hear what it does.';
   if (!advice) showPartials(b.partials && !b.dirty ? b.partials : model.f); drawSide(); drawTop();
 }
-let practising = null; const clearBench = () => { advice = null; practising = null; $('advice').replaceChildren(); $('spectrum').hidden = true; $('sand').disabled = true; $('saw').textContent = 'Saw a bar'; };
+const clearBench = () => { advice = null; practising = null; $('advice').replaceChildren(); $('spectrum').hidden = true; $('sand').disabled = true; $('saw').textContent = 'Saw a bar'; };
 function choose(i) { if (i === sel && model) return; sel = i; clearBench(); showBar(); }
 $('retune').onclick = async () => { const b = bar(), i = sel, r = run; $('retune').disabled = true; try { const s = inst.settings, mat = matOf(b), q = T.makeBar(b.note, s, mat, { near: b.near, b: b.b, slopes: b.holes.map((o) => o.slope), fix: b.fix }); const done = await ask('refine', [{ ...b, ...q, dirty: false }, s, mat]); if (r !== run) return; inst.bars[i] = done; if (sel === i) { showBar(); strike(i); } } catch (e) { say(e.message, true); } finally { $('retune').disabled = false; } };
 
@@ -151,14 +152,14 @@ function showAdvice(r, log) {
   box.replaceChildren(...(log || []).map((t) => line(t, 'log')), r.advice.done ? line(r.advice.words[0][0].toUpperCase() + r.advice.words[0].slice(1), r.advice.missing.length ? '' : 'good') : ol); showBar();
 }
 const offs = (a) => a.off.map((c) => (c === null ? '–' : `${c >= 0 ? '+' : '−'}${Math.abs(c).toFixed(0)}`)).join(', ');
-async function tapPractice() { const me = practising, r = await ask('tap', [], true); if (me !== practising) return; playSamples(r.samples.slice(0, 44100), 44100, 1.6); ring.set(sel, performance.now() + 180); me.log.push(`${me.log.length ? `After sanding ${me.log.length}` : 'From the saw'}: ${offs(r.advice)} cents`); showAdvice(r, me.log); animate(); const stuck = !r.advice.done && !r.advice.spots.length && !r.advice.trim; $('sand').disabled = r.advice.done || stuck; $('saw').textContent = r.advice.done ? 'Saw another' : 'Start over'; }
+async function tapPractice() { const me = practising, r = await ask('tap', [], true); if (me !== practising) return; playSamples(r.samples.slice(0, 44100), 44100, 1.6); ring.set(sel, performance.now() + 180); me.log.push(`${me.log.length > 1 ? `After sanding ${me.log.length - 1}` : 'From the saw'}: ${offs(r.advice)} cents`); showAdvice(r, me.log); animate(); const stuck = !r.advice.done && !r.advice.spots.length && !r.advice.trim; $('sand').disabled = r.advice.done || stuck; $('saw').textContent = r.advice.done || stuck ? 'Saw another' : 'Start over'; }
 let seed = Math.floor(Math.random() * 1e6);
-$('saw').onclick = async () => { const b = bar(); if (b.dirty || !b.ok || !b.partials) { trouble(new Error(b.dirty ? 'this bar was changed by hand: put it back in tune first' : 'this bar is not ready yet')); return; } clearBench(); audio(); practising = { log: [] }; $('saw').disabled = true; $('advice').replaceChildren(line('Sawing and tapping')); try { await ask('practice', [b, matOf(b), inst.settings.material, ++seed], true); await tapPractice(); } catch (e) { trouble(e); } finally { $('saw').disabled = false; } };
+$('saw').onclick = async () => { const b = bar(); if (b.dirty || !b.ok || !b.partials) { trouble(new Error(b.dirty ? 'this bar was changed by hand: put it back in tune first' : 'this bar is not ready yet')); return; } clearBench(); audio(); practising = { log: [] }; $('saw').disabled = true; $('advice').replaceChildren(line('Measuring the plank, designing, sawing')); try { const me = practising, r = await ask('practice', [b, inst.settings, ++seed], true); if (me !== practising) return; me.bar = r.bar; me.cal = r.cal; me.log.push(`The plank was tapped first: ${(r.cal.E / 1e9).toFixed(1)} GPa (book ${(T.MATERIALS[inst.settings.material].E / 1e9).toFixed(1)}). The bar was cut ${(r.bar.L * 1000).toFixed(0)} mm long to suit.`); await tapPractice(); } catch (e) { trouble(e); } finally { $('saw').disabled = false; } };
 $('sand').onclick = async () => { $('sand').disabled = true; try { await ask('sand', [], true); await tapPractice(); } catch (e) { trouble(e); } };
 async function record() { if (!navigator.mediaDevices) throw new Error('this browser gives no microphone here: open a recording instead'); let s; try { s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); } catch { throw new Error('no microphone: allow it in the browser, or open a recording instead'); } const c = audio(), src = c.createMediaStreamSource(s), node = c.createScriptProcessor(4096, 1, 1), got = []; node.onaudioprocess = (e) => got.push(e.inputBuffer.getChannelData(0).slice()); src.connect(node); node.connect(c.destination); await new Promise((ok) => setTimeout(ok, 4000)); src.disconnect(); node.disconnect(); s.getTracks().forEach((t) => t.stop()); const x = new Float32Array(got.length * 4096); got.forEach((g, i) => x.set(g, i * 4096)); return { samples: x, rate: c.sampleRate }; }
 async function open(file) { const bytes = await file.arrayBuffer(); try { return T.readWav(new Uint8Array(bytes)); } catch (e) { try { const b = await audio().decodeAudioData(bytes); return { samples: b.getChannelData(0), rate: b.sampleRate }; } catch { throw e.message.includes('not a WAV') ? new Error('this file is not a recording this browser can read') : e; } } }
 async function bench(get, use, button) { const old = button && button.textContent; clearBench(); if (button) { button.disabled = true; button.textContent = 'Listening: tap now'; } try { const wav = await get(); $('advice').replaceChildren(line('Working it out')); await use(wav); } catch (e) { trouble(e); } finally { if (button) { button.disabled = false; button.textContent = old; } } }
-const useBar = async (wav) => { const i = sel, r = await ask('hearBar', [wav, bar(), matOf(bar())]); if (i === sel) showAdvice(r); };
+const useBar = async (wav) => { const i = sel, r = await ask('hearBar', [wav, bar(), matOf(bar()), +$('ends').value / 1000]); if (i === sel) showAdvice(r); };
 const usePlank = async (wav) => { const v = ['pL', 'pB', 'pH', 'pM'].map((i) => +$(i).value / 1000); if (!v.every((x) => x > 0)) throw new Error('fill in the length, width, thickness and weight first'); const size = { L: v[0], b: v[1], h: v[2], mass: v[3] }, note = bar().note, r = await ask('hearPlank', [wav, size, inst.settings.material]), m = T.MATERIALS[inst.settings.material];
   planks = { ...planks, [note]: { E: r.cal.E, G: r.cal.G, rho: r.cal.rho } }; await design(true); drawHeard(r.heard); const b = bar(); $('advice').replaceChildren(line(`Stiffness ${(r.cal.E / 1e9).toFixed(1)} GPa (book ${(m.E / 1e9).toFixed(1)}), density ${r.cal.rho.toFixed(0)} kg/m³ (book ${m.rho}).`), line(`${b.name} is now ${(b.L * 1000).toFixed(1)} mm long, made for this plank.`, 'good'), ...(size.L < b.L || size.b < b.b - 1e-4 || size.h < b.H - 1e-4 ? [line('The plank is too small for this bar.', 'bad')] : [])); };
 $('micBar').onclick = () => bench(record, useBar, $('micBar')); $('micPlank').onclick = () => bench(record, usePlank, $('micPlank'));
